@@ -1770,5 +1770,9 @@
   ],
   "scripts/lint-stacking.mjs": ["test:stacking"],
   "scripts/stacking-inventory.json": ["test:stacking"],
-  "tests/lint-stacking.test.mjs": ["test:stacking"]
+  "tests/lint-stacking.test.mjs": ["test:stacking"],
+  "src/services/tropical-cyclones.ts": ["test:providers"],
+  "src/components/TropicalCyclonesPanel.ts": ["test:providers"],
+  "tests/cyclone-source-outcome.test.mts": ["test:providers"],
+  "tests/cyclone-source-outcome-matrix.test.mts": ["test:providers"]
 }

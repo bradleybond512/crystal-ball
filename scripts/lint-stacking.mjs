@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 // Source-only ratchet: no evaluation, data flow, generated CSS or computed layout.
@@ -252,11 +252,11 @@ function jsWrite(node, emit, source, dependencies) {
 function jsPropertyCall(node, emit, source, dependencies) {
   if (!ts.isCallExpression(node) || accessName(node.expression) !== 'setProperty' || !node.arguments[0]) return;
   const property = staticLiteralName(node.arguments[0]);
-  if (stackingName(property)) {
+  if (stackingName(property) || property?.toLowerCase() === 'z-index') {
     const wrappedName = unwrapRuntimeExpression(node.arguments[0]) !== node.arguments[0];
     const name = wrappedName ? `${jsText(node.arguments[0], source)} > ${property}` : property;
     emit(node, node.arguments.length >= 2 ? 'js-z-index' : 'unsupported', name, node.arguments.slice(1).map((arg) => jsText(arg, source)).join(', ') || jsText(node, source), node.arguments.slice(1).flatMap((arg) => dependencies(arg)));
-  } else if (/zIndex|z-index|--z-/.test(jsText(node.arguments[0], source))) emit(node, 'unsupported', 'dynamic-property', jsText(node, source), dependencies(node));
+  } else if (/zIndex|z-index|--z-/.test(jsText(node.arguments[0], source)) || /(?<![-\w])z-index(?![-\w])/i.test(jsText(node.arguments[0], source))) emit(node, 'unsupported', 'dynamic-property', jsText(node, source), dependencies(node));
 }
 function dynamicProperty(node, source) {
   if (!ts.isComputedPropertyName(node) && !ts.isElementAccessExpression(node)) return false;
@@ -549,6 +549,6 @@ function main() {
   if (timing) console.log(`Cold scan: ${Math.round(performance.now() - started)} ms`);
   if (errors.length) process.exitCode = 1;
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(fileURLToPath(import.meta.url)) === fs.realpathSync(process.argv[1])) {
   try { main(); } catch (error) { console.error(`Stacking inventory failed: ${error.message}`); process.exitCode = 1; }
 }

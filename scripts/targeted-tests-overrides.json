@@ -864,7 +864,8 @@
   ".github/workflows/lint.yml": [
     "test:workflow-security",
     "test:main-sync-gate",
-    "test:eslint-runner"
+    "test:eslint-runner",
+    "test:stacking"
   ],
   ".github/workflows/pages.yml": [
     "test:workflow-security"
@@ -1753,5 +1754,8 @@
   ],
   "src/components/deckgl-icon-atlas.ts": [
     "test:map-compatibility"
-  ]
+  ],
+  "scripts/lint-stacking.mjs": ["test:stacking"],
+  "scripts/stacking-inventory.json": ["test:stacking"],
+  "tests/lint-stacking.test.mjs": ["test:stacking"]
 }

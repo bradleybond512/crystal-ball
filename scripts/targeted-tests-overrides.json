@@ -1,4 +1,6 @@
 {
+  "tests/worktree-inventory.test.mjs": ["test:worktree-inventory"],
+  "scripts/worktree-inventory.mjs": ["test:worktree-inventory"],
   "src-tauri/src/current_location.rs": ["test:ux010-native", "test:native-boundaries"],
   "src-tauri/src/current_location_native.rs": ["test:ux010-native", "test:native-boundaries"],
   "tests/ux010-location-startup.test.mjs": ["test:native-boundaries"],

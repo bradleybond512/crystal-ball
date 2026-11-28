@@ -1391,6 +1391,7 @@ tag, build-dispatch, deployment and installation holds stay in force.
 
 ### UX-068 — Inventory stale branches and worktrees before cleanup *(High Assurance)*
 
+Status: MONITOR — HIGH ASSURANCE
 Priority: C
 Dependencies: none
 
@@ -1404,6 +1405,10 @@ exists; inspect its current scope before proposing another mechanism.
   to delete its directory. Do not prune while another owner is working.
 - Done when approved cleanup is verified against the manifest, no open PR
   loses its head and all unique work remains recoverable.
+
+Evidence: [Candidate #1924](https://github.com/bradleybond512/crystal-ball/pull/1924); [approved bounded design](plans/2026-11-25-ux068-inventory-design.md) and [validation](validation/UX-068-WORKTREE-INVENTORY.md). Reviewed offline inventory tooling grants no cleanup authority; prior partial collection remains historical. Fresh reviews and hosted checks remain required.
+Exit condition: Establish current owner/activity evidence, independent verified recovery and adequate status/patch coverage, then obtain separate cleanup approval and verify that no open PR or unique work is lost. Destructive branch/worktree cleanup and cleanup-workflow reactivation remain held.
+Review after: 2026-11-29
 
 ### UX-069 — Align auto-PR messaging with the actual publication path
 
@@ -1672,7 +1677,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-065 | Round 4 checkpoint and remaining security drafts | DONE | [Candidate #1899](https://github.com/bradleybond512/crystal-ball/pull/1899); [dated reconciliation checkpoint](SECURITY_SCAN_ROUND_4_FOR_CODEX.md) and [current integration](validation/UX-065-SAFE-MERGE.md). Documentation checkpoint only; underlying security holds remain open. Fresh exact-tip review and hosted checks remain required. |
 | UX-066 | Dependabot backlog in reviewed batches | MONITOR | [Merged #1902](https://github.com/bradleybond512/crystal-ball/pull/1902) at `6869676878`; all 16 latest hosted workflows passed before protected closeout. [Evidence](validation/UX-066-SECURITY-INTEGRATION.md). Full backlog remains open; the separately owned dependency workflow stays untouched. Public releases, deployment and cleanup remain held. |
 | UX-067 | Green release-integrity signal on main | WAITING | |
-| UX-068 | Inventory branches and worktrees before cleanup | NOT STARTED — HIGH ASSURANCE | |
+| UX-068 | Inventory branches and worktrees before cleanup | MONITOR — HIGH ASSURANCE | [Candidate #1924](https://github.com/bradleybond512/crystal-ball/pull/1924); [validation](validation/UX-068-WORKTREE-INVENTORY.md). Bounded offline evidence only; ownership, independent recovery, status/patch coverage and separately approved cleanup remain open. Destructive cleanup stays held. Review after 2026-11-29; fresh reviews and hosted checks required. |
 | UX-069 | Auto-PR workflow warning | MONITOR | [Candidate #1925](https://github.com/bradleybond512/crystal-ball/pull/1925); [November 28 reconciliation](validation/UX-069-SAFE-MERGE-RECONCILIATION.md). Explicit publication notices, no automatic creation/arming and retained sensitive disablement. Fresh reviews, hosted publication acceptance and protected merge remain open; repository settings and permissions unchanged. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Candidate #1903](https://github.com/bradleybond512/crystal-ball/pull/1903); [approved design](plans/2026-11-13-ux070-dependency-test-coverage.md) and [local reconciliation evidence](validation/UX-070-DEPENDENCY-COVERAGE.md). Bounded policy and runtime contracts validated locally; complete hosted graph receipts, mixed-selection execution and full coverage acceptance remain open. Review after 2026-11-29; fresh reviews and protected CI remain required. |
 | UX-071 | Design safe Rust tests and Clippy CI | MONITOR — HIGH ASSURANCE | [Candidate #1904](https://github.com/bradleybond512/crystal-ball/pull/1904); [November 28 reconciliation](validation/UX-071-SAFE-MERGE-RECONCILIATION.md). Reviewed native code preserved on actual audit-repaired main, fresh reviews and six local suites/full gate passed. Current hosted native acceptance, protected merge and installed acceptance remain pending; safe merging and Mac installation authorized. |

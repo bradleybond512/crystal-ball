@@ -85,6 +85,62 @@ test('HTTP caller abort remains attached after native fetch returns headers', as
   assert.equal(await within(closed.promise), 'closed');
 });
 
+
+for (const terminal of ['success', 'invalid-location', 'redirect-limit']) {
+  test(`native streaming redirects release bodies and owned transport on ${terminal}`, async (t) => {
+    const finalStarted = deferred();
+    const closures = [];
+    const retainedResponses = [];
+    let finalResponse;
+    let operationSignal;
+    const target = await upstream(t, (req, res) => {
+      if (req.url === '/final') {
+        finalResponse = res;
+        res.writeHead(200, { 'content-type': 'application/xml' });
+        res.write('<rss>');
+        finalStarted.resolve();
+        return;
+      }
+      const closed = deferred();
+      closures.push(closed.promise);
+      req.socket.once('close', () => closed.resolve('closed'));
+      const location = { 'invalid-location': 'https://[invalid', 'redirect-limit': '/redirect', success: '/final' }[terminal];
+      res.writeHead(302, { location });
+      res.write('streaming redirect');
+      const interval = setInterval(() => res.write('more'), 25);
+      req.socket.once('close', () => clearInterval(interval));
+      t.after(() => clearInterval(interval));
+    });
+    const result = sidecar.fetchRssWithBudget(freshUrl(), {}, {
+      createResolver: () => resolver(),
+      fetchImpl: async (url, options) => {
+        operationSignal = options.signal;
+        const nativeResponse = await guardedFetch(`${target}${new URL(url).pathname}`, options);
+        retainedResponses.push(nativeResponse);
+        return nativeResponse;
+      },
+    }).then(value => ({ value }), error => ({ error }));
+    if (terminal === 'success') {
+      assert.notEqual(await within(finalStarted.promise), 'still pending');
+      assert.deepEqual(await within(Promise.all(closures)), ['closed'], 'skipped body must close while final response is still pending');
+      assert.equal(operationSignal.aborted, false, 'final response remains active until consumed');
+      finalResponse.end('</rss>');
+      const outcome = await result;
+      assert.deepEqual(outcome.value, { status: 200, contentType: 'application/xml', body: '<rss></rss>' });
+    } else {
+      const outcome = await within(result);
+      assert.notEqual(outcome, 'still pending');
+      assert.ok(outcome.error instanceof Error);
+      if (terminal === 'redirect-limit') assert.equal(outcome.error.code, 'RSS_REDIRECT_LIMIT');
+      else assert.equal(outcome.error.name, 'TypeError');
+      assert.deepEqual(await within(Promise.all(closures)), Array.from({ length: terminal === 'redirect-limit' ? 4 : 1 }, () => 'closed'));
+    }
+    const expectedResponses = { 'redirect-limit': 4, success: 2, 'invalid-location': 1 }[terminal];
+    assert.equal(retainedResponses.length, expectedResponses);
+    assert.equal(operationSignal.aborted, true, 'terminal cleanup must abort owned transport');
+  });
+}
+
 async function flush() {
   for (let i = 0; i < 30; i++) await Promise.resolve();
 }
@@ -162,6 +218,7 @@ test('one deadline spans all four permitted requests and succeeds at7999ms', asy
   const run = operation({ ...time, createResolver: () => ownedResolver, fetchImpl: async (_url, options, timeout) => {
     calls++;
     signals.push(options.signal);
+    assert.equal(options.signal.aborted, false, 'active hops retain a usable signal');
     assert.equal(options.resolvedAddress, PUBLIC_IP);
     assert.equal(options.redirect, 'manual');
     assert.equal(timeout, 8000);
@@ -171,7 +228,7 @@ test('one deadline spans all four permitted requests and succeeds at7999ms', asy
   assert.deepEqual(await run.promise, { status: 201, contentType: 'application/xml', body: '<rss>done</rss>' });
   assert.equal(time.now(), 7999);
   assert.equal(calls, 4);
-  assert.ok(signals.every((signal) => signal === signals[0] && !signal.aborted));
+  assert.ok(signals.every((signal) => signal === signals[0] && signal.aborted));
   assert.equal(time.scheduled(), 1);
   assert.equal(time.pending(), 0);
   assert.equal(ownedResolver.calls.filter(([kind]) => kind === 'cancel').length, 1);

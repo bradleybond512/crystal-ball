@@ -2092,6 +2092,7 @@ export async function fetchRssWithBudget(feedUrl, { request, headers } = {}, dep
       const location = response.status >= 300 && response.status < 400
         ? response.headers?.get?.('location') : null;
       if (location) {
+        await awaitStage(() => response.body?.cancel?.());
         if (hop === 3) throw Object.assign(new Error('Too many redirects'), { code: 'RSS_REDIRECT_LIMIT' });
         currentUrl = new URL(location, currentUrl).href;
         continue;
@@ -2107,7 +2108,7 @@ export async function fetchRssWithBudget(feedUrl, { request, headers } = {}, dep
     clearTimer(timer);
     request?.removeListener('aborted', onDisconnect);
     socket?.removeListener('close', onDisconnect);
-    releaseResolver();
+    abort();
   }
 }
 

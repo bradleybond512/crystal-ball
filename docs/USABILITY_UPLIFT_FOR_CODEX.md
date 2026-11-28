@@ -1115,7 +1115,12 @@ Evidence: #1846 — [Ghost Mode behavior, verification and limitations](validati
 
 ### UX-051 — Align RSS request budgets across boundaries
 
-Status: NOT STARTED — HIGH ASSURANCE
+Status: MONITOR — HIGH ASSURANCE
+Approval: November 17, Bradley approved the bounded eight-second total RSS budget design and local implementation; November 28, safe protected delivery preparation was authorized.
+Evidence: [Candidate #1915](https://github.com/bradleybond512/crystal-ball/pull/1915); [approved design](plans/2026-11-17-ux051-rss-total-budget-design.md); [historical fixture validation and limits](validation/UX-051-RSS-REQUEST-BUDGET.md). The reviewed implementation is being mechanically reconciled onto current main; fresh independent review and hosted checks remain required.
+Exit condition: Complete live-network and installed-runtime acceptance of the eight-second total deadline, sanitized timeout and existing fallback behavior; source delivery and fixture checks alone do not establish runtime acceptance.
+Review after: 2026-11-29
+Reviewed November 28: Candidate retained for protected delivery; installed-runtime and live-network acceptance remain open. This date is a manual checkpoint, not an automation.
 Priority: B
 Source findings: PR1731 M12.
 
@@ -1682,7 +1687,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-048 | Restore verified GDACS ingestion | DONE — HIGH ASSURANCE | #1740 — approved five-feed repair; [validation](validation/UX-048-GDACS.md) and [alert burst performance evidence](validation/UX-048-PERFORMANCE.md); final review/CI govern delivery |
 | UX-049 | Distinguish quiet sensors from missing observations | DONE — HIGH ASSURANCE | #1845 — [Evidence and verified scope](validation/UX-049-THREAT-COVERAGE.md) |
 | UX-050 | Make Ghost Mode suppression unmistakable | MONITOR — HIGH ASSURANCE | #1846 candidate evidence — [Verification and coverage](validation/UX-050-GHOST-MODE.md). Final integrated packaged acceptance remains open; installation/release/deployment paused. |
-| UX-051 | Align RSS request budgets across boundaries | NOT STARTED — HIGH ASSURANCE | — |
+| UX-051 | Align RSS request budgets across boundaries | MONITOR — HIGH ASSURANCE | [Candidate #1915](https://github.com/bradleybond512/crystal-ball/pull/1915); [approved design](plans/2026-11-17-ux051-rss-total-budget-design.md); [historical fixture evidence](validation/UX-051-RSS-REQUEST-BUDGET.md). Fresh independent review and hosted checks required; live-network and installed-runtime acceptance remain open. Review after: 2026-11-29. |
 | UX-052 | Restrain derived alert interruptions | MONITOR — HIGH ASSURANCE | #1847 candidate evidence; [validation and integration evidence](validation/UX-052-DERIVED-ALERTS.md). Final integrated packaged acceptance open; installation/release/deployment paused. |
 | UX-053 | Finish boot without awaiting all data sources | MONITOR — HIGH ASSURANCE | #1848 candidate evidence; [startup timings, tests and integration](validation/UX-053-BOOT-READINESS.md). Final integrated packaged acceptance open; installation/release/deployment paused. |
 | UX-054 | Cover subproject dependencies in security checks | DONE — HIGH ASSURANCE | #1849; [audit coverage and evidence](validation/UX-054-DEPENDENCY-AUDIT.md). Six npm locks covered; high-severity marketing fixes verified. External MCP pins remain separate. |

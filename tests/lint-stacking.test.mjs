@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { extractDeclarations, scanRepository, reconcileInventory } from '../scripts/lint-stacking.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
@@ -848,3 +849,83 @@ test('lexical binding repair does not claim destructured constant resolution', (
   assert.ok(scan.errors.some(error => error.includes('unresolved constant binding LEVEL')));
   rejects(reconcileInventory(scan, inventoryFor(scan)), 'unresolved destructured constant remains fail-closed');
 });
+
+
+for (const spelling of ['"Z-INDEX"', '"Z-InDeX"', '"Z-\\u0049NDEX"', '("Z-INDEX" as string)', '`Z-INDEX`']) {
+  test(`CSSOM case repair inventories ${spelling} and rejects changed values`, () => {
+    const source = `overlay.style.setProperty(${spelling}, "9");`;
+    const before = extractDeclarations(source, { path: 'src/case.ts' });
+    assert.deepEqual(before.errors, []);
+    assert.equal(before.declarations.length, 1, 'case-insensitive CSSOM z-index must be inventoried');
+    assert.equal(before.declarations[0].kind, 'js-z-index');
+    const inventory = inventoryFor(before);
+    assert.deepEqual(reconcileInventory(before, inventory), []);
+    rejects(reconcileInventory(before, { version: 1, entries: [] }), 'empty inventory cannot accept active CSSOM z-index');
+    const after = extractDeclarations(source.replace('"9"', '"10"'), { path: 'src/case.ts' });
+    rejects(reconcileInventory(after, inventory), 'changing a mixed-case CSSOM value requires review');
+  });
+}
+
+for (const argument of ['flag ? "Z-INDEX" : "color"', 'choose("Z-InDeX")']) {
+  test(`CSSOM case repair fails closed for dynamic ${argument}`, () => {
+    const rows = extract(`overlay.style.setProperty(${argument}, "9");`);
+    assert.equal(rows.length, 1, 'recognizable dynamic CSSOM z-index must not disappear');
+    assert.equal(rows[0].kind, 'unsupported');
+  });
+}
+
+test('CSSOM case repair preserves custom-property and ordinary JS name case', () => {
+  for (const property of ['--Z-modal', '--Z-INDEX', '--Z-Index']) {
+    assert.equal(extract(`overlay.style.setProperty("${property}", "9");`).length, 0);
+  }
+  assert.equal(extract('overlay.style.setProperty(flag ? "--Z-INDEX" : "color", "9");').length, 0);
+  assert.equal(extract('overlay.style.ZIndex = 9; const style = { ZIndex: 9 };').length, 0);
+  const rows = extract('overlay.style.setProperty("--z-Modal", "9"); overlay.style.setProperty("--z-modal", "10");');
+  assert.equal(rows.length, 2);
+  assert.ok(rows.some(row => row.anchor.endsWith('--z-Modal')));
+  assert.ok(rows.some(row => row.anchor.endsWith('--z-modal')));
+});
+
+for (const entry of ['checkout', 'script']) {
+  for (const inventoryKind of ['unowned', 'invalid', 'valid']) {
+    test(`CLI path repair executes ${entry} symlink with ${inventoryKind} inventory`, t => {
+      const root = fixture(t);
+      writeInventory(root, inventoryKind === 'valid' ? inventoryFor(scanRepository(root)) : { version: inventoryKind === 'invalid' ? 999 : 1, entries: [] });
+      const linked = entry === 'checkout' ? path.join(root, 'checkout') : path.join(root, 'scanner.mjs');
+      symlinkSync(entry === 'checkout' ? repoRoot : cli, linked, entry === 'checkout' ? 'dir' : 'file');
+      const entryPath = entry === 'checkout' ? path.join(linked, 'scripts/lint-stacking.mjs') : linked;
+      const direct = runCli(root);
+      const result = spawnSync(process.execPath, [entryPath, '--root', root], { cwd: repoRoot, encoding: 'utf8', timeout: 15000 });
+      assert.equal(direct.status, inventoryKind === 'valid' ? 0 : 1);
+      assert.equal(result.status, direct.status, 'symlink invocation must retain canonical CLI rejection');
+      assert.equal(result.stdout, direct.stdout, 'symlink invocation must actually scan, including valid inventories');
+      assert.equal(result.stderr, direct.stderr);
+      assert.match(result.stdout, /Stacking inventory: 1 files, 1 declarations/);
+    });
+  }
+}
+
+test('CLI path repair supports preserve-symlinks-main checkout invocation', t => {
+  const root = fixture(t);
+  writeInventory(root, { version: 1, entries: [] });
+  const linked = path.join(root, 'checkout');
+  symlinkSync(repoRoot, linked, 'dir');
+  const result = spawnSync(process.execPath, ['--preserve-symlinks-main', path.join(linked, 'scripts/lint-stacking.mjs'), '--root', root], { cwd: repoRoot, encoding: 'utf8', timeout: 15000 });
+  assert.equal(result.status, 1, 'canonical module and argv paths must agree under either Node symlink mode');
+  assert.match(result.stderr, /Unowned declaration/);
+});
+
+for (const invocation of ['file', 'stdin', 'eval']) {
+  test(`CLI path repair leaves ${invocation} imports inert`, t => {
+    const root = fixture(t);
+    writeInventory(root, { version: 999, entries: [] });
+    const program = `await import(${JSON.stringify(pathToFileURL(cli).href)}); console.log('import-only');`;
+    const entry = path.join(root, 'import-only.mjs');
+    writeFileSync(entry, program);
+    const args = invocation === 'file' ? [entry] : ['--input-type=module', invocation === 'stdin' ? '-' : '--eval', ...(invocation === 'eval' ? [program] : [])];
+    const result = spawnSync(process.execPath, args, { cwd: root, input: invocation === 'stdin' ? program : undefined, encoding: 'utf8', timeout: 15000 });
+    assert.equal(result.status, 0, 'importing must not execute the CLI against the invalid current fixture');
+    assert.equal(result.stdout, 'import-only\n');
+    assert.equal(result.stderr, '');
+  });
+}

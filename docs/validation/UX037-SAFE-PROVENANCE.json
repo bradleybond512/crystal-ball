@@ -1,0 +1,66 @@
+{
+  "date": "2026-11-28",
+  "base": "bda25b90e3039a3ffc21131ce858dfa85a945922",
+  "reviewedSource": "cc72de379af4e770f4eb41540ce2b06db9737759",
+  "preservedOriginalTip": "2ca5bc620ab64b358a9f22fde5c97cd10ff56624",
+  "exactReviewedFiles": {
+    "scripts/lint-stacking.mjs": {
+      "sha256": "156710af588bd91d95694c647e1deb82c607fd02662680d92a23858bbc333e5c",
+      "reviewedBytesEqual": true
+    },
+    "scripts/stacking-inventory.json": {
+      "sha256": "f15e707d0dbd48a94cbfd30ae1a7986b377ffe693be97a3c2b3faebd54e853b9",
+      "reviewedBytesEqual": true
+    },
+    "tests/lint-stacking.test.mjs": {
+      "sha256": "6450cc3ea97d8d1f0583a5e2ec3fcc072749b371b4eb5d6fc152ba7767a19ff2",
+      "reviewedBytesEqual": true
+    },
+    ".github/workflows/lint.yml": {
+      "sha256": "1b89ca0ceffe1f907459a19fe54c26ad74f2bffa74ea33ad34af62c5a91456ae",
+      "reviewedBytesEqual": true
+    }
+  },
+  "packageAdditions": {
+    "lint:stacking": "node scripts/lint-stacking.mjs",
+    "test:stacking": "node --test tests/lint-stacking.test.mjs"
+  },
+  "lintStrictSuffix": " && npm run lint:stacking",
+  "existingPackageEntriesPreserved": true,
+  "mappingAdditions": {
+    ".github/workflows/lint.yml": [
+      "test:stacking"
+    ],
+    "scripts/lint-stacking.mjs": [
+      "test:stacking"
+    ],
+    "scripts/stacking-inventory.json": [
+      "test:stacking"
+    ],
+    "tests/lint-stacking.test.mjs": [
+      "test:stacking"
+    ]
+  },
+  "existingMappingEdgesPreserved": true,
+  "unrelatedRoadmapMetadataByteEqual": true,
+  "applicationNativeSecuritySpcSourceUnchanged": true,
+  "packageLockSha256": "fa90017e8b7ea9e549e94d2decacc839194d48310df589ecb0f744396b0c8d78",
+  "dependencyTree": "/Users/bradleybond/.codex/worktrees/ux074-sbom-design/crystalball/node_modules",
+  "scanComparison": {
+    "equal": true,
+    "files": 2168,
+    "declarations": 214,
+    "errors": 0
+  },
+  "conflicts": [],
+  "historicalMutationProofs": {
+    "count": 32,
+    "rerunDuringIntegration": false,
+    "source": "docs/validation/UX-037-STACKING-INVENTORY.md"
+  },
+  "finalReview": "pending parent exact-tip review",
+  "initialPreparationBase": "05231e11dd8a5f3417bf5d13b1e0fe677454424a",
+  "rebaseConflicts": [],
+  "evidenceScope": "Initial replay at 158b44b33967daed5db79a9347f9b2b1962ff4f2, before confirmed lexical-scope repair",
+  "supersedingRepair": "docs/validation/UX-037-LEXICAL-SCOPE-REPAIR.md"
+}

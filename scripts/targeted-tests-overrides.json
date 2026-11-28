@@ -1,4 +1,10 @@
 {
+  "src-tauri/sidecar/ukpn-live-faults.mjs": ["test:ukpn"],
+  "api/ukpn-outages.js": ["test:ukpn"],
+  "src/services/infrastructure/ukpn-outages.ts": ["test:ukpn"],
+  "src/services/infrastructure/grid-intelligence-loader.ts": ["test:ukpn"],
+  "src/components/GridIntelligencePanel.ts": ["test:ukpn"],
+  "src/services/diagnostics/feed-catalog.ts": ["test:ukpn"],
   "tests/worktree-inventory.test.mjs": ["test:worktree-inventory"],
   "scripts/worktree-inventory.mjs": ["test:worktree-inventory"],
   "src/services/local-backup/schema.ts": ["test:local-backup"],
@@ -515,7 +521,8 @@
     "test:ux055",
     "test:quota",
     "test:news-resilience",
-    "test:ux051"
+    "test:ux051",
+    "test:ukpn"
   ],
   "src/services/keychain.ts": [
     "test:secret-boundary",
@@ -546,7 +553,8 @@
     "test:desktop-identity",
     "test:ux047",
     "test:sidecar-fallback",
-    "test:quota"
+    "test:quota",
+    "test:ukpn"
   ],
   "src-tauri/src/vault_coordinator.rs": [
     "test:native-boundaries",

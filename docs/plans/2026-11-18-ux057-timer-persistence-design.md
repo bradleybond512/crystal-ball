@@ -1,5 +1,12 @@
 # UX-057 — verify all six reported timer writers
 
+Historical November 18–19 planning record: main, roadmap selection and delivery
+holds below describe that checkpoint. Current November 28 status is MONITOR under
+Candidate #1917, with full lifecycle/storage acceptance open. Protected merges
+and a Mac build are now separately authorized; release, deployment and destructive
+cleanup remain held. The approved test-only scope is unchanged. See the dated
+[reconciliation and evidence](../validation/UX-057-TIMER-PERSISTENCE.md).
+
 High Assurance, test-only. Bradley approved this design, documentation draft
 claim and local test implementation on November 19, 2026. Current main `ffb3f3ccb4` and a complete live roadmap snapshot select
 UX-057 [B], with no open PR overlap on the six reported files. Current source

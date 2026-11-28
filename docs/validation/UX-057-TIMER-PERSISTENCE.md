@@ -1,6 +1,11 @@
 # UX-057 — six timer persistence paths
 
-November 19, 2026. Draft #1917. Test candidate:
+Current status (November 28): MONITOR, Candidate #1917; full acceptance remains
+open. Protected merges and a Mac build are separately authorized, while public
+release, deployment and destructive cleanup remain held. The sections before
+“Reconciliation onto protected main” are the historical November 19 record.
+
+Historical November 19, 2026 record. Draft #1917. Test candidate:
 `600ad703c60b4d0c4ec13dc75f6880f24ee1d4f5`.
 
 ## Result and scope
@@ -9,7 +14,7 @@ Twelve fixtures execute the six actual captured interval callbacks. Repeated
 idle ticks make zero storage-write attempts; explicit preferences, deliverable
 digests and due work persist and reload. The original PR1731 L2 assertion that
 all six write every tick is corrected by a dated addendum. No runtime write was
-removed and no performance or energy saving is claimed. Full UX-057 remains
+removed and no performance or energy saving is claimed. At that checkpoint, UX-057 was
 IN PROGRESS pending lifecycle/storage-recovery acceptance.
 
 Only tests, the package test entry, six exact test mappings and documentation
@@ -112,7 +117,8 @@ promotion, notification, acquisition or persistence schema changes.
 The published documentation claim's audit still reports one critical marketing
 `react-server-dom-webpack` finding; all six npm projects report zero high findings.
 That existing dependency issue and hosted implementation checks remain open.
-Merging, auto-merge, releases, deployment and installation remain paused.
+At the November 19 checkpoint, merging, auto-merge, releases, deployment and
+installation were paused.
 
 Manual verification: run `npm run test:ux057`, inspect zero attempted writes on
 idle paths and positive persisted bytes after genuine changes/due work. Do not
@@ -179,7 +185,8 @@ Fresh baseline 12 pass / 0 fail / 0 cancelled.
 | tv-exception-swallowed | `src/services/tv-mode.ts` | 11 pass / 1 fail | 12 pass / 0 fail | TV storage read and write exceptions stay observable without claiming recovery |
 | self-tuning-containment-removed | `src/services/cognition/self-tuning.ts` | 11 pass / 1 fail | 12 pass / 0 fail | self-tuning storage denial is contained and does not invent a persisted completion |
 
-Both actual applied diffs, red/restored logs and source/diff SHA256s are preserved here. Exact source hash restoration and clean Git status were checked after each control. No cancellations/skips.
+Both actual applied diffs, red/restored logs and source/diff SHA256s are preserved
+in local receipts, not embedded in this repository. Exact source hash restoration and clean Git status were checked after each control. No cancellations/skips.
 
 Combined with the unchanged prior eleven proofs, 13/13 controls were caught and all twelve new test cases were observed failing under at least one applied mutation. Prior eleven receipts remain unchanged. This closes the two previously unhit test cases; it does not claim exhaustive coverage.
 
@@ -192,9 +199,10 @@ This candidate preserves the reviewed test-only work at
 `05231e11dd8a5f3417bf5d13b1e0fe677454424a`. The original
 `codex/roadmap-next-nov18b` branch still pins the old reviewed tip; the clean
 worktree was reused on a separate `codex/ux057-safe-merge-nov28` branch.
-No old verdict or unrelated tracker row was transplanted. The test, both design
+No old verdict or unrelated tracker row was transplanted. At the initial reconciliation, the test, both design
 files, dated historical-finding correction and six measured production modules
-retain their reviewed bytes. Native safeguards, dependency locks and production
+retained their reviewed bytes. The documentation-only precision amendment below
+clarifies their dates and provenance; test and production bytes remain unchanged. Native safeguards, dependency locks and production
 behavior are unchanged. Test mappings were added without removing existing ones.
 
 UX-057 now uses MONITOR, Candidate #1917 and review after 2026-11-29. Full
@@ -211,7 +219,7 @@ proof-runner stops and both review repair cycles remain disclosed. No new
 behavior or guard was introduced here.
 
 Earlier marketing failures and delivery holds in this report describe the
-November 19 checkpoint. Current main contains the reviewed dependency repairs;
+November 19 checkpoint. This task makes no fresh dependency-audit claim;
 the user separately authorized protected merges and a Mac build. This task
 performed no publication, merge, installation or app execution. Fresh exact-tip
 reviews and hosted CI remain required. Manual fixture reproduction and rollback
@@ -253,3 +261,44 @@ Agentic validation gate passed.
 Tests run: test:ux057 test:agentic-pipeline test:desktop-identity test:domain-retirement test:e2e:ci-wiring test:install-scripts test:roadmap-controller test:sidecar-ci test:workflow-security
 This gate does NOT prove a new test fails without its fix — attach a mutation proof (AGENTS.md).
 ```
+
+## Review follow-up — documentation precision, November 28
+
+Sonnet found no code blocker, conditional on checking duplicate JSON keys. A
+recursive duplicate-key scan of `scripts/targeted-tests-overrides.json` found
+zero duplicates. Individual selector checks for all six measured production
+files include `test:ux057` and report zero unmapped files. No test mapping or
+behavior change was required.
+
+The fixture hash ties the historical 13-control campaign to the reviewed and
+reconciled test bytes:
+
+| Test-file revision | SHA-256 of `tests/ux057/timer-persistence.test.mts` |
+| --- | --- |
+| `600ad703c60b4d0c4ec13dc75f6880f24ee1d4f5` | `56304a526c08d71ff5f09163c7975b9aedec297a541c9ef239afc9012eb21310` |
+| `53a69bde00a19a0571965ff8e957d67e1d14c89c` | `56304a526c08d71ff5f09163c7975b9aedec297a541c9ef239afc9012eb21310` |
+| `66cb29dabc8735aed3a27963277f807451f261c4` | `56304a526c08d71ff5f09163c7975b9aedec297a541c9ef239afc9012eb21310` |
+
+The five real transitive modules also have identical bytes at all three revisions:
+
+| Module | SHA-256 at all three revisions |
+| --- | --- |
+| `src/utils/sanitize.ts` | `739dc902bd0348d6c1c47b71a46b6b85656b5db9fbfd6ab51f53cd8a1c393f8d` |
+| `src/services/security/phishstats-classify.ts` | `bd0c8078728eba2567faad675d308e720bb84c00cc9c2dfbc9a655f26ec653f0` |
+| `src/services/cognition/idle-scheduler.ts` | `ad1691459f7362a8e2208f96232368095b6444220b6a92eff6e599a585cea439` |
+| `src/services/algorithms/drift-detector.ts` | `5b7d1a9c1ceea09b90a85673eedc42808e41d42dee952ae270e6eba0ecfe3365` |
+| `src/services/algorithms/ensemble-voter.ts` | `ff7f621de3ccdf0bccaf5686f3643ceca63542ac96f3fc1121247edc86ebaf0a` |
+
+These transitive modules were not changed by UX-057. The existing six source
+mappings remain the bounded task wiring; this comparison does not claim a new
+future-change mapping for each transitive dependency. The fixture's `Date` stub
+overrides `Date.now()` only; this reconciliation does not add a virtual-time
+contract for `new Date()` or alter the reviewed behavior.
+
+All raw receipts referenced by `next-nov18b/`, `next-nov28/ux057-reconciliation/`
+and `next-nov28/ux057-review1/` are local session artifacts, not files committed to
+this repository. The last directory records `six-mappings.json` and
+`provenance.json`, including the duplicate-key result and all revision hashes.
+The 13 controls are historical executions; no new mutation run is claimed.
+Existing PR #1917 remains the publication target despite the local reconciliation
+branch name. Publication and exact-tip review remain parent-owned and pending.

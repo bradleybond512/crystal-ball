@@ -466,6 +466,12 @@ separate PRs so one provider cannot broaden the other's truth boundary.
 
 ### UX-015 — New outage provider integration *(High Assurance provider task)*
 
+Status: MONITOR — HIGH ASSURANCE
+Approval: November 19, Bradley approved the bounded UKPN design and local implementation; November 28, protected delivery preparation was authorized.
+Evidence: [Candidate #1919](https://github.com/bradleybond512/crystal-ball/pull/1919); [approved UKPN design](plans/2026-11-19-ux015-ukpn-design.md); [historical fixture evidence](validation/UX-015-UKPN-REGIONAL-REPORTS.md). Fresh independent review and hosted checks remain required.
+Exit condition: Complete sustained live-feed and installed-app acceptance of the bounded regional reports; one coherent live snapshot, fixture checks and source delivery alone do not establish full acceptance.
+Review after: 2026-11-29
+Reviewed November 28: Mechanically reconciled reviewed candidate for protected delivery. A bounded public three-read probe accepted 11 of 53 records from matching publication metadata; sustained live and installed acceptance remain open. This date is a manual checkpoint, not an automation.
 Priority: C
 
 Add at most one new outage origin per PR after a live response-body probe,
@@ -1657,7 +1663,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-012 | Outage coverage + telemetry | DONE | #1683 |
 | UX-013 | Hotel operational evidence | DONE | #1699 |
 | UX-014 | Fuel operational evidence | MONITOR — HIGH ASSURANCE | [Candidate #1918](https://github.com/bradleybond512/crystal-ball/pull/1918); [documentation-only qualification checkpoint](plans/2026-11-19-ux014-fuel-qualification.md); [9,824-station probe and open requirements](validation/UX-014-FUEL-SOURCE-QUALIFICATION.md). Historical November 19 checkpoint; provider implementation unapproved and operational acceptance remains open. |
-| UX-015 | New outage provider integration | NOT STARTED — HIGH ASSURANCE | — |
+| UX-015 | New outage provider integration | MONITOR — HIGH ASSURANCE | [Candidate #1919](https://github.com/bradleybond512/crystal-ball/pull/1919); [approved design](plans/2026-11-19-ux015-ukpn-design.md); [historical QA](validation/UX-015-UKPN-REGIONAL-REPORTS.md). Fresh review and hosted checks required. November 28 live probe accepted 11 of 53 records with coherent metadata; sustained-feed and installed acceptance remain open. Review after: 2026-11-29. |
 | UX-016 | Timeline controller + cursor wiring | NOT STARTED — HIGH ASSURANCE | — |
 | UX-017 | Complete Mac main-sync toolchain repair | DONE | #1693 |
 | UX-018 | Timely authoritative forecast resolution | MONITOR — HIGH ASSURANCE | [Local evidence](validation/UX-018-RESOLVER-RUNS.md) · [Draft #1853](https://github.com/bradleybond512/crystal-ball/pull/1853) |

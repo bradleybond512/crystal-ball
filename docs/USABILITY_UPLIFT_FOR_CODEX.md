@@ -1011,7 +1011,11 @@ and tracking update do not authorize it. Current bounded evidence and limits:
 
 ### UX-043 — Reduce repeated alert subscriber scans
 
-Status: NOT STARTED
+Status: MONITOR — HIGH ASSURANCE
+Approval: November 17, Bradley approved the bounded correlation-feedback lookup design and local implementation; November 28, protected safe merge authorized.
+Evidence: [Candidate #1914](https://github.com/bradleybond512/crystal-ball/pull/1914) — bounded correlation subscriber optimization; [approved design](plans/2026-11-17-ux043-correlation-subscriber-design.md) and [validation](validation/UX-043-CORRELATION-SUBSCRIBER.md).
+Exit condition: Complete broader subscriber-contract and application-wide fan-out acceptance under a full store, preserving updates, ack/pin changes and failure isolation. The bounded optimization does not complete UX-043.
+Review after: 2026-11-29
 Priority: B
 Source findings: PR1731 M7.
 
@@ -1670,7 +1674,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-038 | Constrain video-channel link construction | DONE — HIGH ASSURANCE | PR #1840 — two fixed-origin error links; 12 behavioral/helper tests, 46 HLS regressions, five clean-tree mutations and full validation ([QA](validation/UX-038-LINK-SAFETY.md)). |
 | UX-040 | Expose unavailable and stale feed outcomes | MONITOR — HIGH ASSURANCE | #1841 — merged bounded news/status slice; broader acceptance remains open |
 | UX-042 | Construct panels when needed without losing coverage | MONITOR | #1714 |
-| UX-043 | Reduce repeated alert subscriber scans | NOT STARTED | — |
+| UX-043 | Reduce repeated alert subscriber scans | MONITOR | [Candidate #1914](https://github.com/bradleybond512/crystal-ball/pull/1914) — one correlation-feedback lookup per delivery; [validation](validation/UX-043-CORRELATION-SUBSCRIBER.md). Full subscriber-contract and app-wide fan-out acceptance remain open. Review after 2026-11-29. |
 | UX-044 | Announce critical UI changes accessibly | MONITOR | [Evidence](validation/UX-044-CRITICAL-ANNOUNCEMENTS.md) · [Draft #1854](https://github.com/bradleybond512/crystal-ball/pull/1854) |
 | UX-045 | Keep advisories from suppressing warnings | DONE | #1733 |
 | UX-046 | Preserve alert priorities at capacity | DONE — HIGH ASSURANCE | #1734 |

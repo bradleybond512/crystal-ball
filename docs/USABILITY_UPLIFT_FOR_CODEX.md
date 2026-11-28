@@ -482,7 +482,15 @@ with zero accepted observations cannot cast a healthy corroboration vote.
 
 ### UX-016 — Consolidate timeline controller and cursor wiring *(High Assurance)*
 
+Status: MONITOR — HIGH ASSURANCE
+
 Priority: C
+
+Evidence: [Candidate #1922](https://github.com/bradleybond512/crystal-ball/pull/1922); approved [bounded timeline design](plans/2026-11-25-ux016-timeline-design.md), [historical validation](validation/UX-016-TIMELINE-CONTROL.md) and [current integration](validation/UX-016-SAFE-INTEGRATION.md). One controller and passive HUD filter timestamps in current records; this does not establish historical positions or complete the full task. Final review and required hosted checks govern integration.
+
+Exit condition: Complete separately approved coherent cursor opacity and true-base restoration across 4D styling and new entity arrivals, resolve full timeline/lens identity composition, and record installed macOS/WebGL and screen-reader acceptance for one control, playback/seek/Latest, keyboard/focus, hidden pause, exit/re-entry and narrow/wide layouts. Historical replay and ordinary map support remain unverified; the bounded current-record filtering slice alone cannot close this task.
+
+Review after: 2026-11-29
 
 `TimeScrubberHud` is already mounted. Select one timeline controller, connect it
 to map-cursor behavior, and remove redundant loop ownership without adding a
@@ -1664,7 +1672,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-013 | Hotel operational evidence | DONE | #1699 |
 | UX-014 | Fuel operational evidence | MONITOR — HIGH ASSURANCE | [Candidate #1918](https://github.com/bradleybond512/crystal-ball/pull/1918); [documentation-only qualification checkpoint](plans/2026-11-19-ux014-fuel-qualification.md); [9,824-station probe and open requirements](validation/UX-014-FUEL-SOURCE-QUALIFICATION.md). Historical November 19 checkpoint; provider implementation unapproved and operational acceptance remains open. |
 | UX-015 | New outage provider integration | MONITOR — HIGH ASSURANCE | [Candidate #1919](https://github.com/bradleybond512/crystal-ball/pull/1919); [approved design](plans/2026-11-19-ux015-ukpn-design.md); [historical QA](validation/UX-015-UKPN-REGIONAL-REPORTS.md). Fresh review and hosted checks required. November 28 live probe accepted 11 of 53 records with coherent metadata; sustained-feed and installed acceptance remain open. Review after: 2026-11-29. |
-| UX-016 | Timeline controller + cursor wiring | NOT STARTED — HIGH ASSURANCE | — |
+| UX-016 | Timeline controller + cursor wiring | MONITOR — HIGH ASSURANCE | [Candidate #1922](https://github.com/bradleybond512/crystal-ball/pull/1922); [bounded design](plans/2026-11-25-ux016-timeline-design.md) and [current integration](validation/UX-016-SAFE-INTEGRATION.md). Full timeline/opacity/arrival and installed acceptance remain open; exit condition above, review after 2026-11-29. |
 | UX-017 | Complete Mac main-sync toolchain repair | DONE | #1693 |
 | UX-018 | Timely authoritative forecast resolution | MONITOR — HIGH ASSURANCE | [Local evidence](validation/UX-018-RESOLVER-RUNS.md) · [Draft #1853](https://github.com/bradleybond512/crystal-ball/pull/1853) |
 | UX-019 | Safe forecast algorithm recalibration | NOT STARTED — HIGH ASSURANCE | — |

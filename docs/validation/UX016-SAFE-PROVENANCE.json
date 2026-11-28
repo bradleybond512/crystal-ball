@@ -1,0 +1,56 @@
+{
+  "base": "05231e11dd8a5f3417bf5d13b1e0fe677454424a",
+  "originalBase": "ffb3f3ccb4542de61d11ac0d5b7c452d82c20dda",
+  "reviewedSource": "b6626ab46b7cea9907a2eea75a34f1fcf7f9b418",
+  "originalVerdict": "8280f2e916d43a9cef8a6942cc69b66da53b80c6",
+  "files": [
+    {
+      "path": "src/components/GlobeTimeMachine.ts",
+      "baselineSha256": "30da40effd4e32346619539aac45f870c9d2d5886392be88e45a78b04209b404",
+      "originalBaselineSha256": "30da40effd4e32346619539aac45f870c9d2d5886392be88e45a78b04209b404",
+      "reviewedSha256": "16f917e3475bac7f9e27710cc566267ba6af37938ed20c99297ba0eda23a1a92",
+      "candidateSha256": "16f917e3475bac7f9e27710cc566267ba6af37938ed20c99297ba0eda23a1a92"
+    },
+    {
+      "path": "src/components/GodsVisionView.ts",
+      "baselineSha256": "936eb78c062d69563c651f7e7215ce589405085ce9ac19a615172e9c17109acc",
+      "originalBaselineSha256": "936eb78c062d69563c651f7e7215ce589405085ce9ac19a615172e9c17109acc",
+      "reviewedSha256": "5a8cc8fee11e9e01e06c2a99d8f68866dd839dfb60314a15ffd8819b9267e46e",
+      "candidateSha256": "5a8cc8fee11e9e01e06c2a99d8f68866dd839dfb60314a15ffd8819b9267e46e"
+    },
+    {
+      "path": "src/components/TimeScrubberHud.ts",
+      "baselineSha256": "0ef9558b6f0dca603cc8b8dc4a7b7f1b85d8a95dec43cc870e22c9455ff57655",
+      "originalBaselineSha256": "0ef9558b6f0dca603cc8b8dc4a7b7f1b85d8a95dec43cc870e22c9455ff57655",
+      "reviewedSha256": "7837aec34fe8a7a71522667292c1fe09a3ebd79c84a45c3e8669099f2cf7878d",
+      "candidateSha256": "7837aec34fe8a7a71522667292c1fe09a3ebd79c84a45c3e8669099f2cf7878d"
+    },
+    {
+      "path": "src/components/gods-vision/GlobeTimelineSync.ts",
+      "baselineSha256": "839be672dd0f853de731363511a5ff18ab218388aaa83c3d0ec0d50b67e2c82d",
+      "originalBaselineSha256": "839be672dd0f853de731363511a5ff18ab218388aaa83c3d0ec0d50b67e2c82d",
+      "reviewedSha256": "880e2bb7a7385fab9f5a8531205df0598e3ea76d4d8e00d8eeeb9c9d98e129b4",
+      "candidateSha256": "880e2bb7a7385fab9f5a8531205df0598e3ea76d4d8e00d8eeeb9c9d98e129b4"
+    },
+    {
+      "path": "src/styles/gods-vision.css",
+      "baselineSha256": "6b14dd347abe2f99646184869f58bacc2e4e7679752aa4fd6f61f2d7a2951df1",
+      "originalBaselineSha256": "6b14dd347abe2f99646184869f58bacc2e4e7679752aa4fd6f61f2d7a2951df1",
+      "reviewedSha256": "431a3cb50e1865090df3a0a708fd346099831dfae6b81e7268371bef28220fa5",
+      "candidateSha256": "431a3cb50e1865090df3a0a708fd346099831dfae6b81e7268371bef28220fa5"
+    },
+    {
+      "path": "src/components/__tests__/ux016-timeline.test.mts",
+      "reviewedSha256": "4984304f4546d0199c23ce64269274fe529d0be2ae4d090bede2312f6d33efda",
+      "candidateSha256": "4984304f4546d0199c23ce64269274fe529d0be2ae4d090bede2312f6d33efda"
+    }
+  ],
+  "productionBaseEqualsOriginal": true,
+  "productionAndTestsEqualReviewed": true,
+  "packageOnlyAddsUx016Script": true,
+  "existingMappingsUnchanged": true,
+  "unrelatedTrackerTextUnchanged": true,
+  "dependencyLocksUnchanged": true,
+  "oldVerdictReplayed": false,
+  "conflicts": []
+}

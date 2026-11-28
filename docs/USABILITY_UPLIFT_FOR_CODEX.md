@@ -944,11 +944,15 @@ Acceptance: Profile foreground/background behavior before selecting panels. Redu
 
 ### UX-036 — Spread refresh work and honor battery policy
 
-Status: NOT STARTED — HIGH ASSURANCE
+Status: MONITOR — HIGH ASSURANCE
 Priority: B
+Exit condition: Complete actual synchronized-refresh cost and power measurements, separately approved runtime staggering if warranted, real browser/WebKit battery integration and packaged warning-latency acceptance. Fixture evidence alone does not complete acceptance.
+Review after: 2026-11-29
 Source findings: PR1731 M1/M3.
 
 Acceptance: Measure synchronized refresh cost and introduce bounded staggering through existing scheduling conventions; preserve maximum warning-detection latency and foreground recovery.
+
+Bounded candidate: [Candidate #1912](https://github.com/bradleybond512/crystal-ball/pull/1912); approved [fixture-only design](plans/2026-11-16-ux036-scheduling-evidence-design.md) and [scheduler/battery evidence](validation/UX-036-SCHEDULING-EVIDENCE.md). Production timing is unchanged; full scheduling and power acceptance remains open.
 
 ### UX-037 — Prevent new unowned stacking levels
 
@@ -1657,7 +1661,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-033 | Keep content reachable during stacked warnings | MONITOR | #1839 — bounded cap and Chromium geometry validated; installed macOS/WebKit acceptance remains open. |
 | UX-034 | Assign ownership of top-of-window surfaces | MONITOR | #1730, #1861 |
 | UX-035 | Gate background panel work by actual need | MONITOR — HIGH ASSURANCE | #1859 merged; bounded two-panel slice validated ([QA](validation/UX-035-HIDDEN-PRESENTATION.md)). Native background and broader acceptance remain open; installation/release/deployment paused. |
-| UX-036 | Spread refresh work and honor battery policy | NOT STARTED — HIGH ASSURANCE | — |
+| UX-036 | Spread refresh work and honor battery policy | MONITOR — HIGH ASSURANCE | [Candidate #1912](https://github.com/bradleybond512/crystal-ball/pull/1912); [approved fixture-only design](plans/2026-11-16-ux036-scheduling-evidence-design.md) and [evidence](validation/UX-036-SCHEDULING-EVIDENCE.md). Reviewed scheduler/battery fixtures preserve production timing. Full runtime staggering, live power/cost, browser/WebKit and packaged warning-latency acceptance remain open; review after 2026-11-29. Fresh reviews and hosted checks remain required. |
 | UX-037 | Prevent new unowned stacking levels | NOT STARTED | — |
 | UX-038 | Constrain video-channel link construction | DONE — HIGH ASSURANCE | PR #1840 — two fixed-origin error links; 12 behavioral/helper tests, 46 HLS regressions, five clean-tree mutations and full validation ([QA](validation/UX-038-LINK-SAFETY.md)). |
 | UX-040 | Expose unavailable and stale feed outcomes | MONITOR — HIGH ASSURANCE | #1841 — merged bounded news/status slice; broader acceptance remains open |

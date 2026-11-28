@@ -1,0 +1,88 @@
+{
+  "date": "2026-11-28",
+  "repairCycle": 2,
+  "blockedTip": "86be635ae612d49ab1d026a782eb94177803147f",
+  "baseline": {
+    "sourceCommit": "40746773f3ccebe2d78c14f9c8a8681fd9423a2d",
+    "cleanStart": true,
+    "sourceSha256": "2b3ac0fdc4313e291cb3f13d243bca64670992601de54fd1e74334f1fcdd5a51",
+    "testsSha256": "4848463c276dfbef351f75586dd0d57edd1f23e176e562cf1d5c9c5ccf1f614f",
+    "inventorySha256": "844d5104888ed8e9f8cbc8cd51cda2cb6815325b8dbf795903d8815360d58634"
+  },
+  "redBeforeImplementation": {
+    "tests": 18,
+    "pass": 5,
+    "fail": 13
+  },
+  "mutations": {
+    "cssom": {
+      "redExit": 1,
+      "redCounts": [
+        "# tests 295",
+        "# pass 288",
+        "# fail 7"
+      ],
+      "restoredSha256": "2b3ac0fdc4313e291cb3f13d243bca64670992601de54fd1e74334f1fcdd5a51",
+      "cleanRestored": true,
+      "restoredExit": 0,
+      "restoredCounts": [
+        "# tests 295",
+        "# pass 295",
+        "# fail 0"
+      ],
+      "appliedDiff": "diff --git a/scripts/lint-stacking.mjs b/scripts/lint-stacking.mjs\nindex 7a897c78..abb449df 100644\n--- a/scripts/lint-stacking.mjs\n+++ b/scripts/lint-stacking.mjs\n@@ -252,11 +252,11 @@ function jsWrite(node, emit, source, dependencies) {\n function jsPropertyCall(node, emit, source, dependencies) {\n   if (!ts.isCallExpression(node) || accessName(node.expression) !== 'setProperty' || !node.arguments[0]) return;\n   const property = staticLiteralName(node.arguments[0]);\n-  if (stackingName(property) || property?.toLowerCase() === 'z-index') {\n+  if (stackingName(property)) {\n     const wrappedName = unwrapRuntimeExpression(node.arguments[0]) !== node.arguments[0];\n     const name = wrappedName ? `${jsText(node.arguments[0], source)} > ${property}` : property;\n     emit(node, node.arguments.length >= 2 ? 'js-z-index' : 'unsupported', name, node.arguments.slice(1).map((arg) => jsText(arg, source)).join(', ') || jsText(node, source), node.arguments.slice(1).flatMap((arg) => dependencies(arg)));\n-  } else if (/zIndex|z-index|--z-/.test(jsText(node.arguments[0], source)) || /(?<![-\\w])z-index(?![-\\w])/i.test(jsText(node.arguments[0], source))) emit(node, 'unsupported', 'dynamic-property', jsText(node, source), dependencies(node));\n+  } else if (/zIndex|z-index|--z-/.test(jsText(node.arguments[0], source))) emit(node, 'unsupported', 'dynamic-property', jsText(node, source), dependencies(node));\n }\n function dynamicProperty(node, source) {\n   if (!ts.isComputedPropertyName(node) && !ts.isElementAccessExpression(node)) return false;\n",
+      "actualFailingTests": [
+        "not ok 278 - CSSOM case repair inventories \"Z-INDEX\" and rejects changed values",
+        "not ok 279 - CSSOM case repair inventories \"Z-InDeX\" and rejects changed values",
+        "not ok 280 - CSSOM case repair inventories \"Z-\\\\u0049NDEX\" and rejects changed values",
+        "not ok 281 - CSSOM case repair inventories (\"Z-INDEX\" as string) and rejects changed values",
+        "not ok 282 - CSSOM case repair inventories `Z-INDEX` and rejects changed values",
+        "not ok 283 - CSSOM case repair fails closed for dynamic flag ? \"Z-INDEX\" : \"color\"",
+        "not ok 284 - CSSOM case repair fails closed for dynamic choose(\"Z-InDeX\")"
+      ],
+      "redLogSha256": "0e1165e2f8e697eeef8473ced6dd1421842cf084eb2049b509594c642b966c2e",
+      "restoredLogSha256": "3d54dfb035c9fc0cbacf75304c5267ef7a429ccb1aab0b05ebaedbf278154975"
+    },
+    "cli": {
+      "redExit": 1,
+      "redCounts": [
+        "# tests 295",
+        "# pass 289",
+        "# fail 6"
+      ],
+      "restoredSha256": "2b3ac0fdc4313e291cb3f13d243bca64670992601de54fd1e74334f1fcdd5a51",
+      "cleanRestored": true,
+      "restoredExit": 0,
+      "restoredCounts": [
+        "# tests 295",
+        "# pass 295",
+        "# fail 0"
+      ],
+      "appliedDiff": "diff --git a/scripts/lint-stacking.mjs b/scripts/lint-stacking.mjs\nindex 7a897c78..0f2bd5e2 100644\n--- a/scripts/lint-stacking.mjs\n+++ b/scripts/lint-stacking.mjs\n@@ -1,7 +1,7 @@\n #!/usr/bin/env node\n import fs from 'node:fs';\n import path from 'node:path';\n-import { fileURLToPath } from 'node:url';\n+import { pathToFileURL } from 'node:url';\n import ts from 'typescript';\n \n // Source-only ratchet: no evaluation, data flow, generated CSS or computed layout.\n@@ -549,6 +549,6 @@ function main() {\n   if (timing) console.log(`Cold scan: ${Math.round(performance.now() - started)} ms`);\n   if (errors.length) process.exitCode = 1;\n }\n-if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(fileURLToPath(import.meta.url)) === fs.realpathSync(process.argv[1])) {\n+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {\n   try { main(); } catch (error) { console.error(`Stacking inventory failed: ${error.message}`); process.exitCode = 1; }\n }\n",
+      "actualFailingTests": [
+        "not ok 286 - CLI path repair executes checkout symlink with unowned inventory",
+        "not ok 287 - CLI path repair executes checkout symlink with invalid inventory",
+        "not ok 288 - CLI path repair executes checkout symlink with valid inventory",
+        "not ok 289 - CLI path repair executes script symlink with unowned inventory",
+        "not ok 290 - CLI path repair executes script symlink with invalid inventory",
+        "not ok 291 - CLI path repair executes script symlink with valid inventory"
+      ],
+      "redLogSha256": "a4c76e726bc508d8944d0679d02d55ac0dc6482b01cac66bdfc9e38d63620530",
+      "restoredLogSha256": "b0b14b76e7713790eef7f0038ca2170226da95b0326d28c32a19af3f46a39983"
+    }
+  },
+  "original277TestBytesRetained": true,
+  "inventoryUnchangedFromCurrent213EntryReconciliation": true,
+  "gate": {
+    "exit": 0,
+    "scripts": [
+      "test:stacking",
+      "test:agentic-pipeline",
+      "test:workflow-security",
+      "test:roadmap-controller"
+    ],
+    "actualTail": "Agentic validation gate passed.",
+    "logSha256": "f46201fac5be0e59d3afc380bb29ebf2bf58a3ae996839326e2a54d63e2376d6"
+  },
+  "cleanTreeDependencyNote": "Only the existing node_modules symlink was added to local .git/info/exclude; no source/test/evidence exclusion or tracked policy change. The symlink and donor were not moved or changed."
+}

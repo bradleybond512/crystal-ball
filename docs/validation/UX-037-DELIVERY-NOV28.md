@@ -1,5 +1,11 @@
 # UX-037 delivery qualification — November 28, 2026
 
+Final review supersession: the initial reconciliation and 18-script evidence below
+apply to `86be635a`. Two subsequently confirmed bypasses were repaired in the
+authorized final cycle; [final repair QA](UX-037-FINAL-REPAIR-NOV28.md) records
+295 passing tests, fresh affected gate and both detecting mutation proofs. The
+earlier source-equivalence and 277-case statements are historical checkpoints.
+
 Candidate #1923 is reconciled onto main
 `e8412bce857e56e3e3611552a04723e971b2b140`, after the timeline and atlas stages.
 The scanner and complete 277-case test file exactly match repaired preparation

@@ -1,5 +1,71 @@
 # UX-051 — total RSS request budget
 
+## November 28 repair and delivery supersession
+
+This section supersedes the November 17 preparation record below. The current
+reviewed production source is `2e27862bdf7322edbc730327e25b0af2f56ec598`, reconciled
+onto main `8f4560f136320b1295e4177d429ded3a88ada0fc`. The documentation correction
+following that source changes no production or test bytes. Current sidecar SHA-256:
+`befb0c07df38d4bb0284d323831d95c0da303d35ba8e15663eba6cca68cdca3e`.
+
+The earlier claim that the shipped transport buffers redirect bodies was wrong
+for native plain HTTP. A retained native streaming 302 remained open after
+8,422 ms following a successful final response. HTTPS uses the buffered wrapper;
+native HTTP does not. The repair disposes every skipped redirect body before
+following or rejecting its location and aborts owned transport in final cleanup.
+The single eight-second deadline and existing security/fallback policy remain.
+
+Historical repair evidence at `4f0514d528eb97bf232b935420932952efabbe9a`:
+
+- New native streaming regressions: `19 pass / 3 fail` before the repair, then
+  `22 pass / 0 fail` after it (success, invalid location and redirect limit).
+- Clean-tree applied mutation removing redirect disposal: `21 pass / 1 fail`.
+- Clean-tree applied mutation removing final abort: `18 pass / 4 fail`.
+- Each mutation diff was inspected; restoration reproduced the production
+  checksum above, an empty working tree and `22 pass / 0 fail`.
+
+Raw repair diffs, logs and checksums remain in the session artifact directory
+`ux051-redirect-repair-nov28/`. These are historical repair runs, not new mutation
+executions during delivery. Source and test byte identity preserved them through
+the reconciliation. Earlier preparation hashes, test counts, mutation tables and
+review dispositions below apply only to that earlier source.
+
+Fresh November 28 gate on the current reviewed source:
+
+```sh
+bash scripts/agentic-validate.sh --tests "test:ux051 test:agentic-pipeline test:sidecar-ci test:domain-retirement test:roadmap-controller"
+```
+
+Literal reported totals, in script/stage order:
+
+```text
+# pass 48
+# fail 0
+# pass 85
+# fail 0
+# pass 18
+# fail 0
+# pass 86
+# fail 0
+# pass 16
+# fail 0
+# pass 2
+# fail 0
+# pass 135
+# fail 0
+Agentic validation gate passed.
+Tests run: test:ux051 test:agentic-pipeline test:sidecar-ci test:domain-retirement test:roadmap-controller
+```
+
+Type checks, lint, secret scan, docs, roadmap and web build also exited zero.
+Raw delivery evidence is in `next-nov28/ux051-delivery/` in the session artifact
+directory. Hosted checks and exact final-tip reviews remain delivery gates;
+no historical approval substitutes for those. Safe PR delivery is authorized.
+Public release, deployment and installation are outside this task. Sustained
+live-network, real TLS-handshake and installed acceptance remain open.
+
+## Historical November 17 preparation record
+
 November 17, 2026. Draft #1915. Implementation candidate:
 `ccae02e82d365e4a5e0e63cd3d2321e955ff4b18`.
 
@@ -176,11 +242,12 @@ its exact count 67, not 66. Updating only the exact total and group size restore
 16/0; complete-assignment and uniqueness checks remain intact.
 
 A separate native-fetch-only streaming redirect probe failed 0/1 because an
-unread redirect socket remained open after one second. That exploratory probe
-replaced the shipped buffered HTTP implementation and did not prove activity
-beyond eight seconds. Its complete test and red log are retained externally,
-not counted as passing coverage or a fixed production defect. Review confirmed
-the shipped transport buffers redirect bodies within the operation budget.
+unread redirect socket remained open after one second. The original review
+dismissed this as a replacement of buffered transport and did not establish
+activity beyond eight seconds. That disposition was incorrect for the shipped
+native HTTP path. The later retained-response reproduction and repair supersede
+it, as recorded above. The original exploratory test and red log remain
+historical evidence; they are not counted as passing coverage.
 
 Real loopback sockets exercise production cancellation. The HTTPS request
 adapter asserts original hostname, TLS-name intent, verification setting, IPv4

@@ -1,0 +1,199 @@
+{
+  "date": "2026-11-28",
+  "base": "bda25b90e3039a3ffc21131ce858dfa85a945922",
+  "node": "22.23.1",
+  "tmpdir": "/private/tmp",
+  "testResults": [
+    {
+      "script": "test:agentic-pipeline",
+      "actualOutput": [
+        "# tests 86",
+        "# pass 86",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:desktop-identity",
+      "actualOutput": [
+        "# tests 46",
+        "# pass 46",
+        "# fail 0",
+        "# tests 15",
+        "# pass 15",
+        "# fail 0",
+        "# tests 24",
+        "# pass 24",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:domain-retirement",
+      "actualOutput": [
+        "# tests 2",
+        "# pass 2",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:e2e:ci-wiring",
+      "actualOutput": [
+        "# tests 25",
+        "# pass 25",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:eslint-runner",
+      "actualOutput": [
+        "# tests 10",
+        "# pass 10",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:install-scripts",
+      "actualOutput": [
+        "# tests 63",
+        "# pass 63",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:main-sync-gate",
+      "actualOutput": [
+        "# tests 27",
+        "# pass 27",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:roadmap-controller",
+      "actualOutput": [
+        "# tests 135",
+        "# pass 135",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:sidecar-ci",
+      "actualOutput": [
+        "# tests 16",
+        "# pass 16",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:stacking",
+      "actualOutput": [
+        "# tests 260",
+        "# pass 260",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:workflow-security",
+      "actualOutput": [
+        "# tests 96",
+        "# pass 96",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:dependency-coverage",
+      "actualOutput": [
+        "# tests 19",
+        "# pass 19",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:dependency-coverage-workflow",
+      "actualOutput": [
+        "# tests 12",
+        "# pass 12",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:dependency-runtime-contracts",
+      "actualOutput": [
+        "# tests 8",
+        "# pass 8",
+        "# fail 0"
+      ]
+    }
+  ],
+  "fullGate": {
+    "exitCode": 0,
+    "actualOutput": [
+      "Agentic validation gate passed.",
+      "Tests run: test:agentic-pipeline test:desktop-identity test:domain-retirement test:e2e:ci-wiring test:eslint-runner test:install-scripts test:main-sync-gate test:roadmap-controller test:sidecar-ci test:stacking test:workflow-security test:dependency-coverage test:dependency-coverage-workflow test:dependency-runtime-contracts"
+    ]
+  },
+  "inventory": {
+    "exitCode": 0,
+    "actualOutput": "Stacking inventory: 2168 files, 214 declarations, 0 errors"
+  },
+  "typecheck": {
+    "exitCode": 0,
+    "actualOutput": "> tsc --noEmit && tsc --noEmit -p tsconfig.api.json"
+  },
+  "targetedEslint": {
+    "exitCode": 0,
+    "actualOutput": [
+      "[lint] Starting ESLint for 2 target(s); timeout 600s"
+    ]
+  },
+  "roadmap": {
+    "errors": [],
+    "task": {
+      "id": "UX-037",
+      "title": "Prevent new unowned stacking levels",
+      "priority": "C",
+      "status": "MONITOR",
+      "rawStatus": "MONITOR",
+      "highAssurance": true,
+      "dependencies": [],
+      "dependencyAnyOf": [],
+      "evidencePrs": [
+        1923
+      ],
+      "hasEvidence": true,
+      "exitCondition": "Complete full runtime stacking, modal, focus, critical-banner and installed native behavior acceptance; static reconciliation alone does not establish ordering.",
+      "reviewAfter": "2026-11-29",
+      "source": "docs/USABILITY_UPLIFT_FOR_CODEX.md",
+      "mirror": false
+    }
+  },
+  "logs": {
+    "/tmp/ux037-safe-gate-current.log": {
+      "sha256": "0b68fdb93266bd815e5b9da740619b221ce960bd88921289b14e972c0bdc444a",
+      "bytes": 504100
+    },
+    "/tmp/ux037-safe-tests.log": {
+      "sha256": "1381b62b827d65e63468415be14f57023bf5a817e5c920be0f2d6e91de0cfd65",
+      "bytes": 46540
+    },
+    "/tmp/ux037-safe-inventory-current.log": {
+      "sha256": "cc48e2dec68df06b15db2fe172544b8f0884a69205eae59972217ad20596968a",
+      "bytes": 132
+    },
+    "/tmp/ux037-safe-eslint.log": {
+      "sha256": "17b15fb903f4489d17d12cb3cd20016f13d70798fdb21ff3529fb22145dc560f",
+      "bytes": 53
+    }
+  },
+  "oldBaseGate": {
+    "base": "05231e11dd8a5f3417bf5d13b1e0fe677454424a",
+    "exitCode": 143,
+    "reason": "Intentionally stopped for newly merged dependency policy; rerun on recorded base passed."
+  },
+  "historicalProofsOnly": {
+    "mutations": 32,
+    "freshMutationsRun": false
+  },
+  "independentReview": "Parent final exact-tip review pending",
+  "fullRuntimeAndInstalledAcceptance": "open",
+  "evidenceScope": "Initial replay at 158b44b33967daed5db79a9347f9b2b1962ff4f2, before confirmed lexical-scope repair",
+  "supersedingRepair": "docs/validation/UX-037-LEXICAL-SCOPE-REPAIR.md"
+}

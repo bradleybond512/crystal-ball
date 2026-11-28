@@ -1,0 +1,63 @@
+{
+  "sourceCommit": "f97c4e6dcc93fb2d777fd168599aa1f32c0d227d",
+  "file": "scripts/lint-stacking.mjs",
+  "beforeSha256": "b49cd819964cc5119e361380291234c63c147f838168d34f2a3254defc5729db",
+  "afterSha256": "b49cd819964cc5119e361380291234c63c147f838168d34f2a3254defc5729db",
+  "cleanBefore": true,
+  "appliedDiff": "diff --git a/scripts/lint-stacking.mjs b/scripts/lint-stacking.mjs\nindex acd822e4b7..b6e39abfdf 100644\n--- a/scripts/lint-stacking.mjs\n+++ b/scripts/lint-stacking.mjs\n@@ -361,13 +361,7 @@ export function extractDeclarations(text, { path: sourcePath } = {}) {\n     for (const diagnostic of source.parseDiagnostics) errors.push(`${sourcePath}: parse error: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')}`);\n     const scopes = new Map();\n     const scopeOf = (node) => {\n-      const functionScoped = ts.isVariableDeclaration(node) && ts.isVariableDeclarationList(node.parent)\n-        && !(node.parent.flags & ts.NodeFlags.BlockScoped);\n-      for (let p = node.parent; p; p = p.parent) {\n-        if (ts.isSourceFile(p) || ts.isFunctionLike(p)) return p;\n-        if (!functionScoped && (ts.isBlock(p) || ts.isForStatement(p) || ts.isForInStatement(p)\n-          || ts.isForOfStatement(p) || ts.isCaseBlock(p) || ts.isCatchClause(p))) return p;\n-      }\n+      for (let p = node.parent; p; p = p.parent) if (ts.isSourceFile(p) || ts.isBlock(p) || ts.isFunctionLike(p)) return p;\n       return source;\n     };\n     const collect = (node) => {\n",
+  "red": {
+    "exitCode": 1,
+    "counts": {
+      "tests": 277,
+      "pass": 264,
+      "fail": 13
+    }
+  },
+  "restored": {
+    "exitCode": 0,
+    "counts": {
+      "tests": 277,
+      "pass": 277,
+      "fail": 0
+    }
+  },
+  "cleanAfter": true,
+  "assertion": "changing the first loop constant must not retain a valid inventory",
+  "gate": {
+    "command": "bash scripts/agentic-validate.sh --tests \"test:stacking\"",
+    "exitCode": 0,
+    "actualOutput": [
+      "Agentic validation gate passed.",
+      "Tests run: test:stacking"
+    ]
+  },
+  "inventory": {
+    "actualOutput": "Stacking inventory: 2168 files, 214 declarations, 0 errors",
+    "sha256": "f15e707d0dbd48a94cbfd30ae1a7986b377ffe693be97a3c2b3faebd54e853b9",
+    "unchangedFromInitialIntegration": true
+  },
+  "testsSha256": "7c232e3cb63cb3c09b3f71f27ce643a292a0a583632be2046201ecd15e3eae30",
+  "logs": {
+    "/tmp/ux037-lexical-red.log": {
+      "sha256": "64d0214dac312b9ba55e53b3201be968791ba46c653212b23888f9ea44033aea",
+      "bytes": 10465
+    },
+    "/tmp/ux037-lexical-expanded-red.log": {
+      "sha256": "8e17441b2dd51577ff2089d4b72267e2cadf77f2fb93f69e7b8a2d2dd87ff236",
+      "bytes": 14450
+    },
+    "/tmp/ux037-lexical-mutation-red.log": {
+      "sha256": "e4da6765e68c72cba1cb7a7e2a34ddca46b6105088683cd710a7e7926e809a0a",
+      "bytes": 63466
+    },
+    "/tmp/ux037-lexical-mutation-restored.log": {
+      "sha256": "76295a101ca72811aa017c702c4ba64a7a16b386ca92bf82f7161a373ccee7ee",
+      "bytes": 49948
+    },
+    "/tmp/ux037-lexical-gate.log": {
+      "sha256": "4abdbc3279777d9c11012685dbbde916f290759964e0e25d94a4be9489d6bf0c",
+      "bytes": 126265
+    }
+  },
+  "documentationFormattingRetry": "Initial proof appendix had MD012 consecutive blank lines; whitespace-only correction, checks rerun without source changes."
+}

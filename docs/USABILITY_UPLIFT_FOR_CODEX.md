@@ -970,7 +970,10 @@ Bounded candidate: [Candidate #1912](https://github.com/bradleybond512/crystal-b
 
 ### UX-037 — Prevent new unowned stacking levels
 
-Status: NOT STARTED
+Status: MONITOR — HIGH ASSURANCE
+Evidence: Candidate #1923 — approved static stacking ratchet; 213 current declarations, preserved lexical repair and fresh qualification in [delivery QA](validation/UX-037-DELIVERY-NOV28.md).
+Exit condition: Complete full runtime stacking, modal, focus, critical-banner and installed native behavior acceptance; static reconciliation alone does not establish ordering.
+Review after: 2026-11-29
 Priority: C
 Source findings: PR1731 M2.
 
@@ -1694,7 +1697,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-034 | Assign ownership of top-of-window surfaces | MONITOR | #1730, #1861 |
 | UX-035 | Gate background panel work by actual need | MONITOR — HIGH ASSURANCE | #1859 merged; bounded two-panel slice validated ([QA](validation/UX-035-HIDDEN-PRESENTATION.md)). Native background and broader acceptance remain open; installation/release/deployment paused. |
 | UX-036 | Spread refresh work and honor battery policy | MONITOR — HIGH ASSURANCE | [Candidate #1912](https://github.com/bradleybond512/crystal-ball/pull/1912); [approved fixture-only design](plans/2026-11-16-ux036-scheduling-evidence-design.md) and [evidence](validation/UX-036-SCHEDULING-EVIDENCE.md). Reviewed scheduler/battery fixtures preserve production timing. Full runtime staggering, live power/cost, browser/WebKit and packaged warning-latency acceptance remain open; review after 2026-11-29. Fresh reviews and hosted checks remain required. |
-| UX-037 | Prevent new unowned stacking levels | NOT STARTED | — |
+| UX-037 | Prevent new unowned stacking levels | MONITOR — HIGH ASSURANCE | Candidate #1923; 213 declarations with lexical-scope repair preserved, 277 scanner tests and current-main gate passed; full behavior/installed acceptance open; review 2026-11-29 ([QA](validation/UX-037-DELIVERY-NOV28.md)). |
 | UX-038 | Constrain video-channel link construction | DONE — HIGH ASSURANCE | PR #1840 — two fixed-origin error links; 12 behavioral/helper tests, 46 HLS regressions, five clean-tree mutations and full validation ([QA](validation/UX-038-LINK-SAFETY.md)). |
 | UX-040 | Expose unavailable and stale feed outcomes | MONITOR — HIGH ASSURANCE | #1841 — merged bounded news/status slice; broader acceptance remains open |
 | UX-042 | Construct panels when needed without losing coverage | MONITOR | #1714 |

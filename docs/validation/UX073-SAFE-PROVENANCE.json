@@ -1,0 +1,138 @@
+{
+  "date": "2026-11-28",
+  "base": "0999cda5a433324e202c20e7142076fa978128d0",
+  "reviewedSource": "2a1281f4eb8c09c232448e646d912223c628d852",
+  "preservedOriginalBranch": "codex/ux073-module-scope",
+  "preservedOriginalTip": "4dfc9ba3255070775c3115820458be09e3e4b572",
+  "exactReviewedFiles": {
+    "src/components/DeckGLMap.ts": {
+      "sha256": "5a68e1e79fdb2c0f985762069fe38c18dfd77b84ce2cf7c2d74a20c01ecc7ea0",
+      "reviewedBytesEqual": true
+    },
+    "src/components/deckgl-icon-atlas.ts": {
+      "sha256": "9d226595471c662558f8cea67394c3ff904358781b59524be399c8a68fa1d885",
+      "reviewedBytesEqual": true
+    },
+    "tests/map-compatibility.test.mjs": {
+      "sha256": "c94e165ed1eae06bb82fafb7914561bb9231fd0eb955994b44362f914dd89127",
+      "reviewedBytesEqual": true
+    },
+    "tests/fixtures/deckgl-icon-atlas-baseline.json": {
+      "sha256": "03b3c75049ef7b43ec4f9c5765f40ed99b9d8f2d4dd20559a7420fb0a4653d97",
+      "reviewedBytesEqual": true
+    }
+  },
+  "currentBaseMapAndTestEqualOriginalPreExtraction": true,
+  "packageAndLockUnchanged": true,
+  "packageLockSha256": "fa90017e8b7ea9e549e94d2decacc839194d48310df589ecb0f744396b0c8d78",
+  "existingMappingEdgesUnchanged": true,
+  "mappingAddition": {
+    "src/components/deckgl-icon-atlas.ts": [
+      "test:map-compatibility"
+    ]
+  },
+  "unrelatedRoadmapMetadataByteEqual": true,
+  "unrelatedUx076ReplayExcluded": true,
+  "dependencyLinkPreserved": "/Users/bradleybond/.codex/worktrees/ux069-auto-pr-notices/crystalball/node_modules",
+  "resolvedDependencyDirectory": "/Users/bradleybond/.crystalball-main-sync/repo/node_modules",
+  "conflicts": [
+    {
+      "path": "scripts/targeted-tests-overrides.json",
+      "kind": "mechanical append conflict",
+      "resolution": "Retained every current-main UX062/native/security/dependency mapping and appended only atlas mapping."
+    }
+  ],
+  "historicalOnly": {
+    "mutationProofs": 12,
+    "selectedScripts": 52,
+    "browserPixelAndBundleComparisons": true
+  },
+  "currentMainBrowserBundleInstalledAcceptance": "open",
+  "finalReview": "pending parent exact-tip review",
+  "runtimeEquivalence": {
+    "bytes": 7565,
+    "sha256": "76e4d0070fc72597f3eec6aa7be9f92239f5a827313b735100dc56854cc947f1",
+    "originalBlockEmittedEqual": true
+  },
+  "roadmap": {
+    "errors": [],
+    "task": {
+      "id": "UX-073",
+      "title": "Scope cohesive module extractions",
+      "priority": "C",
+      "status": "MONITOR",
+      "rawStatus": "MONITOR",
+      "highAssurance": true,
+      "dependencies": [],
+      "dependencyAnyOf": [],
+      "evidencePrs": [
+        1926
+      ],
+      "hasEvidence": true,
+      "exitCondition": "Complete current-main browser/bundle comparison and installed map acceptance; preserve the bounded extraction contract and separately approve any broader module work.",
+      "reviewAfter": "2026-11-29",
+      "source": "docs/USABILITY_UPLIFT_FOR_CODEX.md",
+      "mirror": false
+    }
+  },
+  "currentSelectedScripts": {
+    "scripts": [
+      "test:agentic-pipeline",
+      "test:analytics-consent",
+      "test:analytics-lifecycle",
+      "test:breaking-stack-lifecycle",
+      "test:components",
+      "test:domain-retirement",
+      "test:emergency-pack",
+      "test:emergency-readiness",
+      "test:event-store",
+      "test:evidence-journal",
+      "test:feed-health",
+      "test:feed-health-dashboard",
+      "test:firms",
+      "test:home-posture",
+      "test:home-reassurance",
+      "test:imessage",
+      "test:insights",
+      "test:lifelines",
+      "test:lifelines-grid",
+      "test:lifelines-map",
+      "test:little-snitch",
+      "test:live-news-links",
+      "test:map-clarity",
+      "test:map-compatibility",
+      "test:notification-history",
+      "test:notifications",
+      "test:openaq",
+      "test:quiet-hours",
+      "test:repair12",
+      "test:review-trail",
+      "test:roadmap-controller",
+      "test:rules-engine",
+      "test:secret-boundary",
+      "test:security",
+      "test:sidecar-ci",
+      "test:situations",
+      "test:ucdp-provider",
+      "test:untrusted-html",
+      "test:ux010",
+      "test:ux011",
+      "test:ux026",
+      "test:ux032",
+      "test:ux044",
+      "test:ux049",
+      "test:ux050",
+      "test:ux052",
+      "test:ux055",
+      "test:ux058",
+      "test:ux060",
+      "test:watchboard",
+      "test:weather",
+      "test:webcams"
+    ],
+    "unmapped": []
+  },
+  "currentSelectedScriptsExecuted": false,
+  "initialPreparationBase": "bda25b90e3039a3ffc21131ce858dfa85a945922",
+  "dependencyRefresh": "Parent refreshed canonical donor with same root lock; actual donor lock equality reverified; original symlink chain preserved."
+}

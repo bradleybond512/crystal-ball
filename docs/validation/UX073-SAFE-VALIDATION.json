@@ -1,0 +1,138 @@
+{
+  "date": "2026-11-28",
+  "base": "0999cda5a433324e202c20e7142076fa978128d0",
+  "node": "22.23.1",
+  "variant": "full",
+  "timezone": "UTC",
+  "tmpdir": "/private/tmp",
+  "testResults": [
+    {
+      "script": "test:map-compatibility",
+      "actualOutput": [
+        "# tests 26",
+        "# pass 26",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:local-basemap",
+      "actualOutput": [
+        "# tests 17",
+        "# pass 17",
+        "# fail 0"
+      ]
+    },
+    {
+      "script": "test:map-clarity",
+      "actualOutput": [
+        "# tests 27",
+        "# pass 27",
+        "# fail 0",
+        "# tests 7",
+        "# pass 7",
+        "# fail 0"
+      ]
+    }
+  ],
+  "gate": {
+    "exitCode": 0,
+    "actualOutput": [
+      "Agentic validation gate passed.",
+      "Tests run: test:map-compatibility test:local-basemap test:map-clarity"
+    ]
+  },
+  "browser": {
+    "exitCode": 0,
+    "actualOutput": "3 passed (52.0s)",
+    "cases": [
+      "boots without deck assertions or unhandled runtime errors",
+      "renders non-empty visual data for every renderable layer in current variant",
+      "renders ambient emphasis layers without a standing repaint loop"
+    ],
+    "viewport": [
+      1280,
+      720
+    ],
+    "workers": 1,
+    "pairedBaselineComparison": false,
+    "version": "Google Chrome for Testing 147.0.7727.15"
+  },
+  "bundle": {
+    "exitCode": 0,
+    "actualOutput": [
+      "",
+      "> crystal-ball@2.25.148 bundle:check",
+      "> node scripts/check-bundle-size.mjs",
+      "",
+      "Bundle-size report (gzipped):",
+      "  chunks: 126",
+      "  total:  5.12 MB / 6.00 MB",
+      "  eager:  3.7 KB / 2.85 MB  (5 chunks, 7.3 KB raw) \u2014 parsed before first paint",
+      "  top 10:",
+      "    panels-BB5O6r6u.js  raw=4.00 MB  gzip=1.11 MB",
+      "    GodsVisionView-BHiUgeRS.js  raw=4.09 MB  gzip=1.09 MB",
+      "    main-SURiRSKe.js  raw=1.55 MB  gzip=454.7 KB",
+      "    deck-stack-Dyf-82E5.js  raw=1.14 MB  gzip=324.8 KB",
+      "    maplibre-Cywgweb9.js  raw=1007.5 KB  gzip=268.2 KB",
+      "    panels-analysis-XHQlFf7Z.js  raw=778.0 KB  gzip=208.4 KB",
+      "    ml.worker-DK6It8dL.js  raw=794.6 KB  gzip=185.6 KB",
+      "    maplibre-gl-worker-BHxRxEec.js  raw=495.3 KB  gzip=140.4 KB",
+      "    jspdf.es.min-B4vyXmvk.js  raw=389.9 KB  gzip=124.6 KB",
+      "    panels-alerts-Bz8_zoBI.js  raw=377.3 KB  gzip=99.3 KB",
+      "",
+      "\u2713 All bundle-size policies satisfied."
+    ]
+  },
+  "runtimeEquivalence": {
+    "bytes": 7565,
+    "sha256": "76e4d0070fc72597f3eec6aa7be9f92239f5a827313b735100dc56854cc947f1",
+    "originalBlockEmittedEqual": true
+  },
+  "setupFailures": {
+    "initialNpmExitCode": 194,
+    "diagnosticRetry": {
+      "pass": 0,
+      "fail": 1,
+      "cause": "Dependency symlink cycle caused missing TypeScript; original link restored before successful reruns."
+    }
+  },
+  "logs": {
+    "/tmp/ux073-safe-gate.log": {
+      "sha256": "bcb861b2c8c0bdb784cd7b0beac1996039bb95e0d41e9d965ccd2ec1ba5fb6a9",
+      "bytes": 95911
+    },
+    "/tmp/ux073-safe-browser.log": {
+      "sha256": "134660d0a06c2bca277082038d6473aec3c3e429da489b8c4da1cb90d5fbbe8c",
+      "bytes": 60590
+    },
+    "/tmp/ux073-safe-bundle.log": {
+      "sha256": "e73001e85895a3f95470c83c9e1805ca19960a1346ebcd8cf0318acff5239876",
+      "bytes": 843
+    },
+    "/tmp/ux073-safe-map-tests.log": {
+      "sha256": "42a429ba976fd6adb5cb890ee1166aa86c025e42f6cb68de0d2bc58722fa7c74",
+      "bytes": 96
+    },
+    "/tmp/ux073-safe-map-retry.log": {
+      "sha256": "522c6e2e53fa0dbb5cc8425b422e4bb6b22181847e96d5d03f75567d53e7e465",
+      "bytes": 1445
+    },
+    "/tmp/ux073-safe-eslint-current.log": {
+      "sha256": "c6e7d67cd7c36c47f11abdf6dfd10705fea95b5f36f77cc09af82d433d288094",
+      "bytes": 53
+    }
+  },
+  "historicalOnly": {
+    "mutations": 12,
+    "selectedScripts": 52,
+    "pairedPixelsAndBundle": true
+  },
+  "finalIndependentReview": "pending parent exact-tip reviews",
+  "pairedCurrentMainComparisonAndInstalledAcceptance": "open",
+  "targetedEslint": {
+    "exitCode": 0,
+    "actualOutput": [
+      "[lint] Starting ESLint for 3 target(s); timeout 600s"
+    ]
+  }
+}

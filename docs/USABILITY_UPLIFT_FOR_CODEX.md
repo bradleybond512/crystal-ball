@@ -1171,11 +1171,15 @@ Acceptance: Measure live storage and classify owned cache versus user evidence b
 
 ### UX-057 — Persist panel state only when it changes
 
-Status: NOT STARTED
+Status: MONITOR — HIGH ASSURANCE
 Priority: B
 Source findings: PR1731 L2.
 
 Acceptance: Inspect the six reported timer writers; remove redundant writes while preserving state across reload, failed storage and teardown. Verify each actual writer before changing it. Any cognition or self-tuning writer requires high-assurance design approval before implementation.
+
+Evidence: [Candidate #1917](https://github.com/bradleybond512/crystal-ball/pull/1917); [approved test-only design](plans/2026-11-18-ux057-timer-persistence-design.md) and [six-writer evidence](validation/UX-057-TIMER-PERSISTENCE.md). Reviewed fixtures characterize existing timer writes without changing production behavior; fresh reviews and hosted checks remain required.
+Exit condition: Complete separately approved TV storage-failure recovery and cognition teardown contracts, plus integrated lifecycle/storage acceptance. Synthetic timer evidence does not complete full UX-057 acceptance.
+Review after: 2026-11-29
 
 ---
 
@@ -1680,7 +1684,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-054 | Cover subproject dependencies in security checks | DONE — HIGH ASSURANCE | #1849; [audit coverage and evidence](validation/UX-054-DEPENDENCY-AUDIT.md). Six npm locks covered; high-severity marketing fixes verified. External MCP pins remain separate. |
 | UX-055 | Surface stale credential validation honestly | DONE — HIGH ASSURANCE | [Evidence](validation/UX-055-CREDENTIAL-VALIDATION.md) · [Candidate #1851](https://github.com/bradleybond512/crystal-ball/pull/1851) |
 | UX-056 | Bound retained storage without losing user evidence | MONITOR — HIGH ASSURANCE | [Candidate #1916](https://github.com/bradleybond512/crystal-ball/pull/1916); [November 28 reconciliation](validation/UX-056-SAFE-MERGE-RECONCILIATION.md). Fixture-only measurement contract; live baseline, ownership classification and full acceptance remain open. No profile reads, cleanup or storage writes. Fresh reviews, hosted CI and protected merge pending. |
-| UX-057 | Persist panel state only when it changes | NOT STARTED | — |
+| UX-057 | Persist panel state only when it changes | MONITOR — HIGH ASSURANCE | [Candidate #1917](https://github.com/bradleybond512/crystal-ball/pull/1917); [six-writer evidence](validation/UX-057-TIMER-PERSISTENCE.md). Fixture-only characterization preserves production behavior; TV storage recovery, cognition teardown and full integrated acceptance remain open. Review after 2026-11-29; fresh reviews and hosted checks required. |
 | UX-058 | Account for deferred and updated warnings | MONITOR — HIGH ASSURANCE | [Evidence](validation/UX-058-DEFERRED-WARNINGS.md) · [Draft #1852](https://github.com/bradleybond512/crystal-ball/pull/1852) |
 | UX-059 | Retain active alerts using authoritative lifecycle evidence | DONE | #1739; [evidence](validation/UX-059-RETENTION.md); ACC-509 integration hold |
 | UX-060 | Preserve onboarding keyboard ownership against proactive digest | DONE | #1735 |

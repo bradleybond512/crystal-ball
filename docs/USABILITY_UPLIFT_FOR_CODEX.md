@@ -1531,6 +1531,11 @@ stores and ownership before choosing a format or reuse of encryption helpers.
 
 ### UX-073 — Scope cohesive extractions from the largest modules
 
+Status: MONITOR — HIGH ASSURANCE
+Evidence: Candidate #1926 — reviewed icon-atlas extraction; [November 28 delivery QA](validation/UX-073-DELIVERY-NOV28.md).
+Exit condition: Complete installed map acceptance beyond the passing current-main fixture/browser/bundle comparison; preserve the bounded extraction contract and separately approve any broader module work.
+Review after: 2026-11-29
+
 Priority: C
 Dependencies: none
 
@@ -1722,7 +1727,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Candidate #1903](https://github.com/bradleybond512/crystal-ball/pull/1903); [approved design](plans/2026-11-13-ux070-dependency-test-coverage.md) and [local reconciliation evidence](validation/UX-070-DEPENDENCY-COVERAGE.md). Bounded policy and runtime contracts validated locally; complete hosted graph receipts, mixed-selection execution and full coverage acceptance remain open. Review after 2026-11-29; fresh reviews and protected CI remain required. |
 | UX-071 | Design safe Rust tests and Clippy CI | MONITOR — HIGH ASSURANCE | [Candidate #1904](https://github.com/bradleybond512/crystal-ball/pull/1904); [November 28 reconciliation](validation/UX-071-SAFE-MERGE-RECONCILIATION.md). Reviewed native code preserved on actual audit-repaired main, fresh reviews and six local suites/full gate passed. Current hosted native acceptance, protected merge and installed acceptance remain pending; safe merging and Mac installation authorized. |
 | UX-072 | Local user-data backup and restore | MONITOR — HIGH ASSURANCE | [Candidate #1911](https://github.com/bradleybond512/crystal-ball/pull/1911); [November 28 reconciliation](validation/UX-072-SAFE-MERGE-RECONCILIATION.md). Bounded encrypted fixture format and read-only restore preview only; full backup/restore remains open. Fresh reviews, hosted acceptance and protected merge pending; no live storage, credential or profile access. |
-| UX-073 | Scope cohesive module extractions | NOT STARTED | |
+| UX-073 | Scope cohesive module extractions | MONITOR — HIGH ASSURANCE | Candidate #1926; reviewed atlas extraction; current-main paired fixture pixels/browser/bundle checks passed; installed acceptance remains open; review 2026-11-29 ([QA](validation/UX-073-DELIVERY-NOV28.md)). |
 | UX-074 | Release SBOMs | MONITOR — HIGH ASSURANCE | [Candidate #1927](https://github.com/bradleybond512/crystal-ball/pull/1927); [historical inventory evidence](validation/UX-074-SBOM-PAYLOAD-INVENTORY.md); [current reconciliation](validation/UX-074-SAFE-MERGE.md). Documentation checkpoint only: fifteen source-declared combinations, all shipped coverage unverified; full UX-074 remains open. Protected merge and local Mac install now authorized; public release, deployment and destructive cleanup remain held. |
 | UX-075 | Remove unsupported lightning tooltip measurement | DONE | #1887; late claim after implementation `95d5f64167fb`. At the pre-merge source checkpoint, final exact-tip validation, independent review and hosted gates remain required before merge. No browser/native acceptance claimed. |
 | UX-076 | Preserve failed iMessage setup drafts | MONITOR | [Merged #1900](https://github.com/bradleybond512/crystal-ball/pull/1900); [bounded design](plans/2026-11-10-ux076-imessage-draft-recovery.md). Source merged November 14; separately scoped packaged acceptance remains open. |

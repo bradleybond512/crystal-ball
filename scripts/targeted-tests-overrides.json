@@ -1750,5 +1750,8 @@
   ],
   "tests/ux062-forecast-baseline-labels.test.mjs": [
     "test:ux062"
+  ],
+  "src/components/deckgl-icon-atlas.ts": [
+    "test:map-compatibility"
   ]
 }

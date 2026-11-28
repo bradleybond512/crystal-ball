@@ -16,6 +16,11 @@
   "scripts/measure-refresh-scheduling.mts": ["test:ux036"],
   "src/app/refresh-scheduler.ts": ["test:ux036"],
   "src/services/adaptive-cadence.ts": ["test:ux036"],
+  "src/services/cognition/self-tuning.ts": ["test:ux057"],
+  "src/services/cognition/consolidation-cadence.ts": ["test:ux057"],
+  "src/services/intelligence/improvement-scheduler.ts": ["test:ux057"],
+  "src/services/tv-mode.ts": ["test:ux057"],
+  "src/components/PhishstatsFeedPanel.ts": ["test:ux057"],
   "src-tauri/src/current_location.rs": ["test:ux010-native", "test:native-boundaries"],
   "src-tauri/src/current_location_native.rs": ["test:ux010-native", "test:native-boundaries"],
   "tests/ux010-location-startup.test.mjs": ["test:native-boundaries"],
@@ -1425,7 +1430,8 @@
     "test:ux047"
   ],
   "src/services/notification-digest.ts": [
-    "test:ux047"
+    "test:ux047",
+    "test:ux057"
   ],
   "src/services/alert-reactions.ts": [
     "test:ux047"

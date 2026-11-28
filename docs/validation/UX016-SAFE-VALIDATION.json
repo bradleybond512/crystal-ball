@@ -1,0 +1,76 @@
+{
+  "base": "05231e11dd8a5f3417bf5d13b1e0fe677454424a",
+  "node": "22.23.1",
+  "commands": [
+    {
+      "command": "npm run test:ux016",
+      "exit": 0,
+      "tests": 15,
+      "pass": 15,
+      "fail": 0
+    },
+    {
+      "command": "npm run test:playback",
+      "exit": 0,
+      "tests": 14,
+      "pass": 14,
+      "fail": 0
+    },
+    {
+      "command": "npm run test:globe",
+      "exit": 0,
+      "tests": 53,
+      "pass": 53,
+      "fail": 0
+    },
+    {
+      "command": "npm run typecheck:all",
+      "exit": 0
+    },
+    {
+      "command": "bash scripts/agentic-validate.sh --tests 'test:ux016 test:playback test:globe'",
+      "exit": 0,
+      "output": "Agentic validation gate passed.\nTests run: test:ux016 test:playback test:globe"
+    }
+  ],
+  "ownedFileEslintExit": 0,
+  "logs": {
+    "focused": {
+      "path": "/tmp/ux016-integration-focused.log",
+      "sha256": "3fe9de5d34ef5360d91d99a68b3945477169c4d3c32bb2c4420299277fe7a1ba"
+    },
+    "playback": {
+      "path": "/tmp/ux016-integration-playback.log",
+      "sha256": "9452f9d85c90d8426e3f5a086e8099d33b75bce9b9ea322a4058534781b0aa0c"
+    },
+    "globe": {
+      "path": "/tmp/ux016-integration-globe.log",
+      "sha256": "2c5f54440df66b6c1e99aa6e948f3a1ea62e3a3d6764b57c7df2b968ca456adf"
+    },
+    "typecheck": {
+      "path": "/tmp/ux016-integration-typecheck.log",
+      "sha256": "8dd0de642e8828958d945d67311cfb9d2be0d16b1f6be457e359f717bb785828"
+    },
+    "eslint": {
+      "path": "/tmp/ux016-integration-eslint.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "gate": {
+      "path": "/tmp/ux016-integration-gate.log",
+      "sha256": "c0a6a1c10867e641efaa895cb56167a331f6ac40bbfc230919424f26cb197f11"
+    },
+    "fetch": {
+      "path": "/tmp/ux016-integration-fetch.log",
+      "sha256": "aa00c3ea5cf8618f187fdb57bccfb073a5ad3fc6896bc0cfa3e3687e591541e5"
+    }
+  },
+  "rootDependencyLockVerifiedEqual": true,
+  "canonicalTmpdir": true,
+  "originalWorktreePreservedAt": "8280f2e916d43a9cef8a6942cc69b66da53b80c6",
+  "historicalSelectedScripts": 54,
+  "historicalMutationProofs": 19,
+  "historicalProofsRerun": false,
+  "freshIndependentReview": "pending",
+  "fullTimelineAcceptance": "OPEN",
+  "installedAcceptance": "OPEN"
+}

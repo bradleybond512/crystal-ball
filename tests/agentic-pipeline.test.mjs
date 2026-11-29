@@ -809,7 +809,7 @@ test('targeted CI provisions a pinned least-privilege Ubuntu Rust contract runne
   );
   assert.match(
     workflow,
-    /uses: swatinem\/rust-cache@ad397744b0d591a723ab90405b7247fac0e6b8db\n\s+with:\n\s+workspaces: '\.\/src-tauri -> target'\n\s+cache-on-failure: true/,
+    /uses: swatinem\/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266\n\s+with:\n\s+workspaces: '\.\/src-tauri -> target'\n\s+cache-on-failure: true/,
   );
   assert.match(workflow, /libwebkit2gtk-4\.1-dev/);
   assert.match(workflow, /libappindicator3-dev/);
@@ -819,6 +819,17 @@ test('targeted CI provisions a pinned least-privilege Ubuntu Rust contract runne
   assert.ok(dependenciesIndex > cacheIndex && dependenciesIndex < selectionIndex);
   assert.match(workflow, /^permissions:\n  contents: read$/m);
   assert.doesNotMatch(workflow, /pull_request_target|secrets\./);
+});
+
+test('changing targeted CI selects its pinned runner contract alongside existing workflow coverage', () => {
+  const { scripts } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const index = deriveScriptIndex(scripts);
+  const overrides = mergeOverrides(OVERRIDES, prDeclaredOverrides());
+  const selected = selectScripts(['.github/workflows/targeted-tests.yml'], index, overrides);
+  for (const required of ['test:agentic-pipeline', 'test:workflow-security', 'test:dependency-coverage-workflow']) {
+    assert.ok(selected.scripts.includes(required), `targeted CI must select ${required}`);
+  }
+  assert.deepEqual(selected.unmapped, []);
 });
 
 test('UCDP source and boundary tests select the focused provider suite', () => {

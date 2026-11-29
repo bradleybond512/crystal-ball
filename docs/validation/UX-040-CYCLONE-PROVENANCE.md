@@ -1,6 +1,42 @@
 # UX-040 bounded cyclone provenance validation
 
-Candidate under test: `19654779ddc3c8ea36a4905e3e2413e05ad667b9`; production source remains identical to `7f364cc6fddf74e4db36f5b31149f1d4b3943d8d` (reconciled on main `158ff`). Fixture test owner was separate from production implementers. No live profile or installed app was accessed. Integrated type checks and the full named validation gate passed. Independent final reviews and hosted checks remain pending.
+Original validation source: `19654779ddc3c8ea36a4905e3e2413e05ad667b9`; production source remains identical to `7f364cc6fddf74e4db36f5b31149f1d4b3943d8d` (reconciled on main `158ff`). Fixture test owner was separate from production implementers. No live profile or installed app was accessed. Integrated type checks and the full named validation gate passed. Independent final reviews and hosted checks remain pending.
+
+## Integration after the dependency-graph merge
+
+The graph prerequisite merged as main `7c0dccee47851a6d69cbb124f9299bc473e954d2`. Reconciliation at `11a3517a7ec6bda30401360fead74be4d386200e` resolved one additive conflict in `scripts/targeted-tests-overrides.json`: retain all graph routes and the cyclone provider route on `GlobeDataManager`. Both complete route inventories remain present. All 11 other task payload files matched their pre-rebase SHA256, including every production and behavioral test file. This report is the only subsequent documentation change. The recovery branch retains the earlier reviewed publication.
+
+The earlier published head `eec6735017b9ebec3ba63dea12aad5cade8d2b06` completed 33 successful hosted checks and two expected skips, but could not merge because of that routing conflict. Those are historical hosted results, not acceptance for the reconciled tip. Fresh exact-tip reviews and hosted checks are required.
+
+The reconciled candidate used the approved graph worktree's unchanged dependency tree read-only; package manifest, lockfile and npm configuration matched that donor byte-for-byte. The full named gate was repeated with the graph test included:
+
+```sh
+PATH=/opt/homebrew/opt/node@22/bin:$PATH TMPDIR=/private/tmp bash scripts/agentic-validate.sh --tests "test:providers test:globe test:agentic-pipeline test:roadmap-controller test:dependency-graph"
+```
+
+Actual output excerpts, in execution order:
+
+```text
+==> npm run test:providers
+# pass 178
+# fail 0
+==> npm run test:globe
+# pass 53
+# fail 0
+==> npm run test:agentic-pipeline
+# pass 87
+# fail 0
+==> npm run test:roadmap-controller
+# pass 135
+# fail 0
+==> npm run test:dependency-graph
+# pass 13
+# fail 0
+Agentic validation gate passed.
+Tests run: test:providers test:globe test:agentic-pipeline test:roadmap-controller test:dependency-graph
+```
+
+Exit 0 also covers strict lint, both type-check configurations, lockfile validation, secrets, cross-agent harness, docs, roadmap and production build. Raw receipts are under session artifact `next-nov29b/pr1888/reconcile-graph/`: `identity.json`, `full-gate.log`, and `prior-head-final-ci.json`. The 21 mutation proofs retain their original exact-tip provenance below; unchanged source/test hashes preserve their relevance, without claiming they were all rerun after this mechanical rebase.
 
 ## Change and architecture
 

@@ -60,7 +60,7 @@ import {
   fetchShippingRates,
   fetchChokepointStatus,
   fetchCriticalMinerals,
-  fetchTropicalCyclones,
+  fetchTropicalCycloneSnapshot,
   fetchSpcSummary,
   fetchMarineHazards,
   fetchExcessiveRainfallOutlooks,
@@ -4454,19 +4454,19 @@ export class DataLoaderManager implements AppModule {
  try {
  const stormContext = getStormPreparednessContext();
  const [cyclonesResult, buoyResult, reconResult] = await Promise.allSettled([
- fetchTropicalCyclones(),
+ fetchTropicalCycloneSnapshot(),
  fetchBuoyAlerts(),
  fetchHurricaneRecon(),
  ]);
- const data = cyclonesResult.status === 'fulfilled' ? cyclonesResult.value : stormContext.tropicalCyclones;
+ const snapshot = cyclonesResult.status === 'fulfilled' ? cyclonesResult.value : null;
  const buoyAlerts = buoyResult.status === 'fulfilled' ? buoyResult.value : stormContext.buoyAlerts;
  const reconFixes = reconResult.status === 'fulfilled' ? reconResult.value : stormContext.reconFixes;
- (this.ctx.panels['tropical-cyclones'] as TropicalCyclonesPanel | undefined)?.update(data);
  updateStormPreparednessContext({
- tropicalCyclones: data,
+ tropicalCyclones: snapshot?.current ?? [],
  buoyAlerts,
  reconFixes,
  });
+ (this.ctx.panels['tropical-cyclones'] as TropicalCyclonesPanel | undefined)?.update(snapshot);
  } catch (error) {
  console.error('[App] Tropical cyclones fetch failed:', error);
  }

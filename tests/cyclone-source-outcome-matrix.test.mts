@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { Window } from 'happy-dom';
 import { dataFreshness } from '../src/services/data-freshness.ts';
+import { escapeHtml } from '../src/utils/sanitize.ts';
 
 const source = readFileSync(new URL('../src/services/tropical-cyclones.ts', import.meta.url), 'utf8');
 const panelSource = readFileSync(new URL('../src/components/TropicalCyclonesPanel.ts', import.meta.url), 'utf8');
@@ -12,11 +13,11 @@ const emptyRss = '<rss version="2.0"><channel><title>JTWC</title></channel></rss
 // Bounded synthetic reconstruction of reported live index structure, NOT raw upstream bytes.
 const indexRss = '<rss version="2.0"><channel>' + ['NWPAC-NIO-WARNINGS', 'EPAC-CPAC-WARNINGS', 'SH-WARNINGS', 'TROPICAL-ADVISORIES'].map(id => `<item><guid>${id}</guid><title>${id}</title><description>Regional warning index</description><pubDate>Sun, 08 Nov 26 21:16:02 +0000</pubDate></item>`).join('') + '</channel></rss>';
 // Legacy synthetic row only; current NHC field mapping is separately approved B.
-const row = { id: 'fixture', atcf: 'AL012026', name: 'Fixture', wallet: 'fixture', intensity: '70', pressure: '980', lat: '12.5', lon: '-61.2', dateTime: '2026-11-08T20:00:00Z' };
-function compile(text: string): string {
+export const row = { id: 'fixture', atcf: 'AL012026', name: 'Fixture', wallet: 'fixture', intensity: '70', pressure: '980', lat: '12.5', lon: '-61.2', dateTime: '2026-11-08T20:00:00Z' };
+export function compile(text: string): string {
   return ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 }
-async function fixture(run: (f: any) => Promise<void>): Promise<void> {
+export async function fixture(run: (f: any) => Promise<void>): Promise<void> {
   const window = new Window({ settings: { disableJavaScriptEvaluation: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true, enableFileSystemHttpRequests: false } });
   const originalNow = Date.now;
   let now = 1_793_000_000_000;
@@ -61,9 +62,11 @@ test('cyclone matrix: failed NHC retains last-good rows and advisory time', asyn
   assert.equal(first.length, 1);
   f.advance(300_000);
   f.nhc(async () => { throw new Error('synthetic transport failure'); });
-  const fallback = await f.api.fetchTropicalCyclones();
-  assert.equal(fallback.length, 1, 'failed refresh must retain last-good NHC observation');
-  assert.equal(fallback[0].advisoryTime.getTime(), first[0].advisoryTime.getTime());
+  const snapshot = await f.api.fetchTropicalCycloneSnapshot();
+  assert.equal(snapshot.current.length, 0, 'failed refresh must supply no actionable observation');
+  assert.equal((await f.api.fetchTropicalCyclones()).length, 0, 'legacy consumers receive current-only observations');
+  assert.equal(snapshot.retained.length, 1, 'history remains available separately');
+  assert.equal(snapshot.retained[0].advisoryTime.getTime(), first[0].advisoryTime.getTime());
   assert.equal(f.state().lastUpdate, null);
 }));
 
@@ -103,37 +106,41 @@ test('cyclone matrix: concurrent callers coalesce one settled batch', async () =
   assert.equal(f.calls.length, 2, 'one batch should serve both simultaneous callers');
 }));
 
-test('cyclone matrix: actual panel render never declares no-active on unavailable data', () => {
+export function panelFixture(api: any): { panel: any; html: () => string; count: () => number } {
   let html = '';
-  class Panel { constructor() {} showLoading() {} setCount() {} setContent(value: string) { html = value; } }
+  let count = 0;
+  class Panel {
+    constructor() {}
+    showLoading() {}
+    setCount(value: number) { count = value; }
+    setContent(value: string) { html = value; }
+  }
   const exports: Record<string, any> = {};
-  const state = { status: 'error', lastUpdate: null };
   vm.runInNewContext(compile(panelSource), { exports, Date, require: (id: string) => {
     if (id === './Panel') return { Panel };
-    if (id === '@/services/tropical-cyclones') return { tcSeverityClass: () => 'eq-row', tcCategoryLabel: () => 'Cat 1' };
-    if (id === '@/utils/sanitize') return { escapeHtml: (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;') };
-    if (id === '@/services/data-freshness') return { dataFreshness: { getSource: () => state } };
+    if (id === '@/services/tropical-cyclones') return api;
+    if (id === '@/utils/sanitize') return { escapeHtml };
     throw new Error('unadmitted panel import: ' + id);
   } }, { timeout: 1000 });
-  const panel = new exports.TropicalCyclonesPanel();
-  panel.update([]);
-  assert.doesNotMatch(html, /No active tropical cyclones/, 'outage must not assert no active storms');
-  assert.match(html, /unavailable|incomplete/i);
-  panel.update([{ ...row, basin: 'atlantic', category: 'category_1', severity: 'medium', windKts: 70, movement: '', advisoryTime: new Date(row.dateTime) }]);
-  assert.match(html, /Fixture/);
-  assert.match(html, /incomplete|stale/i, 'retained rows must expose degraded coverage');
-  for (const status of ['no_data', 'stale', 'error']) {
-    state.status = status;
-    panel.update([]);
-    assert.doesNotMatch(html, /No active tropical cyclones/);
-    assert.match(html, /unavailable|incomplete/i);
-  }
-  // Presentation boundary only: A never manufactures a healthy JTWC outcome.
-  state.status = 'fresh';
-  panel.update([]);
-  assert.match(html, /No active tropical cyclones/);
-  assert.doesNotMatch(html, /unavailable|incomplete/i);
-});
+  return { panel: new exports.TropicalCyclonesPanel(), html: () => html, count: () => count };
+}
+
+test('cyclone matrix: actual panel never turns unavailable global coverage into an all-clear', async () => fixture(async f => {
+  const panel = panelFixture(f.api);
+  panel.panel.update(null);
+  assert.match(panel.html(), /unavailable|incomplete/i);
+  assert.doesNotMatch(panel.html(), /No active tropical cyclones/);
+  const empty = await f.api.fetchTropicalCycloneSnapshot();
+  panel.panel.update(empty);
+  assert.match(panel.html(), /No NHC cyclone observations/);
+  assert.match(panel.html(), /JTWC observation coverage unavailable/);
+  assert.doesNotMatch(panel.html(), /No active tropical cyclones/);
+  f.advance(300_000);
+  f.nhc(async () => new Response('', { status: 503 }));
+  panel.panel.update(await f.api.fetchTropicalCycloneSnapshot());
+  assert.match(panel.html(), /unavailable|incomplete/i);
+  assert.doesNotMatch(panel.html(), /No NHC cyclone observations|No active tropical cyclones/);
+}));
 
 test('cyclone matrix: malformed bodies and envelopes remain unavailable', async () => {
   const invalidNHC = [null, {}, { activeStorms: null }, { activeStorms: {} }];
@@ -158,8 +165,9 @@ test('cyclone matrix: retry after settled failure clears in-flight and successfu
   await f.api.fetchTropicalCyclones();
   f.advance(300_000);
   f.nhc(async () => { throw new Error('private synthetic transport detail'); });
-  const retained = await f.api.fetchTropicalCyclones();
-  assert.equal(retained.length, 1);
+  const retained = await f.api.fetchTropicalCycloneSnapshot();
+  assert.equal(retained.current.length, 0);
+  assert.equal(retained.retained.length, 1);
   assert.equal(f.calls.length, 4, 'settled initial promise must be cleared for retry');
   assert.equal(f.state().lastError, 'NHC response unavailable; JTWC observation coverage unavailable');
   f.advance(300_000);
@@ -199,6 +207,56 @@ test('cyclone matrix: severity order and original last-good observation bytes su
   const original = JSON.stringify(first);
   f.advance(300_000);
   f.nhc(async () => new Response('', { status: 503 }));
-  assert.equal(JSON.stringify(await f.api.fetchTropicalCyclones()), original);
+  const failed = await f.api.fetchTropicalCycloneSnapshot();
+  assert.equal(failed.current.length, 0);
+  assert.equal(JSON.stringify(failed.retained), original);
   assert.equal(f.state().status, 'error');
+}));
+
+test('cyclone matrix: NHC success time, batch attempt time and settlement cache have distinct clocks', async () => fixture(async f => {
+  const start = Date.now();
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  f.nhc(async () => { f.advance(2_000); return new Response(JSON.stringify({ activeStorms: [row] })); });
+  f.jtwc(async () => { await pending; return new Response('', { status: 503 }); });
+  const first = f.api.fetchTropicalCycloneSnapshot();
+  const concurrent = f.api.fetchTropicalCyclones();
+  await new Promise(resolve => setImmediate(resolve));
+  f.advance(23_000);
+  release();
+  const snapshot = await first;
+  assert.equal(snapshot.attemptedAt, start);
+  assert.equal(snapshot.nhcSucceededAt, start + 2_000, 'slow JTWC cannot renew NHC retrieval age');
+  assert.equal((await concurrent).length, 1);
+  assert.equal(f.calls.length, 2);
+  f.advance(299_999);
+  assert.equal(await f.api.fetchTropicalCycloneSnapshot(), snapshot);
+  assert.equal(f.calls.length, 2, 'cache TTL starts at batch settlement');
+  f.advance(1);
+  await f.api.fetchTropicalCycloneSnapshot();
+  assert.equal(f.calls.length, 4);
+}));
+
+test('cyclone matrix: failed and cached attempts preserve last success, then recovery replaces history', async () => fixture(async f => {
+  f.nhc(async () => new Response(JSON.stringify({ activeStorms: [row] })));
+  const success = await f.api.fetchTropicalCycloneSnapshot();
+  f.advance(86_400_000);
+  f.nhc(async () => new Response('', { status: 503 }));
+  const failed = await f.api.fetchTropicalCycloneSnapshot();
+  assert.equal(failed.nhcStatus, 'unavailable');
+  assert.equal(failed.nhcSucceededAt, success.nhcSucceededAt);
+  assert.equal(failed.attemptedAt, success.attemptedAt + 86_400_000);
+  assert.equal(failed.current.length, 0);
+  assert.equal(failed.retained.length, 1);
+  f.advance(299_999);
+  const cached = await f.api.fetchTropicalCycloneSnapshot();
+  assert.equal(cached, failed);
+  assert.equal(f.calls.length, 4);
+  f.advance(1);
+  f.nhc(async () => new Response(JSON.stringify({ activeStorms: [{ ...row, name: 'Recovered' }] })));
+  const recovery = await f.api.fetchTropicalCycloneSnapshot();
+  assert.equal(recovery.nhcStatus, 'success');
+  assert.equal(recovery.retained.length, 0);
+  assert.equal(recovery.current[0].name, 'Recovered');
+  assert.equal(recovery.nhcSucceededAt, Date.now());
 }));

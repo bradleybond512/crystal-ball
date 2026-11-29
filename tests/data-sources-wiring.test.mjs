@@ -16,6 +16,14 @@ const sidecarSrc = readFileSync(resolve(root, 'src-tauri/sidecar/local-api-serve
 const dataLoaderSrc = readFileSync(resolve(root, 'src/app/data-loader.ts'), 'utf8');
 const appSrc = readFileSync(resolve(root, 'src/App.ts'), 'utf8');
 
+it('providers alias executes the cyclone provenance consumer regressions', () => {
+  const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
+  assert.match(manifest.scripts['test:providers'], /tests\/data-sources-wiring\.test\.mjs/);
+  const entrypoint = readFileSync(resolve(root, 'tests/cyclone-source-outcome.test.mts'), 'utf8');
+  assert.match(entrypoint, /^import ['"]\.\/cyclone-provenance-consumers\.test\.mts['"];$/m);
+});
+
+
 /**
  * Overwrite comment, string and regex-literal content with spaces, preserving
  * every index. Brace scanning has to see code only — a `}` inside a message

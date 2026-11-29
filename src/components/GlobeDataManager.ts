@@ -1249,6 +1249,7 @@ export class GlobeDataManager {
 
  const { fetchTropicalCyclones } = await import('@/services/tropical-cyclones');
  const cyclones = await fetchTropicalCyclones();
+ layer.source.entities.removeAll();
 
  // Build a fresh cones map and atomic-swap at the end so concurrent
  // readers (getCycloneCone) never see an empty in-progress map.

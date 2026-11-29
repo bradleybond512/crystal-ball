@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dataFreshness } from '../src/services/data-freshness.ts';
-import { fetchTropicalCyclones } from '../src/services/tropical-cyclones.ts';
+import { fetchTropicalCyclones, fetchTropicalCycloneSnapshot } from '../src/services/tropical-cyclones.ts';
 
 test('cyclone cold dual HTTP failure is unavailable, never fresh empty evidence', async () => {
   const originalFetch = globalThis.fetch;
@@ -22,6 +22,11 @@ test('cyclone cold dual HTTP failure is unavailable, never fresh empty evidence'
     };
     const storms = await fetchTropicalCyclones();
     assert.deepEqual(storms, []);
+    const snapshot = await fetchTropicalCycloneSnapshot();
+    assert.equal(snapshot.nhcStatus, 'unavailable');
+    assert.equal(snapshot.nhcSucceededAt, null);
+    assert.deepEqual(snapshot.current, []);
+    assert.deepEqual(snapshot.retained, []);
     assert.equal(calls, 2, 'both original transports must be attempted');
     const state = dataFreshness.getSource('tropical-cyclones');
     assert.equal(state?.status, 'error', 'dual provider failure must remain unavailable');
@@ -37,3 +42,5 @@ test('cyclone cold dual HTTP failure is unavailable, never fresh empty evidence'
 
 // Keep the complete matrix executable through the existing providers entrypoint.
 import './cyclone-source-outcome-matrix.test.mts';
+
+import './cyclone-provenance-consumers.test.mts';

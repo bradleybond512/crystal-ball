@@ -49,6 +49,14 @@ export interface TropicalCyclone {
   severity: 'critical' | 'high' | 'medium' | 'low';
 }
 
+export interface TropicalCycloneSnapshot {
+  current: TropicalCyclone[];
+  retained: TropicalCyclone[];
+  nhcStatus: 'success' | 'unavailable';
+  nhcSucceededAt: number | null;
+  attemptedAt: number;
+}
+
 // --- NHC current storms JSON ----
 const NHC_STORMS_URL = 'https://www.nhc.noaa.gov/CurrentStorms.json';
 
@@ -58,8 +66,9 @@ const JTWC_RSS = 'https://www.metoc.navy.mil/jtwc/rss/jtwc.rss';
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 min — cyclones are fast-moving
 type SourceOutcome = { ok: true; storms: TropicalCyclone[] } | { ok: false; reason: string };
 let nhcSnapshot: TropicalCyclone[] = [];
-let lastAttempt: { storms: TropicalCyclone[]; settledAt: number } | null = null;
-let inFlight: Promise<TropicalCyclone[]> | null = null;
+let nhcSucceededAt: number | null = null;
+let lastAttempt: { snapshot: TropicalCycloneSnapshot; settledAt: number } | null = null;
+let inFlight: Promise<TropicalCycloneSnapshot> | null = null;
 
 function categoryFromWind(windKts: number): TcCategory {
   if (windKts < 34) return 'tropical_depression';
@@ -179,29 +188,49 @@ async function fetchJtwcStorms(): Promise<SourceOutcome> {
   }
 }
 
-async function refreshTropicalCyclones(): Promise<TropicalCyclone[]> {
-  const [nhc, jtwc] = await Promise.all([fetchNhcStorms(), fetchJtwcStorms()]);
-  if (nhc.ok) nhcSnapshot = nhc.storms;
+async function refreshTropicalCyclones(): Promise<TropicalCycloneSnapshot> {
+  const attemptedAt = Date.now();
+  const [nhcResult, jtwc] = await Promise.all([
+    fetchNhcStorms().then(outcome => ({ outcome, succeededAt: outcome.ok ? Date.now() : null })),
+    fetchJtwcStorms(),
+  ]);
+  const nhc = nhcResult.outcome;
+  if (nhc.ok) {
+    nhcSnapshot = nhc.storms;
+    nhcSucceededAt = nhcResult.succeededAt;
+  }
   const storms = [...nhcSnapshot];
   const severityOrder: Record<TropicalCyclone['severity'], number> = { critical: 0, high: 1, medium: 2, low: 3 };
   storms.sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity]);
-  lastAttempt = { storms, settledAt: Date.now() };
+  const snapshot: TropicalCycloneSnapshot = {
+    current: nhc.ok ? storms : [],
+    retained: nhc.ok ? [] : storms,
+    nhcStatus: nhc.ok ? 'success' : 'unavailable',
+    nhcSucceededAt,
+    attemptedAt,
+  };
+  lastAttempt = { snapshot, settledAt: Date.now() };
   const failures = [nhc, jtwc].filter((outcome) => !outcome.ok);
   // JTWC has no supported observation-success format in this slice. A valid
   // NHC empty result is source-local success, never complete global coverage.
   dataFreshness.recordError('tropical-cyclones', failures.map((outcome) => outcome.reason).join('; '));
-  return storms;
+  return snapshot;
 }
 
-export async function fetchTropicalCyclones(): Promise<TropicalCyclone[]> {
+export async function fetchTropicalCycloneSnapshot(): Promise<TropicalCycloneSnapshot> {
   if (inFlight) return inFlight;
-  if (lastAttempt && Date.now() - lastAttempt.settledAt < CACHE_TTL_MS) return lastAttempt.storms;
+  if (lastAttempt && Date.now() - lastAttempt.settledAt < CACHE_TTL_MS) return lastAttempt.snapshot;
   inFlight = refreshTropicalCyclones();
   try {
     return await inFlight;
   } finally {
     inFlight = null;
   }
+}
+
+export async function fetchTropicalCyclones(): Promise<TropicalCyclone[]> {
+  const snapshot = await fetchTropicalCycloneSnapshot();
+  return snapshot.current;
 }
 
 export function tcSeverityClass(severity: TropicalCyclone['severity']): string {

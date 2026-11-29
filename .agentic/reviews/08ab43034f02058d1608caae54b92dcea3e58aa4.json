@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "08ab43034f02058d1608caae54b92dcea3e58aa4",
+  "reviewer": "codex",
+  "model": "gpt-6.1-sol",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-11-29T07:48:22.074Z",
+  "evidence": "No blocking findings for exact tip `08ab43034f02058d1608caae54b92dcea3e58aa4` against base `b3758595bd468440abbfe70ee43bbbb4859d2680`.\n\nThe delta from my previous review contains only the strict Rust-cache expectation update, additive targeted-test routing, its selection regression, and QA documentation. Notification production and native test bytes remain unchanged. The SHA assertion stays exact; existing provisioning, workspace, permissions, and cache assertions remain intact.\n\nI independently verified:\n\n- Historical hosted failure: `85 pass / 1 fail`, caused by the obsolete Rust-cache SHA expectation.\n- Both repair mutations have applied diffs and detecting assertion failures: `1 pass / 0 fail` → `0 pass / 1 fail`. Restored workflow and routing checksums match current files.\n- Repaired pipeline: `# pass 87` / `# fail 0`.\n- Eight-script gate includes root/API type checks, secret scanning and build, ending with `Agentic validation gate passed.`\n- Historical native receipts show Linux `276/0`, macOS `279/0`, and successful compilation, Clippy and mutation stages. Published and synthetic checkout trees match.\n- Independently reran the read-only receipt aggregate with the expected source SHA; actual output: `{\"passed\":true,\"failures\":[]}`.\n- Current working tree is clean; diff whitespace validation reports no errors.\n\nFresh hosted checks must still pass for the new published tip before protected closeout. Historical native results do not establish current-tip CI status. Installed visible/audible OS notification acceptance remains open; process handoff and fixture validation do not prove presentation."
+}

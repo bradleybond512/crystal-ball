@@ -10,6 +10,7 @@ import { validReceipt as receipt } from './fixtures/native-ci/receipts.mjs';
 const targets = [
   { name: 'current_location_contract', kind: 'test' },
   { name: 'imessage_contract', kind: 'test' },
+  { name: 'notification_script_contract', kind: 'test' },
   { name: 'notify_policy_contract', kind: 'test' },
   { name: 'sidecar_supervisor_contract', kind: 'test' },
   { name: 'updater_identity_contract', kind: 'test' },
@@ -194,7 +195,7 @@ test('timeout terminates the process group rather than leaving a writing descend
 });
 
 test('aggregate checks both exact platform receipts and never converts missing execution to success', () => {
-  assert.equal(driver.stageIds.filter(id => id.startsWith('test:')).length, 8);
+  assert.equal(driver.stageIds.filter(id => id.startsWith('test:')).length, 9);
   assert.deepEqual(driver.stageIds.filter(id => id.startsWith('test:')).map(id => id.slice(5)).sort(), targets.map(target => target.name).sort());
   assert.equal(driver.stageIds.at(-1), 'mutation');
   const good = platforms.map(platform => receipt(platform));

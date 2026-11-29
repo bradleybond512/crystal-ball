@@ -37,7 +37,11 @@
   "src-tauri/src/current_location_native.rs": ["test:ux010-native", "test:native-boundaries"],
   "tests/ux010-location-startup.test.mjs": ["test:native-boundaries"],
   "tests/imessage-native-boundary.test.mjs": ["test:native-boundaries"],
-  "tests/native-notify-boundary.test.mjs": ["test:native-boundaries"],
+  "tests/native-notify-boundary.test.mjs": ["test:native-boundaries", "test:native-notify"],
+  "tests/native-notify-rust.test.mjs": ["test:native-notify"],
+  "src-tauri/src/notification_script.rs": ["test:native-notify"],
+  "src-tauri/tests/notification_script_contract.rs": ["test:native-notify"],
+  "src-tauri/tests/notify_policy_contract.rs": ["test:native-notify"],
   "tests/vault-writer-boundary.test.mjs": ["test:native-boundaries"],
   "tests/desktop-updater-signature.test.mjs": ["test:native-boundaries"],
   "tests/desktop-updater-authority.test.mjs": ["test:native-boundaries"],
@@ -920,7 +924,7 @@
     "test:sidecar-ci",
     "test:e2e:ci-wiring"
   ],
-  ".github/workflows/targeted-tests.yml": ["test:workflow-security", "test:dependency-coverage-workflow"],
+  ".github/workflows/targeted-tests.yml": ["test:workflow-security", "test:dependency-coverage-workflow", "test:agentic-pipeline"],
   ".github/workflows/test-linux-app.yml": [
     "test:workflow-security"
   ],

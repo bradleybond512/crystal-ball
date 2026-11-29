@@ -147,9 +147,24 @@ test('cyclone matrix: malformed bodies and envelopes remain unavailable', async 
   for (const body of invalidNHC) await fixture(async f => {
     f.nhc(async () => new Response(JSON.stringify(body)));
     f.jtwc(async () => new Response('<rss><channel>'));
+    const cold = await f.api.fetchTropicalCycloneSnapshot();
+    assert.equal(cold.nhcStatus, 'unavailable', 'JTWC failure must not mask a fabricated NHC success');
+    assert.equal(cold.nhcSucceededAt, null);
+    assert.equal(cold.current.length, 0);
+    assert.equal(cold.retained.length, 0);
     assert.equal((await f.api.fetchTropicalCyclones()).length, 0);
     assert.equal(f.state().status, 'error', 'invalid source envelope cannot create successful empty evidence');
     assert.equal(f.state().lastUpdate, null);
+    f.advance(300_000);
+    f.nhc(async () => new Response(JSON.stringify({ activeStorms: [row] })));
+    const success = await f.api.fetchTropicalCycloneSnapshot();
+    f.advance(300_000);
+    f.nhc(async () => new Response(JSON.stringify(body)));
+    const warm = await f.api.fetchTropicalCycloneSnapshot();
+    assert.equal(warm.nhcStatus, 'unavailable');
+    assert.equal(warm.current.length, 0);
+    assert.equal(warm.nhcSucceededAt, success.nhcSucceededAt, 'malformed acquisition must not renew success time');
+    assert.equal(JSON.stringify(warm.retained), JSON.stringify(success.current), 'malformed envelope must preserve historical observations');
   });
   await fixture(async f => {
     f.nhc(async () => new Response('{invalid json'));

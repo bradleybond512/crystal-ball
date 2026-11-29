@@ -22,6 +22,7 @@ export interface NativeNotification {
   title: string;
   body: string;
   sound?: string;
+  silent?: boolean;
   priority?: NativePriority;
 }
 
@@ -46,6 +47,7 @@ export async function notifyNative(
       title: notification.title,
       body: notification.body,
       sound: notification.sound,
+      ...(notification.silent === undefined ? {} : { silent: notification.silent }),
       priority: notification.priority ?? 'normal',
     });
   } catch {

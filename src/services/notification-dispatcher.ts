@@ -11,6 +11,8 @@ import type { UnifiedAlert, AlertSeverity, AlertSource } from './unified-alerts'
 import type { CompoundThreat } from './compound-threat';
 import type { Anomaly } from './anomaly-detection';
 import { getNotificationModeState, recordGhostSuppression } from './mode-manager';
+import { notifyNative, type NativePriority } from './native-notify';
+import { hasTauriInvokeBridge } from './tauri-bridge';
 import {
   evaluateNotificationPreference,
   getSettings,
@@ -62,6 +64,39 @@ export function actionForSeverity(severity: AlertSeverity): NotificationAction {
   if (severity === 'high') return 'banner';
   if (severity === 'medium') return 'badge';
   return 'silent';
+}
+
+function nativeHazardPriority(alert: UnifiedAlert): NativePriority {
+  if (!alert.raw || typeof alert.raw !== 'object' || Array.isArray(alert.raw)) return 'normal';
+  const hazard = alert.raw as Record<string, unknown>;
+  if (typeof hazard.evacuationOrder !== 'boolean'
+    || typeof hazard.severity !== 'string'
+    || !['critical', 'high', 'medium', 'low'].includes(hazard.severity)
+    || hazard.severity !== alert.severity) return 'normal';
+  if (hazard.type === 'wildfire') return hazard.evacuationOrder === true ? 'critical' : 'high';
+  if (hazard.type === 'hazmat') return hazard.severity === 'critical' ? 'critical' : 'high';
+  return 'normal';
+}
+
+function nativePriorityForAlert(alert: UnifiedAlert): NativePriority {
+  switch (alert.source) {
+    case 'nws':
+    case 'earthquake':
+    case 'cyclone':
+    case 'fire': {
+      if (alert.severity === 'critical') return 'critical';
+      return alert.severity === 'high' ? 'high' : 'normal';
+    }
+    case 'breaking-news': {
+      return alert.severity === 'critical' || alert.severity === 'high' ? 'high' : 'normal';
+    }
+    case 'hazard': {
+      return nativeHazardPriority(alert);
+    }
+    default: {
+      return 'normal';
+    }
+  }
 }
 
 export function holdNotificationForMode(critical: boolean, state = getNotificationModeState()): string | undefined {
@@ -317,7 +352,7 @@ class NotificationDispatcher {
 
  // ── Send notification (sound+banner or banner) ──
  if (trace) trace.pendingAction = {action, critical: alert.severity === 'critical'};
- this.sendWebNotification(alert, domain, trace, stillEligible);
+ this.sendWebNotification(alert, action, domain, trace, stillEligible);
   }
 
   private dispatchDerived(alert: UnifiedAlert, action: NotificationAction, trace?: DispatchTrace): void {
@@ -442,26 +477,53 @@ class NotificationDispatcher {
   }
 
   // Desktop uses the same browser permission API as the web workspace.
-  private sendWebNotification(alert: UnifiedAlert, domain: NotificationDomain,
+  private sendWebNotification(alert: UnifiedAlert, action: NotificationAction, domain: NotificationDomain,
     trace?: DispatchTrace, stillEligible?: (afterPermission: boolean) => boolean): void {
     try {
       if (!('Notification' in window)) {
-        recordNativeResult(trace, { delivered: false, surface: 'failed', error: 'notification-api-unavailable' });
+        // The packaged WKWebView has no web Notification API. Every hold,
+        // preference and rate-limit check has already passed by this point,
+        // so hand the alert to the native command instead of dropping it.
+        if (hasTauriInvokeBridge()) this.sendNativeFallback(alert, action, trace);
+        else recordNativeResult(trace, { delivered: false, surface: 'failed', error: 'notification-api-unavailable' });
       } else if (Notification.permission === 'granted') {
-        this.presentNotification(alert, trace);
+        this.presentNotification(alert, action, trace);
       } else if (Notification.permission === 'denied') {
         recordNativeResult(trace, { delivered: false, surface: 'failed', error: 'permission-denied' });
       } else if (this.permissionCandidate) {
         recordNativeResult(trace, { delivered: false, surface: 'failed', error: 'permission-pending' });
       } else {
-        this.awaitPermission(alert, domain, trace, stillEligible);
+        this.awaitPermission(alert, action, domain, trace, stillEligible);
       }
     } catch {
       recordNativeResult(trace, { delivered: false, surface: 'failed', error: 'notification-delivery-failed' });
     }
   }
 
-  private awaitPermission(alert: UnifiedAlert, domain: NotificationDomain,
+  // Only a 'delivered' outcome counts: a rate-limited or failed native call
+  // is recorded as a failure so the trace never claims the user was warned.
+  private sendNativeFallback(alert: UnifiedAlert, action: NotificationAction, trace?: DispatchTrace): void {
+    const critical = alert.severity === 'critical';
+    const priority = nativePriorityForAlert(alert);
+    const silent = action !== 'sound+banner';
+    void notifyNative({
+      title: alert.title,
+      body: alert.body,
+      priority,
+      silent,
+      ...(silent ? {} : { sound: critical ? 'Basso' : 'Ping' }),
+    }).then(outcome => {
+      if (outcome === 'delivered') {
+        recordNativeResult(trace, { delivered: true, surface: critical ? 'critical' : 'banner' });
+      } else {
+        recordNativeResult(trace, { delivered: false, surface: 'failed', error: `native-${outcome}` });
+      }
+    }).catch(() => {
+      recordNativeResult(trace, { delivered: false, surface: 'failed', error: 'notification-delivery-failed' });
+    });
+  }
+
+  private awaitPermission(alert: UnifiedAlert, action: NotificationAction, domain: NotificationDomain,
     trace?: DispatchTrace, stillEligible?: (afterPermission: boolean) => boolean): void {
     const generation = getNotificationModeState().generation;
     const started = Date.now();
@@ -493,7 +555,7 @@ class NotificationDispatcher {
         recordNativeResult(trace, { delivered: false, surface: 'failed', error: 'no-longer-eligible' });
         return;
       }
-      this.presentNotification(alert, trace);
+      this.presentNotification(alert, action, trace);
     };
     const options = { signal: controller.signal };
     if (typeof document !== 'undefined') document.addEventListener('wm:mode-changed', () => { if (getNotificationModeState().generation === generation) cancel(); }, options);
@@ -515,19 +577,20 @@ class NotificationDispatcher {
     }
   }
 
-  private presentNotification(alert: UnifiedAlert, trace?: DispatchTrace): void {
+  private presentNotification(alert: UnifiedAlert, action: NotificationAction, trace?: DispatchTrace): void {
     try {
-      this.createWebNotification(alert);
+      this.createWebNotification(alert, action);
       recordNativeResult(trace, { delivered: true, surface: alert.severity === 'critical' ? 'critical' : 'banner' });
     } catch {
       recordNativeResult(trace, { delivered: false, surface: 'failed', error: 'notification-delivery-failed' });
     }
   }
 
-  private createWebNotification(alert: UnifiedAlert): void {
+  private createWebNotification(alert: UnifiedAlert, action: NotificationAction): void {
  new Notification(alert.title, {
  body: alert.body,
  tag: `wm-${alert.source}-${alert.id}`,
+ silent: action !== 'sound+banner',
  requireInteraction: alert.severity === 'critical',
  });
   }

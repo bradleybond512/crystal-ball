@@ -1,6 +1,8 @@
 # Source reliability multipliers reward base rates, not skill
 
-> Status: PROPOSED. Awaiting Bradley's decision. No code changes in this PR.
+> Status: PROPOSED, NOT VALIDATED. Awaiting Bradley's decisions.
+> Documentation reconciliation on November 29, 2026; no implementation,
+> scoring-policy approval, benchmark change or roadmap claim is included.
 > Author: Claude (independent audit of `main` at `92ff943df`, November 15, 2026)
 > Proposed roadmap task: a new `ACC-5xx` entry in
 > `docs/PREDICTION_ACCURACY_ROADMAP.md` (not claimed here; the board is unchanged).
@@ -15,7 +17,9 @@ High Assurance and needs approval before implementation.
 
 ## Evidence
 
-All numbers below come from running the current code on `main`.
+The original table records the November 15 audit at `92ff943df`. A
+November 29 read-only fixture replay at `135d8ebe` reproduced these six existing
+multipliers. These synthetic examples are not measured production accuracy.
 
 | Source | Behaviour | Resolved | Brier | Multiplier |
 | --- | --- | --- | --- | --- |
@@ -26,7 +30,7 @@ All numbers below come from running the current code on `main`.
 | `n5-one-miss` | five 90% forecasts, four true | 5 | 0.170 | 1.160 |
 | `n5-two-miss` | five 90% forecasts, three true | 5 | 0.330 | 0.840 |
 
-Four defects follow.
+Four scoring properties need review; their desired replacements remain undecided.
 
 1. **Base rate is ignored.** The multiplier is `clamp(0.5, 1.5, 1.5 - 2 * brier)`,
    anchored on a Brier of 0.25 as "fair coin". That anchor is only correct when
@@ -40,9 +44,11 @@ Four defects follow.
    `|mean(probability) - hitRate|`. A domain that says 90% half the time and
    10% the other half, with a 50% hit rate either way, reports an error of 0
    with a Brier of 0.41.
-4. **No data reads as a perfect score.** `brierScore([])` returns `score: 0`,
-   which is the best possible value, so unresolved sources and domains sort and
-   display as flawless.
+4. **An empty score needs its count to be interpreted.** The forecast
+   `brierScore([])` returns `score: 0` with zero resolved/evaluated counts. Zero
+   is also the best possible nonempty score. Whether any caller displays or
+   sorts empty evidence as flawless requires a separate consumer audit; this
+   document does not establish that blanket claim.
 
 ## Proposal
 
@@ -65,9 +71,25 @@ The multiplier then moves gradually from 1.0 as outcomes accumulate.
 `minResolvedForMultiplier` is kept as a floor so existing callers are
 unaffected below it.
 
-Expected results on the table above: both rare-event sources fall to about 1.0
-or below, `even-skilled` stays above 1.0, and the three five-outcome sources sit
-within roughly 0.1 of 1.0.
+The original desired results were: both rare-event sources near 1.0 or below,
+`even-skilled` above 1.0, and the five-outcome sources within roughly 0.1 of 1.0.
+Those are goals, not verified results of this formula.
+
+A November 29 arithmetic counterexample combines all six fixture groups into
+one pool: 72 positive outcomes among 315 records, or a base rate of 0.228571.
+Using the table's rounded Brier scores and the proposed `k = 10` gives:
+
+| Source | Proposed multiplier in that combined pool |
+| --- | --- |
+| `rare-no-skill` | 1.179715 |
+| `rare-always-zero` | 1.168264 |
+| `n5-lucky` | 1.163866 |
+
+This pool is a constructed counterexample, not a claim about the records a
+particular live rule receives. It shows that the proposed formula does not
+guarantee the stated goals for arbitrary pooled cohorts. Comparable outcomes,
+reference-cohort selection and sparse-regime behavior need explicit design and
+replay evidence before choosing the formula or shrinkage constant.
 
 ### 3. Binned calibration error per domain
 
@@ -83,14 +105,19 @@ and can ship as its own PR.
 
 ### 5. One scoring module
 
-`forecast-calibration.ts` and `proper-scoring.ts` both define `brierScore`.
-Keep the `proper-scoring.ts` implementation and re-export it.
+`forecast-calibration.ts` and `proper-scoring.ts` both define `brierScore`, but
+a direct re-export is not a compatible replacement. The first accepts
+`PredictionRecord[]`, evaluates resolved records and returns `resolvedCount`
+and `evaluated` with a score rounded to three decimals. The second accepts
+`BinaryForecast[]`, returns `count`, clamps probabilities and rounds to four
+decimals. Any consolidation needs a caller/rounding/input audit and a separate
+migration design; no API replacement is approved here.
 
 ## Decisions for Bradley
 
-1. Approve the skill-based multiplier (sections 1 and 2), or keep the current
-   formula.
-2. Reference base rate: pooled across the records passed in (proposed), or the
+1. Keep the current formula or commission a revised skill-based design
+   addressing the counterexample; sections 1 and 2 are not validated for adoption.
+2. Define comparable reference cohorts before selecting a pooled rate or the
    hierarchical base-rate model from ACC-301.
 3. Shrinkage constant `k`: 10 (proposed).
 4. Whether section 4 ships with this work or separately.
@@ -101,4 +128,9 @@ Keep the `proper-scoring.ts` implementation and re-export it.
 - `npm run bench:correlation` before and after; any precision or recall change
   recorded in the PR, with the ACC-501 baseline regenerated only if approved.
 - `npm run test:intelligence` and `npm run typecheck:all`.
-- Rollback: the change is confined to one pure function; revert the PR.
+- Audit no-data consumers and both Brier APIs before approving sections 3–5.
+- Rollback must be scoped to the eventual implementation. Sections 1–2 affect
+  multiplier behavior; sections 3–5 also affect fields, types, consumers and
+  module interfaces. Revert the corresponding implementation and any separately
+  approved benchmark changes together. This documentation-only PR changes none
+  of those surfaces.

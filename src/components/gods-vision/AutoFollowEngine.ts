@@ -290,11 +290,12 @@ export class AutoFollowEngine {
 
  const tsMs = entityTimestampMs(entity, julian);
  const baseScore = weight + simpleHash(entity.id) * 0.5;
+ const description = entity.description;
 
  scored.push({
  id: entity.id,
  layer: layerName,
- name: (entity.description?.getValue(julian) as string)
+ name: (typeof description === 'string' ? description : description?.getValue(julian) as string)
  ?? entity.name
  ?? layerName,
  lat: loc.lat,

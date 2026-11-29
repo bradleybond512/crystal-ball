@@ -1,4 +1,7 @@
 {
+  "src/components/GlobeDataManager.ts": ["test:cesium-descriptions", "test:globe", "test:ux016"],
+  "src/components/gods-vision/AutoFollowEngine.ts": ["test:cesium-descriptions", "test:globe", "test:ux016"],
+  "src/components/__tests__/cesium-description-consumers.test.mts": ["test:cesium-descriptions"],
   "src-tauri/sidecar/ukpn-live-faults.mjs": ["test:ukpn"],
   "api/ukpn-outages.js": ["test:ukpn"],
   "src/services/infrastructure/ukpn-outages.ts": ["test:ukpn"],

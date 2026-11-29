@@ -12,8 +12,10 @@
 `perSourceMultipliers` in `src/services/intelligence/forecast-calibration.ts`
 feeds the live correlation path: `correlation/correlation-calibration.ts` calls
 it per rule and per regime, and the result scales rule confidence. Changing it
-changes what the app alerts on and moves the ACC-501 frozen benchmark, so it is
-High Assurance and needs approval before implementation.
+can change live correlation confidence and what the app alerts on, so it is
+High Assurance and needs approval before implementation. The current frozen
+correlation benchmark does not inject the optional reliability provider; it
+cannot by itself validate this multiplier path.
 
 ## Evidence
 
@@ -127,6 +129,8 @@ migration design; no API replacement is approved here.
 - Unit tests for every row of the evidence table, before and after.
 - `npm run bench:correlation` before and after; any precision or recall change
   recorded in the PR, with the ACC-501 baseline regenerated only if approved.
+- Exercise the actual reliability-provider path in a separate replay; a stable
+  frozen-benchmark result alone does not prove that path is unchanged.
 - `npm run test:intelligence` and `npm run typecheck:all`.
 - Audit no-data consumers and both Brier APIs before approving sections 3–5.
 - Rollback must be scoped to the eventual implementation. Sections 1–2 affect

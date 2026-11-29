@@ -4,7 +4,7 @@ The CLI update passed an isolated, full ARM64 app build with the existing stable
 
 ## Scope and upstream evidence
 
-Base: `7c0dccee47851a6d69cbb124f9299bc473e954d2`. The root CLI request changes from `^2.11.4` to `^2.12.5`. Exactly 13 lock records change: the root request, CLI wrapper and 11 existing platform binaries. Package names, every unrelated lock record, Cargo files, overrides, vendor, `.npmrc`, capabilities and signing/build/install policy remain unchanged. Five Linux records retain official registry libc selectors.
+Base: `7c0dccee47851a6d69cbb124f9299bc473e954d2`. The root CLI request changes from `^2.11.4` to `^2.12.5`. Exactly 13 lock records change: the root request, CLI wrapper and 11 existing platform binaries. Package names, every unrelated lock record, Cargo files, overrides, vendor, `.npmrc`, capabilities and signing/build/install policy remain unchanged. Five Linux records add official registry libc selectors that were absent from the baseline lock.
 
 The 2.12.4 candidate was held because its attested upstream lock contained Zstandard dependencies within examined Linux RPM advisory ranges; macOS exploitability was not claimed. Version 2.12.5 was published November 16, 2026, more than 13 days before qualification. It is the next patch and the smallest mature version verified clear of the examined advisory families.
 
@@ -25,7 +25,7 @@ Commands used Node22.23.1/npm10.9.8 and TMPDIR=/private/tmp in an isolated workt
 | `npm ls --all --json` | exit0; full raw tree retained; recursive problems/missing/invalid/extraneous analysis: `[]` |
 | `npm audit signatures --json` | exit0; `{"invalid":[],"missing":[]}` |
 | `npm audit --audit-level=high --json` | exit0; vulnerability metadata: `{"info":0,"low":1,"moderate":14,"high":0,"critical":0,"total":15}` |
-| `npm run version:check` | exit0; all tracked version files agree at2.25.148 |
+| `npm run version:check` | exit0; `[version:check] OK. package.json, package-lock.json, tauri.conf.json, Cargo.toml, Cargo.lock, and Info.plist are all 2.25.148.` |
 | `python3 test-cli-behavior.py` | six real CLI checks passed: version/help/build-help/bundle-help/native resolution; invalid command returned expected exit2 |
 | `npm run bundle:check` | `total: 5.12 MB / 6.00 MB`; `eager: 3.7 KB / 2.85 MB`; `All bundle-size policies satisfied.` |
 
@@ -53,7 +53,7 @@ env -u CARGO_TARGET_DIR PATH="/opt/homebrew/opt/node@22/bin:$PATH" TMPDIR=/priva
 
 Exit0 in87.1seconds. Actual native output: `Finished release profile [optimized] target(s) in 32.16s`; fresh bundle `Crystal Ball.app (138.14 MiB)`. The unchanged wrapper verified the Node download, rebuilt self-contained wgrib2, built frontend/sidecar/native code and signed with `Crystal Ball Dev` using hardened runtime. No bypass or fallback flag was used.
 
-Post-build checks passed: repository `verifyAppBundle`, `assertStableSignedApp`, fresh `verifyMacApp`, `codesign --verify --deep --strict`, ARM64 architecture, identifier `com.bradleybond.crystalball`, version2.25.148 and exact configured entitlements (`allow-jit` and location). All245 configured resource files match their build inputs by SHA256. Bundled Node's own signature verifies. Candidate app directory SHA256: `e3ea7740c2101b2b41cfde8496e50fd5359c6d28cc673539921e8a3698ec84df`.
+Post-build checks passed: repository `verifyAppBundle`, `assertStableSignedApp`, fresh `verifyMacApp`, `codesign --verify --deep --strict`, ARM64 architecture, identifier `com.bradleybond.crystalball`, version2.25.148 and exact configured entitlements (`allow-jit` and location). All245 configured resource entries (242unique files) match their build inputs by SHA256. Bundled Node's own signature verifies. Candidate app directory SHA256: `e3ea7740c2101b2b41cfde8496e50fd5359c6d28cc673539921e8a3698ec84df`.
 
 The earlier donor app predates the graph repair, so differing application assets cannot be attributed solely to the CLI; this is not a reproducible-build or same-source binary comparison. Resource completeness, architecture, identity, entitlements and signature were measured on the new output. Only the macOS ARM64 app build was executed locally; other platform archive provenance is verified, but their packaging behavior is not locally exercised. No app was installed or launched, and no release artifact was published.
 
@@ -61,4 +61,4 @@ The earlier donor app predates the graph repair, so differing application assets
 
 Raw evidence is retained under session artifact `next-nov29b/pr1750/candidate-2.12.5` (registry manifests, archives, attestations, advisory JSON/range results) and `next-nov29b/pr1750/implementation` (unfiltered npm tree/audits, preservation proof, CLI red/green, full gate, build command/log, signed app receipt, resource and donor verification). These local artifacts are supplementary; the exact command summaries above remain in the repository for reviewers.
 
-Manual follow-up is limited to reviewing the recorded build/signature evidence; application launch/installation is outside this qualification. Rollback restores only the prior CLI request and12 lock package records while retaining the graph repair, then reruns the packaging checks. A signing or packaging failure blocks acceptance rather than weakening the existing policy.
+Manual follow-up is limited to reviewing the recorded build/signature evidence; application launch/installation is outside this qualification. Rollback restores only the prior CLI manifest request, root lock request and12 lock package records while retaining the graph repair, then reruns the packaging checks. A signing or packaging failure blocks acceptance rather than weakening the existing policy.

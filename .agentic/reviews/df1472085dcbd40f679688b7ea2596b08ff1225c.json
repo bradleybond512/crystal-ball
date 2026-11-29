@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "df1472085dcbd40f679688b7ea2596b08ff1225c",
+  "reviewer": "codex",
+  "model": "gpt-6.1-sol",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-11-29T17:05:53.233Z",
+  "evidence": "No blocking findings for exact tip `df1472085dcbd40f679688b7ea2596b08ff1225c` against base `135d8ebe74a042cb50cf910047cd9faa3f40d75d`.\n\nThe bounded correction resolves my previous finding: it accurately distinguishes live multiplier effects from the frozen benchmark’s coverage and requires a separate reliability-provider replay.\n\nOnly the proposal document changes. Previously verified arithmetic and API descriptions remain unchanged. `PROPOSED, NOT VALIDATED`, implementation approval, cohort-design uncertainty, migration and rollback boundaries remain explicit. No scoring policy, production code, benchmark or roadmap claim is introduced.\n\nWorking tree and diff whitespace checks are clean. This read-only documentation review does not approve implementation or validate the proposed formula."
+}

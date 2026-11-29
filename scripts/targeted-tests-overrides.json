@@ -924,7 +924,7 @@
     "test:sidecar-ci",
     "test:e2e:ci-wiring"
   ],
-  ".github/workflows/targeted-tests.yml": ["test:workflow-security", "test:dependency-coverage-workflow"],
+  ".github/workflows/targeted-tests.yml": ["test:workflow-security", "test:dependency-coverage-workflow", "test:agentic-pipeline"],
   ".github/workflows/test-linux-app.yml": [
     "test:workflow-security"
   ],

@@ -1,24 +1,69 @@
-# Cyclone source-outcome correction (A)
+# Bounded UX-040 cyclone source correction
 
-Standard provider/status repair; approved design: /tmp/cb-cyclone-status-architecture/DESIGN.md. Base 4432188fedbaba28938608cc07da6a25d11ca0c9. Sole writer: dependency queue.
+The November 29, 2026 corrective design is approved for existing PR #1888.
+This is High Assurance provider/consumer work. Broader UX-040, advisory-age and
+nonempty live-schema acceptance remain open. Releases and deployment stay paused.
 
-Objective: never present transport/parser failure as current no-active-cyclones evidence. Preserve valid empty success, last-good failed-source observations, settled five-minute request cadence, in-flight coalescing and genuine aggregate freshness. Minimal panel copy must distinguish unavailable/degraded coverage.
+## Confirmed defect and approved boundary
 
-Non-goals: coordinate/date/category/wind parsing, forecast/track/scoring, lightning, new dependencies, provider endpoints/permissions, live queries, native/release/install behavior. Existing parsing quirks remain explicitly deferred.
+An actual adapter-to-preparedness replay of the earlier draft retained a
+category-5 observation after 24 hours of acquisition failure. The panel described
+stale coverage, but downstream summaries and saved-place advice still treated
+the retained row as current and emitted urgent advice with a new context time.
+The correction separates display history from observations passed to those consumers.
 
-Tests first: synthetic transport with real freshness tracker, real bounded XML parser where relevant; no live fetch. Initial cold-dual-HTTP failure must record error with no successful timestamp; old implementation should fail that assertion. Full matrix follows approved design, including partial/warm/cache/boundary/recovery/concurrency and actual panel output. Existing test:providers imports the dedicated module explicitly, with additive source/test mapping and a detecting runner-removal proof. No test is qualified before actual intended RED and restored GREEN receipts.
+One atomic snapshot carries current rows, retained rows, the supported NHC
+outcome, its last successful retrieval time, and the attempt time. Failed NHC
+acquisition returns no current rows; last-good rows remain available only as
+history. Successful empty acquisition clears previous NHC rows. The existing
+array-returning service exposes current rows only. Five-minute post-settlement
+caching and request coalescing remain; failures and cache hits do not renew the
+last successful retrieval time or advisory timestamps.
 
-Historical stage before implementation: first RED preparation only. Production unchanged. Normal hooks, focused/alias execution, mutation proofs, selected-list/aggregate/build/bundle/lints and independent Sonnet review remain pending under separately admitted graphs.
+The loader passes only current rows to preparedness. Unexpected rejected
+cyclone requests clear that part of context rather than reuse its old value;
+buoy and reconnaissance handling is unchanged. The panel labels history as
+current status unconfirmed, preserves timestamps, and does not count historical
+rows as active. Completed globe refreshes rebuild cyclone entities alongside
+tracks and cones, including clearing them when current rows are empty.
 
-## Current JTWC amendment
+## Trust and live evidence
 
-The approved JTWC-LIVE-CONTRACT-AMENDMENT supersedes healthy RSS/empty assumptions: regional/index or empty RSS is unavailable, never storm observations or authoritative absence. Current NHC uses different fields; legacy rows in A tests are expressly synthetic mapping-preservation cases, not upstream schema evidence. B owns current field mapping/unknown coordinate-time contract separately. No linked-bulletin parsing.
+The November 29 live NHC body was `activeStorms: []`. JTWC returned an absence
+bulletin and a regional index, not storm observations. The current JTWC endpoint
+remains unavailable as an observation source: neither a parseable index nor an
+empty RSS body establishes authoritative absence. Global coverage stays incomplete.
 
-Expanded tests prepared: real full adapter module compiled in isolated VM with actual dataFreshness, existing happy-dom XML parser, synthetic transports and frozen clock. Actual panel subclass/update/render module is executed with a narrow fake base container; not full Panel/browser integration. This boundary avoids privileged/runtime bootstrap and is explicitly limited. Full matrix has not executed. The original qualified one-case RED remains historical source evidence.
+Current means the latest successful supported acquisition, not proven advisory
+publication age. These probes do not qualify nonempty NHC mapping. Parser,
+coordinate/time admission, new age thresholds, continuous globe refresh, offline
+context aging, severity/distance rules and notification changes are outside this
+correction. No complete global-health or current-advice guarantee is claimed.
 
-## Historical implemented A simplification, before GREEN
+## Validation and rollback
 
-JTWC has no admitted success format, so no unused JTWC last-good state or artificial both-success branch is added. The endpoint is fetched with unchanged timeout/cadence and its body consumed, but always reports fixed unavailable coverage; invalid legacy observation parsing and its now-obsolete suppressions were removed. NHC's stored rows retain their original advisory Date objects; no unused succeededAt state is added because aggregate freshness never renews in A. Retry budget uses a separate settled-at record. Supported JTWC ingestion and healthy complete aggregate recovery require a future grounded implementation. Global tracker and forecast code unchanged.
+Integration validation is in progress. The expanded tests execute actual
+adapter, loader, preparedness, panel and globe code with fixture transports and
+clocks. Required cases include warm failure, cold failure, successful empty,
+recovery, cache/coalescing, preserved timestamps, rejected loader requests,
+unchanged unrelated weather advice, and removal of old map entities/tracks/cones.
+
+The provider implementation replay already changed the demonstrated warm-failure
+result from urgent advice to no cyclone-driven urgent advice, while preserving
+one historical row. This focused result does not replace the full providers gate,
+mutations, type checks, integrated build or independent review. Final exact-source
+results will be recorded in the validation report and PR. No real user alert or
+profile data is used by the fixtures.
+
+No persistence migration is introduced. Reverting the correction would restore
+the demonstrated draft defect; an unsuccessful qualification therefore keeps the
+PR unmerged. Retain the installed application and existing source holds.
+
+## Earlier source and claim history
+
+The original source-status draft classified JTWC as unsupported and retained NHC
+rows on failure. Its older preparation notes and counts below describe historical
+checkpoints, not current validation of this consumer correction.
 
 ## Draft-claim checkpoint — 2026-11-08 23:47 UTC
 

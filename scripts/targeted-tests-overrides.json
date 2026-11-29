@@ -3,7 +3,7 @@
   "tests/dependency-graph.test.mjs": ["test:dependency-graph"],
   "tests/helpers/dependency-graph-fixture.mjs": ["test:dependency-graph"],
   "package-lock.json": ["test:dependency-graph"],
-  "src/components/GlobeDataManager.ts": ["test:cesium-descriptions", "test:globe", "test:ux016"],
+  "src/components/GlobeDataManager.ts": ["test:cesium-descriptions", "test:globe", "test:ux016", "test:providers"],
   "src/components/gods-vision/AutoFollowEngine.ts": ["test:cesium-descriptions", "test:globe", "test:ux016"],
   "src/components/__tests__/cesium-description-consumers.test.mts": ["test:cesium-descriptions"],
   "src-tauri/sidecar/ukpn-live-faults.mjs": ["test:ukpn"],
@@ -228,6 +228,7 @@
     "test:ux026"
   ],
   "src/app/data-loader.ts": [
+    "test:providers",
     "test:ux059",
     "test:quiet-hours",
     "test:datacenter",
@@ -1774,5 +1775,6 @@
   "src/services/tropical-cyclones.ts": ["test:providers"],
   "src/components/TropicalCyclonesPanel.ts": ["test:providers"],
   "tests/cyclone-source-outcome.test.mts": ["test:providers"],
-  "tests/cyclone-source-outcome-matrix.test.mts": ["test:providers"]
+  "tests/cyclone-source-outcome-matrix.test.mts": ["test:providers"],
+  "tests/cyclone-provenance-consumers.test.mts": ["test:providers"]
 }

@@ -1,11 +1,10 @@
 import { Panel } from './Panel';
-import { dataFreshness } from '@/services/data-freshness';
-import type { TropicalCyclone } from '@/services/tropical-cyclones';
+import type { TropicalCyclone, TropicalCycloneSnapshot } from '@/services/tropical-cyclones';
 import { tcSeverityClass, tcCategoryLabel } from '@/services/tropical-cyclones';
 import { escapeHtml } from '@/utils/sanitize';
 
 export class TropicalCyclonesPanel extends Panel {
-  private storms: TropicalCyclone[] = [];
+  private snapshot: TropicalCycloneSnapshot | null = null;
 
   constructor() {
  super({
@@ -13,28 +12,35 @@ export class TropicalCyclonesPanel extends Panel {
  title: 'Tropical Cyclones',
  showCount: true,
  trackActivity: true,
- infoTooltip: 'Active tropical cyclones and hurricanes from NHC and JTWC advisories.',
+ infoTooltip: 'NHC cyclone observations and retained history. JTWC observation coverage is unavailable.',
  });
  this.showLoading('Fetching tropical cyclone data...');
   }
 
-  public update(storms: TropicalCyclone[]): void {
- this.storms = storms;
- this.setCount(storms.length);
+  public update(snapshot: TropicalCycloneSnapshot | null): void {
+ this.snapshot = snapshot;
  this.render();
   }
 
   private render(): void {
- const status = dataFreshness.getSource('tropical-cyclones')?.status;
- const incomplete = status !== 'fresh';
- if (this.storms.length === 0) {
- this.setContent(incomplete
-   ? '<div class="panel-empty">Tropical cyclone data unavailable or incomplete.</div>'
-   : '<div class="panel-empty">No active tropical cyclones.</div>');
+ const snapshot = this.snapshot;
+ const historical = snapshot?.nhcStatus === 'unavailable';
+ const storms = historical ? snapshot.retained : snapshot?.current ?? [];
+ this.setCount(storms.length);
+ if (storms.length === 0) {
+ this.setContent(snapshot?.nhcStatus === 'success'
+   ? '<div class="panel-empty">No NHC cyclone observations in the latest response. JTWC observation coverage unavailable.</div>'
+   : '<div class="panel-empty">Tropical cyclone data unavailable or incomplete.</div>');
  return;
  }
+ const retrieval = snapshot?.nhcSucceededAt === null || snapshot?.nhcSucceededAt === undefined
+   ? 'Last successful NHC retrieval unknown.'
+   : `Last successful NHC retrieval ${timeAgo(new Date(snapshot.nhcSucceededAt))}.`;
+ const coverage = historical
+   ? 'Historical NHC observations; current status unconfirmed. JTWC observation coverage unavailable.'
+   : 'Incomplete cyclone coverage: JTWC observations unavailable.';
 
- const rows = this.storms.map(s => {
+ const rows = storms.map(s => {
  const rowClass = tcSeverityClass(s.severity);
  const catLabel = tcCategoryLabel(s.category);
  const windCell = s.windKts === null ? '—' : `${s.windKts} kt`;
@@ -52,7 +58,7 @@ export class TropicalCyclonesPanel extends Panel {
 
  this.setContent(`
  <div class="tc-panel-content">
- ${incomplete ? '<div class="panel-empty">Incomplete cyclone coverage; retained observations may be stale.</div>' : ''}
+ <div class="panel-empty">${coverage} ${retrieval}</div>
  <table class="eq-table">
  <thead>
  <tr>
@@ -67,7 +73,7 @@ export class TropicalCyclonesPanel extends Panel {
  <tbody>${rows}</tbody>
  </table>
  <div class="fires-footer">
- <span class="fires-source">NHC · JTWC · ${this.storms.length} active</span>
+ <span class="fires-source">NHC · ${storms.length} ${historical ? 'historical observations' : 'reported observations'} · JTWC unavailable</span>
  </div>
  </div>
  `);

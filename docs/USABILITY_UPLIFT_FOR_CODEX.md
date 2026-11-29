@@ -992,7 +992,7 @@ Acceptance: Verify configured and external handle paths, encode safe URL compone
 Status: MONITOR — HIGH ASSURANCE; bounded cyclone continuation in #1888, broader acceptance open
 Evidence: #1841 — merged bounded news/status slice; local qualification, independent review and hosted checks passed.
 Exit condition: Assess remaining feed-outcome gaps from measured failures; complete any warranted broader work only after separate evidence, design and approval, or document why no further work is needed.
-Review after: 2026-11-15
+Review after: 2026-12-06
 Priority: S
 Source findings: PR1731 M4/M8.
 
@@ -1033,6 +1033,21 @@ source hooks passed. Full providers-alias execution, detecting mutations, named
 aggregate/build/bundle/lints, final exact-source review and hosted checks were
 pending. The PR records subsequent exact-source outcomes. See [bounded A brief](CYCLONE_SOURCE_OUTCOME.md). Previous #1841 evidence
 and broader UX-040 acceptance remain open; this continuation is not app-wide DONE.
+
+#### Approved provenance correction — 2026-11-29
+
+A replay found that the earlier retained-row draft could drive fresh urgent
+advice after a 24-hour provider failure. Bradley approved separating current
+actionable rows from historical display rows, clearing rejected-request cyclone
+context, and rebuilding stale globe entities on completed refresh. Existing
+cache/coalescing and advisory/retrieval timestamps remain; no new parser, age
+threshold, preparedness rule or notification policy is included.
+
+Implementation and integration qualification continue in the same #1888 claim.
+The earlier draft-claim timing above remains historical. Live NHC returned zero
+storms, so nonempty schema acceptance remains open; JTWC remains unsupported.
+Full live-feed, advisory-age, offline-aging and broader UX-040 acceptance are not
+complete. See [current bounded design and limits](CYCLONE_SOURCE_OUTCOME.md).
 
 ### UX-042 — Construct panels when needed without losing coverage
 
@@ -1722,7 +1737,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-036 | Spread refresh work and honor battery policy | MONITOR — HIGH ASSURANCE | [Candidate #1912](https://github.com/bradleybond512/crystal-ball/pull/1912); [approved fixture-only design](plans/2026-11-16-ux036-scheduling-evidence-design.md) and [evidence](validation/UX-036-SCHEDULING-EVIDENCE.md). Reviewed scheduler/battery fixtures preserve production timing. Full runtime staggering, live power/cost, browser/WebKit and packaged warning-latency acceptance remain open; review after 2026-11-29. Fresh reviews and hosted checks remain required. |
 | UX-037 | Prevent new unowned stacking levels | MONITOR — HIGH ASSURANCE | Candidate #1923; 213 declarations, lexical repair plus final CLI/CSSOM corrections; 295 scanner tests and detecting mutations passed; full behavior/installed acceptance open; review 2026-11-29 ([QA](validation/UX-037-FINAL-REPAIR-NOV28.md)). |
 | UX-038 | Constrain video-channel link construction | DONE — HIGH ASSURANCE | PR #1840 — two fixed-origin error links; 12 behavioral/helper tests, 46 HLS regressions, five clean-tree mutations and full validation ([QA](validation/UX-038-LINK-SAFETY.md)). |
-| UX-040 | Expose unavailable and stale feed outcomes | MONITOR — HIGH ASSURANCE | #1888 bounded cyclone continuation, explicitly late claim; #1841 merged news/status slice; broader acceptance open |
+| UX-040 | Expose unavailable and stale feed outcomes | MONITOR — HIGH ASSURANCE | #1888 approved current/history separation; original late claim preserved; #1841 merged news/status slice; live/age and broader acceptance open |
 | UX-042 | Construct panels when needed without losing coverage | MONITOR | #1714 |
 | UX-043 | Reduce repeated alert subscriber scans | MONITOR | [Candidate #1914](https://github.com/bradleybond512/crystal-ball/pull/1914) — one correlation-feedback lookup per delivery; [validation](validation/UX-043-CORRELATION-SUBSCRIBER.md). Full subscriber-contract and app-wide fan-out acceptance remain open. Review after 2026-11-29. |
 | UX-044 | Announce critical UI changes accessibly | MONITOR | [Evidence](validation/UX-044-CRITICAL-ANNOUNCEMENTS.md) · [Draft #1854](https://github.com/bradleybond512/crystal-ball/pull/1854) |

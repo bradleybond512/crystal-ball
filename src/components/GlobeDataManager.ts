@@ -544,6 +544,10 @@ export interface EntityPositionSample {
   timeMs: number;
 }
 
+function readDescriptionValue(description: Entity['description'], time: JulianDate): unknown {
+  return typeof description === 'string' ? description : description?.getValue(time);
+}
+
 /** Per-entity sample with severity + description for pillars / degradation. */
 export interface EntityTimestampedSample extends EntityPositionSample {
   severity: number;
@@ -3251,7 +3255,7 @@ ${pkg.composition.map(u => u.type + ' x' + String(u.count)).join(', ')}`,
  const ts = bag?.timestamp;
  if (ts) timeMs = ts instanceof Date ? ts.getTime() : Number(ts);
  } catch { /* no timestamp */ }
- const desc = entity.description?.getValue(now) as unknown;
+ const desc = readDescriptionValue(entity.description, now);
  results.push({
  id: String(entity.id),
  lat: CesiumMath.toDegrees(carto.latitude),
@@ -3286,7 +3290,7 @@ ${pkg.composition.map(u => u.type + ' x' + String(u.count)).join(', ')}`,
  const ts = bag?.timestamp;
  if (ts) timeMs = ts instanceof Date ? ts.getTime() : Number(ts);
  } catch { /* use now */ }
- const desc = entity.description?.getValue(now) as unknown;
+ const desc = readDescriptionValue(entity.description, now);
  blocks.push({
  id: String(entity.id),
  layerName,

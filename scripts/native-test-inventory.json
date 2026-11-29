@@ -73,6 +73,21 @@
       "darwinOnly": []
     },
     {
+      "name": "notification_script_contract",
+      "kind": "test",
+      "source": "src-tauri/tests/notification_script_contract.rs",
+      "tests": [
+        "ascii_fields_retain_the_existing_byte_limits",
+        "explicit_silence_omits_the_default_sound_clause",
+        "explicit_silence_overrides_a_named_sound",
+        "false_or_omitted_silence_preserves_named_and_default_sound",
+        "multibyte_fields_are_truncated_at_utf8_boundaries",
+        "string_delimiters_and_ascii_controls_are_removed_from_every_field",
+        "truncation_precedes_sanitization_as_in_the_existing_command"
+      ],
+      "darwinOnly": []
+    },
+    {
       "name": "notify_policy_contract",
       "kind": "test",
       "source": "src-tauri/tests/notify_policy_contract.rs",

@@ -29,6 +29,8 @@ mod current_location_native;
 mod imessage;
 mod log_rotation;
 #[cfg(target_os = "macos")]
+mod notification_script;
+#[cfg(target_os = "macos")]
 mod notify_policy;
 mod sidecar_publication;
 mod secret_sync;
@@ -1796,12 +1798,13 @@ fn send_notification(
  title: String,
  body: String,
  sound: Option<String>,
+ silent: Option<bool>,
  priority: Option<String>,
 ) -> Result<NativeOutcome, String> {
  require_trusted_window(webview.label())?;
  #[cfg(not(target_os = "macos"))]
  {
- let _ = (title, body, sound, priority);
+ let _ = (title, body, sound, silent, priority);
  Ok(NativeOutcome::Unsupported)
  }
  #[cfg(target_os = "macos")]
@@ -1814,27 +1817,7 @@ fn send_notification(
  }
  }
 
- // Enforce length limits to bound log size and script length
- let title = truncate_to_bytes(&title, 128);
- let body  = truncate_to_bytes(&body, 256);
- let sound_name = sound.as_deref().unwrap_or("Ping");
- let sound_name = truncate_to_bytes(sound_name, 64);
-
- // Sanitize: remove characters that have meaning in AppleScript string literals.
- // We use double-quoted AppleScript strings so we strip " and \ (escape char).
- // Newlines and control chars are also removed to prevent multi-statement injection.
- let sanitize = |s: &str| -> String {
- s.chars()
- .filter(|c| !matches!(c, '"' | '\\' | '\n' | '\r' | '\x00'..='\x1f'))
- .collect()
- };
- let safe_title = sanitize(title);
- let safe_body  = sanitize(body);
- let safe_sound = sanitize(sound_name);
-
- let script = format!(
- r#"display notification "{safe_body}" with title "{safe_title}" sound name "{safe_sound}""#
- );
+ let script = notification_script::format_notification(&title, &body, sound.as_deref(), silent);
  Command::new("osascript")
  .args(["-e", &script])
  .stdout(Stdio::null())

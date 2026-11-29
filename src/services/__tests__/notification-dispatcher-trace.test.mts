@@ -3,6 +3,7 @@ import test, { beforeEach } from 'node:test';
 
 import { getGhostModeState, setMode } from '../mode-manager.ts';
 import type { UnifiedAlert } from '../unified-alerts.ts';
+import { normalizeNearbyHazard } from '../alert-normalizer.ts';
 import { getNotificationTraceRegistry, resetDiagnosticsState } from '../diagnostics/diagnostics-state.ts';
 import { getSettings, resetSettings, updateDomainSettings, updateGlobalSettings } from '../notifications/notification-settings-service.ts';
 
@@ -432,3 +433,361 @@ test('an explicit malformed stored domain cannot implicitly enable system delive
     assert.equal(prompts.mock.callCount(), 0, raw);
   }
 });
+
+// ── Desktop shell without the web Notification API (W1) ──────────────────────
+
+function desktopWindow(result: unknown, calls: Array<Record<string, unknown>>, bridge = 'internals') {
+  Reflect.deleteProperty(globalThis, 'Notification');
+  const invoke = async (command: string, payload?: Record<string, unknown>) => {
+    calls.push({ command, ...payload });
+    if (result instanceof Error) throw result;
+    return result;
+  };
+  Object.assign(globalThis, {
+    window: bridge === 'core' ? { __TAURI__: { core: { invoke } } } : { __TAURI_INTERNALS__: { invoke } },
+  });
+}
+
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+test('a desktop shell without the web Notification API hands a critical alert to the native command', async () => {
+  const calls: Array<Record<string, unknown>> = [];
+  desktopWindow('delivered', calls);
+  const { notificationDispatcher } = await loadFresh();
+
+  notificationDispatcher.dispatchNotification(alert('native-critical', 'critical'), 'sound+banner');
+  await settle();
+
+  assert.deepEqual(calls, [{
+    command: 'send_notification', title: 'Alert native-critical', body: 'body', sound: 'Basso', priority: 'critical', silent: false,
+  }]);
+  const [entry] = getNotificationTraceRegistry().all();
+  assert.deepEqual(entry?.nativeResult, { delivered: true, surface: 'critical' });
+});
+
+test('a high banner uses the high native lane with explicit silence', async () => {
+  const calls: Array<Record<string, unknown>> = [];
+  desktopWindow('delivered', calls);
+  const { notificationDispatcher } = await loadFresh();
+
+  notificationDispatcher.dispatchNotification(alert('native-high', 'high'), 'banner');
+  await settle();
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.priority, 'high');
+  assert.equal(calls[0]?.sound, undefined);
+  assert.equal(calls[0]?.silent, true);
+  assert.deepEqual(getNotificationTraceRegistry().all()[0]?.nativeResult, { delivered: true, surface: 'banner' });
+});
+
+for (const transport of ['browser', 'permission', 'native'] as const) {
+  for (const [severity, action, silent] of [
+    ['critical', 'banner', true], ['high', 'sound+banner', false],
+  ] as const) {
+    test(`${transport} preserves ${severity} ${action} selected sound policy`, async t => {
+      const calls: Array<Record<string, unknown>> = [];
+      if (transport === 'native') desktopWindow('delivered', calls);
+      let resolve!: (choice: NotificationPermission) => void;
+      if (transport === 'permission') {
+        NotificationStub.permission = 'default';
+        t.mock.method(NotificationStub, 'requestPermission', () => new Promise<NotificationPermission>(done => { resolve = done; }));
+      }
+      const { notificationDispatcher: dispatcher } = await loadFresh();
+      dispatcher.dispatchNotification(alert('action', severity), action);
+      if (transport === 'permission') {
+        assert.equal(NotificationStub.calls.length, 0);
+        NotificationStub.permission = 'granted';
+        resolve('granted');
+      }
+      await settle();
+      if (transport === 'native') {
+        assert.equal(calls.length, 1);
+        assert.equal(calls[0]?.silent, silent);
+      } else {
+        assert.equal(NotificationStub.calls.length, 1);
+        assert.equal(NotificationStub.calls[0]?.options?.silent, silent);
+        assert.equal(NotificationStub.calls[0]?.options?.tag, 'wm-nws-action');
+        assert.equal(NotificationStub.calls[0]?.options?.requireInteraction, severity === 'critical');
+      }
+    });
+  }
+}
+
+for (const source of ['nws', 'earthquake', 'cyclone', 'fire', 'breaking-news', 'comms-health', 'resource',
+  'oref', 'tsunami', 'gdacs', 'spc', 'volcano', 'cyber', 'local-ids', 'power-grid', 'space-weather',
+  'disease', 'maritime', 'travel-advisory', 'radiation', 'air-quality', 'aviation-hazard', 'unmapped'] as const) {
+  for (const severity of ['critical', 'high', 'medium', 'low', 'info'] as const) {
+    const lifeSafety = ['nws', 'earthquake', 'cyclone', 'fire'].includes(source);
+    const priority = lifeSafety && severity === 'critical' ? 'critical'
+      : (lifeSafety || source === 'breaking-news') && (severity === 'critical' || severity === 'high') ? 'high' : 'normal';
+    test(`native priority ${source}/${severity} is ${priority}`, async () => {
+      const calls: Array<Record<string, unknown>> = [];
+      desktopWindow('delivered', calls);
+      for (const domain of Object.keys(getSettings().domains) as Array<keyof ReturnType<typeof getSettings>['domains']>) {
+        if (domain !== 'derived') updateDomainSettings(domain, { threshold: 'info' });
+      }
+      const { notificationDispatcher: dispatcher } = await loadFresh();
+      dispatcher.dispatchNotification({ ...alert('priority', severity), source: source as UnifiedAlert['source'] }, 'banner');
+      await settle();
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0]?.priority, priority);
+    });
+  }
+}
+
+for (const type of ['wildfire', 'hazmat', 'oil-spill', 'air-quality'] as const) {
+  for (const severity of ['critical', 'high', 'medium', 'low'] as const) {
+    for (const evacuationOrder of [true, false]) {
+      const priority = type === 'wildfire' ? evacuationOrder ? 'critical' : 'high'
+        : type === 'hazmat' ? severity === 'critical' ? 'critical' : 'high' : 'normal';
+      test(`normalized native hazard ${type}/${severity}/evacuation=${evacuationOrder} is ${priority}`, async () => {
+        const calls: Array<Record<string, unknown>> = [];
+        desktopWindow('delivered', calls);
+        updateDomainSettings('geopolitical', { threshold: 'low' });
+        const { notificationDispatcher: dispatcher } = await loadFresh();
+        const candidate = normalizeNearbyHazard({ id: 'hazard', type, severity, evacuationOrder,
+          title: 'hazard', location: 'nearby', distanceMiles: 1, url: '', checklist: [], reportedAt: new Date() });
+        dispatcher.dispatchNotification(candidate, 'banner');
+        await settle();
+        assert.equal(calls.length, 1);
+        assert.equal(calls[0]?.priority, priority);
+      });
+    }
+  }
+}
+
+for (const [name, raw] of [
+  ['missing', undefined], ['null', null], ['array', []], ['text', 'wildfire evacuation critical'],
+  ['unknown type', { type: 'tsunami', severity: 'critical', evacuationOrder: true }],
+  ['missing fields', { type: 'wildfire' }],
+  ['truthy evacuation', { type: 'wildfire', severity: 'critical', evacuationOrder: 'true' }],
+  ['numeric evacuation', { type: 'wildfire', severity: 'critical', evacuationOrder: 1 }],
+  ['invalid severity', { type: 'hazmat', severity: 'urgent', evacuationOrder: false }],
+  ['inconsistent severity', { type: 'hazmat', severity: 'high', evacuationOrder: false }],
+] as const) {
+  test(`malformed hazard ${name} defaults to normal regardless of alarming text`, async () => {
+    const calls: Array<Record<string, unknown>> = [];
+    desktopWindow('delivered', calls);
+    const { notificationDispatcher: dispatcher } = await loadFresh();
+    dispatcher.dispatchNotification({ ...alert('hazard'), source: 'hazard', raw,
+      title: 'CRITICAL WILDFIRE EVACUATION ORDER', body: 'critical hazmat' }, 'banner');
+    await settle();
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.priority, 'normal');
+  });
+}
+
+for (const [name, candidate, priority, sound] of [
+  ['critical breaking news', { ...alert('breaking', 'critical'), source: 'breaking-news' as const }, 'high', 'Basso'],
+  ['high evacuation warning', { ...alert('evacuation', 'high'), source: 'hazard' as const,
+    raw: { type: 'wildfire', severity: 'high', evacuationOrder: true } }, 'critical', 'Ping'],
+] as const) {
+  test(`audible ${name} retains its severity sound independently of native priority`, async () => {
+    const calls: Array<Record<string, unknown>> = [];
+    desktopWindow('delivered', calls);
+    const { notificationDispatcher: dispatcher } = await loadFresh();
+    dispatcher.dispatchNotification(candidate, 'sound+banner');
+    await settle();
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.priority, priority);
+    assert.equal(calls[0]?.sound, sound);
+    assert.equal(calls[0]?.silent, false);
+  });
+}
+
+test('a rate-limited or failing native command is never recorded as delivered', async () => {
+  for (const [result, error] of [['rate_limited', 'native-rate_limited'], ['unsupported', 'native-unavailable'],
+    ['failed', 'native-failed'], [undefined, 'native-failed'], [{ delivered: true }, 'native-failed'], [null, 'native-failed'],
+    [new Error('boom'), 'native-failed']] as const) {
+    resetDiagnosticsState();
+    desktopWindow(result, []);
+    const { notificationDispatcher } = await loadFresh();
+    notificationDispatcher.dispatchNotification(alert(`native-${error}-${String(result)}`, 'critical'), 'sound+banner');
+    await settle();
+    assert.deepEqual(getNotificationTraceRegistry().all()[0]?.nativeResult,
+      { delivered: false, surface: 'failed', error });
+  }
+});
+
+test('held alerts never reach the native command', async () => {
+  const calls: Array<Record<string, unknown>> = [];
+  desktopWindow('delivered', calls);
+  setMode('ghost');
+  const { notificationDispatcher } = await loadFresh();
+
+  notificationDispatcher.dispatchNotification(alert('native-ghost', 'critical'), 'sound+banner');
+  notificationDispatcher.dispatchNotification(alert('native-badge', 'medium'), 'badge');
+  await settle();
+
+  assert.deepEqual(calls, []);
+});
+
+test('a browser without either API still reports the API as unavailable', async () => {
+  Reflect.deleteProperty(globalThis, 'Notification');
+  Object.assign(globalThis, { window: {} });
+  const { notificationDispatcher } = await loadFresh();
+
+  notificationDispatcher.dispatchNotification(alert('no-api', 'high'), 'banner');
+  await settle();
+
+  assert.deepEqual(getNotificationTraceRegistry().all()[0]?.nativeResult,
+    { delivered: false, surface: 'failed', error: 'notification-api-unavailable' });
+});
+
+for (const bridge of ['core', 'internals']) {
+  test(`the ${bridge} Tauri bridge delivers without a browser API`, async () => {
+    const calls: Array<Record<string, unknown>> = [];
+    desktopWindow('delivered', calls, bridge);
+    const { notificationDispatcher: dispatcher } = await loadFresh();
+    dispatcher.dispatchNotification(alert('bridge', 'high'), 'banner');
+    await settle();
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.command, 'send_notification');
+    assert.deepEqual(getNotificationTraceRegistry().all()[0]?.nativeResult, { delivered: true, surface: 'banner' });
+  });
+}
+
+for (const bridge of [{}, { __TAURI__: {} }, { __TAURI_INTERNALS__: {} },
+  { __TAURI__: { core: { invoke: 'not-callable' } } }, { __TAURI_INTERNALS__: { invoke: true } }]) {
+  test(`an unusable desktop bridge fails closed: ${JSON.stringify(bridge)}`, async () => {
+    Reflect.deleteProperty(globalThis, 'Notification');
+    Object.assign(globalThis, { window: bridge });
+    const { notificationDispatcher: dispatcher } = await loadFresh();
+    dispatcher.dispatchNotification(alert('unusable-bridge'), 'banner');
+    await settle();
+    assert.deepEqual(getNotificationTraceRegistry().all()[0]?.nativeResult,
+      { delivered: false, surface: 'failed', error: 'notification-api-unavailable' });
+  });
+}
+
+for (const gate of ['ghost-mode', 'unknown-mode', 'master-mute', 'domain-disabled', 'below-threshold',
+  'domain-quiet-hours', 'in-app-only', 'malformed-channel', 'acknowledged', 'snoozed', 'expired', 'owner',
+  'badge', 'silent', 'derived'] as const) {
+  test(`native fallback respects ${gate} and never replays the held alert`, async t => {
+    const calls: Array<Record<string, unknown>> = [];
+    desktopWindow('delivered', calls);
+    t.mock.method(Date.prototype, 'getHours', () => 23);
+    t.mock.method(Date.prototype, 'getMinutes', () => 0);
+    const candidate = alert('held', 'high');
+    let restoreStorage: (() => void) | undefined;
+    if (gate === 'ghost-mode') setMode('ghost');
+    if (gate === 'unknown-mode') {
+      const get = localStorage.getItem.bind(localStorage);
+      const mocked = t.mock.method(localStorage, 'getItem', (key: string) => {
+        if (key === 'wm-app-mode') throw new Error('unreadable mode');
+        return get(key);
+      });
+      restoreStorage = () => mocked.mock.restore();
+    }
+    if (gate === 'master-mute') updateGlobalSettings({ masterMute: true });
+    if (gate === 'domain-disabled') updateDomainSettings('weather', { enabled: false });
+    if (gate === 'below-threshold') updateDomainSettings('weather', { threshold: 'critical' });
+    if (gate === 'domain-quiet-hours') updateDomainSettings('weather', { quietHoursEnabled: true });
+    if (gate === 'in-app-only') updateDomainSettings('weather', { channel: 'in_app' });
+    if (gate === 'malformed-channel') updateDomainSettings('weather', { channel: 'future-channel' as 'native' });
+    if (gate === 'acknowledged') candidate.acknowledged = true;
+    if (gate === 'snoozed') candidate.snoozedUntil = Date.now() + 1000;
+    if (gate === 'expired') candidate.retentionEvidence = {
+      kind: 'nws-expiry', issuedAt: Date.now() - 2000, observedAt: Date.now() - 1000, expiresAt: Date.now() - 1,
+    };
+    if (gate === 'derived') {
+      candidate.source = 'correlation';
+      updateDomainSettings('derived', { quietHoursEnabled: false });
+    }
+    const { notificationDispatcher: dispatcher } = await loadFresh();
+    dispatcher.dispatchNotification(candidate, gate === 'badge' ? 'badge' : gate === 'silent' ? 'silent' : 'banner',
+      () => gate !== 'owner');
+    await settle();
+    assert.deepEqual(calls, []);
+    const [held] = getNotificationTraceRegistry().all();
+    if (gate === 'badge') assert.deepEqual(held?.nativeResult, { delivered: true, surface: 'in_app' });
+    else assert.equal(held?.decision, 'suppressed');
+    restoreStorage?.();
+    setMode(null);
+    resetSettings();
+    await settle();
+    assert.deepEqual(calls, [], 'lifting a hold must not replay an old alert');
+    dispatcher.dispatchNotification(alert('fresh', 'high'), 'banner');
+    await settle();
+    assert.equal(calls.length, 1, 'holds must not spend source capacity');
+    assert.equal(calls[0]?.title, 'Alert fresh');
+  });
+}
+
+test('native critical warnings retain the approved master-mute and quiet-hours exceptions', async t => {
+  const calls: Array<Record<string, unknown>> = [];
+  desktopWindow('delivered', calls);
+  t.mock.method(Date.prototype, 'getHours', () => 23);
+  t.mock.method(Date.prototype, 'getMinutes', () => 0);
+  updateGlobalSettings({ masterMute: true });
+  updateDomainSettings('weather', { quietHoursEnabled: true });
+  const { notificationDispatcher: dispatcher } = await loadFresh();
+  dispatcher.dispatchNotification(alert('critical-exception'), 'banner');
+  await settle();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.silent, true);
+});
+
+for (const result of ['rate_limited', 'unsupported', null, new Error('native failure')]) {
+  test(`native attempt ${String(result)} retains cooldown and does not queue retries`, async t => {
+    let now = 1_000_000;
+    t.mock.method(Date, 'now', () => now);
+    const calls: Array<Record<string, unknown>> = [];
+    desktopWindow(result, calls);
+    const { notificationDispatcher: dispatcher } = await loadFresh();
+    dispatcher.dispatchNotification(alert('attempt', 'high'), 'banner');
+    await settle();
+    assert.equal(getNotificationTraceRegistry().all()[0]?.nativeResult?.delivered, false);
+    now += 119_999;
+    assert.equal(dispatcher.dispatchNotification(alert('held-retry', 'high'), 'banner'), 'held-cooldown');
+    await settle();
+    assert.equal(calls.length, 1);
+    now++;
+    await settle();
+    assert.equal(calls.length, 1, 'cooldown expiry must not replay the attempt');
+    dispatcher.dispatchNotification(alert('new-at-expiry', 'high'), 'banner');
+    await settle();
+    assert.deepEqual(calls.map(call => call.title), ['Alert attempt', 'Alert new-at-expiry']);
+  });
+}
+
+for (const state of ['denied', 'default', 'permission-rejection', 'constructor-throw', 'undefined-api', 'null-api', 'object-api'] as const) {
+  test(`a present browser API never escalates ${state} to native fallback`, async t => {
+    const calls: Array<Record<string, unknown>> = [];
+    desktopWindow('delivered', calls);
+    let api: unknown = NotificationStub;
+    let resolve!: (choice: NotificationPermission) => void;
+    if (state === 'denied') NotificationStub.permission = 'denied';
+    if (state === 'default') {
+      NotificationStub.permission = 'default';
+      t.mock.method(NotificationStub, 'requestPermission', () => new Promise<NotificationPermission>(done => { resolve = done; }));
+    }
+    if (state === 'permission-rejection') {
+      NotificationStub.permission = 'default';
+      t.mock.method(NotificationStub, 'requestPermission', async () => { throw new Error('permission failed'); });
+    }
+    if (state === 'constructor-throw') api = class {
+      static permission = 'granted';
+      constructor() { throw new Error('notification failed'); }
+    };
+    if (state === 'undefined-api') api = undefined;
+    if (state === 'null-api') api = null;
+    if (state === 'object-api') api = { permission: 'granted' };
+    Object.assign(window, { Notification: api });
+    Object.assign(globalThis, { Notification: api });
+    const { notificationDispatcher: dispatcher } = await loadFresh();
+    dispatcher.dispatchNotification(alert('browser-only'), 'sound+banner');
+    await settle();
+    assert.deepEqual(calls, []);
+    if (state === 'default') {
+      assert.equal(getNotificationTraceRegistry().all()[0]?.nativeResult, undefined);
+      NotificationStub.permission = 'denied';
+      resolve('denied');
+      await settle();
+    }
+    const error = state === 'denied' || state === 'default' ? 'permission-denied'
+      : state === 'permission-rejection' ? 'permission-request-failed' : 'notification-delivery-failed';
+    assert.deepEqual(getNotificationTraceRegistry().all()[0]?.nativeResult, { delivered: false, surface: 'failed', error });
+    assert.deepEqual(calls, []);
+  });
+}

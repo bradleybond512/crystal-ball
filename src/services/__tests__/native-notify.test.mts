@@ -14,6 +14,17 @@ function deps(result: unknown, calls: Array<[string, Record<string, unknown> | u
 }
 
 describe('notifyNative', () => {
+  for (const silent of [true, false, undefined]) {
+    it(`forwards explicit silence ${String(silent)} without changing omitted legacy payloads`, async () => {
+      const calls: Array<[string, Record<string, unknown> | undefined]> = [];
+      await notifyNative({ title: 't', body: 'b', sound: 'Basso', ...(silent === undefined ? {} : { silent }) }, deps('delivered', calls));
+      assert.deepEqual(calls, [['send_notification', {
+        title: 't', body: 'b', sound: 'Basso', priority: 'normal',
+        ...(silent === undefined ? {} : { silent }),
+      }]]);
+    });
+  }
+
   it('reports delivered only when the native layer says delivered', async () => {
     assert.equal(await notifyNative({ title: 't', body: 'b' }, deps('delivered')), 'delivered');
   });

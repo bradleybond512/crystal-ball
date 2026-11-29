@@ -41,6 +41,20 @@ test('native send_notification reports outcomes through the priority lane policy
   assert.match(main, /^mod notify_policy;$/m);
 });
 
+test('native notification silence reaches the tested formatter after trust and lane admission', () => {
+  const main = readFileSync(join(root, 'src-tauri/src/main.rs'), 'utf8');
+  const fn = main.slice(main.indexOf('fn send_notification('), main.indexOf('fn imessage_service('));
+  assert.match(main, /^mod notification_script;$/m);
+  assert.match(fn, /silent: Option<bool>/);
+  const trust = fn.indexOf('require_trusted_window(webview.label())?');
+  const admission = fn.indexOf('lanes.admit(native_clock_ms(), lane)');
+  const formatter = fn.indexOf('notification_script::format_notification(&title, &body, sound.as_deref(), silent)');
+  const spawn = fn.indexOf('Command::new("osascript")');
+  assert.ok(trust >= 0 && trust < admission, 'untrusted callers must be rejected before capacity admission');
+  assert.ok(admission < formatter && formatter < spawn, 'the native command must use the tested silence-aware formatter after admission');
+  assert.match(fn, /\.args\(\["-e", &script\]\)/, 'spawn must consume the formatted script');
+});
+
 test('speak_aloud reports rate limiting instead of a silent success', () => {
   const main = readFileSync(join(root, 'src-tauri/src/main.rs'), 'utf8');
   const fn = main.slice(main.indexOf('fn speak_aloud('), main.indexOf('fn resolve_update_install_path('));

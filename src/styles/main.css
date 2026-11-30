@@ -20059,6 +20059,7 @@ tr.uai-expanded .uai-body { max-height: none; white-space: normal; overflow: vis
   display: flex; align-items: center; gap: 8px; padding: 8px 16px;
   background: rgba(26,26,46,0.95); border-top: 1px solid rgba(255,255,255,0.1);
 }
+.replay-scrubber[hidden] { display: none; }
 /* On desktop chrome the scrubber must not cover the sidebar footer (theme,
    low-power, settings gear, update). Start it where the sidebar ends. */
 body.is-desktop-macos .replay-scrubber { left: var(--mac-sidebar-width); }

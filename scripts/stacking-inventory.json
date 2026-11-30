@@ -170,26 +170,26 @@
       ]
     },
     {
-      "path": "src/components/CommandPalettePanel.ts",
+      "path": "src/styles/library.css",
       "kind": "css-z-index",
-      "anchor": "js > variable:STYLE > css > .cmdk-v2-overlay > z-index",
+      "anchor": "css > .cmdk-v2-overlay > z-index",
       "expression": "10005",
       "count": 1,
       "bindings": [],
       "classification": "dom",
       "owner": "CommandPalettePanel",
-      "context": "Style element appends to document.head; overlay mounts on document.body through panel-layout.ts. Existing level is 10005; computed runtime ordering unverified.",
-      "rationale": "Preserve the reviewed existing declaration for CommandPalettePanel. Runtime ordering was not verified.",
+      "context": "Static library.css is eagerly imported by main.ts; overlay mounts on document.body through panel-layout.ts. Existing level remains 10005; full-app and installed native ordering remain unverified.",
+      "rationale": "Relocate the reviewed CommandPalettePanel declaration to the static shell stylesheet without changing its level or owner.",
       "evidence": [
         {
-          "path": "src/components/CommandPalettePanel.ts",
-          "anchor": "js > variable:STYLE > css > .cmdk-v2-overlay > z-index",
-          "fact": "Declares z-index as 10005."
+          "path": "src/styles/library.css",
+          "anchor": "css > .cmdk-v2-overlay > z-index",
+          "fact": "Declares the unchanged z-index as 10005."
         },
         {
-          "path": "src/components/CommandPalettePanel.ts",
+          "path": "src/main.ts",
           "anchor": "file",
-          "fact": "Style element appends to document.head; overlay mounts on document.body through panel-layout.ts. Existing level is 10005; computed runtime ordering unverified."
+          "fact": "Eagerly imports styles/library.css for the app shell."
         },
         {
           "path": "src/app/panel-layout.ts",

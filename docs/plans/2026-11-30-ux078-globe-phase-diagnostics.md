@@ -1,7 +1,8 @@
 # UX-078 — Bounded globe phase diagnostics
 
 Status: [draft #1935](https://github.com/bradleybond512/crystal-ball/pull/1935)
-published before implementation.
+published before implementation. [Validation evidence](../validation/UX-078-GLOBE-PHASE-DIAGNOSTICS.md)
+records bounded diagnostic correctness; native delay remains open.
 Standard, Medium risk. Baseline main `cf5c5b4bd0` includes merged DPR repair #1934.
 User authorized fixing the globe and rebuilding/native verification; releases and
 deployment remain paused. UX-078 remains MONITOR, not completed by diagnostics.

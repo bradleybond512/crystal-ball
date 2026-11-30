@@ -386,9 +386,10 @@ async function loadHost() {
         return { path: args.path, namespace: 'ux016-peripheral' };
       });
       builder.onLoad({ filter: /.*/, namespace: 'ux016-peripheral' }, args => ({ contents: (names.get(args.path) ?? []).map(name => {
-        if (name === 'CesiumGlobe') return `export class CesiumGlobe { constructor(){this.cesiumViewer=globalThis.__ux016Host.viewer;this.canvas=this.cesiumViewer?.canvas;} async initialize(){} destroy(){} }`;
+        if (name === 'CesiumGlobe') return `export class CesiumGlobe { constructor(){this.cesiumViewer=globalThis.__ux016Host.viewer;this.canvas=this.cesiumViewer?.canvas;} async initialize(){} getPerformanceSnapshot(){return {updates:0,renders:0,updateMaxMs:0,renderMaxMs:0,cycleMaxMs:0,betweenMaxMs:0};} destroy(){} }`;
         if (name === 'GlobeDataManager') return `export class GlobeDataManager { initialize(){} destroy(){} applyTimeFilter(ms){globalThis.__ux016Host.filters.push(ms);} }`;
         if (name === 'Globe4DManager') return `export class Globe4DManager {constructor(opts){globalThis.__ux016Host.consumer=opts.timeMachine;}onChange(){}destroy(){}hasActiveTier2(){return false;}isActive(){return false;} }`;
+        if (name === 'logToDesktop') return 'export function logToDesktop(){}';
         if (name === 'getMode') return 'export const getMode=()=>null;';
         if (name === 'ScreenSpaceEventType') return 'export const ScreenSpaceEventType={LEFT_CLICK:1,MOUSE_MOVE:2};';
         return `export class ${name} { constructor(){return new Proxy(this,{get:(target,key)=>key==='isActive'?false:key==='then'?undefined:()=>undefined});} }`;

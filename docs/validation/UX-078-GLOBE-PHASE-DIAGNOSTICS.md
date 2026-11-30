@@ -89,3 +89,18 @@ PR summary: Add bounded numeric globe lifecycle and scene diagnostics to locate
 remaining native delay, preserving behavior and privacy. Fixed summaries,
 constant-space counters and listener cleanup are tested; no performance fix or
 full acceptance is inferred.
+
+## Hosted fixture compatibility repair — cycle 1
+
+First hosted smoke run at verdict tip4a36136e1 reported `# pass 16618`,
+`# fail 3`. All three failures came from UX-016's peripheral fixture treating
+newly imported logToDesktop as a class. Local `npm run test:ux016` reproduced
+`# pass 12`, `# fail 3`. Its callable logger and zero-valued Cesium performance
+snapshot fake now match the real interfaces: `# pass 15`, `# fail 0`.
+Existing timeline, keyboard, controller and reentry assertions remain unchanged.
+No production source changed. The expanded named gate includes both Repair12
+and UX-016: `# pass 123`, `# fail 0`, `# pass 15`, `# fail 0`,
+`Agentic validation gate passed.` (exit0), including all typechecks and build.
+Final exact-tip reviews and fresh hosted checks remain required.
+Raw evidence: `ci-smoke-failed.log`, `ux016-fixture-red.log`,
+`ux016-fixture-green.log` and `repair-gate.log` in the same evidence directory.

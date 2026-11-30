@@ -1690,7 +1690,10 @@ Design: [bounded lifecycle repair](plans/2026-11-29-ux077-globe-reentry.md).
 ### UX-078 — Apply globe display scaling once
 
 Priority: A
-Status: IN PROGRESS
+Status: MONITOR
+Evidence: [Draft #1934](https://github.com/bradleybond512/crystal-ball/pull/1934); [validation](validation/UX-078-GLOBE-RENDER-RESOLUTION.md).
+Exit condition: Verify native Earth visibility, responsiveness, Escape/reentry and resize after the signed main rebuild; isolated renderer success does not close installed-app acceptance.
+Review after: 2026-12-06
 
 Actual Cesium fixtures confirm device-pixel ratio is multiplied twice, producing
 four times the intended pixel area at DPR2. Use Cesium's recommended resolution
@@ -1814,7 +1817,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-075 | Remove unsupported lightning tooltip measurement | DONE | #1887; late claim after implementation `95d5f64167fb`. At the pre-merge source checkpoint, final exact-tip validation, independent review and hosted gates remain required before merge. No browser/native acceptance claimed. |
 | UX-076 | Preserve failed iMessage setup drafts | MONITOR | [Merged #1900](https://github.com/bradleybond512/crystal-ball/pull/1900); [bounded design](plans/2026-11-10-ux076-imessage-draft-recovery.md). Source merged November 14; separately scoped packaged acceptance remains open. |
 | UX-077 | Reopen the globe with one activation after exit | DONE | [Draft #1932](https://github.com/bradleybond512/crystal-ball/pull/1932); [bounded design](plans/2026-11-29-ux077-globe-reentry.md). Claimed before implementation; [qualification evidence](validation/UX-077-GLOBE-REENTRY.md): Repair12 117/0, complete globe browser 10/0 twice, detecting mutation 5/0 → 4/1, integrated typechecks/build/bundle passed. Independent Sol review found no blockers. Source/browser scope complete; exact-tip Sonnet verdict and protected closeout required before merge. Native acceptance not claimed. |
-| UX-078 | Apply globe display scaling once | IN PROGRESS | [Draft #1934](https://github.com/bradleybond512/crystal-ball/pull/1934) claimed before implementation; [bounded design](plans/2026-11-29-ux078-globe-render-resolution.md). Measured duplicate DPR cost; native dark Earth and responsiveness remain open. |
+| UX-078 | Apply globe display scaling once | MONITOR | [Draft #1934](https://github.com/bradleybond512/crystal-ball/pull/1934) claimed before implementation; [bounded design](plans/2026-11-29-ux078-globe-render-resolution.md). [Validation](validation/UX-078-GLOBE-RENDER-RESOLUTION.md): full globe13/0, Repair12 117/0, UX016 15/0, gate passed, mutation3/0 →1/2. Native dark Earth and responsiveness remain open; no full acceptance claimed. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

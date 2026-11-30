@@ -79,3 +79,174 @@ for (const state of ['absent', 'active', 'exited'] as const) {
     }
   });
 }
+
+
+function diagnosticSubject(className: string, methods: string[], bindings: Record<string, unknown>) {
+  const source = readFileSync(new URL(`../../components/${className}.ts`, import.meta.url), 'utf8');
+  const parsed = ts.createSourceFile(`${className}.ts`, source, ts.ScriptTarget.Latest, true);
+  const declaration = parsed.statements.find(node => ts.isClassDeclaration(node) && node.name?.text === className);
+  assert.ok(declaration && ts.isClassDeclaration(declaration));
+  const selected = declaration.members.filter(node => ts.isPropertyDeclaration(node)
+    || (ts.isMethodDeclaration(node) && methods.includes(node.name.getText(parsed))));
+  for (const name of methods) assert.ok(selected.some(node => ts.isMethodDeclaration(node) && node.name.getText(parsed) === name), `${className}.${name} exists`);
+  const compiled = ts.transpileModule(`class Subject { ${selected.map(node => node.getText(parsed)).join('\n')} }\nreturn Subject;`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  return new Function(...Object.keys(bindings), compiled)(...Object.values(bindings));
+}
+
+function sceneDiagnostics() {
+  let now = 0;
+  const events = Object.fromEntries(['preUpdate', 'postUpdate', 'preRender', 'postRender'].map(name => {
+    const listeners = new Set<() => void>();
+    return [name, { listeners, addEventListener(fn: () => void) { listeners.add(fn); return () => listeners.delete(fn); } }];
+  }));
+  const forbidden = () => assert.fail('scene diagnostics must not schedule work or emit per-frame logs');
+  const Subject = diagnosticSubject('CesiumGlobe', ['startPerformanceTracking', 'stopPerformanceTracking', 'getPerformanceSnapshot', 'destroy'], {
+    performance: { now: () => now }, setTimeout: forbidden, setInterval: forbidden,
+    requestAnimationFrame: forbidden, logToDesktop: forbidden,
+  });
+  const subject = new Subject();
+  let destroyed = false;
+  subject.viewer = { scene: events, isDestroyed: () => destroyed, destroy: () => { destroyed = true; } };
+  subject.log = forbidden;
+  const emit = (name: string, at: number) => {
+    now = at;
+    const event = events[name];
+    assert.ok(event);
+    for (const listener of event.listeners) listener();
+  };
+  return { subject, events, emit, destroyed: () => destroyed };
+}
+
+const EMPTY_PHASES = { updates: 0, renders: 0, updateMaxMs: 0, renderMaxMs: 0, cycleMaxMs: 0, betweenMaxMs: 0 };
+
+test('globe diagnostics measure exact scene phases and keep skipped-render gaps separate', () => {
+  const { subject, emit } = sceneDiagnostics();
+  assert.deepEqual(subject.getPerformanceSnapshot(), EMPTY_PHASES);
+  subject.startPerformanceTracking();
+  emit('preUpdate', 0); emit('postUpdate', 3); emit('preRender', 4); emit('postRender', 9);
+  assert.deepEqual(subject.getPerformanceSnapshot(), { updates: 1, renders: 1, updateMaxMs: 3, renderMaxMs: 5, cycleMaxMs: 9, betweenMaxMs: 0 });
+  emit('preUpdate', 20); emit('postUpdate', 22);
+  emit('preUpdate', 40); emit('postUpdate', 45); emit('preRender', 50); emit('postRender', 54);
+  assert.deepEqual(subject.getPerformanceSnapshot(), { updates: 3, renders: 2, updateMaxMs: 5, renderMaxMs: 5, cycleMaxMs: 14, betweenMaxMs: 11 });
+  subject.destroy();
+});
+
+test('globe phase snapshots round durations and cannot mutate retained aggregates', () => {
+  const { subject, emit } = sceneDiagnostics();
+  subject.startPerformanceTracking();
+  emit('preUpdate', 0.2); emit('postUpdate', 3.8); emit('preRender', 5.1); emit('postRender', 10.9);
+  const snapshot = subject.getPerformanceSnapshot();
+  assert.deepEqual(snapshot, { updates: 1, renders: 1, updateMaxMs: 4, renderMaxMs: 6, cycleMaxMs: 11, betweenMaxMs: 0 });
+  snapshot.updates = 999;
+  assert.equal(subject.getPerformanceSnapshot().updates, 1);
+  subject.destroy();
+});
+
+test('globe diagnostics release all scene listeners and reset aggregates on actual destroy', () => {
+  const { subject, events, emit, destroyed } = sceneDiagnostics();
+  subject.startPerformanceTracking();
+  for (const event of Object.values(events)) assert.equal(event.listeners.size, 1);
+  emit('preUpdate', 10); emit('postUpdate', 12); emit('preRender', 14); emit('postRender', 17);
+  const retainedCallbacks = Object.values(events).flatMap(event => [...event.listeners]);
+  subject.destroy();
+  assert.equal(destroyed(), true);
+  for (const event of Object.values(events)) assert.equal(event.listeners.size, 0);
+  emit('preUpdate', 100); emit('postUpdate', 200); emit('preRender', 300); emit('postRender', 400);
+  for (const staleCallback of retainedCallbacks) staleCallback();
+  assert.deepEqual(subject.getPerformanceSnapshot(), EMPTY_PHASES);
+  subject.destroy();
+  assert.deepEqual(subject.getPerformanceSnapshot(), EMPTY_PHASES);
+  const source = readFileSync(new URL('../../components/CesiumGlobe.ts', import.meta.url), 'utf8');
+  const parsed = ts.createSourceFile('CesiumGlobe.ts', source, ts.ScriptTarget.Latest, true);
+  const declaration = parsed.statements.find(node => ts.isClassDeclaration(node) && node.name?.text === 'CesiumGlobe');
+  assert.ok(declaration && ts.isClassDeclaration(declaration));
+  const initialize = declaration.members.find(node => ts.isMethodDeclaration(node) && node.name.getText(parsed) === 'initialize');
+  assert.ok(initialize);
+  assert.match(initialize.getText(parsed), /this\.startPerformanceTracking\(\)/, 'real initialization wires the measured scene events');
+});
+
+type DiagnosticLog = { level: string; label: string; context: Record<string, number> };
+
+function viewDiagnostics(failInitialize = false) {
+  let now = 100;
+  const logs: DiagnosticLog[] = [];
+  const order: string[] = [];
+  const window = new Window({ url: 'http://127.0.0.1/' });
+  let intervals = 0;
+  class Resource {
+    element = window.document.createElement('div');
+    mount() {} destroy() {} initialize() {} onChange() {} stop() {} isEnabled() { return false; }
+  }
+  const callbacks = ['setOnExit', 'setOnLayerToggle', 'setOnAutoFollowSkip', 'setOnClusterToggle', 'setOnTerminatorToggle', 'setOnBuildingsToggle', 'setOnAlertClick', 'setOnScreenshot', 'setOnArcsToggle', 'setOnHeatmapToggle', 'setOnSeismicWavesToggle', 'setSeismicWavesEnabled', 'setOnNavigationToggle', 'setOnClose', 'setOnSatellitesToggle', 'setOnAudioToggle', 'setOnTargetChange', 'setOnStatusChange'];
+  for (const name of callbacks) Object.defineProperty(Resource.prototype, name, { value() {} });
+  class Globe {
+    cesiumViewer = {};
+    canvas = {};
+    async initialize() { now += 7; if (failInitialize) throw new Error('fixture initialization failed'); }
+    destroy() { order.push('viewer'); now += 13; }
+    getPerformanceSnapshot() { order.push('snapshot'); return { updates: 3, renders: 2, updateMaxMs: 5, renderMaxMs: 5, cycleMaxMs: 14, betweenMaxMs: 11 }; }
+  }
+  const resourceNames = ['GlobeDataManager', 'GlobePulse', 'GlobeArcs', 'GlobeHeatmap', 'GlobeAlertClusters', 'GlobeReactorBeacons', 'GlobeSeismicWaves', 'GlobeWebcamLayer', 'AutoFollowEngine', 'BuildingTileManager', 'FlyModeController', 'GlobeTimeMachine', 'TimeScrubberHud', 'GlobeTimelineSync', 'GlobeHeatmapToggle', 'GlobeSearch', 'GlobeHUD', 'Globe4DManager', 'NavigationHUD', 'NavigationPanel', 'StreetTileManager', 'GpsTracker', 'GlobeSatellites', 'GlobeMiniMap', 'GlobeAudio'];
+  const Subject = diagnosticSubject('GodsVisionView', ['enter', 'exit'], {
+    ...Object.fromEntries(resourceNames.map(name => [name, Resource])), CesiumGlobe: Globe,
+    performance: { now: () => now }, document: window.document,
+    window: { setInterval() { intervals += 1; return 1; }, addEventListener() {}, removeEventListener() {} },
+    clearInterval() {}, getMode: () => 'fixture',
+    logToDesktop: (level: string, label: string, context: Record<string, number>) => logs.push({ level, label, context }),
+    console: { error() {} },
+  });
+  const subject = new Subject();
+  subject.container = window.document.createElement('div');
+  for (const name of ['attachZoomHandlers', 'attachKeyboardHandlers', 'attachClickToFly', 'handleModeChange', 'deactivateNavigation']) subject[name] = () => {};
+  subject.applyModeTheme = () => { now += 11; };
+  return { subject, logs, order, window, advance: (ms: number) => { now += ms; }, intervals: () => intervals };
+}
+
+function assertBoundedDiagnostic(log: DiagnosticLog, label: string, expected: Record<string, number>) {
+  assert.equal(log.level, 'INFO');
+  assert.equal(log.label, label);
+  assert.deepEqual(log.context, expected);
+  assert.ok(Object.values(log.context).every(value => typeof value === 'number' && Number.isFinite(value)));
+  assert.ok(JSON.stringify(log.context).length < 500, 'numeric context fits the existing desktop-log serialization budget');
+}
+
+test('actual globe entry emits one bounded numeric summary after initialization and setup', async () => {
+  const { subject, logs, intervals } = viewDiagnostics();
+  await subject.enter();
+  await subject.enter();
+  assert.equal(logs.length, 1);
+  assertBoundedDiagnostic(logs[0]!, '[globe-perf] enter', { startMs: 100, endMs: 118, initializeElapsedMs: 7, setupElapsedMs: 11 });
+  assert.equal(intervals(), 1, 'diagnostics add no timer to the existing HUD timer');
+});
+
+test('actual globe exit measures ordered cleanup phases and snapshots before viewer destruction', () => {
+  const { subject, logs, order, advance } = viewDiagnostics();
+  subject.active = true;
+  subject.cleanupHandlers = [() => { order.push('handler'); advance(8); }];
+  subject.deactivateNavigation = () => { order.push('navigation'); advance(2); };
+  subject.autoFollow = { destroy() { order.push('auto-follow'); advance(7); } };
+  subject.dataManager = { destroy() { order.push('data-manager'); advance(11); } };
+  subject.globe = {
+    getPerformanceSnapshot() { order.push('snapshot'); return { updates: 3, renders: 2, updateMaxMs: 5, renderMaxMs: 5, cycleMaxMs: 14, betweenMaxMs: 11 }; },
+    destroy() { order.push('viewer'); advance(13); },
+  };
+  subject.exit(); subject.exit();
+  assert.equal(logs.length, 1);
+  assertBoundedDiagnostic(logs[0]!, '[globe-perf] exit', { startMs: 100, endMs: 141, handlersMs: 8, resourcesMs: 20, viewerMs: 13, updates: 3, renders: 2, updateMaxMs: 5, renderMaxMs: 5, cycleMaxMs: 14, betweenMaxMs: 11 });
+  assert.ok(order.indexOf('snapshot') < order.indexOf('viewer'));
+  assert.deepEqual(order.filter(name => name !== 'snapshot'), ['handler', 'navigation', 'auto-follow', 'data-manager', 'viewer']);
+});
+
+test('failed initialization and thrown cleanup keep existing failure behavior without success summaries', async () => {
+  const failed = viewDiagnostics(true);
+  await failed.subject.enter();
+  assert.equal(failed.subject.active, false);
+  assert.deepEqual(failed.logs, []);
+  const cleanup = viewDiagnostics();
+  cleanup.subject.active = true;
+  cleanup.subject.cleanupHandlers = [() => { throw new Error('cleanup fixture failure'); }];
+  assert.throws(() => cleanup.subject.exit(), /cleanup fixture failure/);
+  assert.deepEqual(cleanup.logs, []);
+});

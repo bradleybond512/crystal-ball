@@ -32,11 +32,27 @@ export interface CesiumGlobeOptions {
  *  alone does not match it. */
 const ALTITUDE_EXPECTED_SOURCE = /flight|aircraft|aviation|satellite|orbit|reentry|arcs?|^4d-|trajector/i;
 
+interface GlobePerformanceSnapshot {
+  updates: number;
+  renders: number;
+  updateMaxMs: number;
+  renderMaxMs: number;
+  cycleMaxMs: number;
+  betweenMaxMs: number;
+}
+
 export class CesiumGlobe {
   private viewer: Viewer | null = null;
   private container: HTMLElement;
   private resizeObserver: ResizeObserver | null = null;
   private fallbackAdded = false;
+  private performanceTracking: {
+    snapshot: GlobePerformanceSnapshot;
+    updateStarted: number | null;
+    renderStarted: number | null;
+    previousRenderEnded: number | null;
+  } | null = null;
+  private performanceCleanup: (() => void)[] = [];
 
   constructor(private readonly options: CesiumGlobeOptions) {
  this.container = options.container;
@@ -269,6 +285,7 @@ export class CesiumGlobe {
  // log any polyline/point that sits above the ellipsoid. This catches
  // "floating cable" regressions at runtime instead of waiting for user reports.
  setTimeout(() => this.auditEntityHeights(), 10_000);
+ this.startPerformanceTracking();
   }
 
    
@@ -476,7 +493,75 @@ export class CesiumGlobe {
  return this.viewer?.scene.globe.enableLighting ?? false;
   }
 
+  private startPerformanceTracking(): void {
+ this.stopPerformanceTracking();
+ const scene = this.viewer?.scene;
+ if (!scene) return;
+ const state = this.performanceTracking = {
+ snapshot: this.getPerformanceSnapshot(),
+ updateStarted: null as number | null,
+ renderStarted: null as number | null,
+ previousRenderEnded: null as number | null,
+ };
+ this.performanceCleanup = [
+ scene.preUpdate.addEventListener(() => {
+ if (this.performanceTracking !== state) return;
+ const now = performance.now();
+ if (state.previousRenderEnded !== null) {
+ state.snapshot.betweenMaxMs = Math.max(state.snapshot.betweenMaxMs, now - state.previousRenderEnded);
+ state.previousRenderEnded = null;
+ }
+ state.updateStarted = now;
+ state.renderStarted = null;
+ }),
+ scene.postUpdate.addEventListener(() => {
+ if (this.performanceTracking !== state) return;
+ state.snapshot.updates++;
+ if (state.updateStarted !== null) {
+ state.snapshot.updateMaxMs = Math.max(state.snapshot.updateMaxMs, performance.now() - state.updateStarted);
+ }
+ }),
+ scene.preRender.addEventListener(() => {
+ if (this.performanceTracking !== state) return;
+ state.renderStarted = performance.now();
+ }),
+ scene.postRender.addEventListener(() => {
+ if (this.performanceTracking !== state) return;
+ const now = performance.now();
+ state.snapshot.renders++;
+ if (state.renderStarted !== null) {
+ state.snapshot.renderMaxMs = Math.max(state.snapshot.renderMaxMs, now - state.renderStarted);
+ }
+ if (state.updateStarted !== null) {
+ state.snapshot.cycleMaxMs = Math.max(state.snapshot.cycleMaxMs, now - state.updateStarted);
+ }
+ state.previousRenderEnded = now;
+ state.updateStarted = null;
+ state.renderStarted = null;
+ }),
+ ];
+  }
+
+  private stopPerformanceTracking(): void {
+ this.performanceTracking = null;
+ for (const remove of this.performanceCleanup) remove();
+ this.performanceCleanup = [];
+  }
+
+  getPerformanceSnapshot(): GlobePerformanceSnapshot {
+ const snapshot = this.performanceTracking?.snapshot;
+ return {
+ updates: snapshot?.updates ?? 0,
+ renders: snapshot?.renders ?? 0,
+ updateMaxMs: Math.round(snapshot?.updateMaxMs ?? 0),
+ renderMaxMs: Math.round(snapshot?.renderMaxMs ?? 0),
+ cycleMaxMs: Math.round(snapshot?.cycleMaxMs ?? 0),
+ betweenMaxMs: Math.round(snapshot?.betweenMaxMs ?? 0),
+ };
+  }
+
   destroy(): void {
+ this.stopPerformanceTracking();
  this.resizeObserver?.disconnect();
  this.resizeObserver = null;
  if (this.viewer && !this.viewer.isDestroyed()) {

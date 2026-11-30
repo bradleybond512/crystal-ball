@@ -29,6 +29,7 @@ import type { FlySubMode } from '@/components/gods-vision/FlyMode/flyModeKeybind
 import type { CustomDataSource } from 'cesium';
 import { getMode, type AppMode, type ModeChangedDetail } from '@/services/mode-manager';
 import { tryInvokeTauri } from '@/services/tauri-bridge';
+import { logToDesktop } from '@/services/log-bridge';
 import { loadBookmarks, saveBookmark } from '@/services/camera-bookmarks';
 import { saveWaypoint, WaypointTour, loadWaypoints } from '@/services/globe-waypoints';
 import { GlobeSearch } from '@/components/gods-vision/GlobeSearch';
@@ -131,6 +132,9 @@ export class GodsVisionView {
 
   async enter(): Promise<void> {
  if (this.active) return;
+ const startMs = performance.now();
+ let initializeStarted = startMs;
+ let initializeEnded = startMs;
  this.active = true;
 
  this.container.classList.add('gods-vision-active');
@@ -141,7 +145,9 @@ export class GodsVisionView {
  container: this.container,
  ionToken: this.ionToken,
  });
+ initializeStarted = performance.now();
  await this.globe.initialize();
+ initializeEnded = performance.now();
  } catch (error) {
 
  console.error('[GodsVisionView] WebGL initialization failed:', error);
@@ -406,14 +412,23 @@ export class GodsVisionView {
  const handler = this.handleModeChange.bind(this);
  document.addEventListener('wm:mode-changed', handler);
  this.cleanupHandlers.push(() => document.removeEventListener('wm:mode-changed', handler));
+ const endMs = performance.now();
+ logToDesktop('INFO', '[globe-perf] enter', {
+ startMs: Math.round(startMs),
+ endMs: Math.round(endMs),
+ initializeElapsedMs: Math.round(initializeEnded - initializeStarted),
+ setupElapsedMs: Math.round(endMs - initializeEnded),
+ });
   }
 
   exit(): void {
  if (!this.active) return;
+ const startMs = performance.now();
  this.active = false;
 
  for (const fn of this.cleanupHandlers) fn();
  this.cleanupHandlers = [];
+ const handlersEnded = performance.now();
 
  this.container.classList.remove('gods-vision-active');
  document.body.classList.remove('gods-vision-lock');
@@ -449,8 +464,22 @@ export class GodsVisionView {
  this.timeScrubber = null;
  this.dataManager?.destroy();
  this.dataManager = null;
+ const resourcesEnded = performance.now();
+ const scenePerformance = this.globe?.getPerformanceSnapshot() ?? {
+ updates: 0, renders: 0, updateMaxMs: 0, renderMaxMs: 0, cycleMaxMs: 0, betweenMaxMs: 0,
+ };
+ const viewerStarted = performance.now();
  this.globe?.destroy();
  this.globe = null;
+ const endMs = performance.now();
+ logToDesktop('INFO', '[globe-perf] exit', {
+ startMs: Math.round(startMs),
+ endMs: Math.round(endMs),
+ handlersMs: Math.round(handlersEnded - startMs),
+ resourcesMs: Math.round(resourcesEnded - handlersEnded),
+ viewerMs: Math.round(endMs - viewerStarted),
+ ...scenePerformance,
+ });
   }
 
 

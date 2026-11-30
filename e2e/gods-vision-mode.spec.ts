@@ -6,7 +6,12 @@ const PIXEL = Buffer.from(
 );
 
 const expectActive = async (page: Page) => {
-  await expect(page.locator('.gods-vision-container')).toHaveClass(/gods-vision-active/, { timeout: 15000 });
+  const container = page.locator('.gods-vision-container');
+  await expect(container).toHaveCount(1);
+  await expect(container).toHaveClass(/gods-vision-active/, { timeout: 15000 });
+  await expect(container.locator('#geExitBtn')).toBeVisible({ timeout: 15000 });
+  await expect(container.locator('.cesium-widget canvas')).toHaveCount(1);
+  await expect(container.locator('.cesium-widget canvas')).toBeVisible();
 };
 
 test.describe("God's Eye Mode", () => {
@@ -34,16 +39,24 @@ test.describe("God's Eye Mode", () => {
 	  localStorage.setItem('wm-analytics-consent-prompt-seen', 'true');
 	});
  await page.goto('/?e2e=ui-only');
- await page.waitForSelector('.mac-sidebar, .header', { timeout: 10000 });
- await page.evaluate(() => import('/src/components/GodsVisionView.ts'));
+ await expect(page.locator('#godsVisionBtn')).toBeVisible();
+ await expect(page.locator('#godsVisionBtn')).toBeEnabled();
+ await page.waitForFunction(() => localStorage.getItem('cb-boot-trace')
+   ?.split('\n').some(line => line.endsWith('\tworkspace:controls-wired')), null, { timeout: 30000 });
   });
 
-  test("God's Eye button exists in sidebar", async ({ page }) => {
+  test.afterEach(async ({ page }, testInfo) => {
+ const errors = (await page.pageErrors()).map(error => error.message);
+ await testInfo.attach('page-errors', { body: JSON.stringify(errors), contentType: 'application/json' });
+ expect(errors).toEqual([]);
+  });
+
+  test("God's Eye button is available", async ({ page }) => {
  const btn = page.locator('#godsVisionBtn');
  await expect(btn).toBeVisible();
   });
 
-  test('activates on button click and deactivates on ESC', async ({ page }) => {
+  test('reopens with one G after button entry and Escape', async ({ page }) => {
  await page.click('#godsVisionBtn');
 
  const container = page.locator('.gods-vision-container');
@@ -53,12 +66,41 @@ test.describe("God's Eye Mode", () => {
 
  await page.keyboard.press('Escape');
  await expect(container).not.toHaveClass(/gods-vision-active/, { timeout: 2000 });
+ await page.keyboard.press('g');
+ await expectActive(page);
   });
 
-  test('activates on G key press', async ({ page }) => {
+  test('G opens the globe and closes the active globe', async ({ page }) => {
  await page.keyboard.press('g');
 
  await expectActive(page);
+ await page.keyboard.press('g');
+ await expect(page.locator('.gods-vision-container')).toHaveCount(0);
+  });
+
+  test('reopens with one button activation after the HUD exit', async ({ page }) => {
+ await page.click('#godsVisionBtn');
+ await expectActive(page);
+ await page.click('#geExitBtn');
+ await expect(page.locator('.gods-vision-active')).toHaveCount(0);
+ await page.click('#godsVisionBtn');
+ await expectActive(page);
+  });
+
+  test('repeated exit and reopen cycles retain one rendered globe after resize', async ({ page }) => {
+ await page.click('#godsVisionBtn');
+ await expectActive(page);
+ for (const exit of ['Escape', 'HUD'] as const) {
+   if (exit === 'Escape') await page.keyboard.press('Escape');
+   else await page.click('#geExitBtn');
+   await expect(page.locator('.gods-vision-active')).toHaveCount(0);
+   await page.click('#godsVisionBtn');
+   await expectActive(page);
+ }
+ await page.setViewportSize({ width: 960, height: 640 });
+ await expectActive(page);
+ await page.keyboard.press('g');
+ await expect(page.locator('.gods-vision-container')).toHaveCount(0);
   });
 
  test('HUD displays camera information', async ({ page }) => {

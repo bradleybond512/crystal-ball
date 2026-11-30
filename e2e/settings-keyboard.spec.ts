@@ -472,3 +472,151 @@ test('real Places Edit and foreground palette retain ownership while alert subsc
   expect(await page.evaluate(() => (window as unknown as { fixtureEffects: unknown }).fixtureEffects))
     .toEqual({ review: 0, keepOff: 0, shelfClicks: 0, backgroundClicks: 0 });
 });
+
+for (const home of [false, true]) {
+  for (const size of [{ width: 2048, height: 1111 }, { width: 640, height: 360 }]) {
+    test(`Alert Replay stays hidden until opened on ${home ? 'Home' : 'classic'} at ${size.width}px`, async ({ page }, info) => {
+      await page.setViewportSize(size);
+      await mountLayeredSurfaces(page, home);
+      await page.evaluate(async () => {
+        const { AlertReplayScrubber } = await import('/src/components/AlertReplayScrubber.ts');
+        const events = { offsets: [] as number[], exits: 0 };
+        Object.assign(window, { replayEvents: events });
+        document.addEventListener('cb:replay-snapshot', event => {
+          events.offsets.push((event as CustomEvent<{ offsetMs: number }>).detail.offsetMs);
+        });
+        document.addEventListener('cb:replay-exit', () => events.exits++);
+        const before = document.createElement('button');
+        before.id = 'before-replay';
+        before.textContent = 'Before replay';
+        document.body.append(before);
+        new AlertReplayScrubber().mount(document.body);
+        const after = document.createElement('button');
+        after.id = 'after-replay';
+        after.textContent = 'After replay';
+        document.body.append(after);
+      });
+      const scrubber = page.locator('.replay-scrubber');
+      const slider = scrubber.getByRole('slider', { name: 'Replay time', includeHidden: true });
+      const events = () => page.evaluate(() => (window as unknown as {
+        replayEvents: { offsets: number[]; exits: number };
+      }).replayEvents);
+      const expectClosed = async () => {
+        await expect(scrubber).toHaveAttribute('hidden', '');
+        await expect(scrubber).toHaveCSS('display', 'none');
+        expect(await scrubber.evaluate(element => {
+          const rect = element.getBoundingClientRect();
+          return {
+            width: rect.width, height: rect.height,
+            ownsPointer: element.contains(document.elementFromPoint(innerWidth / 2, innerHeight - 16)),
+          };
+        })).toEqual({ width: 0, height: 0, ownsPointer: false });
+        await slider.focus();
+        await expect(slider).not.toBeFocused();
+        await page.locator('#before-replay').focus();
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#after-replay')).toBeFocused();
+      };
+      await expectClosed();
+      expect(await events()).toEqual({ offsets: [], exits: 0 });
+      await captureFixture(page, info, `replay-closed-${home ? 'home' : 'classic'}-${size.width}`);
+      await page.keyboard.press('Meta+k');
+      await expect(page.locator('.cmdk-v2-input')).toBeFocused();
+      await expectHit(page, '.cmdk-v2-input');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.cmdk-v2-overlay')).toBeHidden();
+      await expectClosed();
+      expect(await events()).toEqual({ offsets: [], exits: 0 });
+
+      if (home) {
+        await page.locator('.home-shell').evaluate(element => { (element as HTMLElement).hidden = true; });
+        await expect(page.locator('.home-shell')).toBeHidden();
+      }
+      await page.evaluate(() => document.dispatchEvent(new Event('cb:toggle-replay')));
+      await expect(scrubber).not.toHaveAttribute('hidden');
+      await expect(scrubber).toHaveCSS('display', 'flex');
+      await expect(scrubber).toBeVisible();
+      await expectHit(page, '.replay-slider');
+      await expectHit(page, '.replay-close');
+      expect(await events()).toEqual({ offsets: [0], exits: 0 });
+      await slider.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(slider).toHaveValue('300000');
+      await expect(scrubber.locator('.replay-label')).toHaveText('5m ago');
+      expect(await events()).toEqual({ offsets: [0, 300000], exits: 0 });
+      await page.keyboard.press('Tab');
+      await expect(scrubber.getByRole('button', { name: 'Close alert replay' })).toBeFocused();
+      await captureFixture(page, info, `replay-open-${home ? 'home' : 'classic'}-${size.width}`);
+      await scrubber.getByRole('button', { name: 'Close alert replay' }).click();
+      await expectClosed();
+      expect(await events()).toEqual({ offsets: [0, 300000], exits: 1 });
+      await page.evaluate(() => document.dispatchEvent(new Event('cb:toggle-replay')));
+      await expect(scrubber).toBeVisible();
+      await expect(scrubber.locator('.replay-label')).toHaveText('NOW');
+      expect(await events()).toEqual({ offsets: [0, 300000, 0], exits: 1 });
+      await page.evaluate(() => document.dispatchEvent(new Event('cb:toggle-replay')));
+      await expectClosed();
+      expect(await events()).toEqual({ offsets: [0, 300000, 0], exits: 2 });
+    });
+  }
+}
+
+for (const size of [{ width: 2048, height: 1111 }, { width: 640, height: 360 }]) {
+  test(`Command palette honors nonce CSP at ${size.width}px`, async ({ page }, info) => {
+    await page.setViewportSize(size);
+    await page.addInitScript(() => {
+      const violations: string[] = [];
+      Object.assign(window, { paletteStyleViolations: violations });
+      document.addEventListener('securitypolicyviolation', event => {
+        if (event.effectiveDirective.startsWith('style-src')) violations.push(event.blockedURI);
+      });
+    });
+    await page.route('**/tests/command-palette-csp-fixture.html', route => route.fulfill({
+      headers: {
+        'content-type': 'text/html',
+        'content-security-policy': "style-src 'self' 'unsafe-inline' 'nonce-palette-fixture'",
+      },
+      body: `<!doctype html><html><head><title>Palette style policy</title>
+        ${['base-layer', 'happy-theme', 'gods-eye-4d', 'modes', 'window-chrome', 'home-shell', 'library', 'macos-native']
+          .map(name => `<link rel="stylesheet" href="/src/styles/${name}.css">`).join('')}
+        <style nonce="palette-fixture">#nonce-style-check { color: rgb(11, 22, 33); }</style>
+        </head><body class="is-desktop-macos"><div id="app"><span id="nonce-style-check">Static stylesheet fixture</span></div></body></html>`,
+    }));
+    await page.goto('/tests/command-palette-csp-fixture.html');
+    await expect(page.locator('#nonce-style-check')).toHaveCSS('color', 'rgb(11, 22, 33)');
+    await page.evaluate(async () => {
+      const { CommandPalettePanel } = await import('/src/components/CommandPalettePanel.ts');
+      const { createCommandRegistry } = await import('/src/services/command-palette/command-registry.ts');
+      const { paletteCaptureNet } = await import('/src/services/keyboard/shortcut-bootstrap.ts');
+      const registry = createCommandRegistry();
+      registry.register({ id: 'csp-fixture', title: 'Policy fixture command', category: 'action', keywords: [], action: () => {} });
+      const palette = new CommandPalettePanel({ registry });
+      palette.mount(document.body);
+      window.addEventListener('keydown', paletteCaptureNet, true);
+      document.addEventListener('cb:toggle-cmdk', () => palette.toggle());
+    });
+    const overlay = page.locator('.cmdk-v2-overlay');
+    const input = page.locator('.cmdk-v2-input');
+    await expect(overlay).toBeHidden();
+    await page.keyboard.press('Meta+k');
+    await expect(input).toBeFocused();
+    await expect(overlay).toHaveCSS('position', 'fixed');
+    await expect(overlay).toHaveCSS('z-index', '10005');
+    expect(await overlay.boundingBox()).toEqual({ x: 0, y: 0, ...size });
+    await expectHit(page, '.cmdk-v2-input');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.cmdk-v2-row')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(input).toBeFocused();
+    await input.fill('no-fixture-command-matches-this');
+    await expect(page.locator('.cmdk-v2-empty')).toHaveText('No commands match.');
+    await expectHit(page, '.cmdk-v2-input');
+    await captureFixture(page, info, `palette-nonce-${size.width}`);
+    await page.setViewportSize({ width: size.width - 40, height: size.height - 20 });
+    expect(await overlay.boundingBox()).toEqual({ x: 0, y: 0, width: size.width - 40, height: size.height - 20 });
+    await expectHit(page, '.cmdk-v2-input');
+    await page.keyboard.press('Escape');
+    await expect(overlay).toBeHidden();
+    expect(await page.evaluate(() => (window as unknown as { paletteStyleViolations: string[] }).paletteStyleViolations)).toEqual([]);
+  });
+}

@@ -146,3 +146,65 @@ test.describe("God's Eye Mode", () => {
  await expect(card).toHaveClass(/ge-hidden/);
   });
 });
+
+
+for (const dpr of [1, 2, 3]) {
+  test.describe(`Globe render budget at DPR ${dpr}`, () => {
+    test.use({ deviceScaleFactor: dpr, viewport: { width: 320, height: 200 } });
+
+    test('caps backing pixels and renders Earth before and after resize', async ({ page, baseURL }) => {
+      const origin = new URL(baseURL ?? 'http://127.0.0.1:4173').origin;
+      const errors: string[] = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.route('**/*', async route => {
+        const url = new URL(route.request().url());
+        if (url.origin === origin) {
+          if (url.pathname === '/globe-render-fixture.html') {
+            await route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body style="margin:0"><div id="globe" style="position:relative;width:100vw;height:100vh"></div></body></html>' });
+          } else await route.continue();
+          return;
+        }
+        await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAEklEQVR4nGPQWJDwHx9mGBkKAMOCicEHStCyAAAAAElFTkSuQmCC', 'base64') });
+      });
+      await page.goto('/globe-render-fixture.html');
+      await page.evaluate(async () => {
+        const modulePath = '/src/components/CesiumGlobe.ts';
+        const { CesiumGlobe } = await import(modulePath);
+        const globe = new CesiumGlobe({ container: document.querySelector('#globe') });
+        await globe.initialize();
+        const viewer = globe.cesiumViewer;
+        const state = { globe, errors: [] as string[], greenEarth: false };
+        Object.assign(window, { globeRenderFixture: state });
+        viewer.scene.renderError.addEventListener((_scene: unknown, error: unknown) => state.errors.push(String(error)));
+        viewer.scene.postRender.addEventListener(() => {
+          if (state.greenEarth) return;
+          const canvas = viewer.canvas;
+          const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+          if (!gl) return;
+          const pixel = new Uint8Array(4);
+          gl.readPixels(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          state.greenEarth = pixel[1]! > pixel[0]! + 30 && pixel[1]! > pixel[2]! + 15 && pixel[3] === 255;
+        });
+      });
+      for (const size of [{ width: 320, height: 200 }, { width: 480, height: 300 }]) {
+        await page.setViewportSize(size);
+        const canvas = page.locator('#globe .cesium-widget canvas');
+        await expect(canvas).toHaveAttribute('width', String(size.width * Math.min(dpr, 2)));
+        await expect(canvas).toHaveAttribute('height', String(size.height * Math.min(dpr, 2)));
+        await page.evaluate(() => {
+          const state = (window as unknown as { globeRenderFixture: { greenEarth: boolean } }).globeRenderFixture;
+          state.greenEarth = false;
+        });
+        await page.waitForFunction(() => (window as unknown as { globeRenderFixture: { greenEarth: boolean } }).globeRenderFixture.greenEarth, null, { timeout: 15000 });
+      }
+      const renderErrors = await page.evaluate(() => {
+        const state = (window as unknown as { globeRenderFixture: { errors: string[]; globe: { destroy(): void } } }).globeRenderFixture;
+        state.globe.destroy();
+        return state.errors;
+      });
+      expect(renderErrors).toEqual([]);
+      expect(errors).toEqual([]);
+      await expect(page.locator('#globe canvas')).toHaveCount(0);
+    });
+  });
+}

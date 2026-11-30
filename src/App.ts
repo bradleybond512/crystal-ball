@@ -635,10 +635,11 @@ export class App {
 
   async toggleGodsVision(): Promise<void> {
  if (this.godsVisionView) {
+ const wasActive = this.godsVisionView.isActive;
  // Full teardown — frees WebGL context, GPU textures, all timers
  this.godsVisionView.destroy();
  this.godsVisionView = null;
- return;
+ if (wasActive) return;
  }
  // Cesium reads CESIUM_BASE_URL at module init — must be set before dynamic import
  (window as unknown as Record<string, unknown>).CESIUM_BASE_URL = deploymentAssetUrl('cesium/');

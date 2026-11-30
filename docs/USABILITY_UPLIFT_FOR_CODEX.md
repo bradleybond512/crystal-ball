@@ -1665,6 +1665,28 @@ Acceptance: behavioral regression tests for initial/replacement drafts, retry an
 
 ---
 
+### UX-077 — Reopen the globe with one activation after exit
+
+Priority: A
+Status: IN PROGRESS
+
+Escape and the globe HUD exit release rendering resources but leave an inactive
+view referenced by App. The next G or button activation currently consumes that
+action clearing the reference. Reproduce against the actual app, then preserve
+active-toggle teardown while allowing an inactive view to be replaced and entered
+on the same activation. Scope production changes to `App.toggleGodsVision`.
+
+Acceptance: real lazy entry; Escape then one G; HUD exit then one button; active G
+closes; repeated cycles retain one active container and canvas. Replace unrelated
+E2E startup selectors with the actual control and controls-wired breadcrumb.
+Require detecting mutation evidence, complete globe browser coverage, Repair12,
+typechecks, the named validation gate and independent review. No dependency,
+build-host, focus redesign, initialization-race or native installation changes.
+
+Design: [bounded lifecycle repair](plans/2026-11-29-ux077-globe-reentry.md).
+
+---
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -1774,6 +1796,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-074 | Release SBOMs | MONITOR — HIGH ASSURANCE | [Candidate #1927](https://github.com/bradleybond512/crystal-ball/pull/1927); [historical inventory evidence](validation/UX-074-SBOM-PAYLOAD-INVENTORY.md); [current reconciliation](validation/UX-074-SAFE-MERGE.md). Documentation checkpoint only: fifteen source-declared combinations, all shipped coverage unverified; full UX-074 remains open. Protected merge and local Mac install now authorized; public release, deployment and destructive cleanup remain held. |
 | UX-075 | Remove unsupported lightning tooltip measurement | DONE | #1887; late claim after implementation `95d5f64167fb`. At the pre-merge source checkpoint, final exact-tip validation, independent review and hosted gates remain required before merge. No browser/native acceptance claimed. |
 | UX-076 | Preserve failed iMessage setup drafts | MONITOR | [Merged #1900](https://github.com/bradleybond512/crystal-ball/pull/1900); [bounded design](plans/2026-11-10-ux076-imessage-draft-recovery.md). Source merged November 14; separately scoped packaged acceptance remains open. |
+| UX-077 | Reopen the globe with one activation after exit | IN PROGRESS | Draft claim pending publication; [bounded design](plans/2026-11-29-ux077-globe-reentry.md). Implementation and validation pending. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

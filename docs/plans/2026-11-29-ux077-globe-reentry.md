@@ -1,6 +1,9 @@
 # UX-077 — Single-activation globe reentry
 
-Status: claim and design before implementation. Standard workflow; Medium risk.
+Status: implemented and locally validated; independent review found no blockers.
+Exact-tip Sonnet review and protected closeout remain required.
+Standard workflow; Medium risk. [PR #1932](https://github.com/bradleybond512/crystal-ball/pull/1932);
+[qualification evidence](../validation/UX-077-GLOBE-REENTRY.md).
 Owner: Codex UI specialist. Read-only discovery: `globe_lifecycle_discovery`;
 design: `globe_lifecycle_design`. Main baseline: `c0043698`.
 

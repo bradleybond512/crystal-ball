@@ -1687,6 +1687,23 @@ Design: [bounded lifecycle repair](plans/2026-11-29-ux077-globe-reentry.md).
 
 ---
 
+### UX-078 — Apply globe display scaling once
+
+Priority: A
+Status: IN PROGRESS
+
+Actual Cesium fixtures confirm device-pixel ratio is multiplied twice, producing
+four times the intended pixel area at DPR2. Use Cesium's recommended resolution
+path with the existing explicit two-times cap, preserving all other rendering
+and view behavior. Require actual DPR1/2/3 canvas and Earth-pixel tests, resize
+coverage, detecting mutation, complete globe E2E, typechecks and independent
+review. Native dark Earth and installed responsiveness remain separate acceptance
+requirements; fixture success does not establish them.
+
+Design: [bounded render-resolution repair](plans/2026-11-29-ux078-globe-render-resolution.md).
+
+---
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -1797,6 +1814,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-075 | Remove unsupported lightning tooltip measurement | DONE | #1887; late claim after implementation `95d5f64167fb`. At the pre-merge source checkpoint, final exact-tip validation, independent review and hosted gates remain required before merge. No browser/native acceptance claimed. |
 | UX-076 | Preserve failed iMessage setup drafts | MONITOR | [Merged #1900](https://github.com/bradleybond512/crystal-ball/pull/1900); [bounded design](plans/2026-11-10-ux076-imessage-draft-recovery.md). Source merged November 14; separately scoped packaged acceptance remains open. |
 | UX-077 | Reopen the globe with one activation after exit | DONE | [Draft #1932](https://github.com/bradleybond512/crystal-ball/pull/1932); [bounded design](plans/2026-11-29-ux077-globe-reentry.md). Claimed before implementation; [qualification evidence](validation/UX-077-GLOBE-REENTRY.md): Repair12 117/0, complete globe browser 10/0 twice, detecting mutation 5/0 → 4/1, integrated typechecks/build/bundle passed. Independent Sol review found no blockers. Source/browser scope complete; exact-tip Sonnet verdict and protected closeout required before merge. Native acceptance not claimed. |
+| UX-078 | Apply globe display scaling once | IN PROGRESS | Documentation draft claim before implementation; [bounded design](plans/2026-11-29-ux078-globe-render-resolution.md). Measured duplicate DPR cost; native dark Earth and responsiveness remain open. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

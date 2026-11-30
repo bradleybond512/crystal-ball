@@ -1704,6 +1704,7 @@ review. Native dark Earth and installed responsiveness remain separate acceptanc
 requirements; fixture success does not establish them.
 
 Design: [bounded render-resolution repair](plans/2026-11-29-ux078-globe-render-resolution.md).
+Follow-up: [bounded phase diagnostics](plans/2026-11-30-ux078-globe-phase-diagnostics.md) to attribute remaining native delay; draft claim pending, MONITOR retained.
 
 ---
 
@@ -1817,7 +1818,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-075 | Remove unsupported lightning tooltip measurement | DONE | #1887; late claim after implementation `95d5f64167fb`. At the pre-merge source checkpoint, final exact-tip validation, independent review and hosted gates remain required before merge. No browser/native acceptance claimed. |
 | UX-076 | Preserve failed iMessage setup drafts | MONITOR | [Merged #1900](https://github.com/bradleybond512/crystal-ball/pull/1900); [bounded design](plans/2026-11-10-ux076-imessage-draft-recovery.md). Source merged November 14; separately scoped packaged acceptance remains open. |
 | UX-077 | Reopen the globe with one activation after exit | DONE | [Draft #1932](https://github.com/bradleybond512/crystal-ball/pull/1932); [bounded design](plans/2026-11-29-ux077-globe-reentry.md). Claimed before implementation; [qualification evidence](validation/UX-077-GLOBE-REENTRY.md): Repair12 117/0, complete globe browser 10/0 twice, detecting mutation 5/0 → 4/1, integrated typechecks/build/bundle passed. Independent Sol review found no blockers. Source/browser scope complete; exact-tip Sonnet verdict and protected closeout required before merge. Native acceptance not claimed. |
-| UX-078 | Apply globe display scaling once | MONITOR | [Draft #1934](https://github.com/bradleybond512/crystal-ball/pull/1934) claimed before implementation; [bounded design](plans/2026-11-29-ux078-globe-render-resolution.md). [Validation](validation/UX-078-GLOBE-RENDER-RESOLUTION.md): full globe13/0, Repair12 117/0, UX016 15/0, gate passed, mutation3/0 →1/2. Native dark Earth and responsiveness remain open; no full acceptance claimed. |
+| UX-078 | Apply globe display scaling once | MONITOR | [Draft #1934](https://github.com/bradleybond512/crystal-ball/pull/1934) claimed before implementation; [bounded design](plans/2026-11-29-ux078-globe-render-resolution.md). [Validation](validation/UX-078-GLOBE-RENDER-RESOLUTION.md): full globe13/0, Repair12 117/0, UX016 15/0, gate passed, mutation3/0 →1/2. Native dark Earth and responsiveness remain open; no full acceptance claimed.; bounded diagnostic follow-up claim pending, native acceptance remains open. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

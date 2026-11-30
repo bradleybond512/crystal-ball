@@ -1,7 +1,9 @@
 # UX-078 — Apply globe display scaling once
 
 Status: [draft claim #1934](https://github.com/bradleybond512/crystal-ball/pull/1934)
-published before production implementation.
+published before production implementation. Bounded source/browser evidence is
+[recorded](../validation/UX-078-GLOBE-RENDER-RESOLUTION.md); installed acceptance
+remains open under MONITOR.
 Standard workflow; Medium risk. Owner: Codex UI specialist.
 Repository discovery: `globe_native_discovery`; design: `globe_render_design`;
 fixture ownership: `globe_native_repro`. Baseline: main `6f29fd9185`.

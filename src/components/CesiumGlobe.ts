@@ -78,7 +78,7 @@ export class CesiumGlobe {
  },
  },
  msaaSamples: 4,
- useBrowserRecommendedResolution: false,
+ useBrowserRecommendedResolution: true,
  });
 
  const scene = this.viewer.scene;

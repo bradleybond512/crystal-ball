@@ -1,6 +1,7 @@
 # UX-078 — Bounded globe phase diagnostics
 
-Status: documentation-only follow-up claim; implementation waits for draft publication.
+Status: [draft #1935](https://github.com/bradleybond512/crystal-ball/pull/1935)
+published before implementation.
 Standard, Medium risk. Baseline main `cf5c5b4bd0` includes merged DPR repair #1934.
 User authorized fixing the globe and rebuilding/native verification; releases and
 deployment remain paused. UX-078 remains MONITOR, not completed by diagnostics.
@@ -35,6 +36,8 @@ Successful enter emits one fixed `[globe-perf] enter` log through existing
 `updateMaxMs`, `renderMaxMs`, `cycleMaxMs`, `betweenMaxMs`. Context is shorter than
 500 characters. Fixed labels and rounded numbers only. Preserve existing cleanup
 order and thrown errors; diagnostics do not catch or mask application failures.
+Exit ends before destroy() later removes the container and before accessibility/
+layout aftermath; it is not whole input latency.
 
 Measure cleanupHandlers separately, then remaining cleanup through dataManager,
 then viewer destruction. Capture the scene snapshot before destroying the viewer.
@@ -42,7 +45,8 @@ CesiumGlobe registers preUpdate/postUpdate/preRender/postRender listeners after
 initialization. Retain counters and maxima only: updateMax covers preUpdate to
 postUpdate; renderMax covers preRender to postRender; cycleMax covers preUpdate
 to postRender; betweenMax covers prior postRender to next preUpdate, skipping the
-first absent boundary. Skipped-render updates never fabricate render counts.
+first absent boundary and consuming it at that first preUpdate. Skipped-render
+updates never fabricate render counts or extend an already-consumed interval.
 Remove all diagnostic listeners and clear timing state on destroy.
 
 No per-frame logs, retained frames, new timers/rAF, forced renders/readPixels,

@@ -21,22 +21,34 @@ export function trackGlobeReadiness(
   let queueObserved = false;
   let queueDrained = false;
   let tilesReady = false;
+  let queueProviderPath = 'pending';
+
+  function currentProviderPath() {
+    const path = providerPath();
+    if (path !== queueProviderPath) {
+      queueProviderPath = path;
+      queueObserved = false;
+      queueDrained = false;
+    }
+    return path;
+  }
 
   const removeRender = scene.postRender.addEventListener(() => {
     if (!active) return;
+    const path = currentProviderPath();
     if (!firstRendered) {
       firstRendered = true;
-      emit({ milestone: 'first-render', elapsedMs: Math.round(now() - entryStartedMs), providerPath: providerPath() });
+      emit({ milestone: 'first-render', elapsedMs: Math.round(now() - entryStartedMs), providerPath: path });
     }
     if (queueObserved && queueDrained && !tilesReady) {
       tilesReady = true;
-      emit({ milestone: 'tiles-ready', elapsedMs: Math.round(now() - entryStartedMs), providerPath: providerPath() });
+      emit({ milestone: 'tiles-ready', elapsedMs: Math.round(now() - entryStartedMs), providerPath: path });
       release(false);
     }
   });
   const removeProgress = scene.globe.tileLoadProgressEvent.addEventListener(queueLength => {
     if (!active) return;
-    if (providerPath() === 'pending') return;
+    if (currentProviderPath() === 'pending') return;
     if (queueLength > 0) {
       queueObserved = true;
       queueDrained = false;
@@ -47,6 +59,7 @@ export function trackGlobeReadiness(
 
   function release(reportUnavailable: boolean) {
     if (!active) return;
+    const path = currentProviderPath();
     active = false;
     removeRender();
     removeProgress();
@@ -54,7 +67,7 @@ export function trackGlobeReadiness(
       emit({
         milestone: 'tiles-unavailable',
         reason: queueObserved ? 'queue-not-drained' : 'queue-not-observed',
-        providerPath: providerPath(),
+        providerPath: path,
       });
     }
   }

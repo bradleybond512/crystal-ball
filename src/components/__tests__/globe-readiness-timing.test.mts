@@ -35,6 +35,8 @@ test('records first render and render after observed imagery queue drains once',
   postRender.raise();
   tileLoadProgressEvent.raise(0);
   providerPath = 'arcgis';
+  tileLoadProgressEvent.raise(2);
+  tileLoadProgressEvent.raise(0);
   now = 180;
   postRender.raise();
   now = 220;
@@ -116,6 +118,38 @@ test('ignores tile queue activity before an imagery provider is selected', () =>
     { milestone: 'first-render', elapsedMs: 25, providerPath: 'ion' },
     { milestone: 'tiles-unavailable', reason: 'queue-not-observed', providerPath: 'ion' },
   ]);
+});
+
+test('does not treat Ion queue completion as ArcGIS fallback readiness', () => {
+  const postRender = event<void>();
+  const tileLoadProgressEvent = event<number>();
+  const records: unknown[] = [];
+  let now = 10;
+  let providerPath = 'ion';
+  const dispose = trackGlobeReadiness(
+    { postRender, globe: { tileLoadProgressEvent } },
+    0,
+    () => now,
+    () => providerPath,
+    record => { records.push(record); },
+  );
+  postRender.raise();
+  tileLoadProgressEvent.raise(2);
+  providerPath = 'arcgis';
+  tileLoadProgressEvent.raise(0);
+  now = 25;
+  postRender.raise();
+  assert.deepEqual(records, [{ milestone: 'first-render', elapsedMs: 10, providerPath: 'ion' }]);
+
+  tileLoadProgressEvent.raise(3);
+  tileLoadProgressEvent.raise(0);
+  now = 40;
+  postRender.raise();
+  assert.deepEqual(records, [
+    { milestone: 'first-render', elapsedMs: 10, providerPath: 'ion' },
+    { milestone: 'tiles-ready', elapsedMs: 40, providerPath: 'arcgis' },
+  ]);
+  dispose();
 });
 
 test('native globe wires entry start and releases readiness listeners on teardown', () => {

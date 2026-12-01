@@ -3073,6 +3073,8 @@ export class PanelLayoutManager implements AppModule {
   private openDiagnostics(): void {
  if (this.homeShell?.isVisible()) {
  document.dispatchEvent(new CustomEvent('cb:open-panel', { detail: { panelKey: 'system-diagnostic' } }));
+ } else if (document.body.classList.contains('gods-vision-lock')) {
+ document.dispatchEvent(new CustomEvent('cb:navigate-panel', { detail: { panelKey: 'system-diagnostic' } }));
  } else {
  void this.navigateToPanel('system-diagnostic');
  }

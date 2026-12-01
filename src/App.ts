@@ -95,6 +95,22 @@ export class App {
   private globeSourceHome = false;
   private godsVisionTogglePending = false;
   private releaseGodsVisionControls: () => void = () => {};
+  private handleGlobeNavigation = (event: Event): void => {
+    const view = this.godsVisionView;
+    if (!view?.isActive || this.state.isDestroyed) return;
+    if (event.type === 'cb:navigate-panel' && this.globeSourceHome) {
+      const panelKey = (event as CustomEvent<{ panelKey?: string }>).detail?.panelKey;
+      if (!panelKey) return;
+      event.stopImmediatePropagation();
+      view.exit();
+      document.dispatchEvent(new CustomEvent('cb:open-panel', { detail: { panelKey } }));
+      return;
+    }
+    if (event.type === 'cb:toggle-home-shell' && this.globeSourceHome) {
+      event.stopImmediatePropagation();
+    }
+    view.exit();
+  };
   private modules: { destroy(): void }[] = [];
   private unsubAiFlow: (() => void) | null = null;
 
@@ -368,6 +384,10 @@ export class App {
  this.releaseGodsVisionControls = bindGodsVisionControls(document, () => {
    void this.toggleGodsVision().catch(() => {/* error handled in GodsVisionView */});
  });
+ document.addEventListener('cb:navigate-panel', this.handleGlobeNavigation, true);
+ document.addEventListener('cb:open-panel', this.handleGlobeNavigation, true);
+ document.addEventListener('cb:open-dossier', this.handleGlobeNavigation, true);
+ document.addEventListener('cb:toggle-home-shell', this.handleGlobeNavigation, true);
   }
 
   public init(): Promise<void> {
@@ -610,6 +630,10 @@ export class App {
  if (cyberReactorUnsubscribe === this.releaseNotificationRouter) cyberReactorUnsubscribe = null;
  this.state.newsSnapshot.destroy();
  this.releaseGodsVisionControls();
+ document.removeEventListener('cb:navigate-panel', this.handleGlobeNavigation, true);
+ document.removeEventListener('cb:open-panel', this.handleGlobeNavigation, true);
+ document.removeEventListener('cb:open-dossier', this.handleGlobeNavigation, true);
+ document.removeEventListener('cb:toggle-home-shell', this.handleGlobeNavigation, true);
  this.godsVisionView?.destroy();
  this.godsVisionView = null;
 

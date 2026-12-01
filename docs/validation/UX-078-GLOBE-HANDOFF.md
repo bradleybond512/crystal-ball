@@ -70,7 +70,7 @@ Stage B used test-first development (`0 pass / 3 fail` before the helper existed
 Agentic validation gate passed.
 ```
 
-The separately run `npx playwright test e2e/gods-vision-mode.spec.ts --workers=1` reported `13 passed (4.3m)`, including DPR 1/2/3 and resize. The gate included passing type checks, lint, secret scan, and build. Raw outputs are `/tmp/ux078-stageb-final-gate.log` and `/tmp/globe-stage-b-e2e.log` on the test Mac. Seven detecting mutations began at a clean tree; each applied diff was inspected, its red assertion saved, and the original checksum and clean tree restored:
+The separately run `npx playwright test e2e/gods-vision-mode.spec.ts --workers=1` reported `13 passed (4.3m)`, including DPR 1/2/3 and resize. The gate included passing type checks, lint, secret scan, and build. Raw outputs are `/tmp/ux078-stageb-final-gate.log` and `/tmp/globe-stage-b-e2e.log` on the test Mac. On the exact final code tip `78be82473`, the combined command `npx --no-install tsx --test src/components/__tests__/globe-entry-work.test.mts src/components/__tests__/globe-readiness-timing.test.mts` reported `ℹ pass 10` and `ℹ fail 0`. Seven detecting mutations began at that clean tip; each nonempty applied diff was inspected, its red assertion saved, and the original checksum and clean tree restored:
 
 | Removed behavior | Green → red | Restored SHA256 |
 | --- | --- | --- |
@@ -82,6 +82,6 @@ The separately run `npx playwright test e2e/gods-vision-mode.spec.ts --workers=1
 | Entry-start correlation | 10/0 → 9/1 | `GodsVisionView.ts` `92cd82a797d7c63c160fcddc618b7c2d9d07bbbcc3431eae9fc47d22d7d269bc` |
 | ArcGIS provider-path reporting | 10/0 → 9/1 | same `CesiumGlobe.ts` checksum |
 
-Actual mutation patches and red logs are indexed in `/tmp/globe-stage-b-mutation-index.md` on the test Mac. Independent Sol review found zero blockers on the isolated Stage B tip. A genuine exact-tip Sonnet verdict and fresh combined-branch checks are required before a new push. Roll back Stage B by reverting its four instrumentation commits; no migration or persisted data is involved. Proposed draft update: add bounded globe-readiness timing and native measurements to #1941 while keeping full UX-078 responsiveness acceptance open.
+Actual mutation patches are indexed in `/tmp/globe-stage-b-mutation-index.md`; final-tip green and red outputs are `/tmp/globe-stageb-final-{green,first-render-red,queue-drain-red,provider-reset-red,pending-provider-red,teardown-red,entry-origin-red,arcgis-path-red}.log` on the test Mac. Independent Sol review found zero blockers on the isolated Stage B tip. A genuine exact-tip Sonnet verdict and fresh combined-branch checks are required before a new push. Roll back Stage B by reverting its four instrumentation commits; no migration or persisted data is involved. Proposed draft update: add bounded globe-readiness timing and native measurements to #1941 while keeping full UX-078 responsiveness acceptance open.
 
 Rollback is a revert of the handoff, navigator, and globe-specific CSS commits. No migration or persistent user-data change is involved.

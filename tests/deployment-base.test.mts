@@ -124,7 +124,10 @@ for (const base of ['/', '/crystal-ball/']) {
     const require = (specifier) => {
       assert.equal(specifier, '@/components/GodsVisionView');
       assert.equal(window.CESIUM_BASE_URL, `${base}cesium/`, 'path must be set before importing Cesium');
-      return { GodsVisionView: class { enter() { entered = true; } } };
+      return { GodsVisionView: class {
+        isActive = true;
+        enter() { entered = true; }
+      } };
     };
     const toggle = vm.runInNewContext(ts.transpileModule(`class Subject { ${method.getText(parsed)} }; Subject.prototype.toggleGodsVision;`, {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -134,8 +137,19 @@ for (const base of ['/', '/crystal-ball/']) {
       getRuntimeConfigSnapshot: () => ({ secrets: {} }),
       console: { error: (message) => assert.fail(message) },
     });
-    await toggle.call({ godsVisionView: null });
+    const subject = {
+      godsVisionView: null,
+      godsVisionTogglePending: false,
+      state: { isDestroyed: false },
+      globeSourceHome: false,
+      panelLayout: {
+        suspendHomeForGlobe: () => false,
+        restoreHomeAfterGlobe: () => assert.fail('successful entry must not restore Home'),
+      },
+    };
+    await toggle.call(subject);
     assert.equal(entered, true);
+    assert.equal(subject.godsVisionTogglePending, false);
   });
 }
 

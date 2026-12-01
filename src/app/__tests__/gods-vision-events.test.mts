@@ -55,30 +55,125 @@ function appToggle() {
 
 const makeToggle = appToggle();
 
-for (const state of ['absent', 'active', 'exited'] as const) {
-  test(`App globe toggle handles an ${state} view with one activation`, async () => {
+test('panel layout suspends only a visible Home and restores only the prior Home view', () => {
+  const source = readFileSync(new URL('../panel-layout.ts', import.meta.url), 'utf8');
+  const parsed = ts.createSourceFile('panel-layout.ts', source, ts.ScriptTarget.Latest, true);
+  const layout = parsed.statements.find(node => ts.isClassDeclaration(node) && node.name?.text === 'PanelLayoutManager');
+  assert.ok(layout && ts.isClassDeclaration(layout));
+  const methods = layout.members.filter(node => ts.isMethodDeclaration(node)
+    && ['suspendHomeForGlobe', 'restoreHomeAfterGlobe'].includes(node.name.getText(parsed)));
+  assert.equal(methods.length, 2);
+  const compiled = ts.transpileModule(`class Subject { ${methods.map(node => node.getText(parsed)).join('\n')} }\nreturn Subject;`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const Subject = new Function(compiled)();
+  const subject = new Subject();
+  const calls: string[] = [];
+  let visible = true;
+  subject.homeShell = {
+    isVisible() { return visible; },
+    hide() { calls.push('hide'); visible = false; },
+    show() { calls.push('show'); visible = true; },
+  };
+  subject.destroyed = false;
+  const wasHome = subject.suspendHomeForGlobe();
+  assert.equal(wasHome, true);
+  assert.deepEqual(calls, ['hide']);
+  subject.restoreHomeAfterGlobe(wasHome);
+  assert.deepEqual(calls, ['hide', 'show']);
+  assert.equal(subject.suspendHomeForGlobe(), true);
+  subject.destroyed = true;
+  subject.restoreHomeAfterGlobe(true);
+  assert.deepEqual(calls, ['hide', 'show', 'hide']);
+  subject.destroyed = false;
+  subject.restoreHomeAfterGlobe(false);
+  assert.deepEqual(calls, ['hide', 'show', 'hide']);
+});
+
+test('Home globe entry suspends Home and Escape exit restores it once', async () => {
+  const events: string[] = [];
+  class View {
+    isActive = false;
+    constructor(_token?: string, private onExit?: () => void) { events.push('create'); }
+    async enter() { this.isActive = true; events.push('enter'); }
+    exit() { if (!this.isActive) return; this.isActive = false; events.push('exit'); this.onExit?.(); }
+    destroy() { this.exit(); events.push('destroy'); }
+  }
+  const subject = {
+    godsVisionView: null as View | null,
+    panelLayout: {
+      suspendHomeForGlobe() { events.push('suspend'); return true; },
+      restoreHomeAfterGlobe(wasHome: boolean) { if (wasHome) events.push('restore'); },
+    },
+    state: { isDestroyed: false },
+    globeSourceHome: false,
+    godsVisionTogglePending: false,
+  };
+  await makeToggle(View, events).call(subject);
+  assert.equal(subject.godsVisionView?.isActive, true);
+  assert.deepEqual(events, ['base-url', 'import', 'create', 'suspend', 'enter']);
+  subject.godsVisionView?.exit();
+  subject.godsVisionView?.exit();
+  assert.deepEqual(events.slice(-2), ['exit', 'restore']);
+});
+
+test('Classic globe exit and failed initialization do not strand the prior view', async () => {
+  for (const startsHome of [false, true]) {
     const events: string[] = [];
-    class View {
+    class FailedView {
       isActive = false;
-      constructor() { events.push('create'); }
-      enter() { this.isActive = true; events.push('enter'); }
+      constructor(_token?: string, _onExit?: () => void) { events.push('create'); }
+      async enter() { events.push('failed-enter'); }
+      destroy() { events.push('destroy'); }
     }
-    const existing = state === 'absent' ? null : {
-      isActive: state === 'active',
-      destroy() { this.isActive = false; events.push('destroy'); },
+    const subject = {
+      godsVisionView: null as FailedView | null,
+      panelLayout: {
+        suspendHomeForGlobe() { events.push('suspend'); return startsHome; },
+        restoreHomeAfterGlobe(wasHome: boolean) { if (wasHome) events.push('restore'); },
+      },
+      state: { isDestroyed: false },
+      globeSourceHome: false,
+      godsVisionTogglePending: false,
     };
-    const subject = { godsVisionView: existing as typeof existing | View };
-    await makeToggle(View, events).call(subject);
-    if (state === 'active') {
-      assert.equal(subject.godsVisionView, null);
-      assert.deepEqual(events, ['destroy'], 'active toggle closes without importing or recreating');
-    } else {
-      assert.ok(subject.godsVisionView instanceof View, 'one activation must create the replacement view');
-      assert.equal(subject.godsVisionView.isActive, true);
-      assert.deepEqual(events, [...(state === 'exited' ? ['destroy'] : []), 'base-url', 'import', 'create', 'enter']);
-    }
-  });
-}
+    await makeToggle(FailedView, events).call(subject);
+    assert.equal(subject.godsVisionView, null);
+    assert.deepEqual(events, ['base-url', 'import', 'create', 'suspend', 'failed-enter', 'destroy', ...(startsHome ? ['restore'] : [])]);
+  }
+});
+
+test('repeated globe toggles during entry create one view and preserve Home ownership', async () => {
+  const events: string[] = [];
+  let finishEntry: (() => void) | undefined;
+  class View {
+    isActive = false;
+    constructor(_token?: string, private onExit?: () => void) { events.push('create'); }
+    async enter() { events.push('enter'); await new Promise<void>(resolve => { finishEntry = resolve; }); this.isActive = true; }
+    destroy() { this.isActive = false; events.push('destroy'); this.onExit?.(); }
+  }
+  const subject = {
+    godsVisionView: null as View | null,
+    panelLayout: {
+      suspendHomeForGlobe() { events.push('suspend'); return true; },
+      restoreHomeAfterGlobe(wasHome: boolean) { if (wasHome) events.push('restore'); },
+    },
+    state: { isDestroyed: false },
+    globeSourceHome: false,
+    godsVisionTogglePending: false,
+  };
+  const toggle = makeToggle(View, events);
+  const first = toggle.call(subject);
+  await Promise.resolve();
+  await toggle.call(subject);
+  await Promise.resolve();
+  assert.equal(events.filter(event => event === 'create').length, 1);
+  finishEntry?.();
+  await first;
+  assert.equal(subject.godsVisionView?.isActive, true);
+  await toggle.call(subject);
+  assert.equal(subject.godsVisionView, null);
+  assert.equal(events.filter(event => event === 'restore').length, 1);
+});
 
 
 function diagnosticSubject(className: string, methods: string[], bindings: Record<string, unknown>) {
@@ -223,6 +318,7 @@ test('actual globe entry emits one bounded numeric summary after initialization 
 
 test('actual globe exit measures ordered cleanup phases and snapshots before viewer destruction', () => {
   const { subject, logs, order, advance } = viewDiagnostics();
+  subject.onExit = () => order.push('restore-source-view');
   subject.active = true;
   subject.cleanupHandlers = [() => { order.push('handler'); advance(8); }];
   subject.deactivateNavigation = () => { order.push('navigation'); advance(2); };
@@ -236,7 +332,7 @@ test('actual globe exit measures ordered cleanup phases and snapshots before vie
   assert.equal(logs.length, 1);
   assertBoundedDiagnostic(logs[0]!, '[globe-perf] exit', { startMs: 100, endMs: 141, handlersMs: 8, resourcesMs: 20, viewerMs: 13, updates: 3, renders: 2, updateMaxMs: 5, renderMaxMs: 5, cycleMaxMs: 14, betweenMaxMs: 11 });
   assert.ok(order.indexOf('snapshot') < order.indexOf('viewer'));
-  assert.deepEqual(order.filter(name => name !== 'snapshot'), ['handler', 'navigation', 'auto-follow', 'data-manager', 'viewer']);
+  assert.deepEqual(order.filter(name => name !== 'snapshot'), ['handler', 'navigation', 'auto-follow', 'data-manager', 'viewer', 'restore-source-view']);
 });
 
 test('failed initialization and thrown cleanup keep existing failure behavior without success summaries', async () => {

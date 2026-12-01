@@ -92,6 +92,8 @@ export class App {
   private desktopNotifications: DesktopNotifications;
 
   private godsVisionView: GodsVisionView | null = null;
+  private globeSourceHome = false;
+  private godsVisionTogglePending = false;
   private releaseGodsVisionControls: () => void = () => {};
   private modules: { destroy(): void }[] = [];
   private unsubAiFlow: (() => void) | null = null;
@@ -608,6 +610,8 @@ export class App {
  if (cyberReactorUnsubscribe === this.releaseNotificationRouter) cyberReactorUnsubscribe = null;
  this.state.newsSnapshot.destroy();
  this.releaseGodsVisionControls();
+ this.godsVisionView?.destroy();
+ this.godsVisionView = null;
 
  if (this.onPanelRetry) {
  document.removeEventListener('cb:panel-retry', this.onPanelRetry);
@@ -634,6 +638,9 @@ export class App {
   }
 
   async toggleGodsVision(): Promise<void> {
+ if (this.godsVisionTogglePending || this.state.isDestroyed) return;
+ this.godsVisionTogglePending = true;
+ try {
  if (this.godsVisionView) {
  const wasActive = this.godsVisionView.isActive;
  // Full teardown — frees WebGL context, GPU textures, all timers
@@ -645,13 +652,38 @@ export class App {
  (window as unknown as Record<string, unknown>).CESIUM_BASE_URL = deploymentAssetUrl('cesium/');
  try {
  const { GodsVisionView } = await import('@/components/GodsVisionView');
+ if (this.state.isDestroyed) return;
  const ionToken = getRuntimeConfigSnapshot().secrets.CESIUM_ION_TOKEN?.value;
- this.godsVisionView = new GodsVisionView(ionToken);
+ const view = new GodsVisionView(ionToken, () => {
+   if (this.godsVisionView !== view || this.state.isDestroyed) return;
+   this.panelLayout.restoreHomeAfterGlobe(this.globeSourceHome);
+   this.globeSourceHome = false;
+ });
+ this.godsVisionView = view;
+ this.globeSourceHome = this.panelLayout.suspendHomeForGlobe();
+ await view.enter();
+ if (this.state.isDestroyed) {
+   view.destroy();
+   if (this.godsVisionView === view) this.godsVisionView = null;
+   return;
+ }
+ if (!view.isActive) {
+   view.destroy();
+   if (this.godsVisionView === view) this.godsVisionView = null;
+   this.panelLayout.restoreHomeAfterGlobe(this.globeSourceHome);
+   this.globeSourceHome = false;
+ }
  } catch (error) {
  console.error('[GodsVision] dynamic import failed:', error, (error as Error)?.stack);
+ this.godsVisionView?.destroy();
+ this.godsVisionView = null;
+ this.panelLayout.restoreHomeAfterGlobe(this.globeSourceHome);
+ this.globeSourceHome = false;
  return;
  }
- void this.godsVisionView.enter();
+ } finally {
+ this.godsVisionTogglePending = false;
+ }
   }
 
   private handleDeepLinks(): void {

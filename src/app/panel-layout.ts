@@ -3078,6 +3078,16 @@ export class PanelLayoutManager implements AppModule {
  }
   }
 
+  public suspendHomeForGlobe(): boolean {
+    if (!this.homeShell?.isVisible()) return false;
+    this.homeShell.hide();
+    return true;
+  }
+
+  public restoreHomeAfterGlobe(wasHomeVisible: boolean): void {
+    if (wasHomeVisible && !this.destroyed) this.homeShell?.show();
+  }
+
   /** Lazily mount Home so classic-first boots can return without paying up front. */
   private ensureHomeShell(): HomeShellOverlay {
  if (!this.homeShell) {

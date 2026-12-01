@@ -111,11 +111,12 @@ test('ignores tile queue activity before an imagery provider is selected', () =>
   );
   tileLoadProgressEvent.raise(2);
   tileLoadProgressEvent.raise(0);
+  postRender.raise();
   providerPath = 'ion';
   postRender.raise();
   dispose();
   assert.deepEqual(records, [
-    { milestone: 'first-render', elapsedMs: 25, providerPath: 'ion' },
+    { milestone: 'first-render', elapsedMs: 25, providerPath: 'pending' },
     { milestone: 'tiles-unavailable', reason: 'queue-not-observed', providerPath: 'ion' },
   ]);
 });

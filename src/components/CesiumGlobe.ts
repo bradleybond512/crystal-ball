@@ -58,6 +58,22 @@ export class CesiumGlobe {
  this.container = options.container;
   }
 
+  private readPixelWithTiming(
+ gl: WebGLRenderingContext | WebGL2RenderingContext,
+ x: number,
+ y: number,
+ px: Uint8Array,
+ phase: 'startup' | 'moveEnd',
+  ): void {
+ const started = performance.now();
+ try {
+ gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+ } finally {
+ const elapsedMs = Math.round(performance.now() - started);
+ this.log('INFO', `[globe-perf] pixel-read | ${JSON.stringify({ phase, elapsedMs })}`);
+ }
+  }
+
   async initialize(): Promise<void> {
  initCesium(this.options.ionToken);
 
@@ -210,7 +226,7 @@ export class CesiumGlobe {
  const px = new Uint8Array(4);
  try {
  // Sample at ~1/3 from top, center — likely to hit globe, not space
- gl.readPixels(Math.floor(w / 2), Math.floor(h * 2 / 3), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+ this.readPixelWithTiming(gl, Math.floor(w / 2), Math.floor(h * 2 / 3), px, 'startup');
  const r = px[0] ?? 0, g = px[1] ?? 0, b = px[2] ?? 0;
  if (r > 200 && g < 80 && b > 150) {
  const layerCount = this.viewer.imageryLayers.length;
@@ -241,7 +257,7 @@ export class CesiumGlobe {
  if (!mgl) return;
  const mpx = new Uint8Array(4);
  try {
- mgl.readPixels(Math.floor(mw / 2), Math.floor(mh * 2 / 3), 1, 1, mgl.RGBA, mgl.UNSIGNED_BYTE, mpx);
+ this.readPixelWithTiming(mgl, Math.floor(mw / 2), Math.floor(mh * 2 / 3), mpx, 'moveEnd');
  const r = mpx[0] ?? 0, g = mpx[1] ?? 0, b = mpx[2] ?? 0;
  if (r > 200 && g < 80 && b > 150) {
  this.log('ERROR', `[globe] pink detected after camera move height=${Math.round(height)}m rgb=(${r},${g},${b}) — forcing ArcGIS fallback`);

@@ -217,8 +217,10 @@ test('globe review details expand without changing review state or next navigati
   click(root.querySelector('[data-attention-action="next"]')!);
   click(details);
   assert.equal(details.getAttribute('aria-expanded'), 'true');
+  assert.equal(root.classList.contains('globe-review-expanded'), true);
   click(details);
   assert.equal(details.getAttribute('aria-expanded'), 'false');
+  assert.equal(root.classList.contains('globe-review-expanded'), false);
   assert.deepEqual(opened, ['weather']);
   assert.deepEqual(reviewed, []);
 

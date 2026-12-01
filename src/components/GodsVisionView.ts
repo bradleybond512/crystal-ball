@@ -144,6 +144,7 @@ export class GodsVisionView {
  this.globe = new CesiumGlobe({
  container: this.container,
  ionToken: this.ionToken,
+ entryStartedMs: startMs,
  });
  initializeStarted = performance.now();
  await this.globe.initialize();

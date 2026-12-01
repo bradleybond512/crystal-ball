@@ -18,10 +18,12 @@ import {
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import { initCesium } from '@/config/cesium-init';
 import { ensureFrameCoherence } from '@/services/globe/time-coherent-radius';
+import { trackGlobeReadiness } from '@/components/globe/globe-readiness-timing';
 
 export interface CesiumGlobeOptions {
   container: HTMLElement;
   ionToken?: string;
+  entryStartedMs: number;
 }
 
 /** DataSource names whose entities are intentionally above the ellipsoid, so the
@@ -53,6 +55,8 @@ export class CesiumGlobe {
     previousRenderEnded: number | null;
   } | null = null;
   private performanceCleanup: (() => void)[] = [];
+  private readinessCleanup: (() => void) | null = null;
+  private imageryPath: 'pending' | 'ion' | 'arcgis' = 'pending';
 
   constructor(private readonly options: CesiumGlobeOptions) {
  this.container = options.container;
@@ -115,6 +119,13 @@ export class CesiumGlobe {
 
  const scene = this.viewer.scene;
  const globe = scene.globe;
+ this.readinessCleanup = trackGlobeReadiness(
+ scene,
+ this.options.entryStartedMs,
+ () => performance.now(),
+ () => this.imageryPath,
+ record => this.log('INFO', `[globe-perf] readiness | ${JSON.stringify(record)}`),
+ );
 
  // Drive the shared per-frame counter that timeCoherentRadius keys on, so the
  // pulsing ellipses in every God's Eye layer (pulses, alert clusters, reactor
@@ -407,6 +418,7 @@ export class CesiumGlobe {
  // subscribe to per-tile errors on the underlying imageryProvider.
  layer.readyEvent.addEventListener((provider: ImageryProvider) => {
  providerReady = true;
+ if (!this.fallbackAdded) this.imageryPath = 'ion';
  this.log('INFO', '[globe] Ion imagery layer ready — subscribing to tile error events');
 
  provider.errorEvent.addEventListener((tileErr: unknown) => {
@@ -450,6 +462,7 @@ export class CesiumGlobe {
  maximumLevel: 19,
  });
  const layer = this.viewer.imageryLayers.addImageryProvider(satImagery);
+ this.imageryPath = 'arcgis';
  layer.alpha = 1;
  layer.brightness = 1.1;
  layer.contrast = 1.1;
@@ -577,6 +590,8 @@ export class CesiumGlobe {
   }
 
   destroy(): void {
+ this.readinessCleanup?.();
+ this.readinessCleanup = null;
  this.stopPerformanceTracking();
  this.resizeObserver?.disconnect();
  this.resizeObserver = null;

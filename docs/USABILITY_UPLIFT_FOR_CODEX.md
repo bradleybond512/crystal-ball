@@ -1706,7 +1706,7 @@ Escape/reentry. Installed responsiveness remains open; fixture success does not
 establish it.
 
 Design: [bounded render-resolution repair](plans/2026-11-29-ux078-globe-render-resolution.md).
-Follow-up: [bounded phase diagnostics](plans/2026-11-30-ux078-globe-phase-diagnostics.md) to attribute remaining native delay; [draft #1935](https://github.com/bradleybond512/crystal-ball/pull/1935) claimed before implementation, MONITOR retained.
+Follow-up: [bounded phase diagnostics](plans/2026-11-30-ux078-globe-phase-diagnostics.md) were merged in [#1935](https://github.com/bradleybond512/crystal-ball/pull/1935); native latency remains unverified.
 The globe handoff draft #1941 keeps Home out of the globe view and compacts routine review details while preserving urgent banners. Native visual and panel navigation passed; intermittent entry delay remains unresolved, so completion is not claimed.
 
 ---

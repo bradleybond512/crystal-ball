@@ -10,18 +10,45 @@ Commit `e328fb436` pins `ws` 8.23.0 in root, scripts, and cb-control direct depe
 
 The first root `npm ci --ignore-scripts` attempt used system Node 26 and failed with `ENOSPC`; the first commit hook also could not find `tsc` before dependencies were installed. After clearing the regenerable npm cache, the Node 22 script-disabled root install succeeded and the commit hook passed type checks. Clean installs reported `added 934 packages` in root, `added 494 packages` in marketing, `added 47 packages` in scripts, and `added 41 packages` in cb-control. `npm ls ws --package-lock-only --all --depth=20` passed in all four graphs and resolved the patched version. `npm run lockfile:check` reported `[lockfile:check] package-lock.json version fields look valid.` The staged secret scan passed eight files; the full secret scan passed 6,337 files.
 
-`npm run audit:locks` ran after the candidate commit because the audit reads tracked Git blobs. It exited 0 and reported zero high and zero critical findings in each of the six projects. Moderate findings remain under the existing threshold; the gate was not changed. Raw output: `/tmp/ws-audit-candidate.log` on the test Mac.
+`npm run audit:locks` ran after the candidate commit because the audit reads tracked Git blobs. It exited 0. The output below is quoted from `/tmp/ws-audit-final-tip.log` on the test Mac. Moderate findings remain under the existing threshold; the gate was not changed.
 
-Focused behavior checks reported:
+    [npm-audit] .: 1045 dependencies; 0 info, 0 low, 15 moderate, 0 high, 0 critical (@eslint/config-array:moderate, @typescript-eslint/eslint-plugin:moderate, @typescript-eslint/parser:moderate, @typescript-eslint/type-utils:moderate, @typescript-eslint/typescript-estree:moderate, @typescript-eslint/utils:moderate, eslint:moderate, eslint-plugin-sonarjs:moderate, fast-xml-parser:moderate, glob:moderate, minimatch:moderate, terser:moderate, typescript-eslint:moderate, vite-plugin-pwa:moderate, workbox-build:moderate)
+    [npm-audit] .github/tools/codex: 7 dependencies; 0 info, 0 low, 0 moderate, 0 high, 0 critical
+    [npm-audit] marketing-site: 627 dependencies; 0 info, 0 low, 9 moderate, 0 high, 0 critical (@typescript-eslint/eslint-plugin:moderate, @typescript-eslint/parser:moderate, @typescript-eslint/type-utils:moderate, @typescript-eslint/typescript-estree:moderate, @typescript-eslint/utils:moderate, minimatch:moderate, next:moderate, terser:moderate, typescript-eslint:moderate)
+    [npm-audit] scripts: 47 dependencies; 0 info, 0 low, 0 moderate, 0 high, 0 critical
+    [npm-audit] tools/cb-control: 41 dependencies; 0 info, 0 low, 0 moderate, 0 high, 0 critical
+    [npm-audit] tools/mcp-server: 93 dependencies; 0 info, 0 low, 2 moderate, 0 high, 0 critical (@hono/node-server:moderate, hono:moderate)
 
-```text
-test:dependency-graph            # pass 13 / # fail 0
-test:dependency-runtime-contracts # pass 8  / # fail 0
-test:ux054                       # pass 22 / # fail 0
-test:supply-chain-gates          # pass 27 / # fail 0
-test:marketing                   # pass 51 / # fail 0
-marketing build                  Build complete.
-```
+Focused behavior checks reported the following literal runner output:
+
+`npm run test:dependency-graph`:
+
+    # pass 13
+    # fail 0
+
+`npm run test:dependency-runtime-contracts`:
+
+    # pass 8
+    # fail 0
+
+`npm run test:ux054`:
+
+    # pass 22
+    # fail 0
+
+`npm run test:supply-chain-gates`:
+
+    # pass 27
+    # fail 0
+
+`npm run test:marketing`:
+
+    # pass 51
+    # fail 0
+
+`npm --prefix marketing-site run build`:
+
+    Build complete.
 
 The final named `bash scripts/agentic-validate.sh --tests 'test:desktop-identity test:domain-retirement test:e2e:ci-wiring test:install-scripts test:supply-chain-gates test:ux054 test:workflow-security test:dependency-graph test:dependency-runtime-contracts test:marketing'` exited 0. Its Node runner totals, in output order, were:
 

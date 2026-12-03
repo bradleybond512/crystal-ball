@@ -142,6 +142,13 @@ export class AttentionNavigator {
     return this.element;
   }
 
+  resetGlobeReviewDetails(): void {
+    const details = this.element.querySelector<HTMLButtonElement>('[data-attention-action="details"]');
+    if (this.listElement.contains(document.activeElement)) details?.focus();
+    details?.setAttribute('aria-expanded', 'false');
+    this.element.classList.remove('globe-review-expanded');
+  }
+
   setPersistenceDegraded(degraded: boolean): void {
     if (this.persistenceDegraded === degraded) return;
     this.persistenceDegraded = degraded;

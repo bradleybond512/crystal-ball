@@ -229,6 +229,28 @@ test('globe review details expand without changing review state or next navigati
   document.removeEventListener('cb:navigate-panel', onNavigate);
 });
 
+test('globe reentry collapses review details and moves focus out of the hidden list', () => {
+  const { AttentionNavigator } = moduleUnderTest;
+  const navigator = new AttentionNavigator({ onReview: () => {} });
+  navigator.mount(document.body);
+  navigator.update(snapshot());
+  const root = navigator.getElement();
+  const details = root.querySelector<HTMLButtonElement>('[data-attention-action="details"]')!;
+  const review = root.querySelector<HTMLButtonElement>('[data-attention-action="review"]')!;
+  click(details);
+  review.focus();
+
+  navigator.resetGlobeReviewDetails();
+
+  assert.equal(details.getAttribute('aria-expanded'), 'false');
+  assert.equal(root.classList.contains('globe-review-expanded'), false);
+  assert.equal(document.activeElement, details);
+  assert.equal(root.querySelectorAll('[data-attention-panel]').length, 2);
+  click(details);
+  assert.equal(details.getAttribute('aria-expanded'), 'true');
+  navigator.destroy();
+});
+
 test('destroy removes the navigator and all pane/sidebar attention decoration', async () => {
   const { AttentionNavigator, applyAttentionDecorations } = moduleUnderTest;
   const pane = document.createElement('section');

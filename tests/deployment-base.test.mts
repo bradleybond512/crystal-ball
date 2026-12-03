@@ -144,6 +144,7 @@ for (const base of ['/', '/crystal-ball/']) {
       globeSourceHome: false,
       panelLayout: {
         suspendHomeForGlobe: () => false,
+        resetGlobeReviewDetails: () => {},
         restoreHomeAfterGlobe: () => assert.fail('successful entry must not restore Home'),
       },
     };

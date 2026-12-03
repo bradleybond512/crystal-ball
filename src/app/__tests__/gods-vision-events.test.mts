@@ -236,6 +236,7 @@ test('Home globe entry suspends Home and Escape exit restores it once', async ()
     godsVisionView: null as View | null,
     panelLayout: {
       suspendHomeForGlobe() { events.push('suspend'); return true; },
+      resetGlobeReviewDetails() { events.push('reset-review'); },
       restoreHomeAfterGlobe(wasHome: boolean) { if (wasHome) events.push('restore'); },
     },
     state: { isDestroyed: false },
@@ -244,10 +245,13 @@ test('Home globe entry suspends Home and Escape exit restores it once', async ()
   };
   await makeToggle(View, events).call(subject);
   assert.equal(subject.godsVisionView?.isActive, true);
-  assert.deepEqual(events, ['base-url', 'import', 'create', 'suspend', 'enter']);
+  assert.deepEqual(events, ['base-url', 'import', 'create', 'suspend', 'reset-review', 'enter']);
   subject.godsVisionView?.exit();
   subject.godsVisionView?.exit();
   assert.deepEqual(events.slice(-2), ['exit', 'restore']);
+  await makeToggle(View, events).call(subject);
+  assert.equal(events.filter((event) => event === 'reset-review').length, 2);
+  assert.deepEqual(events.slice(-3), ['suspend', 'reset-review', 'enter']);
 });
 
 test('Classic globe exit and failed initialization do not strand the prior view', async () => {
@@ -263,6 +267,7 @@ test('Classic globe exit and failed initialization do not strand the prior view'
       godsVisionView: null as FailedView | null,
       panelLayout: {
         suspendHomeForGlobe() { events.push('suspend'); return startsHome; },
+        resetGlobeReviewDetails() { events.push('reset-review'); },
         restoreHomeAfterGlobe(wasHome: boolean) { if (wasHome) events.push('restore'); },
       },
       state: { isDestroyed: false },
@@ -271,7 +276,7 @@ test('Classic globe exit and failed initialization do not strand the prior view'
     };
     await makeToggle(FailedView, events).call(subject);
     assert.equal(subject.godsVisionView, null);
-    assert.deepEqual(events, ['base-url', 'import', 'create', 'suspend', 'failed-enter', 'destroy', ...(startsHome ? ['restore'] : [])]);
+    assert.deepEqual(events, ['base-url', 'import', 'create', 'suspend', 'reset-review', 'failed-enter', 'destroy', ...(startsHome ? ['restore'] : [])]);
   }
 });
 
@@ -288,6 +293,7 @@ test('repeated globe toggles during entry create one view and preserve Home owne
     godsVisionView: null as View | null,
     panelLayout: {
       suspendHomeForGlobe() { events.push('suspend'); return true; },
+      resetGlobeReviewDetails() { events.push('reset-review'); },
       restoreHomeAfterGlobe(wasHome: boolean) { if (wasHome) events.push('restore'); },
     },
     state: { isDestroyed: false },

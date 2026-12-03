@@ -3086,6 +3086,10 @@ export class PanelLayoutManager implements AppModule {
     return true;
   }
 
+  public resetGlobeReviewDetails(): void {
+    this.sidebarHeat?.resetGlobeReviewDetails();
+  }
+
   public restoreHomeAfterGlobe(wasHomeVisible: boolean): void {
     if (wasHomeVisible && !this.destroyed) this.homeShell?.show();
   }

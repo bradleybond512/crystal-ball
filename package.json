@@ -421,7 +421,7 @@
     "texture-compressor": "file:vendor/texture-compressor-safe",
     "three": "^0.185.1",
     "topojson-client": "^3.1.0",
-    "ws": "^8.21.0",
+    "ws": "8.23.0",
     "youtubei.js": "^17.2.0"
   },
   "overrides": {
@@ -437,7 +437,7 @@
     "esbuild": "$esbuild",
     "@babel/core": "^7.29.7",
     "texture-compressor": "$texture-compressor",
-    "ws": "^8.21.0",
+    "ws": "8.23.0",
     "@loaders.gl/compression": {
       "fflate": "0.7.5"
     },

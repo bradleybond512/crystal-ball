@@ -35,7 +35,6 @@ import { coerceTimestampMs, opacityForEntity } from '@/components/globe/cursor-o
 import { escapeHtml } from '@/utils/sanitize';
 import { modelLoader } from '@/services/model-loader';
 import { boardEntityId } from '@/services/survival/board-events';
-import { BuildingTileManager } from '@/services/building-tiles';
 import { fetchSatelliteCatalog, filterNotable, type SatelliteTLE } from '@/services/satellite-catalog';
 import { satellitePropagator, type SatellitePosition } from '@/services/satellite-propagator';
 import { fetchLightningStrikes } from '@/services/lightning';
@@ -647,7 +646,6 @@ export class GlobeDataManager {
   private layers = new Map<string, GlobeLayer>();
   private weatherImageryLayers: ImageryLayer[] = [];
   private clusterableLayers = new Set<string>();
-  private buildingManager: BuildingTileManager | null = null;
   private satellitePoints: InstanceType<typeof PointPrimitiveCollection> | null = null;
   private orbitLines: InstanceType<typeof PolylineCollection> | null = null;
   private satelliteCatalog: SatelliteTLE[] = [];
@@ -729,10 +727,6 @@ export class GlobeDataManager {
  this.registerLayer('streetTiles', () => {
  // Managed by StreetTileManager, not data source
  });
-
- // 3D Building tiles (managed separately — uses Cesium primitives, not data sources)
- this.buildingManager = new BuildingTileManager(this.viewer);
- void this.buildingManager.initialize();
 
  // Satellites (managed via PointPrimitiveCollection for performance, not data sources)
  void this.initSatellites();
@@ -3178,8 +3172,6 @@ ${pkg.composition.map(u => u.type + ' x' + String(u.count)).join(', ')}`,
  for (const [, layer] of this.layers) {
  this.viewer.dataSources.remove(layer.source, true);
  }
- this.buildingManager?.destroy();
- this.buildingManager = null;
  this.unsubPositions?.();
  this.unsubPositions = null;
  if (this.maritimeVesselsTimer !== null) {
@@ -3200,10 +3192,6 @@ ${pkg.composition.map(u => u.type + ' x' + String(u.count)).join(', ')}`,
  this.viewer.imageryLayers.remove(imgLayer, true);
  }
  this.weatherImageryLayers = [];
-  }
-
-  getBuildingTier(): string {
- return this.buildingManager?.providerName ?? 'Not loaded';
   }
 
   /**

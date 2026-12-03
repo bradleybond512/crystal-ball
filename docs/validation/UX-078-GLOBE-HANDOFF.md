@@ -1,0 +1,87 @@
+# UX-078 globe handoff and review shelf
+
+Draft [#1941](https://github.com/bradleybond512/crystal-ball/pull/1941) qualifies the view handoff and review presentation. It does not complete UX-078's native responsiveness or resize exit condition.
+
+## Behavior
+
+Home suspends before God's Vision enters and returns on exit or failed entry. Classic remains the source when opened from Classic. The review trail starts compact over the globe, expands on request, and opens its selected panel in a visible view. Urgent warning banners remain visible; no notification eligibility, acknowledgment, persistence, or delivery rule changes.
+
+## Local validation
+
+The view-fix named agentic gate reported `Agentic validation gate passed.` Its selected suites reported `test:pwa-deployment` 26 pass / 0 fail, `test:review-trail` 25/0, `test:repair12` 128/0, `test:homeshell` 140/0, and GDELT 2/0. Type checks, strict lint, secret scan, and build passed. Both independent Sol and exact-tip Sonnet reviews found zero blockers on that published code tip.
+
+The combined Stage A work passed `test:globe-entry-work` 4/0, `test:globe` 53/0, `test:cesium-descriptions` 43/0, `test:repair12` 128/0, `test:review-trail` 25/0, `test:pwa-deployment` 26/0, `test:homeshell` 140/0 plus GDELT 2/0, and `test:roadmap-controller` 135/0. Browser globe E2E passed 13/0, including DPR 1/2/3 and resize. The final named agentic gate, including the new `test:globe-entry-work` script, reported `Agentic validation gate passed.` Hosted selection mapping now runs that test for both changed production files. Independent Sol review found zero code blockers on the combined diff. A fresh exact-tip Sonnet verdict is required before publication.
+
+Detecting mutations were confirmed in `git diff` and restored to matching SHA256 and a clean tree:
+
+| Source and restored SHA256 | Removed behavior | Green → red |
+| --- | --- | --- |
+| `src/App.ts` `64f3c96c93c2ed224122ea5e8fdcb9c1341e311a9468efbe57f653ec591915f6` | Home suspension | 12/0 → 9/3 |
+| `src/App.ts` same checksum | Home restoration | 12/0 → 10/2 |
+| `src/components/AttentionNavigator.ts` `247cfee9b09917bcbb6ca73d5ff8ca0332bce20e18baa5dbcb6dac60d565f8e4` | Details expansion | 25/0 → 24/1 |
+| `src/App.ts` `f3296fdb2be6f82fd2eb997a7ed870f8cccbbbaefba73376120589463efc7fb1` | Visible Home panel routing | 16/0 → 15/1 |
+| `src/styles/alerts.css` `c6b03b1f10f6504d2f197c077d22dc11075bc6b70f8a1afaa5df114fa4216558` | Globe review collapse | 1/0 → 0/1 |
+| `src/components/CesiumGlobe.ts` `6c0c169f029b726236bf9a58f81983aaa362c0e9b01028f365e90901b75e0885` | Pixel-read timing log | 4/0 → 2/2 |
+| `src/components/GlobeDataManager.ts` `8cd4e28f36c33043acd69302133346b1bd696475bf418fa85583c4e66ae08fc0` | No eager building request | 4/0 → 3/1 |
+
+The stylesheet mutation used the actual CSS in a computed-style browser fixture. Its failing assertion was `'flex' !== 'none'`. The fixture uses synthetic warning rows and does not establish installed notification delivery.
+
+## Native check and open work
+
+`npm run desktop:build:app:full` produced an arm64 app signed by `Crystal Ball Dev`; strict code-signature verification passed. Run directly from the build folder at 1440×900 points, the candidate displayed textured Earth, a compact review trail, expanded details on request, and opened Situation Awareness in the restored Home focus view. Escape returned to Home. The original installed app was relaunched afterward; the candidate was not installed.
+
+Three inspector-closed captures following entry took about 5.4, 9.8, and 14.3 seconds, versus 0.6 seconds on a steady globe. Desktop logs recorded a separate 6.316-second main-thread gap after a 0.715-second entry. Capture overhead prevents assigning the full delay to rendering.
+
+Stage A's signed candidate passed strict code-signature verification and ran directly from its build folder. Ten Home → globe → Escape cycles, including nine warm reentries, returned to the intended view and showed textured Earth. UI automation measured entry calls at roughly 6.7–14.1 seconds, including capture overhead. The desktop log recorded ten entries: the first initialization was 3,861 ms, the next nine were 53–123 ms; setup was 658–1,041 ms. Ten startup pixel reads took 3–253 ms. Nine separate frame gaps lasted 5,260–7,440 ms. The measured pixel-read calls alone do not account for those gaps. The frame-gap detector measures a one-second timer delay and cannot assign cause; accessibility and screenshot automation overlapped this run. No eager building-load messages appeared during the cycles. The 3D BLDG control was clickable, but actual building tiles were not verified without a configured provider. The original installed app was restored afterward; the candidate was not installed. A 60-second Home idle control on the installed app logged zero timer gaps; a 60-second candidate-globe idle interval with no screen inspection also logged zero. Textured Earth remained visible after the globe interval. This supports an automation-related measurement confound, but does not establish first-visible-imagery latency. Intermittent user-visible delay, full native resize acceptance, and VoiceOver focus remain open. No performance fix is claimed.
+
+Initial hosted CI found an outdated deployment test fixture and critical `cross-spawn` findings already in main's root, marketing, and MCP graphs. The fixture is repaired and locally validated. The separate lockfile repair is published as draft [#1942](https://github.com/bradleybond512/crystal-ball/pull/1942); its required CI checks passed, but it is not merged. On the next #1941 tip, hosted roadmap reconciliation found UX-078 active evidence still linked merged #1934. The active evidence now names only draft #1941; the merged links remain in the task history. Local reference export excludes #1934/#1935 and includes #1941. Hosted `validate` now passes; `npm-audit` remains red on the inherited lockfile findings, with other jobs still running at this check. Keep this PR draft until its exact published tip and all required gates pass.
+
+## Stage B native readiness measurement
+
+The follow-up measures two scene milestones without changing provider selection, rendering, or user-facing readiness: first Cesium `postRender` after entry and a frame following an observed positive tile queue that drains to zero. The latter remains unavailable when no positive queue is observed, it does not drain, or the provider changes before a valid drain. These are scene/queue proxies, not proof of visible imagery or provider success. Each entry logs a fixed-size summary per reached milestone; listeners detach on exit. No URLs, tokens, coordinates, or tile payloads enter the new logs.
+
+The signed arm64 candidate passed `codesign --verify --deep --strict --verbose=2` and ran directly from the build folder. The native visual check showed textured Earth and working Escape/reentry. It was not installed; the original installed app was restored. One cold entry logged 2,660 ms from entry start through setup, 358 ms to first scene render, and 6,412 ms to observed tile-queue drain. Eight warm entries logged roughly 0.5–0.7 seconds of initialization/setup and 1,312–2,249 ms to first scene render. Four observed tile-queue drain at 4,143–10,272 ms; four reported `queue-not-drained` on exit. Warm startup pixel reads were 3–166 ms. The ion imagery path was selected throughout the warm sample. This measures the combined imagery queue, which includes satellite and label tiles. It does not establish how long the globe looked blank, identify the upstream cost, or reproduce the prior 5–14-second user-visible delay. Native resize and VoiceOver focus remain open.
+
+An isolated signed comparison build temporarily omitted only the ArcGIS labels overlay. Its native screenshot still showed textured Earth; eight warm entries had six observed queue drains at 4,908–8,255 ms and two unavailable on exit. The ranges overlap the normal build, so this small sequential comparison does not support shipping a labels change. Source was restored to its original `CesiumGlobe.ts` SHA256 `69637c8c127e4b28a561afadb51c8c19088462f5f9360d5cc5d7863a40f87349` with a clean tree. Neither variant established the first visible textured frame time under a capture-free protocol.
+
+Stage B used test-first development (`0 pass / 3 fail` before the helper existed, then `3/0`; a provider-switch regression was `9/1` before its repair and `10/0` afterward). The final combined branch ran `bash scripts/agentic-validate.sh --tests 'test:globe-entry-work test:globe-readiness test:globe test:cesium-descriptions test:repair12 test:review-trail test:pwa-deployment test:homeshell test:roadmap-controller'`; exact Node totals, in that command's test order (with the GDELT test between Home and roadmap), were:
+
+```text
+ℹ pass 4
+ℹ fail 0
+ℹ pass 6
+ℹ fail 0
+ℹ pass 53
+ℹ fail 0
+ℹ pass 43
+ℹ fail 0
+ℹ pass 128
+ℹ fail 0
+ℹ pass 25
+ℹ fail 0
+ℹ pass 26
+ℹ fail 0
+ℹ pass 140
+ℹ fail 0
+ℹ pass 2
+ℹ fail 0
+ℹ pass 135
+ℹ fail 0
+Agentic validation gate passed.
+```
+
+The separately run `npx playwright test e2e/gods-vision-mode.spec.ts --workers=1` reported `13 passed (4.3m)`, including DPR 1/2/3 and resize. The gate included passing type checks, lint, secret scan, and build. Raw outputs are `/tmp/ux078-stageb-final-gate.log` and `/tmp/globe-stage-b-e2e.log` on the test Mac. On the exact final code tip `78be82473`, the combined command `npx --no-install tsx --test src/components/__tests__/globe-entry-work.test.mts src/components/__tests__/globe-readiness-timing.test.mts` reported `ℹ pass 10` and `ℹ fail 0`. Seven detecting mutations began at that clean tip; each nonempty applied diff was inspected, its red assertion saved, and the original checksum and clean tree restored:
+
+| Removed behavior | Green → red | Restored SHA256 |
+| --- | --- | --- |
+| First-render milestone | 10/0 → 5/5 | `globe-readiness-timing.ts` `7106d1e8faa7e117605464d0b62f64c7b99df4478942cbb042fa462d0010c922` |
+| Tile-queue drain guard | 10/0 → 8/2 | same checksum |
+| Provider-switch queue reset | 10/0 → 9/1 | same checksum |
+| Pending-provider guard | 10/0 → 9/1 | same checksum |
+| Listener teardown | 10/0 → 9/1 | `CesiumGlobe.ts` `69637c8c127e4b28a561afadb51c8c19088462f5f9360d5cc5d7863a40f87349` |
+| Entry-start correlation | 10/0 → 9/1 | `GodsVisionView.ts` `92cd82a797d7c63c160fcddc618b7c2d9d07bbbcc3431eae9fc47d22d7d269bc` |
+| ArcGIS provider-path reporting | 10/0 → 9/1 | same `CesiumGlobe.ts` checksum |
+
+Actual mutation patches are indexed in `/tmp/globe-stage-b-mutation-index.md`; final-tip green and red outputs are `/tmp/globe-stageb-final-{green,first-render-red,queue-drain-red,provider-reset-red,pending-provider-red,teardown-red,entry-origin-red,arcgis-path-red}.log` on the test Mac. Independent Sol review found zero blockers on the isolated Stage B tip. A genuine exact-tip Sonnet verdict and fresh combined-branch checks are required before a new push. Roll back Stage B by reverting its four instrumentation commits; no migration or persisted data is involved. Proposed draft update: add bounded globe-readiness timing and native measurements to #1941 while keeping full UX-078 responsiveness acceptance open.
+
+Rollback is a revert of the handoff, navigator, and globe-specific CSS commits. No migration or persistent user-data change is involved.

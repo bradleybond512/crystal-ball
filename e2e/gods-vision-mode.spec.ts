@@ -170,7 +170,7 @@ for (const dpr of [1, 2, 3]) {
       await page.evaluate(async () => {
         const modulePath = '/src/components/CesiumGlobe.ts';
         const { CesiumGlobe } = await import(modulePath);
-        const globe = new CesiumGlobe({ container: document.querySelector('#globe') });
+        const globe = new CesiumGlobe({ container: document.querySelector('#globe'), entryStartedMs: performance.now() });
         await globe.initialize();
         const viewer = globe.cesiumViewer;
         const state = { globe, errors: [] as string[], greenEarth: false };

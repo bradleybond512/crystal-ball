@@ -88,7 +88,7 @@ Rollback is a revert of the handoff, navigator, and globe-specific CSS commits. 
 
 ## Reconciliation with the dependency repair
 
-On 2026-12-03 UTC, the final #1941 tree was applied to main `3fefd5be6f`, after #1942 merged. All 18 non-package UX-078 files match the former draft tip `851f028f72` byte-for-byte. `package.json` retains both globe test scripts and main's `ws` 8.23.0 pins. Five historical SHA-keyed verdict files were omitted; the reconciled tip requires a fresh review. The old detecting mutations above remain applicable because their source and test bytes are unchanged. No runtime behavior was added during reconciliation.
+On 2026-12-03 UTC, the final #1941 tree was applied to main `3fefd5be6f`, after #1942 merged. At that integration tip, all 18 non-package UX-078 files matched the former draft tip `851f028f72` byte-for-byte. `package.json` retains both globe test scripts and main's `ws` 8.23.0 pins. Five historical SHA-keyed verdict files were omitted. No runtime behavior was added by the integration commit. The later reentry correction below changes the Review trail files, so their original checksums describe the earlier tip only; the other unchanged-path mutation records remain applicable.
 
 The committed integration tip `b354964a28` passed `npm run lockfile:check` with `[lockfile:check] package-lock.json version fields look valid.` The six-lock `npm run audit:locks` output included:
 
@@ -132,3 +132,9 @@ Agentic validation gate passed.
 The gate included type checks, lint, secret scan, and build. `npx playwright test e2e/gods-vision-mode.spec.ts --workers=1` ended with `13 passed (6.4m)`, including DPR 1/2/3 resize cases. Raw local outputs: `/tmp/pr1941-reconcile-gate.log` and `/tmp/pr1941-reconcile-browser.log`.
 
 This reconciles the inherited critical/high lockfile findings that failed #1941's older hosted `npm-audit` run; hosted CI on the new tip remains to be checked. UX-078 still needs installed native first-imagery timing, compact-window/resize, and VoiceOver acceptance. Roll back this integration by restoring #1941's prior branch tip `851f028f72`; the #1942 security repair on main remains intact.
+
+## Review trail reentry correction
+
+Independent review of the reconciled draft found that expanding Review details persisted across globe exit and reentry. Commit `7babd800ce` resets the visual class and `aria-expanded` before each globe entry. If keyboard focus is inside the review list, it moves to the visible Review details button. Review rows, alert state, and navigation stay unchanged. The focused three-file run reported `ℹ pass 42` and `ℹ fail 0`; `npm run typecheck:all` and `git diff --check` passed. The full validation gate ended with `Agentic validation gate passed.` and reported selected suites 4/0, 6/0, 53/0, 43/0, 128/0, 26/0, 26/0, 140/0, 2/0, and 135/0, in order. Its raw output is `/tmp/pr1941-reentry-gate.log`.
+
+The detecting mutation started from the clean `7babd800ce` tree. `src/App.ts` had SHA256 `ed55ed1a3a564718fd252b252cee4b583ed8a594fc6dcd4a584c3e616edda0b3`. Removing only `this.panelLayout.resetGlobeReviewDetails();` produced a confirmed one-line `git diff`; `node --import tsx --test src/app/__tests__/gods-vision-events.test.mts` changed from `ℹ pass 16` / `ℹ fail 0` to `ℹ pass 14` / `ℹ fail 2`. The missing `reset-review` event caused both failures. Restoring the file returned the same SHA256 and a clean tree; the green rerun was 16/0. Raw logs: `/tmp/pr1941-reentry-mutation-red.log` and `/tmp/pr1941-reentry-mutation-green.log`. Roll back the correction by reverting `7babd800ce`; no stored state changes.

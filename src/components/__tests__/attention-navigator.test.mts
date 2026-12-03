@@ -196,6 +196,39 @@ test('renders a truthful clear state when no pane needs review', async () => {
   navigator.destroy();
 });
 
+test('globe review details expand without changing review state or next navigation', () => {
+  const { AttentionNavigator } = moduleUnderTest;
+  const reviewed: string[] = [];
+  const opened: string[] = [];
+  const onNavigate = (event: Event): void => opened.push((event as CustomEvent).detail.panelKey);
+  document.addEventListener('cb:navigate-panel', onNavigate);
+  document.body.classList.add('gods-vision-lock');
+  const navigator = new AttentionNavigator({ onReview: (id) => reviewed.push(id) });
+  navigator.mount(document.body);
+  navigator.update(snapshot());
+  const root = navigator.getElement();
+  const details = root.querySelector<HTMLButtonElement>('[data-attention-action="details"]')!;
+  const list = root.querySelector<HTMLElement>('.attention-navigator-list')!;
+
+  assert.ok(details);
+  assert.equal(details.getAttribute('aria-expanded'), 'false');
+  assert.equal(details.getAttribute('aria-controls'), list.id);
+  assert.equal(root.querySelectorAll('[data-attention-panel]').length, 2);
+  click(root.querySelector('[data-attention-action="next"]')!);
+  click(details);
+  assert.equal(details.getAttribute('aria-expanded'), 'true');
+  assert.equal(root.classList.contains('globe-review-expanded'), true);
+  click(details);
+  assert.equal(details.getAttribute('aria-expanded'), 'false');
+  assert.equal(root.classList.contains('globe-review-expanded'), false);
+  assert.deepEqual(opened, ['weather']);
+  assert.deepEqual(reviewed, []);
+
+  navigator.destroy();
+  document.body.classList.remove('gods-vision-lock');
+  document.removeEventListener('cb:navigate-panel', onNavigate);
+});
+
 test('destroy removes the navigator and all pane/sidebar attention decoration', async () => {
   const { AttentionNavigator, applyAttentionDecorations } = moduleUnderTest;
   const pane = document.createElement('section');

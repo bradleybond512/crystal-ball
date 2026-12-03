@@ -115,7 +115,7 @@ export class GodsVisionView {
   private _currentRoute: RouteResult | null = null;
   private gpsCleanup: (() => void) | null = null;
 
-  constructor(ionToken?: string) {
+  constructor(ionToken?: string, private readonly onExit?: () => void) {
  this.ionToken = ionToken;
  this.container = document.createElement('div');
  this.container.className = 'gods-vision-container';
@@ -144,10 +144,12 @@ export class GodsVisionView {
  this.globe = new CesiumGlobe({
  container: this.container,
  ionToken: this.ionToken,
+ entryStartedMs: startMs,
  });
  initializeStarted = performance.now();
  await this.globe.initialize();
  initializeEnded = performance.now();
+ if (!this.active) return;
  } catch (error) {
 
  console.error('[GodsVisionView] WebGL initialization failed:', error);
@@ -480,6 +482,7 @@ export class GodsVisionView {
  viewerMs: Math.round(endMs - viewerStarted),
  ...scenePerformance,
  });
+ this.onExit?.();
   }
 
 

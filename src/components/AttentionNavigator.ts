@@ -113,10 +113,15 @@ export class AttentionNavigator {
     this.summaryElement.setAttribute('aria-live', 'polite');
     this.summaryElement.tabIndex = -1;
     this.nextButton = makeButton('Next unreviewed', 'next');
-    header.append(title, this.summaryElement, this.nextButton);
+    const detailsButton = makeButton('Review details', 'details');
+    detailsButton.classList.add('attention-navigator-details');
+    detailsButton.setAttribute('aria-expanded', 'false');
+    detailsButton.setAttribute('aria-controls', 'cb-attention-review-list');
+    header.append(title, this.summaryElement, detailsButton, this.nextButton);
 
     this.listElement = document.createElement('div');
     this.listElement.className = 'attention-navigator-list';
+    this.listElement.id = 'cb-attention-review-list';
     this.element.append(header, this.listElement);
   }
 
@@ -154,6 +159,12 @@ export class AttentionNavigator {
     const button = target?.closest<HTMLButtonElement>('[data-attention-action]');
     if (!button || !this.element.contains(button) || button.disabled) return;
     const action = button.dataset.attentionAction;
+    if (action === 'details') {
+      const expanded = button.getAttribute('aria-expanded') !== 'true';
+      button.setAttribute('aria-expanded', String(expanded));
+      this.element.classList.toggle('globe-review-expanded', expanded);
+      return;
+    }
     if (action === 'next') {
       const first = unreviewedPanels(this.snapshot)[0];
       if (first) this.navigate(first.panelId);

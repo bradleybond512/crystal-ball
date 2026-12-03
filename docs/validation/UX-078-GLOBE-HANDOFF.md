@@ -85,3 +85,50 @@ The separately run `npx playwright test e2e/gods-vision-mode.spec.ts --workers=1
 Actual mutation patches are indexed in `/tmp/globe-stage-b-mutation-index.md`; final-tip green and red outputs are `/tmp/globe-stageb-final-{green,first-render-red,queue-drain-red,provider-reset-red,pending-provider-red,teardown-red,entry-origin-red,arcgis-path-red}.log` on the test Mac. Independent Sol review found zero blockers on the isolated Stage B tip. A genuine exact-tip Sonnet verdict and fresh combined-branch checks are required before a new push. Roll back Stage B by reverting its four instrumentation commits; no migration or persisted data is involved. Proposed draft update: add bounded globe-readiness timing and native measurements to #1941 while keeping full UX-078 responsiveness acceptance open.
 
 Rollback is a revert of the handoff, navigator, and globe-specific CSS commits. No migration or persistent user-data change is involved.
+
+## Reconciliation with the dependency repair
+
+On 2026-12-03 UTC, the final #1941 tree was applied to main `3fefd5be6f`, after #1942 merged. All 18 non-package UX-078 files match the former draft tip `851f028f72` byte-for-byte. `package.json` retains both globe test scripts and main's `ws` 8.23.0 pins. Five historical SHA-keyed verdict files were omitted; the reconciled tip requires a fresh review. The old detecting mutations above remain applicable because their source and test bytes are unchanged. No runtime behavior was added during reconciliation.
+
+The committed integration tip `b354964a28` passed `npm run lockfile:check` with `[lockfile:check] package-lock.json version fields look valid.` The six-lock `npm run audit:locks` output included:
+
+```text
+[npm-audit] .: 1045 dependencies; 0 info, 0 low, 15 moderate, 0 high, 0 critical
+[npm-audit] .github/tools/codex: 7 dependencies; 0 info, 0 low, 0 moderate, 0 high, 0 critical
+[npm-audit] marketing-site: 627 dependencies; 0 info, 0 low, 9 moderate, 0 high, 0 critical
+[npm-audit] scripts: 47 dependencies; 0 info, 0 low, 0 moderate, 0 high, 0 critical
+[npm-audit] tools/cb-control: 41 dependencies; 0 info, 0 low, 0 moderate, 0 high, 0 critical
+[npm-audit] tools/mcp-server: 93 dependencies; 0 info, 0 low, 2 moderate, 0 high, 0 critical
+```
+
+Each line above quotes the actual path/count/severity portion of the runner output; advisory names were omitted. Focused runners reported `# pass 4` / `# fail 0` for `test:globe-entry-work`, `# pass 6` / `# fail 0` for `test:globe-readiness`, and `# pass 25` / `# fail 0` for `test:review-trail`.
+
+`bash scripts/agentic-validate.sh --tests 'test:globe-entry-work test:globe-readiness test:globe test:cesium-descriptions test:repair12 test:review-trail test:pwa-deployment test:homeshell test:roadmap-controller'` ended with `Agentic validation gate passed.` Its actual runner totals, in execution order including the selected GDELT suite, were:
+
+```text
+# pass 4
+# fail 0
+# pass 6
+# fail 0
+# pass 53
+# fail 0
+# pass 43
+# fail 0
+# pass 128
+# fail 0
+# pass 25
+# fail 0
+# pass 26
+# fail 0
+# pass 140
+# fail 0
+# pass 2
+# fail 0
+# pass 135
+# fail 0
+Agentic validation gate passed.
+```
+
+The gate included type checks, lint, secret scan, and build. `npx playwright test e2e/gods-vision-mode.spec.ts --workers=1` ended with `13 passed (6.4m)`, including DPR 1/2/3 resize cases. Raw local outputs: `/tmp/pr1941-reconcile-gate.log` and `/tmp/pr1941-reconcile-browser.log`.
+
+This reconciles the inherited critical/high lockfile findings that failed #1941's older hosted `npm-audit` run; hosted CI on the new tip remains to be checked. UX-078 still needs installed native first-imagery timing, compact-window/resize, and VoiceOver acceptance. Roll back this integration by restoring #1941's prior branch tip `851f028f72`; the #1942 security repair on main remains intact.

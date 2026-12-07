@@ -19265,7 +19265,10 @@ body:has(.replay-scrubber:not([hidden])) .community-widget {
   max-width: 360px;
 }
 body.is-desktop-macos .just-in-rail {
-  top: calc(var(--below-banners) + 8px);
+  top: calc(var(--below-eew) + var(--notification-stack-h) + 8px);
+}
+body.is-desktop-macos:has(.cb-summary-strip) .just-in-rail {
+  top: calc(var(--below-eew) + var(--notification-stack-h) + 38px);
 }
 .just-in-row {
   pointer-events: auto;

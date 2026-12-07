@@ -176,6 +176,20 @@ test('measured warning shelf leaves the Just In rail clear of the desktop summar
   }
   await expect(page.locator('#summary-action')).toHaveAttribute('data-hits', '4');
   await expect(page.locator('.just-in-row')).toHaveAttribute('data-hits', '4');
+
+  await seed(20);
+  await page.locator('.cb-summary-strip').evaluate((summary: HTMLElement) => { summary.style.display = 'none'; });
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  const hidden = await page.evaluate(() => ({
+    shelfBottom: document.querySelector('#cb-notification-stack')!.getBoundingClientRect().bottom,
+    railTop: document.querySelector('.just-in-rail')!.getBoundingClientRect().top,
+    summaryHeight: document.querySelector('.cb-summary-strip')!.getBoundingClientRect().height,
+  }));
+  console.log('UX034_HIDDEN_SUMMARY', hidden);
+  expect(hidden.summaryHeight).toBe(0);
+  expect(Math.abs(hidden.railTop - hidden.shelfBottom - 8)).toBeLessThanOrEqual(1);
+  await page.locator('.just-in-row').click();
+  await expect(page.locator('.just-in-row')).toHaveAttribute('data-hits', '5');
 });
 
 test('macOS alert chrome uses neutral material and amber stale-data hierarchy', async ({ page }) => {

@@ -19267,7 +19267,7 @@ body:has(.replay-scrubber:not([hidden])) .community-widget {
 body.is-desktop-macos .just-in-rail {
   top: calc(var(--below-eew) + var(--notification-stack-h) + 8px);
 }
-body.is-desktop-macos:has(.cb-summary-strip) .just-in-rail {
+body.is-desktop-macos:has(.cb-summary-strip:not([style*="display: none"])) .just-in-rail {
   top: calc(var(--below-eew) + var(--notification-stack-h) + 38px);
 }
 .just-in-row {

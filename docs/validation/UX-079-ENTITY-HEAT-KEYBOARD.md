@@ -37,8 +37,7 @@ to the same source checksums and clean tree:
 SHA-256 after restoration:
 
 - `src/components/EntityHeatRail.ts`: `c4f9ea90afbacfa669ea883fc1c0cf0d08327181dfe614a8bca8cad5ddf70954`
-
-- `src/styles/main.css`: `61e33d5e1d22c1d4f8abe975032dfe999d605b3c8a48051d10e9dfd6a07321b6`
+- `src/styles/main.css`: `5ab0796b46323776026bdd6eb6349d59f092b19dc0e84cd4aa0618e61837ccfa`
 
 ## Limits and rollback
 

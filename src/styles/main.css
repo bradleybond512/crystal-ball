@@ -19425,7 +19425,7 @@ body.is-desktop-macos .just-in-rail {
 .ehr-chip:hover { background: rgba(255, 255, 255, 0.14); }
 button.ehr-chip { font: inherit; }
 button.ehr-chip:focus-visible {
-  outline: 2px solid rgba(100, 200, 255, 0.95);
+  outline: 2px solid var(--accent, #0a84ff);
   outline-offset: -2px;
 }
 .ehr-dot {

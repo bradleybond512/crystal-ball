@@ -19811,7 +19811,7 @@ body.gods-vision-lock .replay-scrubber { display: none; }
 /* ── Related Strip ──────────────────────────────────────────────── */
 .related-strip {
   position: fixed;
-  top: calc(var(--below-banners) + 4px);
+  top: calc(var(--below-banners) + 4px + var(--related-entity-clearance, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 1060;
@@ -19826,6 +19826,8 @@ body.gods-vision-lock .replay-scrubber { display: none; }
   max-width: 90vw;
   overflow-x: auto;
 }
+.entity-heat-rail[hidden],
+.related-strip[hidden] { display: none; }
 .rs-label {
   font-size: 11px;
   color: rgba(255, 255, 255, 0.6);

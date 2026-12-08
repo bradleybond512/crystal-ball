@@ -277,3 +277,18 @@ test('targeted selection adds the eligible wiring check without dropping existin
   assert.ok(overrides['package.json'].includes('test:install-scripts'));
   assert.ok(overrides['scripts/targeted-tests-overrides.json'].includes('test:agentic-pipeline'));
 });
+
+
+test('Related rails regression runs after Chromium provisioning, not on the browserless worker', (t) => {
+  const script = 'test:related-rails';
+  const job = workflow('accessibility').jobs.axe;
+  const execution = runStep(job, script);
+  const provision = job.steps.findIndex(step => step.run === 'npx playwright install --with-deps chromium');
+  assert.ok(provision >= 0 && job.steps.indexOf(execution) > provision);
+  assert.equal(execution.if, undefined);
+  assert.equal(execution['continue-on-error'], undefined);
+  assert.deepEqual(recordedPlaywrightArgs(t, script), [
+    'test', '--config', 'playwright.related-rails.config.mjs', '--project=chromium',
+  ]);
+  assert.equal(deriveScriptIndex(scripts).has(script), false);
+});

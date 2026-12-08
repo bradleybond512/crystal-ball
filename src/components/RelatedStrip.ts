@@ -5,7 +5,7 @@
  * One-click drill-through to the source panel.
  *
  * Listens to `cb:show-related` events with { alertId, title }.
- * Auto-dismisses after 15s or on click-away.
+ * Dismisses on Close or after 15 seconds.
  */
 
 import { unifiedAlertStore, type UnifiedAlert } from '@/services/unified-alerts';
@@ -18,6 +18,8 @@ const MAX_RELATED = 6;
 export class RelatedStrip {
   private element: HTMLElement;
   private dismissTimer: number | null = null;
+  private entityOpener: string | undefined;
+  private listeners: AbortController | undefined;
 
   constructor() {
     this.element = document.createElement('div');
@@ -26,22 +28,41 @@ export class RelatedStrip {
     this.element.hidden = true;
   }
 
+  getElement(): HTMLElement { return this.element; }
+
   mount(parent: HTMLElement): void {
+    this.listeners?.abort();
+    this.listeners = new AbortController();
+    const { signal } = this.listeners;
     parent.append(this.element);
     document.addEventListener('cb:show-related', (e) => {
       const det = (e as CustomEvent<{ alertId: string; title: string }>).detail;
-      if (det) this.show(det.alertId, det.title);
-    });
+      if (!det) return;
+      this.show(det.alertId, det.title);
+    }, { signal });
     document.addEventListener('cb:entity-filter', (e) => {
       const det = (e as CustomEvent<{ entity: string; alertIds: string[] }>).detail;
-      if (det) this.showForEntity(det.entity, det.alertIds);
-    });
+      if (!det) return;
+      const active = document.activeElement;
+      this.entityOpener = active instanceof HTMLButtonElement
+        && active.closest('#entityHeatRail') && active.dataset.entity === det.entity
+        ? det.entity : undefined;
+      this.showForEntity(det.entity, det.alertIds);
+    }, { signal });
+  }
+
+  destroy(): void {
+    this.listeners?.abort();
+    this.listeners = undefined;
+    this.dismiss(false);
+    this.element.remove();
   }
 
   private show(alertId: string, title: string): void {
     const all = unifiedAlertStore.getAll();
     const source = all.find(a => a.id === alertId);
     if (!source) return;
+    this.entityOpener = undefined;
 
     // Find related: same entity keywords in title, nearby geo, or same source within 2h.
     const titleWords = title.toLowerCase().split(/\s+/).filter(w => w.length > 3);
@@ -67,7 +88,7 @@ export class RelatedStrip {
 
   private renderStrip(label: string, related: UnifiedAlert[]): void {
     if (related.length === 0) {
-      this.element.hidden = true;
+      this.dismiss();
       return;
     }
     this.element.hidden = false;
@@ -89,19 +110,22 @@ export class RelatedStrip {
 
     for (const [pid, alerts] of panelMap) {
       const chip = document.createElement('button');
+      chip.type = 'button';
       chip.className = 'rs-chip';
       chip.textContent = `${pid} (${alerts.length})`;
       chip.title = alerts.map(a => a.title).join('\n');
       chip.addEventListener('click', () => {
         jumpToPanel(pid);
         flashPanel(pid);
-        this.dismiss();
+        this.dismiss(false);
       });
       this.element.append(chip);
     }
 
     const close = document.createElement('button');
+    close.type = 'button';
     close.className = 'rs-close';
+    close.setAttribute('aria-label', 'Close related signals');
     close.textContent = '\u2715';
     close.addEventListener('click', () => this.dismiss());
     this.element.append(close);
@@ -111,8 +135,18 @@ export class RelatedStrip {
     this.dismissTimer = window.setTimeout(() => this.dismiss(), AUTO_DISMISS_MS);
   }
 
-  private dismiss(): void {
+  private dismiss(restoreFocus = true): void {
+    const focusOwned = this.element.contains(document.activeElement);
     this.element.hidden = true;
-    if (this.dismissTimer != null) { window.clearTimeout(this.dismissTimer); this.dismissTimer = null; }
+    if (this.dismissTimer != null) {
+      window.clearTimeout(this.dismissTimer);
+      this.dismissTimer = null;
+    }
+    const opener = this.entityOpener;
+    this.entityOpener = undefined;
+    if (!restoreFocus || !focusOwned || opener === undefined) return;
+    const trigger = [...document.querySelectorAll<HTMLButtonElement>('#entityHeatRail button[data-entity]')]
+      .find(chip => chip.dataset.entity === opener);
+    if (trigger?.isConnected && !trigger.disabled && trigger.getClientRects().length > 0) trigger.focus();
   }
 }

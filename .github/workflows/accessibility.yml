@@ -34,3 +34,5 @@ jobs:
         run: npx playwright test e2e/home-shell-boot.spec.ts --grep "browser harness only"
         env:
           VITE_VARIANT: full
+      - name: Related and Entity Heat rail regression
+        run: npm run test:related-rails

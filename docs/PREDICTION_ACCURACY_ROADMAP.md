@@ -972,7 +972,7 @@ These tasks retain their detailed designs in
 | ACC-503 | DONE | Multi-hop mediation/confounder filtering | ACC-501 (DONE) |
 | ACC-504 | DONE | Dispersion correction for bursty streams | ACC-501 (DONE) |
 | ACC-505 | DONE | Per-regime correlation reliability | ACC-501 (DONE) |
-| ACC-506 | WAITING | Bounded correlation-kernel tunables and safety fixtures | ACC-505 |
+| ACC-506 | IN REVIEW | Bounded correlation-kernel tunables and safety fixtures | ACC-505 (DONE); offline fixture slice |
 | ACC-507 | DONE | Bounded cross-event correlation ingestion and liveness proof | ACC-502 (DONE) |
 | ACC-508 | DONE | Near-threshold coupling recall gate | ACC-503 (DONE), ACC-504 (DONE) |
 | ACC-509 | DONE | Stable situation identity under delayed and repeated input | #1738; #1743 performance follow-up; [evidence](validation/ACC-509-IDENTITY.md); UX-059 integration hold |
@@ -1856,20 +1856,15 @@ the reliability of predictions that resolved under different conditions.
 
 ### ACC-506 — Bounded correlation-kernel tunables and safety fixtures
 
-Status: `WAITING`
+Status: `IN REVIEW`
 
 Priority: A
 
 Dependencies: ACC-505
 
-Exit condition: ACC-505 is `DONE` with its regime-conditional reliability
-contract and fallback threshold verified.
+Claim: `codex/acc506-offline-dec8`, draft only. ACC-505 is DONE: [PR #1856](https://github.com/bradleybond512/crystal-ball/pull/1856) merged with its five-outcome regime threshold and pooled fallback covered by [verification evidence](validation/ACC-505-REGIME-RELIABILITY.md). This resolves the former waiting condition.
 
-Review after: 2026-11-15
-
-Reviewed 2026-10-16: ACC-505 remains `TODO`; the merged regime-conditional
-reliability contract and verified fallback threshold are still missing.
-This is a provisional progress reminder; the waiting condition is unchanged.
+Approved scope for this slice: offline spatial-decay fixtures only, using the real kernel. The live entry point must keep its fixed defaults even when an offline candidate or stored override exists. No production registry, automatic tuning, live data, or promotion. The full task remains in review; this slice does not prove production accuracy gains.
 
 The `edge-confidence.ts` kernel multiplies six factors —
 `base × temporal × spatial × entity × reliability × regime`, clamped to
@@ -1906,10 +1901,6 @@ discriminating pattern — the suite must block clearly-bad values and allow
 adjacent ones, so it proves discrimination rather than merely passing. A knob
 without a passing suite fails closed to `held_for_approval` and is never
 auto-applied.
-
-Waits on ACC-505 because tuning a kernel whose `reliability` factor is still
-regime-blind would fit the constants to an averaged signal, and the fitted
-values would have to be re-derived once the reliability input changes shape.
 
 ### ACC-507 — Bounded cross-event correlation ingestion and liveness proof
 

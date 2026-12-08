@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { after, before, test } from 'node:test';
+import { test } from '@playwright/test';
 import { build } from 'esbuild';
-import { chromium, webkit } from 'playwright';
-
-const engine = process.env.ENTITY_HEAT_BROWSER ?? 'chromium';
-assert.ok(engine === 'chromium' || engine === 'webkit');
 const entry = `
   import { EntityHeatRail } from './src/components/EntityHeatRail.ts';
   import { set } from '@/services/unified-alerts';
@@ -43,9 +39,8 @@ const railRuleStart = mainCss.indexOf('/* ─── Entity heat rail');
 const railRuleEnd = mainCss.indexOf('/* ─── Alert timeline', railRuleStart);
 assert.ok(railRuleStart >= 0 && railRuleEnd > railRuleStart);
 const railCss = ':root { --below-banners: 40px; }' + mainCss.slice(railRuleStart, railRuleEnd);
-let browser;
 let moduleScript;
-before(async () => {
+test.beforeAll(async () => {
   const bundle = await build({
     stdin: { contents: entry, loader: 'ts', resolveDir: process.cwd() },
     bundle: true,
@@ -62,33 +57,27 @@ before(async () => {
     }],
   });
   moduleScript = bundle.outputFiles[0].text;
-  browser = await (engine === 'webkit' ? webkit : chromium).launch();
 });
-after(async () => browser?.close());
 
 const active = page => page.evaluate(() => document.activeElement?.id || document.activeElement?.dataset.entity || '');
 const filterEvents = page => page.evaluate(() => window.filterEvents);
 const update = (page, rows, notify = true) =>
   page.evaluate(({ rows, notify }) => window.setAlertRows(rows, notify), { rows, notify });
-const forward = page => page.keyboard.press(engine === 'webkit' ? 'Alt+Tab' : 'Tab');
-const caseWithPage = (name, run) => test(name, async () => {
-  const page = await browser.newPage({ reducedMotion: 'reduce' });
-  page.setDefaultTimeout(3000);
-  try {
-    await page.route('**/*', route => route.abort());
-    await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
-    await page.setContent('<!doctype html><button id="before">Before</button><main></main><button id="after">After</button>');
-    await page.addStyleTag({ content: railCss });
-    await page.addScriptTag({ content: moduleScript });
-    await run(page);
-  } finally {
-    await page.close();
-  }
+const forward = (page, browserName) => page.keyboard.press(
+  browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab',
+);
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/*', route => route.abort());
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  await page.setContent('<!doctype html><button id="before">Before</button><main></main><button id="after">After</button>');
+  await page.addStyleTag({ content: railCss });
+  await page.addScriptTag({ content: moduleScript });
 });
 
-caseWithPage('native buttons participate in Tab order; Enter, Space and pointer trigger one event each', async page => {
+test('native buttons participate in Tab order; Enter, Space and pointer trigger one event each', async ({ page, browserName }) => {
   await page.locator('#before').focus();
-  await forward(page);
+  await forward(page, browserName);
   assert.equal(await active(page), 'USA', 'Tab should reach the first entity chip');
   const button = page.getByRole('button', { name: /USA/ });
   assert.equal(await button.count(), 1);
@@ -98,16 +87,16 @@ caseWithPage('native buttons participate in Tab order; Enter, Space and pointer 
   await page.locator('[data-entity="USA"]').click();
   const expected = { entity: 'USA', alertIds: ['us-1'] };
   assert.deepEqual(await filterEvents(page), [expected, expected, expected]);
-  await forward(page);
+  await forward(page, browserName);
   assert.equal(await active(page), 'Japan');
-  await forward(page);
+  await forward(page, browserName);
   assert.equal(await active(page), 'after', 'the anomaly must stay out of the tab order');
   assert.equal(await page.locator('.ehr-anomaly').evaluate(node => node.tagName), 'SPAN');
 });
 
-caseWithPage('subscriber and timer refreshes preserve focus by entity across reordering and use current IDs', async page => {
+test('subscriber and timer refreshes preserve focus by entity across reordering and use current IDs', async ({ page, browserName }) => {
   await page.locator('#before').focus();
-  await forward(page);
+  await forward(page, browserName);
   assert.equal(await active(page), 'USA');
   await update(page, [['jp-2', 'Japan'], ['jp-3', 'Japan'], ['us-2', 'USA']]);
   assert.equal(await page.locator('[data-entity]').first().getAttribute('data-entity'), 'Japan');
@@ -124,9 +113,9 @@ caseWithPage('subscriber and timer refreshes preserve focus by entity across reo
   ]);
 });
 
-caseWithPage('removal and a hidden rail do not relocate focus to a different or invisible entity', async page => {
+test('removal and a hidden rail do not relocate focus to a different or invisible entity', async ({ page, browserName }) => {
   await page.locator('#before').focus();
-  await forward(page);
+  await forward(page, browserName);
   assert.equal(await active(page), 'USA');
   await update(page, [['jp-2', 'Japan']]);
   assert.notEqual(await active(page), 'Japan');
@@ -134,7 +123,7 @@ caseWithPage('removal and a hidden rail do not relocate focus to a different or 
   await page.locator('#before').focus();
   await update(page, [['jp-3', 'Japan'], ['us-2', 'USA']]);
   assert.equal(await active(page), 'before', 'background updates must not steal external focus');
-  await forward(page);
+  await forward(page, browserName);
   assert.equal(await active(page), 'Japan');
   await page.evaluate(() => document.body.classList.add('has-triage-bar'));
   await update(page, [['jp-4', 'Japan'], ['us-3', 'USA']]);

@@ -27,6 +27,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Summary and notification stack layout regression
         run: npm run test:summary-strip-layout
+      - name: Entity Heat keyboard regression
+        run: npm run test:entity-heat-keyboard
       - run: npx playwright test e2e/a11y-baseline.spec.ts
         env:
           VITE_VARIANT: full

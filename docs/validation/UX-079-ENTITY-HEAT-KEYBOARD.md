@@ -19,7 +19,8 @@ non-interactive spans.
 `npm run test:entity-heat-keyboard` under Node 22 ran the actual component,
 ranking function, and rail stylesheet rules in a network-isolated fixture with
 synthetic alerts and anomaly data. Chromium had **3 passed, 0 failed**.
-`ENTITY_HEAT_BROWSER=webkit npm run test:entity-heat-keyboard` with the pinned
+`npx playwright test --config playwright.entity-heat.config.mjs --project=webkit`
+with the pinned
 Playwright WebKit build also had **3 passed, 0 failed** (Option+Tab on macOS).
 The suite checks Tab reachability, Enter/Space/pointer payloads, identity
 through subscriber and timer reordering, filtering with fresh IDs, and
@@ -36,8 +37,16 @@ to the same source checksums and clean tree:
 
 SHA-256 after restoration:
 
-- `src/components/EntityHeatRail.ts`: `c4f9ea90afbacfa669ea883fc1c0cf0d08327181dfe614a8bca8cad5ddf70954`
+- `src/components/EntityHeatRail.ts`: `079b314ccaff801713f716dfddf9f0537c53c8b8537246db951b5bb054c0f15d`
 - `src/styles/main.css`: `5ab0796b46323776026bdd6eb6349d59f092b19dc0e84cd4aa0618e61837ccfa`
+
+## Hosted test placement
+
+The Accessibility job invokes the focused Chromium Playwright suite after
+installing Chromium. The browserless targeted job retains its regular
+component and workflow coverage. The CI wiring tests enforce that split.
+The production renderer's anomaly loop is a separate helper to stay under
+the unchanged ESLint complexity limit.
 
 ## Limits and rollback
 

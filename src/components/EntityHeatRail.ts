@@ -63,26 +63,29 @@ export class EntityHeatRail {
         if (e.name === focusedEntity) replacement = chip;
       }
     }
-    if (anomalies.length > 0) {
-      const label = document.createElement('span');
-      label.className = 'ehr-label ehr-anomaly-label';
-      label.textContent = 'Anomaly';
-      this.element.append(label);
-      for (const a of anomalies) {
-        const chip = document.createElement('span');
-        chip.className = `ehr-chip ehr-anomaly ehr-anomaly-${a.status}`;
-        const dot = document.createElement('span'); dot.className = 'ehr-dot';
-        const name = document.createElement('span'); name.className = 'ehr-name'; name.textContent = a.source;
-        const count = document.createElement('span'); count.className = 'ehr-count';
-        count.textContent = a.status === 'burst' ? `↑${a.current}` : '○';
-        chip.title = `${a.source}: ${a.current}/hr vs ${a.mean.toFixed(1)}/hr baseline (z=${a.zScore.toFixed(1)})`;
-        chip.append(dot, name, count);
-        this.element.append(chip);
-      }
-    }
+    this.appendAnomalies(anomalies);
     // Restore only an existing, visible control for the same entity. Let the
     // browser scroll that chip into view if its rank changed within the rail.
     if (replacement?.getClientRects().length) replacement.focus();
+  }
+
+  private appendAnomalies(anomalies: ReturnType<typeof getAnomalies>): void {
+    if (anomalies.length === 0) return;
+    const label = document.createElement('span');
+    label.className = 'ehr-label ehr-anomaly-label';
+    label.textContent = 'Anomaly';
+    this.element.append(label);
+    for (const a of anomalies) {
+      const chip = document.createElement('span');
+      chip.className = `ehr-chip ehr-anomaly ehr-anomaly-${a.status}`;
+      const dot = document.createElement('span'); dot.className = 'ehr-dot';
+      const name = document.createElement('span'); name.className = 'ehr-name'; name.textContent = a.source;
+      const count = document.createElement('span'); count.className = 'ehr-count';
+      count.textContent = a.status === 'burst' ? `↑${a.current}` : '○';
+      chip.title = `${a.source}: ${a.current}/hr vs ${a.mean.toFixed(1)}/hr baseline (z=${a.zScore.toFixed(1)})`;
+      chip.append(dot, name, count);
+      this.element.append(chip);
+    }
   }
 
   private buildEntityChip(e: EntityMention): HTMLButtonElement {

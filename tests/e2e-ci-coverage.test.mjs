@@ -151,6 +151,23 @@ test('identity, accessibility and Home Shell browser-harness coverage remain exp
   assert.equal(new Set(['e2e/variant-identity.spec.ts', 'e2e/a11y-baseline.spec.ts', 'e2e/home-shell-boot.spec.ts', ...mapSpecs, ...interactionSpecs]).size, 10);
 });
 
+test('Entity Heat keyboard checks run with Chromium, not the browserless targeted job', (t) => {
+  const script = 'test:entity-heat-keyboard';
+  const job = workflow('accessibility').jobs.axe;
+  const execution = runStep(job, script);
+  const install = job.steps.findIndex(step => step.run === 'npx playwright install --with-deps chromium');
+  assert.ok(install >= 0 && job.steps.indexOf(execution) > install);
+  assert.equal(execution.if, undefined);
+  assert.equal(execution['continue-on-error'], undefined);
+  assert.deepEqual(recordedPlaywrightArgs(t, script), [
+    'test', '--config', 'playwright.entity-heat.config.mjs', '--project=chromium',
+  ]);
+  const index = deriveScriptIndex(scripts);
+  assert.equal(index.has(script), false);
+  assert.ok(selectScripts(['src/components/EntityHeatRail.ts'], index).scripts.length > 0,
+    'the component should retain its normal browserless targeted coverage');
+});
+
 test('Home startup waits for every reported card and source within the existing budget', async (t) => {
   const home = read('e2e/home-shell-boot.spec.ts');
   const parsed = ts.createSourceFile('home-shell-boot.spec.ts', home, ts.ScriptTarget.Latest, true);

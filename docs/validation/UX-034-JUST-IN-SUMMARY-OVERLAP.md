@@ -2,9 +2,11 @@
 
 Baseline: `macos/main` `3fefd5be6f3679c6784f7653c5a1a40b8d1db4b0`.
 First code checkpoint: `15d70c65998f68c7d212c67698ef96687d80694b`.
-Scope: one offline Chromium regression and one desktop CSS correction. UX-034
-remains MONITOR; full rail inventory and installed macOS/WebKit acceptance are
-open. No PR was published, and no application was installed.
+UX-034 remains MONITOR. Browser regressions and the review refinement below are
+qualified separately from the wider rail inventory and installed macOS acceptance.
+The earlier checkpoints were local; no application was installed for these tests.
+
+## Initial implementation evidence
 
 The new test in `e2e/alert-chrome-layout.spec.ts` loads the real desktop layout
 builder, `NotificationStack`, and `main.css`. It gives the shelf 20 and then one
@@ -59,8 +61,38 @@ minimum 263 px. Restoring the rules recovered the same SHA256 and empty Git
 status; the focused test reran **1 pass / 0 fail**. Logs are
 `/tmp/ux034-mutation-red.log` and `/tmp/ux034-mutation-green.log`.
 
-The test does not establish native WebKit behavior or complete the wider
-top-rail inventory. Manual acceptance still needs the installed Mac app with
-real top-rail states. Rollback is reverting the two-file code commit; no data
-migration or persistent setting changed. Proposed draft PR: “UX-034: keep Just
-In clear of the measured summary,” with this evidence and MONITOR status.
+## Review refinement: semantic visibility
+
+`--below-banners` is a derived custom property evaluated on the root. On
+macOS, the toolbar offset is overridden on the body, so the fixed rail composes
+the body-relative `--below-eew` with the measured warning shelf. The visible
+summary height is shared by the summary itself and the rail through
+`--cb-summary-strip-h`; the fixed eight-pixel gap is independent.
+
+`SummaryStrip` now sets its element’s standard `hidden` property when disabled,
+and its CSS explicitly hides that state. The rail tests `:not([hidden])`, not
+the browser’s serialization of an inline style. The offline browser harness
+mounts the real SummaryStrip, sends the setting’s existing toggle event and
+checks both hiding and re-enabling. It uses the real summary status button
+rather than a hand-built substitute.
+
+The updated test failed on the previous implementation (no `hidden`
+attribute). With the new behavior, Chromium passed 4/4 and the focused test
+passed 1/1 in Playwright WebKit. The historical SHA above is 64 hex digits
+and can be reproduced with
+`git show 15d70c65998f68c7d212c67698ef96687d80694b:src/styles/main.css | shasum -a 256`.
+For a separate visibility mutation, change only
+`:has(.cb-summary-strip:not([hidden])) .just-in-rail` to
+`:has(.cb-summary-strip) .just-in-rail`, then run:
+
+```sh
+CI=1 npx playwright test e2e/alert-chrome-layout.spec.ts --project=chromium -g 'measured warning shelf' --trace off --timeout 15000
+```
+
+The mutated run failed: hidden summary height 0, rail 272 px, shelf bottom
+234.390625 px, leaving an extra 29.609375 px above the intended gap. The restored
+CSS digest is
+`4b7147a55106399f9a20fba4afee1ca0f94af065761da63845a7c97e9928af64`;
+the unmutated rail starts at 242 px. Browser WebKit does not establish
+installed Mac app acceptance. No data migration or persistent setting change
+is required; revert this PR to roll back.

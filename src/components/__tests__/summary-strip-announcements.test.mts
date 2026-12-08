@@ -171,9 +171,15 @@ test('peer strip settings update visibility immediately and never replay hidden 
     h.win.dispatchEvent(new h.win.StorageEvent('storage', { key }));
   };
   h.state.alerts = [{ severity: 'critical' }]; h.poll();
-  set(enabled, '0'); assert.equal(h.el.style.display, 'none'); assert.equal(live.textContent, '');
+  assert.match(live.textContent ?? '', /1 critical/);
+  set(enabled, '0');
+  assert.equal(h.el.hidden, true, 'peer disable hides the strip immediately');
+  assert.equal(live.textContent, '');
   h.state.alerts.push({ severity: 'critical' }); h.poll();
-  set(enabled, '1'); assert.equal(h.el.style.display, ''); assert.equal(live.textContent, '');
+  assert.equal(live.textContent, '', 'changes while hidden do not announce');
+  set(enabled, '1');
+  assert.equal(h.el.hidden, false, 'peer enable shows the strip immediately');
+  assert.equal(live.textContent, '', 'peer enable does not replay hidden counts');
   set(collapse, '1'); assert.equal(h.button('chevron').getAttribute('aria-expanded'), 'false');
   h.state.alerts.push({ severity: 'medium' }); h.poll();
   set(collapse, '0'); assert.equal(live.textContent, '');

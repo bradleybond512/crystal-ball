@@ -65,6 +65,21 @@ const ENTITY_BOOST_MAX_SHARED = 2;
 const VALUE_FLOOR = 0.2;
 
 export function computeEdgeConfidence(input: EdgeConfidenceInput): EdgeConfidence {
+  return computeEdgeConfidenceAtDecay(input, SPATIAL_DECAY_KM);
+}
+
+/** ACC-506 synthetic fixture entry point. It neither reads nor sets live tuning state. */
+export function evaluateEdgeConfidenceOffline(
+  input: EdgeConfidenceInput,
+  spatialDecayKm: number,
+): EdgeConfidence {
+  if (!Number.isFinite(spatialDecayKm) || spatialDecayKm < 300 || spatialDecayKm > 600) {
+    throw new RangeError('Offline spatial-decay candidate must be between 300 and 600 km.');
+  }
+  return computeEdgeConfidenceAtDecay(input, spatialDecayKm);
+}
+
+function computeEdgeConfidenceAtDecay(input: EdgeConfidenceInput, spatialDecayKm: number): EdgeConfidence {
   // Injected providers (reliability, regime) and upstream data (distance,
   // baseConfidence) can be malformed; non-finite values fall back to
   // neutral so a broken provider can never produce NaN confidence.
@@ -75,6 +90,7 @@ export function computeEdgeConfidence(input: EdgeConfidenceInput): EdgeConfidenc
       input.distanceKm !== undefined && Number.isFinite(input.distanceKm)
         ? input.distanceKm
         : undefined,
+      spatialDecayKm,
     ),
     entity: entityFactor(finiteOr(input.sharedEntityCount, 0)),
     reliability: clamp(finiteOr(input.reliability, 1), 0.5, 1.5),
@@ -97,10 +113,10 @@ function temporalFactor(input: EdgeConfidenceInput): number {
   return Math.exp(-Math.LN2 * (Math.max(0, input.gapMs) / halfLife));
 }
 
-function spatialFactor(distanceKm: number | undefined): number {
+function spatialFactor(distanceKm: number | undefined, spatialDecayKm: number): number {
   if (distanceKm === undefined) return 1;
   const excess = Math.max(0, distanceKm - SPATIAL_NEUTRAL_KM);
-  return Math.max(SPATIAL_FLOOR, Math.exp(-excess / SPATIAL_DECAY_KM));
+  return Math.max(SPATIAL_FLOOR, Math.exp(-excess / spatialDecayKm));
 }
 
 function entityFactor(shared: number): number {

@@ -73,6 +73,7 @@
   --staleness-banner-h: 32px;
   /* Live height of the NotificationStack column — updated by ResizeObserver. */
   --notification-stack-h: 0px;
+  --cb-summary-strip-h: 30px;
   /* Derived: where things sit when both bars are visible */
   --below-eew: var(--eew-bar-h);
   /* --below-banners tracks the full header height dynamically via ResizeObserver. */
@@ -928,14 +929,18 @@ body:not(.is-desktop-macos) .main-content {
   display: flex;
   align-items: stretch;
   gap: 2px;
-  height: 30px;
-  min-height: 30px;
+  height: var(--cb-summary-strip-h);
+  min-height: var(--cb-summary-strip-h);
   flex-shrink: 0;
   padding: 0 6px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg);
   font-size: 11px;
   color: var(--text-secondary);
+}
+
+.cb-summary-strip[hidden] {
+  display: none;
 }
 
 .cb-summary-strip-segs {
@@ -19264,11 +19269,12 @@ body:has(.replay-scrubber:not([hidden])) .community-widget {
   pointer-events: none;
   max-width: 360px;
 }
+/* Resolve the toolbar offset on body so it includes the desktop override. */
 body.is-desktop-macos .just-in-rail {
   top: calc(var(--below-eew) + var(--notification-stack-h) + 8px);
 }
-body.is-desktop-macos:has(.cb-summary-strip:not([style*="display: none"])) .just-in-rail {
-  top: calc(var(--below-eew) + var(--notification-stack-h) + 38px);
+body.is-desktop-macos:has(.cb-summary-strip:not([hidden])) .just-in-rail {
+  top: calc(var(--below-eew) + var(--notification-stack-h) + var(--cb-summary-strip-h) + 8px);
 }
 .just-in-row {
   pointer-events: auto;

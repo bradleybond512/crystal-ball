@@ -100,8 +100,10 @@ test('measured warning shelf leaves the Just In rail clear of the desktop summar
     });
     const layoutPath = '/src/app/layout/html.ts';
     const stackPath = '/src/components/NotificationStack.ts';
+    const summaryPath = '/src/components/SummaryStrip.ts';
     const { buildDesktopLayout } = await import(/* @vite-ignore */ layoutPath);
     const { NotificationStack } = await import(/* @vite-ignore */ stackPath);
+    const { SummaryStrip } = await import(/* @vite-ignore */ summaryPath);
     document.body.className = 'is-desktop-macos';
     document.body.innerHTML = `<div id="app">${buildDesktopLayout({
       isDesktopApp: true,
@@ -109,15 +111,20 @@ test('measured warning shelf leaves the Just In rail clear of the desktop summar
       updateState: null,
     })}</div><div class="just-in-rail"><button class="just-in-row" type="button">Just In</button></div>`;
     const main = document.querySelector<HTMLElement>('.main-content')!;
-    const summary = document.createElement('section');
-    summary.className = 'cb-summary-strip';
-    summary.innerHTML = '<button id="summary-action" class="cb-summary-strip-chevron" type="button">Summary</button>';
+    const strip = new SummaryStrip({
+      subscribeStatus: () => () => {},
+      onStatusClick: () => {
+        const action = document.querySelector<HTMLElement>('#summary-action')!;
+        action.dataset.hits = String(Number(action.dataset.hits ?? 0) + 1);
+      },
+      onAlertsClick: () => {},
+      onFreshnessClick: () => {},
+      onRegimeClick: () => {},
+    });
+    const summary = strip.getElement();
+    summary.querySelector<HTMLElement>('[data-seg="status"]')!.id = 'summary-action';
     main.insertBefore(summary, document.querySelector('#panelsGrid'));
     document.querySelector<HTMLElement>('#panelsGrid')!.style.minHeight = '1600px';
-    summary.querySelector('button')!.addEventListener('click', (event) => {
-      const button = event.currentTarget as HTMLButtonElement;
-      button.dataset.hits = String(Number(button.dataset.hits ?? 0) + 1);
-    });
     document.querySelector('.just-in-row')!.addEventListener('click', (event) => {
       const button = event.currentTarget as HTMLButtonElement;
       button.dataset.hits = String(Number(button.dataset.hits ?? 0) + 1);
@@ -178,7 +185,8 @@ test('measured warning shelf leaves the Just In rail clear of the desktop summar
   await expect(page.locator('.just-in-row')).toHaveAttribute('data-hits', '4');
 
   await seed(20);
-  await page.locator('.cb-summary-strip').evaluate((summary: HTMLElement) => { summary.style.display = 'none'; });
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('cb:summary-strip-toggled', { detail: { enabled: false } })));
+  await expect(page.locator('.cb-summary-strip')).toHaveAttribute('hidden', '');
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   const hidden = await page.evaluate(() => ({
     shelfBottom: document.querySelector('#cb-notification-stack')!.getBoundingClientRect().bottom,
@@ -190,6 +198,15 @@ test('measured warning shelf leaves the Just In rail clear of the desktop summar
   expect(Math.abs(hidden.railTop - hidden.shelfBottom - 8)).toBeLessThanOrEqual(1);
   await page.locator('.just-in-row').click();
   await expect(page.locator('.just-in-row')).toHaveAttribute('data-hits', '5');
+
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('cb:summary-strip-toggled', { detail: { enabled: true } })));
+  await expect(page.locator('.cb-summary-strip')).not.toHaveAttribute('hidden', '');
+  await expect(page.locator('.cb-summary-strip')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const rail = document.querySelector('.just-in-rail')!.getBoundingClientRect();
+    const summary = document.querySelector('.cb-summary-strip')!.getBoundingClientRect();
+    return rail.top - summary.bottom;
+  })).toBeGreaterThanOrEqual(0);
 });
 
 test('macOS alert chrome uses neutral material and amber stale-data hierarchy', async ({ page }) => {

@@ -9,8 +9,13 @@ assert.ok(engine === 'chromium' || engine === 'webkit');
 const entry = `
   import { EntityHeatRail } from './src/components/EntityHeatRail.ts';
   import { set } from '@/services/unified-alerts';
-  const rows = values => values.map(([id, title]) =>
-    ({ id, title, body: '', timestamp: Date.now(), acknowledged: false }));
+  const rows = values => {
+    const now = Date.now();
+    // Explicit timestamp separation makes equally sized fixture groups rank
+    // predictably rather than depending on when evaluation crosses a millisecond.
+    return values.map(([id, title], index) =>
+      ({ id, title, body: '', timestamp: now - index * 1_000, acknowledged: false }));
+  };
   window.setAlertRows = (values, notify = true) => set(rows(values), notify);
   window.filterEvents = [];
   document.addEventListener('cb:entity-filter', e => window.filterEvents.push(e.detail));

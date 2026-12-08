@@ -1595,13 +1595,17 @@ ownership; file length alone does not justify a refactor or a 1,500-line gate.
 
 ### UX-080 — Keep the Related strip clear of Entity Heat
 
-Status: IN REVIEW
+Status: MONITOR
 Priority: B
 Dependencies: none
+Evidence: Candidate #1952; [browser and mutation validation](validation/UX-080-RELATED-RAILS.md).
+Exit condition: Verify placement, keyboard focus and suppression in the installed macOS app.
+Review after: 2027-01-07
 
 Scope: Give Related and Entity Heat separate, operable positions; preserve
-existing layer priorities, data, and triage suppression. Verify on main-based
-layout and with the separately tracked Entity Heat keyboard refinement.
+existing layer priorities, data, and triage suppression. The fix stands alone
+on main. Combined browser validation with the separately tracked Entity Heat
+keyboard refinement checks focus return to a keyboard-capable entity opener.
 
 Acceptance: Opening Related never covers either entity button at narrow or
 wide widths. Forward Tab reaches the visible Related controls; closing or
@@ -1827,7 +1831,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-066 | Dependabot backlog in reviewed batches | MONITOR | [Merged #1902](https://github.com/bradleybond512/crystal-ball/pull/1902) at `6869676878`; all 16 latest hosted workflows passed before protected closeout. [Evidence](validation/UX-066-SECURITY-INTEGRATION.md). Full backlog remains open; the separately owned dependency workflow stays untouched. Public releases, deployment and cleanup remain held. |
 | UX-067 | Green release-integrity signal on main | WAITING | |
 | UX-068 | Inventory branches and worktrees before cleanup | MONITOR — HIGH ASSURANCE | [Candidate #1924](https://github.com/bradleybond512/crystal-ball/pull/1924); [validation](validation/UX-068-WORKTREE-INVENTORY.md). Bounded offline evidence only; ownership, independent recovery, status/patch coverage and separately approved cleanup remain open. Destructive cleanup stays held. Review after 2026-11-29; fresh reviews and hosted checks required. |
-| UX-080 | Keep the Related strip clear of Entity Heat | IN REVIEW | Browser reproduction and bounded acceptance prepared; no installed acceptance claimed. |
+| UX-080 | Keep the Related strip clear of Entity Heat | MONITOR | Candidate #1952; [browser and mutation validation](validation/UX-080-RELATED-RAILS.md). Installed acceptance remains open. |
 | UX-069 | Auto-PR workflow warning | MONITOR | [Candidate #1925](https://github.com/bradleybond512/crystal-ball/pull/1925); [November 28 reconciliation](validation/UX-069-SAFE-MERGE-RECONCILIATION.md). Explicit publication notices, no automatic creation/arming and retained sensitive disablement. Fresh reviews, hosted publication acceptance and protected merge remain open; repository settings and permissions unchanged. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Candidate #1903](https://github.com/bradleybond512/crystal-ball/pull/1903); [approved design](plans/2026-11-13-ux070-dependency-test-coverage.md) and [local reconciliation evidence](validation/UX-070-DEPENDENCY-COVERAGE.md). Bounded policy and runtime contracts validated locally; complete hosted graph receipts, mixed-selection execution and full coverage acceptance remain open. Review after 2026-11-29; fresh reviews and protected CI remain required. |
 | UX-071 | Design safe Rust tests and Clippy CI | MONITOR — HIGH ASSURANCE | [Candidate #1904](https://github.com/bradleybond512/crystal-ball/pull/1904); [November 28 reconciliation](validation/UX-071-SAFE-MERGE-RECONCILIATION.md). Reviewed native code preserved on actual audit-repaired main, fresh reviews and six local suites/full gate passed. Current hosted native acceptance, protected merge and installed acceptance remain pending; safe merging and Mac installation authorized. |

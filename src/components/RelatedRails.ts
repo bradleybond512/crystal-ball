@@ -20,7 +20,10 @@ export function mountRelatedRails(parent: HTMLElement): () => void {
   resize.observe(entity, { box: 'border-box' });
   syncClearance();
 
+  let disposed = false;
   return () => {
+    if (disposed) return;
+    disposed = true;
     resize.disconnect();
     related.destroy();
     heat.destroy();

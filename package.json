@@ -133,6 +133,7 @@
     "test:ux044": "tsx --test src/components/__tests__/critical-posture-banner.test.mts src/components/__tests__/summary-strip-announcements.test.mts",
     "test:warning-stack-layout": "node e2e/warning-stack-layout.mjs",
     "test:summary-strip-layout": "node e2e/summary-strip-layout.mjs",
+    "test:related-rails": "playwright test --config playwright.related-rails.config.mjs --project=chromium",
     "test:acc509": "tsx --test src/services/__tests__/alert-identity.test.mts src/services/__tests__/unified-alerts-identity.test.mts src/services/__tests__/lsr-alert-identity.test.mts src/services/__tests__/acc509-replay.test.mts tests/intelligence/situation-engine-identity.test.mts tests/intelligence/compound-episode-identity.test.mts tests/intelligence/situation-geography-consumers.test.mts tests/components/situation-panel-delegation.test.mts",
     "test:acc510": "tsx --test src/services/__tests__/acc510-news-domain.test.mts src/services/__tests__/acc510-news-producers.test.mts src/services/__tests__/acc510-news-handoff.test.mts src/services/__tests__/acc510-news-replay.test.mts src/services/__tests__/acc510-situation-domains.test.mts src/services/__tests__/acc510-analyst-domain-path.test.mts tests/intelligence/acc510-neutral-consumers.test.mts tests/components/situation-panel-delegation.test.mts",
     "test:sidecar-fallback": "node --test tests/sidecar-port-range.test.mjs tests/csp-allowlist.test.mjs",

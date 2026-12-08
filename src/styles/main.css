@@ -19423,6 +19423,11 @@ body.is-desktop-macos .just-in-rail {
   transition: background 0.12s;
 }
 .ehr-chip:hover { background: rgba(255, 255, 255, 0.14); }
+button.ehr-chip { font: inherit; }
+button.ehr-chip:focus-visible {
+  outline: 2px solid var(--accent, #0a84ff);
+  outline-offset: -2px;
+}
 .ehr-dot {
   width: 6px; height: 6px;
   border-radius: 50%;

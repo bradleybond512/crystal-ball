@@ -351,6 +351,7 @@
     "test:e2e:map:ci": "playwright test e2e/map-harness.spec.ts e2e/local-basemap.spec.ts --grep-invert \"matches golden screenshots per layer and zoom$\"",
     "test:e2e:interactions:ci": "playwright test e2e/gods-vision-mode.spec.ts e2e/settings-keyboard.spec.ts e2e/map-clarity.spec.ts e2e/emergency-readiness-offline.spec.ts e2e/quota-budgets.spec.ts",
     "test:e2e:ci-wiring": "node --test tests/e2e-ci-coverage.test.mjs",
+    "test:entity-heat-keyboard": "playwright test --config playwright.entity-heat.config.mjs --project=chromium",
     "test:latent-cloud": "node --test api/_api-key.test.mjs api/__tests__/claude-agent.test.mjs api/__tests__/newsapi-headlines.test.mjs && tsx --test tests/latent-cloud-routes.test.mjs tests/redis-caching.test.mjs tests/route-cache-tier.test.mjs",
     "test:dependency-graph": "node --test tests/dependency-graph.test.mjs tests/loaders-worker-compatibility.test.mjs"
   },

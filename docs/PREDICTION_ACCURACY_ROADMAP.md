@@ -1862,7 +1862,9 @@ Priority: A
 
 Dependencies: ACC-505
 
-Claim: `codex/acc506-offline-dec8`, draft only. ACC-505 is DONE: [PR #1856](https://github.com/bradleybond512/crystal-ball/pull/1856) merged with its five-outcome regime threshold and pooled fallback covered by [verification evidence](validation/ACC-505-REGIME-RELIABILITY.md). This resolves the former waiting condition.
+Claim: [draft #1951](https://github.com/bradleybond512/crystal-ball/pull/1951), `codex/acc506-offline-dec8`. ACC-505 is DONE: [PR #1856](https://github.com/bradleybond512/crystal-ball/pull/1856) merged with its five-outcome regime threshold and pooled fallback covered by [verification evidence](validation/ACC-505-REGIME-RELIABILITY.md). This resolves the former waiting condition.
+
+Offline evidence: [spatial-decay fixture and mutation proof](validation/ACC-506-OFFLINE-SPATIAL-DECAY.md). The remaining knobs and chronological validation are still open.
 
 Approved scope for this slice: offline spatial-decay fixtures only, using the real kernel. The live entry point must keep its fixed defaults even when an offline candidate or stored override exists. No production registry, automatic tuning, live data, or promotion. The full task remains in review; this slice does not prove production accuracy gains.
 

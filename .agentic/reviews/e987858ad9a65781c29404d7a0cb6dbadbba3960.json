@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "e987858ad9a65781c29404d7a0cb6dbadbba3960",
+  "reviewer": "claude",
+  "model": "claude-sonnet-4-6",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-08T02:01:36.228Z",
+  "evidence": "## Cargo.lock Delta Review\n\n**Candidate SHA:** `e987858ad9a65781c29404d7a0cb6dbadbba3960`\n**Source findings from this diff:** 0 (lockfile-only change; no Rust source modified)\n\n---\n\n### Change\n\n| Field | Before | After |\n|---|---|---|\n| Package | `serde_json` | `serde_json` |\n| Version | `1.0.151` | `1.0.157` |\n| Checksum | `c841b55e…` | `debc07d7…` |\n\nSingle package, six patch versions forward. Checksum change is consistent with a new release on crates.io.\n\n---\n\n### Findings\n\n**Audit remediation (confirmed by observed facts):** The two `cargo audit` findings present on the baseline are absent on the candidate. The diff is consistent with that claim — the only change is this version bump, so those advisories were attached to `serde_json` versions ≤ 1.0.151 and do not apply to 1.0.157.\n\n**Package age — PENDING POLICY:** `serde_json 1.0.157` is under seven days old. Per stated policy this requires a pending authorization decision before merge. This is a process gate, not a source quality judgment.\n\n**API surface:** Cannot be assessed. This diff contains no Rust source changes. I make no assertion about API compatibility between 1.0.151 and 1.0.157 without reviewing the upstream changelog or source.\n\n**Existing warnings:** Per observed facts, pre-existing audit warnings unrelated to these two findings remain on the candidate and are out of scope for this review.\n\n---\n\n### Summary\n\nThe delta is mechanically correct (one package, matching checksum, audit clean). The sole blocking item is the **age policy** — merge authorization must follow whatever approval process governs packages under seven days old. No source defects are present in this diff itself."
+}

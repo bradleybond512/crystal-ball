@@ -1,7 +1,7 @@
  
 /**
  * EntityHeatRail — shows the top-entities mentioned across all feeds in the
- * last 6h as compact chips. Clicking a chip filters to alerts mentioning
+ * last 6h as compact buttons. Activating one filters to alerts mentioning
  * that entity via the `cb:entity-filter` event.
  */
 
@@ -39,6 +39,9 @@ export class EntityHeatRail {
   getElement(): HTMLElement { return this.element; }
 
   private render(): void {
+    const active = document.activeElement;
+    const focusedEntity = active instanceof HTMLButtonElement && this.element.contains(active)
+      ? active.dataset.entity : undefined;
     const ents = computeEntityHeat().slice(0, MAX_CHIPS);
     const anomalies = getAnomalies().slice(0, 3);
     this.element.textContent = '';
@@ -48,12 +51,17 @@ export class EntityHeatRail {
     }
     this.element.hidden = false;
 
+    let replacement: HTMLButtonElement | undefined;
     if (ents.length > 0) {
       const label = document.createElement('span');
       label.className = 'ehr-label';
       label.textContent = 'Who';
       this.element.append(label);
-      for (const e of ents) this.element.append(this.buildEntityChip(e));
+      for (const e of ents) {
+        const chip = this.buildEntityChip(e);
+        this.element.append(chip);
+        if (e.name === focusedEntity) replacement = chip;
+      }
     }
     if (anomalies.length > 0) {
       const label = document.createElement('span');
@@ -72,10 +80,14 @@ export class EntityHeatRail {
         this.element.append(chip);
       }
     }
+    // Restore only an existing, visible control for the same entity. Let the
+    // browser scroll that chip into view if its rank changed within the rail.
+    if (replacement?.getClientRects().length) replacement.focus();
   }
 
-  private buildEntityChip(e: EntityMention): HTMLElement {
-    const chip = document.createElement('span');
+  private buildEntityChip(e: EntityMention): HTMLButtonElement {
+    const chip = document.createElement('button');
+    chip.type = 'button';
     chip.className = 'ehr-chip';
     chip.dataset.entity = e.name;
     const dot = document.createElement('span'); dot.className = 'ehr-dot';

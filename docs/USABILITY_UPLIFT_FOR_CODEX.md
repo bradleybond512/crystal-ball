@@ -1721,11 +1721,12 @@ using the same Home and Classic routing as a click. Ignore stale rendered
 results, global ambiguity, modified or repeating keys, active composition, and
 an open command palette. Do not change existing focus destinations.
 
-Local evidence: both Chromium shortcut tests passed; the immediate Enter case
-failed on untouched main. WebKit passed the Enter-and-Escape case. Untouched
-main reproduced WebKit's Tab-to-map behavior; the shortcut guards passed
-separately in WebKit without the Tab round-trip. Hosted and packaged
-acceptance are not claimed.
+Local evidence: the immediate Enter case fails on untouched main. The original
+WebKit run passed Enter and Escape, and its Tab-to-map behavior also reproduces
+on untouched main. A separate scratch run passed the WebKit shortcut guards
+without the Tab round-trip. The shared shortcut checks and Chromium's existing
+Tab round-trip are now separate tests. Hosted and packaged acceptance are not
+claimed.
 
 ---
 

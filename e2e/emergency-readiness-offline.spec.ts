@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
 interface SeededReadinessState {
@@ -324,4 +325,158 @@ test('Emergency Readiness restores exact local evidence after an external-networ
   } finally {
     await attachExternalAttempts(testInfo, externalAttempts);
   }
+});
+
+type SearchEnter = { value: string; rendered: string[]; trusted: boolean };
+type LibraryEvent = { type: string; panelKey: string };
+declare global {
+  interface Window {
+    __libraryKeyboardReceipt: { enters: SearchEnter[]; events: LibraryEvent[] };
+  }
+}
+
+async function openFromHome(page: Page, baseURL: string): Promise<void> {
+  const origin = new URL(baseURL).origin;
+  const fsModules = '/@fs' + realpathSync('node_modules') + '/';
+  await page.context().routeWebSocket(/.*/, ws => ws.close());
+  await page.route('**/*', async route => {
+    const request = route.request();
+    const { origin: requestOrigin, pathname } = new URL(request.url());
+    const staticPath = pathname === '/' || pathname === '/src-tauri/sidecar/nws-alert-row.mjs'
+      || /^\/(?:src|@vite|@id|node_modules|assets|data|fonts|icons|images)\//.test(pathname)
+      || pathname.startsWith('/.vite-startup-local/deps/')
+      || pathname.startsWith(fsModules)
+      || /^\/(?:vite\.svg|favicon(?:\.ico|\.svg)|manifest\.webmanifest|version\.json|apple-touch-icon\.png)$/.test(pathname);
+    if (requestOrigin !== origin || !['GET', 'HEAD'].includes(request.method()) || !staticPath) {
+      await route.abort('blockedbyclient');
+      return;
+    }
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('cb:onboarding-complete', 'true');
+    localStorage.setItem('wm-analytics-consent', 'false');
+    localStorage.setItem('wm-analytics-consent-prompt-seen', 'true');
+    localStorage.setItem('wm_saved_places_v1', JSON.stringify([{
+      id: 'fixture-keyboard', name: 'Synthetic keyboard place', lat: 38.7, lon: -92.5,
+      radiusKm: 15, tags: ['home'], priority: 10, notes: 'Synthetic', offlinePinned: true,
+      primary: true, source: 'manual', sortIndex: 1, createdAt: 1700000000000, updatedAt: 1700000000000,
+    }]));
+    const receipt = window.__libraryKeyboardReceipt = { enters: [], events: [] } as Window['__libraryKeyboardReceipt'];
+    window.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)
+        || !event.target.matches('.library-search')) return;
+      receipt.enters.push({
+        value: event.target.value, trusted: event.isTrusted,
+        rendered: Array.from(document.querySelectorAll<HTMLElement>('.library-content [data-panel-key]'),
+          element => element.dataset.panelKey ?? ''),
+      });
+    }, true);
+    for (const type of ['cb:open-panel', 'cb:navigate-panel']) {
+      document.addEventListener(type, event => {
+        receipt.events.push({ type, panelKey: (event as CustomEvent<{ panelKey: string }>).detail.panelKey });
+      });
+    }
+  });
+  await page.clock.install();
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const libraryButton = page.locator('.home-shell-library');
+  await expect(libraryButton).toBeVisible();
+  // Cancel the independently scheduled startup brief before driving real keyboard events.
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('cb:show-digest')));
+  const digest = page.getByRole('dialog', { name: 'Crystal Ball — Since you last looked' });
+  await digest.getByRole('button', { name: 'Close since-you-last-looked brief' }).click();
+  await expect(digest).toBeHidden();
+  await libraryButton.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.library-search')).toBeFocused();
+}
+
+const readReceipt = (page: Page) => page.evaluate(() => window.__libraryKeyboardReceipt);
+
+// Freeze debounce timers across Playwright calls, while keeping the actual browser key trusted.
+async function enterBeforeRender(page: Page, query: string): Promise<void> {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  try {
+    await page.locator('.library-search').fill(query);
+    await page.keyboard.press('Enter');
+  } finally {
+    await page.clock.resume();
+  }
+}
+
+async function activeKeyboardFocus(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const active = document.activeElement;
+    if (!active) return '(none)';
+    return active.tagName.toLowerCase() + (active.id ? '#' + active.id : '')
+      + (active.classList.length ? '.' + Array.from(active.classList).join('.') : '');
+  });
+}
+
+test.describe('Library keyboard', () => {
+  test.skip((process.env.VITE_VARIANT || process.env.SITE_VARIANT || 'full') !== 'full',
+    'The real Home Shell flow uses the full variant');
+  test.use({ serviceWorkers: 'block' });
+
+  test('Enter opens the sole current Library match before its rendered results catch up', async ({ page, baseURL }) => {
+    if (!baseURL) throw new Error('Loopback baseURL required');
+    await openFromHome(page, baseURL);
+    await enterBeforeRender(page, 'Tactical Comms');
+    const { enters } = await readReceipt(page);
+    expect(enters).toHaveLength(1);
+    expect(enters[0]).toMatchObject({ value: 'Tactical Comms', trusted: true });
+    expect(enters[0]?.rendered).not.toEqual(['comms-plan']);
+
+    const safe = page.locator('.hs-focus--open .hs-focus-body [data-panel="comms-plan"] [data-comms-status="safe"]');
+    await expect(safe).toBeVisible({ timeout: 2500 });
+    await expect(safe).toBeEnabled();
+    await expect(page.locator('.library-overlay')).toBeHidden();
+    expect((await readReceipt(page)).events).toEqual([{ type: 'cb:open-panel', panelKey: 'comms-plan' }]);
+    const openFocus = await activeKeyboardFocus(page);
+    // Closing the focus host is a separate keyboard action; its focus policy is unchanged.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.hs-focus--open')).toHaveCount(0);
+    console.log(`[Library keyboard] Focus after activation: ${openFocus}; after Escape: ${await activeKeyboardFocus(page)}.`);
+  });
+
+  test('Enter does not open stale, blank, composing, or globally ambiguous Library results', async ({ page, baseURL }) => {
+    if (!baseURL) throw new Error('Loopback baseURL required');
+    await openFromHome(page, baseURL);
+    const search = page.locator('.library-search');
+    const cards = page.locator('.library-content [data-panel-key]');
+
+    await page.keyboard.press('Enter');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.library-close')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(search).toBeFocused();
+
+    await search.fill('Tactical Comms');
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toHaveAttribute('data-panel-key', 'comms-plan');
+    const compositionConsumed = await search.evaluate(input => !input.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Enter', bubbles: true, cancelable: true, isComposing: true,
+    })));
+    expect(compositionConsumed).toBe(false);
+    await page.keyboard.press('Shift+Enter');
+
+    await enterBeforeRender(page, 'Tactical Comms ZZZ');
+    expect((await readReceipt(page)).enters.at(-1)).toEqual({
+      value: 'Tactical Comms ZZZ', rendered: ['comms-plan'], trusted: true,
+    });
+    await expect(page.locator('.lib-empty')).toContainText('Tactical Comms ZZZ');
+
+    await search.fill('comms');
+    await expect(page.locator('[data-domain="system-health"] .lib-count')).toHaveText('1');
+    await expect(page.locator('[data-domain="personal-safety"] .lib-count')).toHaveText('1');
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toHaveAttribute('data-panel-key', 'comms-plan');
+    await page.keyboard.press('Enter');
+    await expect(search).toBeFocused();
+    expect((await readReceipt(page)).events).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.library-overlay')).toBeHidden();
+  });
 });

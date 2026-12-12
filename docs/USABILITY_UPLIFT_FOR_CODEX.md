@@ -1690,7 +1690,8 @@ Design: [bounded lifecycle repair](plans/2026-11-29-ux077-globe-reentry.md).
 ### UX-081 — Open the sole Library search result with Enter
 
 Priority: C
-Status: WAITING
+Status: MONITOR
+Evidence: [Candidate #1953](https://github.com/bradleybond512/crystal-ball/pull/1953) for the validated local browser scope; protected merge and installed macOS acceptance remain unverified.
 Exit condition: Verify fresh protected checks and the shortcut on installed macOS; track inherited panel focus and Library Tab order separately.
 Review after: 2026-12-21
 
@@ -1838,7 +1839,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-075 | Remove unsupported lightning tooltip measurement | DONE | #1887; late claim after implementation `95d5f64167fb`. At the pre-merge source checkpoint, final exact-tip validation, independent review and hosted gates remain required before merge. No browser/native acceptance claimed. |
 | UX-076 | Preserve failed iMessage setup drafts | MONITOR | [Merged #1900](https://github.com/bradleybond512/crystal-ball/pull/1900); [bounded design](plans/2026-11-10-ux076-imessage-draft-recovery.md). Source merged November 14; separately scoped packaged acceptance remains open. |
 | UX-077 | Reopen the globe with one activation after exit | DONE | [Draft #1932](https://github.com/bradleybond512/crystal-ball/pull/1932); [bounded design](plans/2026-11-29-ux077-globe-reentry.md). Claimed before implementation; [qualification evidence](validation/UX-077-GLOBE-REENTRY.md): Repair12 117/0, complete globe browser 10/0 twice, detecting mutation 5/0 → 4/1, integrated typechecks/build/bundle passed. Independent Sol review found no blockers. Source/browser scope complete; exact-tip Sonnet verdict and protected closeout required before merge. Native acceptance not claimed. |
-| UX-081 | Open the sole Library search result with Enter | WAITING | Local browser proof; protected checks and installed macOS acceptance pending. |
+| UX-081 | Open the sole Library search result with Enter | MONITOR | [Candidate #1953](https://github.com/bradleybond512/crystal-ball/pull/1953): local Chromium/WebKit shortcut proof; protected checks, merge and installed macOS acceptance pending. |
 | UX-078 | Apply globe display scaling once | MONITOR | [Draft #1934](https://github.com/bradleybond512/crystal-ball/pull/1934) claimed before implementation; [bounded design](plans/2026-11-29-ux078-globe-render-resolution.md). [Validation](validation/UX-078-GLOBE-RENDER-RESOLUTION.md): full globe13/0, Repair12 117/0, UX016 15/0, gate passed, mutation3/0 →1/2. Native Earth and Escape/reentry verified on cf5c5b4bd0; responsiveness remains open.; [diagnostic follow-up #1935](https://github.com/bradleybond512/crystal-ball/pull/1935) claimed before implementation; [phase evidence](validation/UX-078-GLOBE-PHASE-DIAGNOSTICS.md): focused11/0, Repair12 123/0, browser13/0, gate and three detecting mutations passed; native Earth is now verified, delay attribution remains open. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)

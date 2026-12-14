@@ -972,7 +972,7 @@ These tasks retain their detailed designs in
 | ACC-503 | DONE | Multi-hop mediation/confounder filtering | ACC-501 (DONE) |
 | ACC-504 | DONE | Dispersion correction for bursty streams | ACC-501 (DONE) |
 | ACC-505 | DONE | Per-regime correlation reliability | ACC-501 (DONE) |
-| ACC-506 | IN REVIEW | Bounded correlation-kernel tunables and safety fixtures | ACC-505 (DONE); offline fixture slice |
+| ACC-506 | MONITOR | Bounded correlation-kernel tunables and safety fixtures | ACC-505 (DONE); #1951 offline fixture slice only |
 | ACC-507 | DONE | Bounded cross-event correlation ingestion and liveness proof | ACC-502 (DONE) |
 | ACC-508 | DONE | Near-threshold coupling recall gate | ACC-503 (DONE), ACC-504 (DONE) |
 | ACC-509 | DONE | Stable situation identity under delayed and repeated input | #1738; #1743 performance follow-up; [evidence](validation/ACC-509-IDENTITY.md); UX-059 integration hold |
@@ -1856,17 +1856,23 @@ the reliability of predictions that resolved under different conditions.
 
 ### ACC-506 — Bounded correlation-kernel tunables and safety fixtures
 
-Status: `IN REVIEW`
+Status: `MONITOR`
+
+Evidence: #1951 covers offline spatial decay only.
+Review after: 2026-12-28
+Exit condition: Verify the remaining bounded parameters and safety fixtures,
+then complete chronological evaluation on settled outcomes before considering
+any live promotion. Retain the fixed defaults pending that evidence.
 
 Priority: A
 
 Dependencies: ACC-505
 
-Claim: [draft #1951](https://github.com/bradleybond512/crystal-ball/pull/1951), `codex/acc506-offline-dec8`. ACC-505 is DONE: [PR #1856](https://github.com/bradleybond512/crystal-ball/pull/1856) merged with its five-outcome regime threshold and pooled fallback covered by [verification evidence](validation/ACC-505-REGIME-RELIABILITY.md). This resolves the former waiting condition.
+Claim: [PR #1951](https://github.com/bradleybond512/crystal-ball/pull/1951), `codex/acc506-offline-dec8`. ACC-505 is DONE: [PR #1856](https://github.com/bradleybond512/crystal-ball/pull/1856) merged with its five-outcome regime threshold and pooled fallback covered by [verification evidence](validation/ACC-505-REGIME-RELIABILITY.md). This resolves the former waiting condition.
 
 Offline evidence: [spatial-decay fixture and mutation proof](validation/ACC-506-OFFLINE-SPATIAL-DECAY.md). The remaining knobs and chronological validation are still open.
 
-Approved scope for this slice: offline spatial-decay fixtures only, using the real kernel. The live entry point must keep its fixed defaults even when an offline candidate or stored override exists. No production registry, automatic tuning, live data, or promotion. The full task remains in review; this slice does not prove production accuracy gains.
+Approved scope for this slice: offline spatial-decay fixtures only, using the real kernel. The live entry point must keep its fixed defaults even when an offline candidate or stored override exists. No production registry, automatic tuning, live data, or promotion. The full task remains open; this slice does not prove production accuracy gains.
 
 The `edge-confidence.ts` kernel multiplies six factors —
 `base × temporal × spatial × entity × reliability × regime`, clamped to

@@ -935,6 +935,7 @@ Acceptance: Cap the measured notification stack and its reserved space together.
 
 Status: MONITOR — partial layout prerequisite in #1730
 Evidence: #1730 — measured posture row, corrected offsets and data-center strip styling. Draft PR #1861 — bounded shelf-follow repair on actual main `5b08d9e8`: [UX034-BREAKING-STACK-FOLLOW.md](validation/UX034-BREAKING-STACK-FOLLOW.md). Qualified `ab0725e3a` tests/build/lint and mutation evidence are reused by verified exact input/build continuity, not fresh full executions; UX044 and UX033 cap remain preserved and browser coverage stays in existing Accessibility CI. Source `b82ae87f` received a genuine zero-blocker Sonnet review; this candidate-evidence metadata correction requires fresh review and hosted checks. Native/full-app/broader-rail acceptance remains open.
+Evidence: Candidate PR #1946 (2026-12-08): the measured shelf exposed a Just In rail overlap with the sticky summary. The fix passed Chromium and focused Playwright WebKit with the actual SummaryStrip and a detecting visibility mutation. [UX-034-JUST-IN-SUMMARY-OVERLAP.md](validation/UX-034-JUST-IN-SUMMARY-OVERLAP.md). MONITOR and installed macOS acceptance remain unchanged.
 Exit condition: Complete the top-of-window rail inventory and verify remaining overlap and native macOS/WebKit acceptance; keep UX-033 stack-height capping separate.
 Reviewed 2026-10-16: PR #1730 and the merged Settings layering/scroll prerequisite #1801 leave the full top-of-window rail inventory, remaining overlap acceptance and Bradley's native macOS/WebKit verification open; UX-033 stack-height capping remains separate. The date below is a provisional manual progress check, not an acceptance forecast; on actual completion evidence, record the UTC assessment date and refresh any outstanding reminder to at most 30 days later, before merge if stale.
 Review after: 2026-11-15
@@ -1454,14 +1455,15 @@ must be diagnosed and rerun after reconciliation rather than waived.
 Priority: S
 Dependencies: none
 
-Main remains version 2.25.147; strict release-doctor rejects its existing tag.
-PR #1838 prepares 148 source but does not prove native acceptance. Never hide
-this failure by weakening the doctor, bumping solely for green CI or publishing
-without authorization. A safe design may separate source preparation from
-release execution; the intake does not declare publishing the only solution.
+Status: DONE
 
-Exit condition: The approved source/release policy passes strict main integrity checks without bypassing release acceptance, or an explicit deferral preserves the visible hold.
-Review after: 2026-11-15
+[PR #1898](https://github.com/bradleybond512/crystal-ball/pull/1898) superseded
+PR #1838 and prepared version 2.25.148. The [main push at aba3c18e85](https://github.com/bradleybond512/crystal-ball/actions/runs/49418204604)
+passed all three strict release-doctor variants (full, tech and finance),
+scenario coverage and integrity checks. The main-push steps in
+`.github/workflows/release-integrity.yml` omit the PR-only
+`--allow-existing-target-release` option. This satisfies the source integrity
+exit condition without changing release policy.
 
 Signing/notarization, artifact/SLSA verification, platform smoke, installed
 147 upgrade and signer continuity remain separate acceptance. Existing release,
@@ -1798,7 +1800,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-031 | Reliable system appearance lifecycle | MONITOR | #1720 |
 | UX-032 | Settings keyboard containment | MONITOR | #1723 |
 | UX-033 | Keep content reachable during stacked warnings | MONITOR | #1839 — bounded cap and Chromium geometry validated; installed macOS/WebKit acceptance remains open. |
-| UX-034 | Assign ownership of top-of-window surfaces | MONITOR | #1730, #1861 |
+| UX-034 | Assign ownership of top-of-window surfaces | MONITOR | #1730, #1861; candidate #1946 |
 | UX-035 | Gate background panel work by actual need | MONITOR — HIGH ASSURANCE | #1859 merged; bounded two-panel slice validated ([QA](validation/UX-035-HIDDEN-PRESENTATION.md)). Native background and broader acceptance remain open; installation/release/deployment paused. |
 | UX-036 | Spread refresh work and honor battery policy | MONITOR — HIGH ASSURANCE | [Candidate #1912](https://github.com/bradleybond512/crystal-ball/pull/1912); [approved fixture-only design](plans/2026-11-16-ux036-scheduling-evidence-design.md) and [evidence](validation/UX-036-SCHEDULING-EVIDENCE.md). Reviewed scheduler/battery fixtures preserve production timing. Full runtime staggering, live power/cost, browser/WebKit and packaged warning-latency acceptance remain open; review after 2026-11-29. Fresh reviews and hosted checks remain required. |
 | UX-037 | Prevent new unowned stacking levels | MONITOR — HIGH ASSURANCE | Candidate #1923; 213 declarations, lexical repair plus final CLI/CSSOM corrections; 295 scanner tests and detecting mutations passed; candidate #1933 bounded replay/palette visibility follow-up qualified locally: 20 browser / 114 interaction tests, detecting mutations and full gate ([runtime QA](validation/UX-037-RUNTIME-VISIBILITY-NOV29.md)); full behavior/installed acceptance open; review 2026-12-14 ([QA](validation/UX-037-FINAL-REPAIR-NOV28.md)). |
@@ -1828,7 +1830,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-063 | Evaluate bounded CI Sonnet review | DONE — HIGH ASSURANCE | [Candidate #1890](https://github.com/bradleybond512/crystal-ball/pull/1890); [retained-path decision](validation/UX-063-REVIEW-PATH-DECISION.md) and [current reconciliation](validation/UX-063-SAFE-MERGE.md). Documentation-only evaluation; no new CI implementation. Exact-tip review and hosted acceptance remain required. |
 | UX-065 | Round 4 checkpoint and remaining security drafts | DONE | [Candidate #1899](https://github.com/bradleybond512/crystal-ball/pull/1899); [dated reconciliation checkpoint](SECURITY_SCAN_ROUND_4_FOR_CODEX.md) and [current integration](validation/UX-065-SAFE-MERGE.md). Documentation checkpoint only; underlying security holds remain open. Fresh exact-tip review and hosted checks remain required. |
 | UX-066 | Dependabot backlog in reviewed batches | MONITOR | [Merged #1902](https://github.com/bradleybond512/crystal-ball/pull/1902) at `6869676878`; all 16 latest hosted workflows passed before protected closeout. [Evidence](validation/UX-066-SECURITY-INTEGRATION.md). Full backlog remains open; the separately owned dependency workflow stays untouched. Public releases, deployment and cleanup remain held. |
-| UX-067 | Green release-integrity signal on main | WAITING | |
+| UX-067 | Green release-integrity signal on main | DONE | #1957 records #1898 and [strict main run](https://github.com/bradleybond512/crystal-ball/actions/runs/49418204604) on aba3c18e85. Release acceptance remains separate. |
 | UX-068 | Inventory branches and worktrees before cleanup | MONITOR — HIGH ASSURANCE | [Candidate #1924](https://github.com/bradleybond512/crystal-ball/pull/1924); [validation](validation/UX-068-WORKTREE-INVENTORY.md). Bounded offline evidence only; ownership, independent recovery, status/patch coverage and separately approved cleanup remain open. Destructive cleanup stays held. Review after 2026-11-29; fresh reviews and hosted checks required. |
 | UX-069 | Auto-PR workflow warning | MONITOR | [Candidate #1925](https://github.com/bradleybond512/crystal-ball/pull/1925); [November 28 reconciliation](validation/UX-069-SAFE-MERGE-RECONCILIATION.md). Explicit publication notices, no automatic creation/arming and retained sensitive disablement. Fresh reviews, hosted publication acceptance and protected merge remain open; repository settings and permissions unchanged. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Candidate #1903](https://github.com/bradleybond512/crystal-ball/pull/1903); [approved design](plans/2026-11-13-ux070-dependency-test-coverage.md) and [local reconciliation evidence](validation/UX-070-DEPENDENCY-COVERAGE.md). Bounded policy and runtime contracts validated locally; complete hosted graph receipts, mixed-selection execution and full coverage acceptance remain open. Review after 2026-11-29; fresh reviews and protected CI remain required. |

@@ -199,7 +199,7 @@ export class SummaryStrip {
   }
 
   private applyEnabled(): void {
-    this.el.style.display = this.enabled ? '' : 'none';
+    this.el.hidden = !this.enabled;
   }
 
   private applyCollapsed(): void {

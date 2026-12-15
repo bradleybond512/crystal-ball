@@ -130,7 +130,7 @@ export class GodsVisionView {
  return this._currentRoute;
   }
 
-  async enter(): Promise<void> {
+  async enter(onLocked?: () => void): Promise<void> {
  if (this.active) return;
  const startMs = performance.now();
  let initializeStarted = startMs;
@@ -141,6 +141,8 @@ export class GodsVisionView {
  document.body.classList.add('gods-vision-lock');
 
  try {
+ // The Review details button becomes focusable only under gods-vision-lock.
+ onLocked?.();
  this.globe = new CesiumGlobe({
  container: this.container,
  ionToken: this.ionToken,

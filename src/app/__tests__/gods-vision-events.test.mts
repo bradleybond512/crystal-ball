@@ -228,7 +228,7 @@ test('Home globe entry suspends Home and Escape exit restores it once', async ()
   class View {
     isActive = false;
     constructor(_token?: string, private onExit?: () => void) { events.push('create'); }
-    async enter() { this.isActive = true; events.push('enter'); }
+    async enter(onLocked: () => void) { this.isActive = true; events.push('enter'); onLocked(); }
     exit() { if (!this.isActive) return; this.isActive = false; events.push('exit'); this.onExit?.(); }
     destroy() { this.exit(); events.push('destroy'); }
   }
@@ -245,13 +245,13 @@ test('Home globe entry suspends Home and Escape exit restores it once', async ()
   };
   await makeToggle(View, events).call(subject);
   assert.equal(subject.godsVisionView?.isActive, true);
-  assert.deepEqual(events, ['base-url', 'import', 'create', 'suspend', 'reset-review', 'enter']);
+  assert.deepEqual(events, ['base-url', 'import', 'create', 'suspend', 'enter', 'reset-review']);
   subject.godsVisionView?.exit();
   subject.godsVisionView?.exit();
   assert.deepEqual(events.slice(-2), ['exit', 'restore']);
   await makeToggle(View, events).call(subject);
   assert.equal(events.filter((event) => event === 'reset-review').length, 2);
-  assert.deepEqual(events.slice(-3), ['suspend', 'reset-review', 'enter']);
+  assert.deepEqual(events.slice(-3), ['suspend', 'enter', 'reset-review']);
 });
 
 test('Classic globe exit and failed initialization do not strand the prior view', async () => {
@@ -260,7 +260,7 @@ test('Classic globe exit and failed initialization do not strand the prior view'
     class FailedView {
       isActive = false;
       constructor(_token?: string, _onExit?: () => void) { events.push('create'); }
-      async enter() { events.push('failed-enter'); }
+      async enter(onLocked: () => void) { events.push('enter'); onLocked(); events.push('failed-enter'); }
       destroy() { events.push('destroy'); }
     }
     const subject = {
@@ -276,7 +276,7 @@ test('Classic globe exit and failed initialization do not strand the prior view'
     };
     await makeToggle(FailedView, events).call(subject);
     assert.equal(subject.godsVisionView, null);
-    assert.deepEqual(events, ['base-url', 'import', 'create', 'suspend', 'reset-review', 'failed-enter', 'destroy', ...(startsHome ? ['restore'] : [])]);
+    assert.deepEqual(events, ['base-url', 'import', 'create', 'suspend', 'enter', 'reset-review', 'failed-enter', 'destroy', ...(startsHome ? ['restore'] : [])]);
   }
 });
 
@@ -286,7 +286,7 @@ test('repeated globe toggles during entry create one view and preserve Home owne
   class View {
     isActive = false;
     constructor(_token?: string, private onExit?: () => void) { events.push('create'); }
-    async enter() { events.push('enter'); await new Promise<void>(resolve => { finishEntry = resolve; }); this.isActive = true; }
+    async enter(onLocked: () => void) { events.push('enter'); onLocked(); await new Promise<void>(resolve => { finishEntry = resolve; }); this.isActive = true; }
     destroy() { this.isActive = false; events.push('destroy'); this.onExit?.(); }
   }
   const subject = {
@@ -306,6 +306,7 @@ test('repeated globe toggles during entry create one view and preserve Home owne
   await toggle.call(subject);
   await Promise.resolve();
   assert.equal(events.filter(event => event === 'create').length, 1);
+  assert.deepEqual(events.slice(-2), ['enter', 'reset-review']);
   finishEntry?.();
   await first;
   assert.equal(subject.godsVisionView?.isActive, true);
@@ -445,6 +446,22 @@ function assertBoundedDiagnostic(log: DiagnosticLog, label: string, expected: Re
   assert.ok(Object.values(log.context).every(value => typeof value === 'number' && Number.isFinite(value)));
   assert.ok(JSON.stringify(log.context).length < 500, 'numeric context fits the existing desktop-log serialization budget');
 }
+
+test('globe entry exposes the review control once before constructing Cesium', async () => {
+  const { subject, window } = viewDiagnostics();
+  const events: string[] = [];
+  const onLocked = () => {
+    assert.ok(window.document.body.classList.contains('gods-vision-lock'));
+    assert.equal(subject.globe, null);
+    events.push('locked');
+  };
+  const entry = subject.enter(onLocked);
+  assert.deepEqual(events, ['locked']);
+  await entry;
+  assert.equal(subject.active, true);
+  await subject.enter(onLocked);
+  assert.deepEqual(events, ['locked']);
+});
 
 test('actual globe entry emits one bounded numeric summary after initialization and setup', async () => {
   const { subject, logs, intervals } = viewDiagnostics();

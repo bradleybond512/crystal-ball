@@ -70,6 +70,54 @@ test.describe("God's Eye Mode", () => {
  await expectActive(page);
   });
 
+  test('globe reentry collapses review rows and only moves focus from inside the list', async ({ page }) => {
+    // The UI-only shell omits sidebar heat. Mount the real navigator with one offline row.
+    await page.evaluate(async () => {
+      const appPath = '/src/App.ts';
+      const navPath = '/src/components/AttentionNavigator.ts';
+      const { App } = await import(appPath);
+      const { AttentionNavigator } = await import(navPath);
+      const trail = new AttentionNavigator({ onReview() {} });
+      trail.mount(document.querySelector('#cb-notification-stack'));
+      trail.update({
+        panels: [{ panelId: 'weather', maxSeverity: 'high', unreviewedCount: 1 }],
+        severityCounts: { high: 1 }, promotedPanelIds: ['weather'],
+      });
+      const subject = {
+        state: { isDestroyed: false },
+        panelLayout: {
+          suspendHomeForGlobe: () => false,
+          restoreHomeAfterGlobe() {},
+          resetGlobeReviewDetails: () => trail.resetGlobeReviewDetails(),
+        },
+      };
+      Object.assign(window, { toggleReviewGlobe: () => App.prototype.toggleGodsVision.call(subject) });
+    });
+    const toggle = () => page.evaluate(() => (window as unknown as { toggleReviewGlobe: () => Promise<void> }).toggleReviewGlobe());
+    const details = page.locator('[data-attention-action="details"]');
+    const list = page.locator('.attention-navigator-list');
+    const review = list.locator('[data-attention-action="review"]').first();
+    const next = page.locator('[data-attention-action="next"]');
+    await expect(review).toBeVisible();
+    await next.focus();
+    await toggle();
+    await expectActive(page);
+    await expect(next).toBeFocused();
+    await details.click();
+    await expect(details).toHaveAttribute('aria-expanded', 'true');
+    await expect(list).toBeVisible();
+    await toggle();
+    await expect(details).toBeHidden();
+    await review.focus();
+    await expect(review).toBeFocused();
+    await toggle();
+    await expectActive(page);
+    await expect(details).toBeFocused({ timeout: 2000 });
+    await expect(details).toHaveAttribute('aria-expanded', 'false');
+    await expect(list).toBeHidden();
+    await expect(review).toBeAttached();
+  });
+
   test('G opens the globe and closes the active globe', async ({ page }) => {
  await page.keyboard.press('g');
 

@@ -685,8 +685,7 @@ export class App {
  });
  this.godsVisionView = view;
  this.globeSourceHome = this.panelLayout.suspendHomeForGlobe();
- this.panelLayout.resetGlobeReviewDetails();
- await view.enter();
+ await view.enter(() => this.panelLayout.resetGlobeReviewDetails());
  if (this.state.isDestroyed) {
    view.destroy();
    if (this.godsVisionView === view) this.godsVisionView = null;

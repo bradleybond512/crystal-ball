@@ -17,3 +17,24 @@ branch protection again before any ready transition or protected closeout.
 The seven required checks are actionlint, cross-agent-review, integrity-checks,
 release-doctor, secret-scan, targeted-tests and typecheck. Each is bound to
 GitHub App 15368 with strict base synchronization enabled.
+
+## Result on December 15, 2026
+
+The [initial push](https://github.com/bradleybond512/crystal-ball/actions/runs/49667630335)
+found the existing draft. The [second push](https://github.com/bradleybond512/crystal-ball/actions/runs/49667849155)
+tested `7ff5c1d1b9df`. Both jobs succeeded. At 22:52:45 UTC the notice read
+
+> Existing draft PR #1962 contains this push; body and readiness are unchanged.
+
+I compared GitHub snapshots taken at 22:51:34 and 22:53:54 UTC using
+`gh pr view 1962 --json body,number,headRefName,headRefOid,baseRefName,isDraft,autoMergeRequest,state`.
+Only the head commit changed. The body hash above matched, the PR remained
+open in draft and auto-merge remained off. The required status checks
+response for main, sorted by context, was identical including strict mode
+and all seven app bindings. No repository settings changed.
+
+This satisfies the existing-draft acceptance criterion. Later review,
+publication and protected closeout are separate actions. For the sensitive
+path, [the earlier #1961 run](https://github.com/bradleybond512/crystal-ball/actions/runs/49597266374)
+confirmed auto-merge was off after protection. Neither #1962 push exercised
+the no-match path.

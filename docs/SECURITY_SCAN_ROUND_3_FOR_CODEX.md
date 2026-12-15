@@ -11,21 +11,45 @@ per-PR review loop tends not to see: what a compromised renderer can reach
 through privileged IPC, how secrets rest on disk, and fail-open paths in
 safety-critical weather logic.
 
-**Status legend:** 🔴 Open · 🟡 In Progress · ✅ Fixed · 🟢 Accepted (mitigated).
+## December 15, 2026 reconciliation
 
-| ID | Severity | Title | PR | Status |
-|----|----------|-------|----|--------|
-| R3-SEC-001 | High | Updater installs whatever URL + hash the renderer supplies | PR 1 — [validation](validation/R3-SEC-001-UPDATER.md) | ✅ |
-| R3-SEC-002 | High | `send_imessage` sends to any renderer-chosen recipient, ignores the enabled flag | PR 2 — [validation](validation/R3-SEC-002-IMESSAGE.md) | ✅ |
-| R3-SEC-003 | High | Shadow secrets vault key is derivable by any local process | PR #1775 — [phase A and deterministic unload proof](validation/R3-SEC-003-PHASE-A.md), refreshed review/CI pending; PR 4b pending | 🟡 |
-| R3-SEC-004 | Medium | CSP still allows `'unsafe-eval'`; `img-src https:` is an exfil channel | PR 5 | 🔴 |
-| R3-SEC-005 | Medium | Release build silently falls back to an unpinned system `node` for the secret-bearing sidecar | PR #1776 — [validation](validation/R3-SEC-005-NODE-PINNING.md); October 11 private integrated validation complete; final frozen-tip gate/review in external evidence; publication and human dependency-change label held | 🟡 |
-| R3-BUG-001 | Medium | Sync Tauri commands block the macOS main thread (up to ~271 s) | PR 3 — [slice A validation](validation/R3-BUG-001-SLICE-A.md); [slice B validation](validation/R3-BUG-001-SLICE-B.md), fresh fake QA complete; independent review required before publication | 🟡 |
-| R3-BUG-002 | Medium | Datacenter weather posture freezes when NWS `/points` fails | PR 6 | 🔴 |
-| R3-SEC-006 | Low | SMS webhook fails open without `TWILIO_AUTH_TOKEN`; config patch unvalidated | PR 8 — [validation](validation/Q20-A-SIDECAR-LOWS.md); October 11 private validation, publication held | 🟡 |
-| R3-SEC-007 | Low | `/api/feed-discovery` first hop not IP-pinned (DNS-rebinding TOCTOU) | PR 8 — [validation](validation/Q20-A-SIDECAR-LOWS.md); October 11 private validation, publication held | 🟡 |
-| R3-SEC-008 | Low | `allow-unsigned-executable-memory` entitlement is broader than needed | PR #1782 — [validation](validation/Q20-C-NATIVE-LOWS.md); October 11 private validation complete; final frozen-tip gate/review PENDING in external evidence; publication and human dependency-change label held | 🟡 |
-| R3-SEC-009 | Low | Numeric feed fields interpolated raw into HTML without runtime coercion | PR 9 | 🔴 |
+Nine findings have merged repairs for the reported scope. Shadow-vault retirement and the full content security policy change remain open. This table records delivery to [main at cc41eeed94](https://github.com/bradleybond512/crystal-ball/tree/cc41eeed94). The original descriptions and dated handoffs below preserve the audit history. They do not establish the current release or installed state.
+
+| ID | Severity | Original finding | Evidence | Delivery |
+|----|----------|------------------|----------|----------|
+| R3-SEC-001 | High | Updater installs whatever URL + hash the renderer supplies | [#1744](https://github.com/bradleybond512/crystal-ball/pull/1744) · [validation](validation/R3-SEC-001-UPDATER.md) | Merged |
+| R3-SEC-002 | High | `send_imessage` sends to any renderer-chosen recipient, ignores the enabled flag | [#1745](https://github.com/bradleybond512/crystal-ball/pull/1745) · [validation](validation/R3-SEC-002-IMESSAGE.md) | Merged |
+| R3-SEC-003 | High | Shadow secrets vault key is derivable by any local process | [#1775](https://github.com/bradleybond512/crystal-ball/pull/1775) · [phase A and deterministic unload proof](validation/R3-SEC-003-PHASE-A.md) | Partial. Phase A only |
+| R3-SEC-004 | Medium | CSP still allows `'unsafe-eval'`; `img-src https:` is an exfil channel | [#1769](https://github.com/bradleybond512/crystal-ball/pull/1769) and preview origins only in [#1864](https://github.com/bradleybond512/crystal-ball/pull/1864) | Open. Conflicting draft |
+| R3-SEC-005 | Medium | Release build silently falls back to an unpinned system `node` for the secret-bearing sidecar | [#1776](https://github.com/bradleybond512/crystal-ball/pull/1776) · [validation](validation/R3-SEC-005-NODE-PINNING.md) | Merged |
+| R3-BUG-001 | Medium | Sync Tauri commands block the macOS main thread (up to ~271 s) | [#1746](https://github.com/bradleybond512/crystal-ball/pull/1746) and [#1774](https://github.com/bradleybond512/crystal-ball/pull/1774) · [slice A validation](validation/R3-BUG-001-SLICE-A.md) · [slice B validation](validation/R3-BUG-001-SLICE-B.md) | Merged |
+| R3-BUG-002 | Medium | Datacenter weather posture freezes when NWS `/points` fails | [#1760](https://github.com/bradleybond512/crystal-ball/pull/1760) | Merged |
+| R3-SEC-006 | Low | SMS webhook fails open without `TWILIO_AUTH_TOKEN`; config patch unvalidated | [#1779](https://github.com/bradleybond512/crystal-ball/pull/1779) · [validation](validation/Q20-A-SIDECAR-LOWS.md) | Merged |
+| R3-SEC-007 | Low | `/api/feed-discovery` first hop not IP-pinned (DNS-rebinding TOCTOU) | [#1779](https://github.com/bradleybond512/crystal-ball/pull/1779) · [validation](validation/Q20-A-SIDECAR-LOWS.md) | Merged |
+| R3-SEC-008 | Low | `allow-unsigned-executable-memory` entitlement is broader than needed | [#1782](https://github.com/bradleybond512/crystal-ball/pull/1782) · [validation](validation/Q20-C-NATIVE-LOWS.md) | Merged |
+| R3-SEC-009 | Low | Numeric feed fields interpolated raw into HTML without runtime coercion | [#1771](https://github.com/bradleybond512/crystal-ball/pull/1771) | Merged |
+
+I checked each listed merge commit against main with `git merge-base --is-ancestor`. The two remaining decisions are separate.
+
+- **R3-SEC-003** still has shadow read and write paths in `src-tauri/src/main.rs`. Verify the Phase A soak, explicit approval and the owner's backup before retirement. See the [vault plan](plans/2026-10-03-q16-vault-writer-and-signing.md).
+- **R3-SEC-004** still has the desktop eval allowance. Follow the [Round 4 reconciliation](SECURITY_SCAN_ROUND_4_FOR_CODEX.md#original-dispositions-and-remaining-scope) for the remaining browser and desktop policy work. Preserve newer origin restrictions when reviewing the draft against current main.
+
+### Regression evidence
+
+On the same application sources using Node 22, the following local checks recorded 338 passing test executions across overlapping suites, zero failures and zero skips.
+
+| Command | Passed |
+| --- | ---: |
+| `npm run test:native-boundaries` | 55 |
+| `npm run test:signing-phase-a` | 26 |
+| `npm run test:datacenter` | 46 |
+| `npm run test:sidecar-lows` | 89 |
+| `npm run test:sms` | 101 |
+| `node --import tsx --test tests/node-pinning-boundary.test.mjs src/components/__tests__/untrusted-numeric-fields.test.mts` | 21 |
+
+The weather tests exercised failed lookup, stale posture and recovery. Rendering tests exercised invalid numeric input. The native boundary checks include source assertions. This checkpoint did not rerun Cargo, inspect a signed installation, exercise a real vault migration or contact live providers. The full definition of done below remains open.
+
+## Original audit and historical handoffs
 
 Prior-scan status observed at `b7a82262a` (for reconciling the older docs):
 

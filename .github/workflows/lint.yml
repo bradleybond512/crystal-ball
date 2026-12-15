@@ -36,14 +36,16 @@ jobs:
         if: github.event_name == 'merge_group'
         run: npm run lint:md
       - name: Lint changed markdown files
-        # base_ref is empty in a merge_group event, where the full-tree pass
-        # above validates the combined result instead.
+        # The base branch can advance while the tested merge waits for a runner.
         if: github.event_name == 'pull_request'
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git fetch origin "$BASE_REF" --depth=1
-          git diff --name-only --diff-filter=ACMRT "origin/$BASE_REF...HEAD" -- '*.md' > "$RUNNER_TEMP/markdown-files.list"
+          if [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Missing or invalid pull request base SHA" >&2
+            exit 1
+          fi
+          git diff --name-only --diff-filter=ACMRT "$BASE_SHA" HEAD -- '*.md' > "$RUNNER_TEMP/markdown-files.list"
           if [ ! -s "$RUNNER_TEMP/markdown-files.list" ]; then
             echo "No markdown files changed"
             exit 0

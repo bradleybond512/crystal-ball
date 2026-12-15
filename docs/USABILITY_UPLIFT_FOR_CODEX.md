@@ -1595,6 +1595,27 @@ ownership; file length alone does not justify a refactor or a 1,500-line gate.
   unchanged behavior and no weakened checks. Architecture changes require
   their own high-assurance design approval.
 
+### UX-080 — Keep the Related strip clear of Entity Heat
+
+Status: MONITOR
+Priority: B
+Dependencies: none
+Evidence: Candidate #1952; [browser and mutation validation](validation/UX-080-RELATED-RAILS.md).
+Exit condition: Verify placement, keyboard focus and suppression in the installed macOS app.
+Review after: 2027-01-07
+
+Scope: Give Related and Entity Heat separate, operable positions; preserve
+existing layer priorities, data, and triage suppression. The fix stands alone
+on main. Combined browser validation with the separately tracked Entity Heat
+keyboard refinement checks focus return to a keyboard-capable entity opener.
+
+Acceptance: Opening Related never covers either entity button at narrow or
+wide widths. Forward Tab reaches the visible Related controls; closing or
+expiring the strip removes hit targets and returns focus only when it owned
+focus. A normal click on the original entity after closing emits exactly one
+filter with the current alert IDs. Exercise resize, triage, and teardown using
+synthetic alerts only. No release, install, or live-data validation in scope.
+
 ### UX-074 — Design verifiable desktop release SBOMs *(High Assurance)*
 
 Status: MONITOR — HIGH ASSURANCE
@@ -1713,9 +1734,10 @@ test still passed. Hosted and packaged acceptance are not claimed.
 
 Priority: A
 Status: MONITOR
-Evidence: [Merged #1934](https://github.com/bradleybond512/crystal-ball/pull/1934); [follow-up draft #1935](https://github.com/bradleybond512/crystal-ball/pull/1935); [validation](validation/UX-078-GLOBE-RENDER-RESOLUTION.md).
+Evidence: [globe handoff draft #1941](https://github.com/bradleybond512/crystal-ball/pull/1941); [validation](validation/UX-078-GLOBE-HANDOFF.md).
+Prior work: [Merged #1934](https://github.com/bradleybond512/crystal-ball/pull/1934) and [merged diagnostics #1935](https://github.com/bradleybond512/crystal-ball/pull/1935) established the textured Earth and phase diagnostics.
 Exit condition: Attribute and resolve remaining installed globe delay, then verify native responsiveness and resize; visible textured Earth and Escape/reentry were verified on main cf5c5b4bd0.
-Review after: 2026-12-06
+Review after: 2026-12-28
 
 Actual Cesium fixtures confirm device-pixel ratio is multiplied twice, producing
 four times the intended pixel area at DPR2. Use Cesium's recommended resolution
@@ -1727,9 +1749,26 @@ Escape/reentry. Installed responsiveness remains open; fixture success does not
 establish it.
 
 Design: [bounded render-resolution repair](plans/2026-11-29-ux078-globe-render-resolution.md).
-Follow-up: [bounded phase diagnostics](plans/2026-11-30-ux078-globe-phase-diagnostics.md) to attribute remaining native delay; [draft #1935](https://github.com/bradleybond512/crystal-ball/pull/1935) claimed before implementation, MONITOR retained.
+Follow-up: [bounded phase diagnostics](plans/2026-11-30-ux078-globe-phase-diagnostics.md) were merged in [#1935](https://github.com/bradleybond512/crystal-ball/pull/1935); native latency remains unverified.
+The December 14 browser check confirms focus moves from a review row to the visible details control on reentry. The globe handoff draft #1941 keeps Home out of the globe view and compacts routine review details while preserving urgent banners. Native visual and panel navigation passed; intermittent entry delay remains unresolved, so completion is not claimed.
 
 ---
+
+### UX-079 — Make Entity Heat filters keyboard operable
+
+Status: MONITOR
+Priority: B
+Evidence: Candidate #1950; [browser and mutation validation](validation/UX-079-ENTITY-HEAT-KEYBOARD.md).
+Exit condition: Verify keyboard focus and activation in the installed macOS app.
+Review after: 2027-01-07
+
+Acceptance: Use native buttons for entity filters so Tab, Enter and Space work
+without changing pointer activation or filter payloads. Keep focus on the same
+entity after an alert refresh or rank change, without moving focus into a hidden
+rail or away from controls outside it. Anomaly indicators stay informational.
+
+Scope: Entity Heat interaction and a focused browser fixture. Top-of-window
+placement, alert logic and installed-app acceptance are outside this task.
 
 ## Progress Tracker
 
@@ -1832,6 +1871,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-066 | Dependabot backlog in reviewed batches | MONITOR | [Merged #1902](https://github.com/bradleybond512/crystal-ball/pull/1902) at `6869676878`; all 16 latest hosted workflows passed before protected closeout. [Evidence](validation/UX-066-SECURITY-INTEGRATION.md). Full backlog remains open; the separately owned dependency workflow stays untouched. Public releases, deployment and cleanup remain held. |
 | UX-067 | Green release-integrity signal on main | DONE | #1957 records #1898 and [strict main run](https://github.com/bradleybond512/crystal-ball/actions/runs/49418204604) on aba3c18e85. Release acceptance remains separate. |
 | UX-068 | Inventory branches and worktrees before cleanup | MONITOR — HIGH ASSURANCE | [Candidate #1924](https://github.com/bradleybond512/crystal-ball/pull/1924); [validation](validation/UX-068-WORKTREE-INVENTORY.md). Bounded offline evidence only; ownership, independent recovery, status/patch coverage and separately approved cleanup remain open. Destructive cleanup stays held. Review after 2026-11-29; fresh reviews and hosted checks required. |
+| UX-080 | Keep the Related strip clear of Entity Heat | MONITOR | Candidate #1952; [browser and mutation validation](validation/UX-080-RELATED-RAILS.md). Installed acceptance remains open. |
 | UX-069 | Auto-PR workflow warning | MONITOR | [Candidate #1925](https://github.com/bradleybond512/crystal-ball/pull/1925); [November 28 reconciliation](validation/UX-069-SAFE-MERGE-RECONCILIATION.md). Explicit publication notices, no automatic creation/arming and retained sensitive disablement. Fresh reviews, hosted publication acceptance and protected merge remain open; repository settings and permissions unchanged. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Candidate #1903](https://github.com/bradleybond512/crystal-ball/pull/1903); [approved design](plans/2026-11-13-ux070-dependency-test-coverage.md) and [local reconciliation evidence](validation/UX-070-DEPENDENCY-COVERAGE.md). Bounded policy and runtime contracts validated locally; complete hosted graph receipts, mixed-selection execution and full coverage acceptance remain open. Review after 2026-11-29; fresh reviews and protected CI remain required. |
 | UX-071 | Design safe Rust tests and Clippy CI | MONITOR — HIGH ASSURANCE | [Candidate #1904](https://github.com/bradleybond512/crystal-ball/pull/1904); [November 28 reconciliation](validation/UX-071-SAFE-MERGE-RECONCILIATION.md). Reviewed native code preserved on actual audit-repaired main, fresh reviews and six local suites/full gate passed. Current hosted native acceptance, protected merge and installed acceptance remain pending; safe merging and Mac installation authorized. |
@@ -1841,8 +1881,9 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-075 | Remove unsupported lightning tooltip measurement | DONE | #1887; late claim after implementation `95d5f64167fb`. At the pre-merge source checkpoint, final exact-tip validation, independent review and hosted gates remain required before merge. No browser/native acceptance claimed. |
 | UX-076 | Preserve failed iMessage setup drafts | MONITOR | [Merged #1900](https://github.com/bradleybond512/crystal-ball/pull/1900); [bounded design](plans/2026-11-10-ux076-imessage-draft-recovery.md). Source merged November 14; separately scoped packaged acceptance remains open. |
 | UX-077 | Reopen the globe with one activation after exit | DONE | [Draft #1932](https://github.com/bradleybond512/crystal-ball/pull/1932); [bounded design](plans/2026-11-29-ux077-globe-reentry.md). Claimed before implementation; [qualification evidence](validation/UX-077-GLOBE-REENTRY.md): Repair12 117/0, complete globe browser 10/0 twice, detecting mutation 5/0 → 4/1, integrated typechecks/build/bundle passed. Independent Sol review found no blockers. Source/browser scope complete; exact-tip Sonnet verdict and protected closeout required before merge. Native acceptance not claimed. |
+| UX-078 | Apply globe display scaling once | MONITOR | [Draft #1941](https://github.com/bradleybond512/crystal-ball/pull/1941) fixes the Home/globe handoff and review shelf. [Stage A validation](validation/UX-078-GLOBE-HANDOFF.md) records ten native entries, 3–253 ms pixel reads, and 5.3–7.4 s timer gaps overlapping UI automation; quiet 60-second Home and globe controls had zero gaps. Earlier scaling and diagnostics work is merged. First-visible-imagery latency, native resize and VoiceOver acceptance remain open. |
+| UX-079 | Make Entity Heat filters keyboard operable | MONITOR | Candidate #1950; [browser and mutation validation](validation/UX-079-ENTITY-HEAT-KEYBOARD.md). Installed acceptance is open. |
 | UX-081 | Open the sole Library search result with Enter | MONITOR | [Candidate #1953](https://github.com/bradleybond512/crystal-ball/pull/1953): local Chromium/WebKit shortcut proof; protected checks, merge and installed macOS acceptance pending. |
-| UX-078 | Apply globe display scaling once | MONITOR | [Draft #1934](https://github.com/bradleybond512/crystal-ball/pull/1934) claimed before implementation; [bounded design](plans/2026-11-29-ux078-globe-render-resolution.md). [Validation](validation/UX-078-GLOBE-RENDER-RESOLUTION.md): full globe13/0, Repair12 117/0, UX016 15/0, gate passed, mutation3/0 →1/2. Native Earth and Escape/reentry verified on cf5c5b4bd0; responsiveness remains open.; [diagnostic follow-up #1935](https://github.com/bradleybond512/crystal-ball/pull/1935) claimed before implementation; [phase evidence](validation/UX-078-GLOBE-PHASE-DIAGNOSTICS.md): focused11/0, Repair12 123/0, browser13/0, gate and three detecting mutations passed; native Earth is now verified, delay attribution remains open. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

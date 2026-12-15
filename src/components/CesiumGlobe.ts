@@ -18,10 +18,12 @@ import {
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import { initCesium } from '@/config/cesium-init';
 import { ensureFrameCoherence } from '@/services/globe/time-coherent-radius';
+import { trackGlobeReadiness } from '@/components/globe/globe-readiness-timing';
 
 export interface CesiumGlobeOptions {
   container: HTMLElement;
   ionToken?: string;
+  entryStartedMs: number;
 }
 
 /** DataSource names whose entities are intentionally above the ellipsoid, so the
@@ -53,9 +55,27 @@ export class CesiumGlobe {
     previousRenderEnded: number | null;
   } | null = null;
   private performanceCleanup: (() => void)[] = [];
+  private readinessCleanup: (() => void) | null = null;
+  private imageryPath: 'pending' | 'ion' | 'arcgis' = 'pending';
 
   constructor(private readonly options: CesiumGlobeOptions) {
  this.container = options.container;
+  }
+
+  private readPixelWithTiming(
+ gl: WebGLRenderingContext | WebGL2RenderingContext,
+ x: number,
+ y: number,
+ px: Uint8Array,
+ phase: 'startup' | 'moveEnd',
+  ): void {
+ const started = performance.now();
+ try {
+ gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+ } finally {
+ const elapsedMs = Math.round(performance.now() - started);
+ this.log('INFO', `[globe-perf] pixel-read | ${JSON.stringify({ phase, elapsedMs })}`);
+ }
   }
 
   async initialize(): Promise<void> {
@@ -99,6 +119,13 @@ export class CesiumGlobe {
 
  const scene = this.viewer.scene;
  const globe = scene.globe;
+ this.readinessCleanup = trackGlobeReadiness(
+ scene,
+ this.options.entryStartedMs,
+ () => performance.now(),
+ () => this.imageryPath,
+ record => this.log('INFO', `[globe-perf] readiness | ${JSON.stringify(record)}`),
+ );
 
  // Drive the shared per-frame counter that timeCoherentRadius keys on, so the
  // pulsing ellipses in every God's Eye layer (pulses, alert clusters, reactor
@@ -210,7 +237,7 @@ export class CesiumGlobe {
  const px = new Uint8Array(4);
  try {
  // Sample at ~1/3 from top, center — likely to hit globe, not space
- gl.readPixels(Math.floor(w / 2), Math.floor(h * 2 / 3), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+ this.readPixelWithTiming(gl, Math.floor(w / 2), Math.floor(h * 2 / 3), px, 'startup');
  const r = px[0] ?? 0, g = px[1] ?? 0, b = px[2] ?? 0;
  if (r > 200 && g < 80 && b > 150) {
  const layerCount = this.viewer.imageryLayers.length;
@@ -241,7 +268,7 @@ export class CesiumGlobe {
  if (!mgl) return;
  const mpx = new Uint8Array(4);
  try {
- mgl.readPixels(Math.floor(mw / 2), Math.floor(mh * 2 / 3), 1, 1, mgl.RGBA, mgl.UNSIGNED_BYTE, mpx);
+ this.readPixelWithTiming(mgl, Math.floor(mw / 2), Math.floor(mh * 2 / 3), mpx, 'moveEnd');
  const r = mpx[0] ?? 0, g = mpx[1] ?? 0, b = mpx[2] ?? 0;
  if (r > 200 && g < 80 && b > 150) {
  this.log('ERROR', `[globe] pink detected after camera move height=${Math.round(height)}m rgb=(${r},${g},${b}) — forcing ArcGIS fallback`);
@@ -391,6 +418,7 @@ export class CesiumGlobe {
  // subscribe to per-tile errors on the underlying imageryProvider.
  layer.readyEvent.addEventListener((provider: ImageryProvider) => {
  providerReady = true;
+ if (!this.fallbackAdded) this.imageryPath = 'ion';
  this.log('INFO', '[globe] Ion imagery layer ready — subscribing to tile error events');
 
  provider.errorEvent.addEventListener((tileErr: unknown) => {
@@ -434,6 +462,7 @@ export class CesiumGlobe {
  maximumLevel: 19,
  });
  const layer = this.viewer.imageryLayers.addImageryProvider(satImagery);
+ this.imageryPath = 'arcgis';
  layer.alpha = 1;
  layer.brightness = 1.1;
  layer.contrast = 1.1;
@@ -561,6 +590,8 @@ export class CesiumGlobe {
   }
 
   destroy(): void {
+ this.readinessCleanup?.();
+ this.readinessCleanup = null;
  this.stopPerformanceTracking();
  this.resizeObserver?.disconnect();
  this.resizeObserver = null;

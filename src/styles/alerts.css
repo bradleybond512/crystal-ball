@@ -426,6 +426,18 @@
   scrollbar-gutter: stable;
 }
 
+.attention-navigator-details {
+  display: none;
+}
+
+body.gods-vision-lock .attention-navigator-details {
+  display: inline-flex;
+}
+
+body.gods-vision-lock .attention-navigator:not(.globe-review-expanded) .attention-navigator-list:not(:focus-within) {
+  display: none;
+}
+
 .attention-navigator-item {
   flex: 0 0 auto;
   min-height: 32px;

@@ -22,6 +22,7 @@ const REFRESH_INTERVAL_MS = 30_000;
 
 export interface SidebarHeatController {
   refresh(): void;
+  resetGlobeReviewDetails(): void;
   destroy(): void;
 }
 
@@ -75,6 +76,9 @@ export function startSidebarHeat(
   navigator.mount(navigatorParent);
 
   const controller: SidebarHeatController = {
+    resetGlobeReviewDetails(): void {
+      if (!destroyed) navigator.resetGlobeReviewDetails();
+    },
     refresh(): void {
       if (destroyed) return;
       snapshot = projectPanelAttention(unifiedAlertStore.getOperationalAlerts(), {

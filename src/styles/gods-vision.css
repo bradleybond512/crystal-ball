@@ -23,6 +23,10 @@ body.gods-vision-lock {
   overscroll-behavior: none !important;
 }
 
+body.gods-vision-lock #panelsGrid {
+  content-visibility: hidden;
+}
+
 /* ── Container ───────────────────────────────────── */
 .gods-vision-container {
   position: fixed;

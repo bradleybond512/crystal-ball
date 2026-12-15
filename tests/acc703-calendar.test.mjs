@@ -78,7 +78,10 @@ for (const [reason, change, code = 'weekly_coverage'] of [
   ['missing final predictions', (r) => { r.predictions.endOfWeek = null; }, 'resolver_report'],
   ['missing prediction changes', (r) => { r.predictions.changeDuringWeek = null; }, 'resolver_report'],
   ['unavailable predictions', (r) => { r.predictions.availability = 'unavailable'; }, 'resolver_report'],
-  ['more overdue than pending', (r) => { r.predictions.endOfWeek.overduePending = 3; }, 'resolver_report'],
+  ['more overdue than pending', (r) => {
+    r.predictions.endOfWeek.overduePending = 3;
+    r.predictions.changeDuringWeek.overduePending = 3;
+  }, 'resolver_report'],
   ['an implied negative overdue count', (r) => { r.predictions.changeDuringWeek.overduePending = 1; }, 'resolver_report'],
   ['an impossible starting backlog', (r) => { r.predictions.changeDuringWeek.overduePending = -3; }, 'resolver_report'],
   ['partial report with complete period', (r) => { r.availability = 'partial'; }],

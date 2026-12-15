@@ -85,6 +85,130 @@ test('macOS Just In rail stays below the dynamic alert stack', async ({ page }) 
   expect(geometry.justInTop).toBeGreaterThanOrEqual(geometry.eewBottom);
 });
 
+test('measured warning shelf leaves the Just In rail clear of the desktop summary control', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 520 });
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1(?::|\/))/, (route) => route.abort());
+  await page.goto('/tests/runtime-harness.html');
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve, reject) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = '/src/styles/main.css';
+      link.addEventListener('load', () => resolve(), { once: true });
+      link.addEventListener('error', () => reject(new Error('main.css failed to load')), { once: true });
+      document.head.append(link);
+    });
+    const layoutPath = '/src/app/layout/html.ts';
+    const stackPath = '/src/components/NotificationStack.ts';
+    const summaryPath = '/src/components/SummaryStrip.ts';
+    const { buildDesktopLayout } = await import(/* @vite-ignore */ layoutPath);
+    const { NotificationStack } = await import(/* @vite-ignore */ stackPath);
+    const { SummaryStrip } = await import(/* @vite-ignore */ summaryPath);
+    document.body.className = 'is-desktop-macos';
+    document.body.innerHTML = `<div id="app">${buildDesktopLayout({
+      isDesktopApp: true,
+      panelSettings: { weather: { name: 'Weather QA', enabled: true } },
+      updateState: null,
+    })}</div><div class="just-in-rail"><button class="just-in-row" type="button">Just In</button></div>`;
+    const main = document.querySelector<HTMLElement>('.main-content')!;
+    const strip = new SummaryStrip({
+      subscribeStatus: () => () => {},
+      onStatusClick: () => {
+        const action = document.querySelector<HTMLElement>('#summary-action')!;
+        action.dataset.hits = String(Number(action.dataset.hits ?? 0) + 1);
+      },
+      onAlertsClick: () => {},
+      onFreshnessClick: () => {},
+      onRegimeClick: () => {},
+    });
+    const summary = strip.getElement();
+    summary.querySelector<HTMLElement>('[data-seg="status"]')!.id = 'summary-action';
+    main.insertBefore(summary, document.querySelector('#panelsGrid'));
+    document.querySelector<HTMLElement>('#panelsGrid')!.style.minHeight = '1600px';
+    document.querySelector('.just-in-row')!.addEventListener('click', (event) => {
+      const button = event.currentTarget as HTMLButtonElement;
+      button.dataset.hits = String(Number(button.dataset.hits ?? 0) + 1);
+    });
+    new NotificationStack().mount();
+  });
+
+  const seed = async (count: number) => {
+    await page.evaluate((rows) => {
+      const shelf = document.querySelector<HTMLElement>('#cb-notification-stack')!;
+      shelf.replaceChildren(...Array.from({ length: rows }, (_, index) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.textContent = `Warning ${index}`;
+        row.style.cssText = 'min-height:48px;flex-shrink:0;pointer-events:auto';
+        return row;
+      }));
+      document.querySelector<HTMLElement>('.main-content')!.scrollTop = 700;
+    }, count);
+    await page.waitForFunction(() => {
+      const shelf = document.querySelector<HTMLElement>('#cb-notification-stack')!;
+      const published = Number.parseFloat(getComputedStyle(document.documentElement)
+        .getPropertyValue('--notification-stack-h'));
+      return Math.abs(shelf.getBoundingClientRect().height - published) < 1;
+    });
+  };
+
+  for (const collapsed of [false, true]) {
+    await page.evaluate((value) => document.body.classList.toggle('sidebar-collapsed', value), collapsed);
+    for (const count of [20, 1]) {
+      await seed(count);
+      const geometry = await page.evaluate(() => {
+        const shelf = document.querySelector('#cb-notification-stack')!.getBoundingClientRect();
+        const rail = document.querySelector('.just-in-rail')!.getBoundingClientRect();
+        const summary = document.querySelector('.cb-summary-strip')!.getBoundingClientRect();
+        const action = document.querySelector<HTMLElement>('#summary-action')!;
+        const button = action.getBoundingClientRect();
+        const hit = document.elementFromPoint(button.left + button.width / 2, button.top + button.height / 2);
+        return {
+          shelfBottom: shelf.bottom,
+          shelfHeight: shelf.height,
+          railTop: rail.top,
+          summaryTop: summary.top,
+          summaryBottom: summary.bottom,
+          actionHit: hit === action || action.contains(hit),
+        };
+      });
+      console.log('UX034_GEOMETRY', { collapsed, count, ...geometry });
+      expect(geometry.shelfHeight, `warning count ${count}`).toBeGreaterThan(0);
+      expect(geometry.summaryTop, `sidebar collapsed=${collapsed}, count=${count}`).toBeGreaterThanOrEqual(geometry.shelfBottom - 1);
+      expect(geometry.railTop, `sidebar collapsed=${collapsed}, count=${count}`).toBeGreaterThanOrEqual(geometry.summaryBottom - 1);
+      expect(geometry.actionHit, `sidebar collapsed=${collapsed}, count=${count}`).toBe(true);
+      await page.locator('#summary-action').click();
+      await page.locator('.just-in-row').click();
+    }
+  }
+  await expect(page.locator('#summary-action')).toHaveAttribute('data-hits', '4');
+  await expect(page.locator('.just-in-row')).toHaveAttribute('data-hits', '4');
+
+  await seed(20);
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('cb:summary-strip-toggled', { detail: { enabled: false } })));
+  await expect(page.locator('.cb-summary-strip')).toHaveAttribute('hidden', '');
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  const hidden = await page.evaluate(() => ({
+    shelfBottom: document.querySelector('#cb-notification-stack')!.getBoundingClientRect().bottom,
+    railTop: document.querySelector('.just-in-rail')!.getBoundingClientRect().top,
+    summaryHeight: document.querySelector('.cb-summary-strip')!.getBoundingClientRect().height,
+  }));
+  console.log('UX034_HIDDEN_SUMMARY', hidden);
+  expect(hidden.summaryHeight).toBe(0);
+  expect(Math.abs(hidden.railTop - hidden.shelfBottom - 8)).toBeLessThanOrEqual(1);
+  await page.locator('.just-in-row').click();
+  await expect(page.locator('.just-in-row')).toHaveAttribute('data-hits', '5');
+
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('cb:summary-strip-toggled', { detail: { enabled: true } })));
+  await expect(page.locator('.cb-summary-strip')).not.toHaveAttribute('hidden', '');
+  await expect(page.locator('.cb-summary-strip')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const rail = document.querySelector('.just-in-rail')!.getBoundingClientRect();
+    const summary = document.querySelector('.cb-summary-strip')!.getBoundingClientRect();
+    return rail.top - summary.bottom;
+  })).toBeGreaterThanOrEqual(0);
+});
+
 test('macOS alert chrome uses neutral material and amber stale-data hierarchy', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 640 });
   await page.goto('/tests/runtime-harness.html');

@@ -115,7 +115,7 @@ export class GodsVisionView {
   private _currentRoute: RouteResult | null = null;
   private gpsCleanup: (() => void) | null = null;
 
-  constructor(ionToken?: string) {
+  constructor(ionToken?: string, private readonly onExit?: () => void) {
  this.ionToken = ionToken;
  this.container = document.createElement('div');
  this.container.className = 'gods-vision-container';
@@ -130,7 +130,7 @@ export class GodsVisionView {
  return this._currentRoute;
   }
 
-  async enter(): Promise<void> {
+  async enter(onLocked?: () => void): Promise<void> {
  if (this.active) return;
  const startMs = performance.now();
  let initializeStarted = startMs;
@@ -141,13 +141,17 @@ export class GodsVisionView {
  document.body.classList.add('gods-vision-lock');
 
  try {
+ // The Review details button becomes focusable only under gods-vision-lock.
+ onLocked?.();
  this.globe = new CesiumGlobe({
  container: this.container,
  ionToken: this.ionToken,
+ entryStartedMs: startMs,
  });
  initializeStarted = performance.now();
  await this.globe.initialize();
  initializeEnded = performance.now();
+ if (!this.active) return;
  } catch (error) {
 
  console.error('[GodsVisionView] WebGL initialization failed:', error);
@@ -480,6 +484,7 @@ export class GodsVisionView {
  viewerMs: Math.round(endMs - viewerStarted),
  ...scenePerformance,
  });
+ this.onExit?.();
   }
 
 

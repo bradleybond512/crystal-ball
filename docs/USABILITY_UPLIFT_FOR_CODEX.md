@@ -1692,11 +1692,11 @@ Design: [bounded lifecycle repair](plans/2026-11-29-ux077-globe-reentry.md).
 ### UX-078 — Apply globe display scaling once
 
 Priority: A
-Status: IN REVIEW
+Status: MONITOR
 Evidence: [globe handoff draft #1941](https://github.com/bradleybond512/crystal-ball/pull/1941); [validation](validation/UX-078-GLOBE-HANDOFF.md).
 Prior work: [Merged #1934](https://github.com/bradleybond512/crystal-ball/pull/1934) and [merged diagnostics #1935](https://github.com/bradleybond512/crystal-ball/pull/1935) established the textured Earth and phase diagnostics.
 Exit condition: Attribute and resolve remaining installed globe delay, then verify native responsiveness and resize; visible textured Earth and Escape/reentry were verified on main cf5c5b4bd0.
-Review after: 2026-12-06
+Review after: 2026-12-28
 
 Actual Cesium fixtures confirm device-pixel ratio is multiplied twice, producing
 four times the intended pixel area at DPR2. Use Cesium's recommended resolution
@@ -1709,7 +1709,7 @@ establish it.
 
 Design: [bounded render-resolution repair](plans/2026-11-29-ux078-globe-render-resolution.md).
 Follow-up: [bounded phase diagnostics](plans/2026-11-30-ux078-globe-phase-diagnostics.md) were merged in [#1935](https://github.com/bradleybond512/crystal-ball/pull/1935); native latency remains unverified.
-The globe handoff draft #1941 keeps Home out of the globe view and compacts routine review details while preserving urgent banners. Native visual and panel navigation passed; intermittent entry delay remains unresolved, so completion is not claimed.
+The December 14 browser check confirms focus moves from a review row to the visible details control on reentry. The globe handoff draft #1941 keeps Home out of the globe view and compacts routine review details while preserving urgent banners. Native visual and panel navigation passed; intermittent entry delay remains unresolved, so completion is not claimed.
 
 ---
 
@@ -1823,7 +1823,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-075 | Remove unsupported lightning tooltip measurement | DONE | #1887; late claim after implementation `95d5f64167fb`. At the pre-merge source checkpoint, final exact-tip validation, independent review and hosted gates remain required before merge. No browser/native acceptance claimed. |
 | UX-076 | Preserve failed iMessage setup drafts | MONITOR | [Merged #1900](https://github.com/bradleybond512/crystal-ball/pull/1900); [bounded design](plans/2026-11-10-ux076-imessage-draft-recovery.md). Source merged November 14; separately scoped packaged acceptance remains open. |
 | UX-077 | Reopen the globe with one activation after exit | DONE | [Draft #1932](https://github.com/bradleybond512/crystal-ball/pull/1932); [bounded design](plans/2026-11-29-ux077-globe-reentry.md). Claimed before implementation; [qualification evidence](validation/UX-077-GLOBE-REENTRY.md): Repair12 117/0, complete globe browser 10/0 twice, detecting mutation 5/0 → 4/1, integrated typechecks/build/bundle passed. Independent Sol review found no blockers. Source/browser scope complete; exact-tip Sonnet verdict and protected closeout required before merge. Native acceptance not claimed. |
-| UX-078 | Apply globe display scaling once | IN REVIEW | [Draft #1941](https://github.com/bradleybond512/crystal-ball/pull/1941) fixes the Home/globe handoff and review shelf. [Stage A validation](validation/UX-078-GLOBE-HANDOFF.md) records ten native entries, 3–253 ms pixel reads, and 5.3–7.4 s timer gaps overlapping UI automation; quiet 60-second Home and globe controls had zero gaps. Earlier scaling and diagnostics work is merged. First-visible-imagery latency, native resize and VoiceOver acceptance remain open. |
+| UX-078 | Apply globe display scaling once | MONITOR | [Draft #1941](https://github.com/bradleybond512/crystal-ball/pull/1941) fixes the Home/globe handoff and review shelf. [Stage A validation](validation/UX-078-GLOBE-HANDOFF.md) records ten native entries, 3–253 ms pixel reads, and 5.3–7.4 s timer gaps overlapping UI automation; quiet 60-second Home and globe controls had zero gaps. Earlier scaling and diagnostics work is merged. First-visible-imagery latency, native resize and VoiceOver acceptance remain open. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

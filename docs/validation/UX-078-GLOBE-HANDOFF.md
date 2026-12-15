@@ -140,3 +140,54 @@ Independent review of the reconciled draft found that expanding Review details p
 The detecting mutation started from the clean `7babd800ce` tree. `src/App.ts` had SHA256 `ed55ed1a3a564718fd252b252cee4b583ed8a594fc6dcd4a584c3e616edda0b3`. Removing only `this.panelLayout.resetGlobeReviewDetails();` produced a confirmed one-line `git diff`; `node --import tsx --test src/app/__tests__/gods-vision-events.test.mts` changed from `ℹ pass 16` / `ℹ fail 0` to `ℹ pass 14` / `ℹ fail 2`. The missing `reset-review` event caused both failures. Restoring the file returned the same SHA256 and a clean tree; the green rerun was 16/0. Raw logs: `/tmp/pr1941-reentry-mutation-red.log` and `/tmp/pr1941-reentry-mutation-green.log`. Roll back the correction by reverting `7babd800ce`; no stored state changes.
 
 The second independent review found the same compact-entry blocker in a focused-row case. The reset runs before `view.enter()` adds `gods-vision-lock`, when the Review details button is hidden. Chromium does not move focus to that hidden button; focus stays in the list and the `:focus-within` rule leaves the wide shelf visible. A real-component Chromium fixture returned `{"before":{"focus":"review","detailsDisplay":"none"},"after":{"focus":"review","expanded":"false","listDisplay":"block","focusWithin":true}}`. The happy-dom test accepts the hidden-button focus and misses this behavior. The post-fix browser suite was stopped once the blocker was confirmed; it is not a passing result. Per the two-cycle review limit, #1941 is held for human direction before another repair. The local correction has not been pushed.
+
+## December 14 reentry repair
+
+After the renewed repair request, the browser case reproduced the prior focus failure.
+The shell used in browser tests omits sidebar heat. The case mounts the real
+AttentionNavigator in the notification stack with a synthetic row and exercises
+the App toggle method with a controlled panel layout and the real globe view.
+It checks that an outside control keeps focus, clicking Details expands the list,
+and reentry from a focused review row collapses it without deleting the row.
+
+The view now signals when the globe controls are visible, synchronously before
+Cesium construction. App resets the review list at that point. Waiting until
+initialization finishes could disrupt a later user action. No change to
+notification policy, persistence or the installed application is involved.
+
+At 08405f749f, the focused unit command was
+`node --import tsx --test src/app/__tests__/gods-vision-events.test.mts`.
+The Chromium command was `CI=1 E2E_PORT=4376 node_modules/.bin/playwright test e2e/gods-vision-mode.spec.ts --project=chromium -g 'globe reentry collapses' --trace off --timeout 90000`.
+Before repair the unit suite reported 13 passed and 4 failed. Chromium reported
+one failure at the Details focus assertion. After repair both suites passed.
+
+| Inspected temporary diff | Green to red to restored | Restored SHA-256 |
+| --- | --- | --- |
+| GodsVisionView.ts moved onLocked before adding gods-vision-lock | Unit 17/0 → 16/1 → 17/0. Chromium 1/0 → 0/1 → 1/0. Details expected focused, received inactive. | 12af33d9f405e72eca2403049d7293b164572fbf18d5cefb9074f70b708970a0 |
+| App.ts reinstated the separate reset before view.enter() | Unit 17/0 → 14/3 → 17/0. Home, Classic and repeated entry lost the callback. | 2e1ededc3967732b356c74178af2e22c91b7f776419886c649ab16adc3d78a7d |
+
+Both mutations began and ended with a clean working tree. Revert the callback
+and App wiring together if needed. Installed responsiveness, resizing and
+VoiceOver focus still need native acceptance. On the Mac, expand Review details,
+exit, focus a review row and reopen. Check for a compact list and spoken Details
+focus, then repeat with focus outside the list and verify it stays there.
+
+The complete Chromium run used the focused command above without the name filter.
+It covered repeated entry, resizing and Earth imagery at DPR 1, 2 and 3.
+
+```text
+14 passed (3.0m)
+```
+
+With Node 22 and VITE_VARIANT=full, the named validation command was
+`bash scripts/agentic-validate.sh --tests 'test:globe-entry-work test:globe-readiness test:globe test:cesium-descriptions test:repair12 test:review-trail test:pwa-deployment test:homeshell test:roadmap-controller'`.
+The test groups reported 4/0, 6/0, 53/0, 43/0, 129/0, 26/0, 26/0,
+140/0 plus 2/0 and 135/0 respectively. The final build was checked with
+`node scripts/check-bundle-size.mjs`.
+
+```text
+Agentic validation gate passed.
+Tests run: test:globe-entry-work test:globe-readiness test:globe test:cesium-descriptions test:repair12 test:review-trail test:pwa-deployment test:homeshell test:roadmap-controller
+    main-DkEm0uNb.js  raw=1.55 MB  gzip=455.4 KB
+✓ All bundle-size policies satisfied.
+```

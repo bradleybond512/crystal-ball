@@ -2269,7 +2269,36 @@ Generate a privacy-safe weekly report through CLI and MCP with:
 
 ### ACC-703 — Thirty-day production proof
 
-Status: `WAITING`
+Status: `MONITOR`
+
+Evidence: #1963 adds the [offline readiness checker](../scripts/acc703-readiness.mjs) and [synthetic evidence](../tests/fixtures/acc703-evidence.mjs). Production qualification remains waiting. D3 early collection remains pending.
+
+Reviewed 2026-12-15. The November 2 retained working set is ineligible.
+There is no qualifying production start or end to report. The checker takes
+in-memory inputs only. It cannot authenticate them, start collection, change
+scores, authorize a promotion or close this task. A complete synthetic input
+returns an empty list of gaps. Missing evidence returns reason codes.
+
+Run `npm run test:acc703` for the synthetic cases. To see why five weekly
+reports alone are insufficient, run this example from the repository root.
+
+```sh
+node --input-type=module <<'JS'
+import { makeEvidence } from './tests/fixtures/acc703-evidence.mjs'
+import { readinessGaps } from './scripts/acc703-readiness.mjs'
+const sample = makeEvidence()
+sample.weeks = sample.weeks.map(({ report }) => ({ report }))
+delete sample.resolverDays
+console.log(readinessGaps(sample))
+JS
+```
+
+All dates are UTC epoch milliseconds. Each report needs separate evidence
+for its maximum gap, evaluator revision, monitoring policy and uninterrupted
+coverage of the exact manifest cohorts. Each of the seven latest closed UTC
+days needs complete resolver coverage and a zero maximum overdue count.
+The weekly snapshots cannot establish those daily maxima. These are fixture
+inputs only. Production reports and their schema are unchanged.
 
 Dependencies: all earlier phases required by the completion definition
 
@@ -2279,7 +2308,7 @@ available for every required cohort and the existing closure checks, using the
 post-merge UTC coverage policy below. Early collection alone does not complete
 ACC-703, any correlation task, or ACC-704.
 
-Review after: 2026-11-15
+Review after: 2027-01-04
 
 Reviewed 2026-10-16: Earlier required phases remain nonterminal; the ACC-008
 cohort/version manifest and a complete, fresh qualifying production

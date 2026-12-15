@@ -88,6 +88,8 @@
   "scripts/acc008-production-baseline.mts": [
     "test:acc008"
   ],
+  "scripts/acc703-readiness.mjs": ["test:acc703"],
+  "tests/fixtures/acc703-evidence.mjs": ["test:acc703"],
   "api/_api-key.js": [
     "test:key-compare",
     "test:api",

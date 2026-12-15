@@ -430,7 +430,7 @@
     "youtubei.js": "^17.2.0"
   },
   "overrides": {
-    "fast-xml-parser": "^5.5.9",
+    "fast-xml-parser": "$fast-xml-parser",
     "serialize-javascript": "^7.0.5",
     "brace-expansion": "^5.0.8",
     "fast-uri": "^3.1.4",

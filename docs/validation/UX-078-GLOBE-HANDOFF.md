@@ -191,3 +191,49 @@ Tests run: test:globe-entry-work test:globe-readiness test:globe test:cesium-des
     main-DkEm0uNb.js  raw=1.55 MB  gzip=455.4 KB
 ✓ All bundle-size policies satisfied.
 ```
+
+### Reentry evidence excerpts
+
+Code reviewed at `08405f749f`. The documentation checkpoint `aee621ca7f` and
+these excerpts change no runtime code. Original failing unit run, temporary
+lock mutation, temporary App mutation and restored run in order:
+
+```text
+# pass 13
+# fail 4
+
+# pass 16
+# fail 1
+
+# pass 14
+# fail 3
+
+# pass 17
+# fail 0
+```
+
+Focused Chromium failure with the lock mutation and the restored run:
+
+```text
+    Expected: focused
+    Received: inactive
+  1 failed
+  1 passed (17.6s)
+```
+
+Inspected changes applied separately and then reversed:
+
+```diff
++ onLocked?.();
+  document.body.classList.add('gods-vision-lock');
+
+  try {
+  // The Review details button becomes focusable only under gods-vision-lock.
+- onLocked?.();
+```
+
+```diff
+- await view.enter(() => this.panelLayout.resetGlobeReviewDetails());
++ this.panelLayout.resetGlobeReviewDetails();
++ await view.enter();
+```

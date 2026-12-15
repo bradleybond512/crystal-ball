@@ -2269,7 +2269,9 @@ Generate a privacy-safe weekly report through CLI and MCP with:
 
 ### ACC-703 — Thirty-day production proof
 
-Status: `WAITING`
+Status: `IN REVIEW`
+
+Scope: Offline readiness checker and synthetic fixtures only. Production proof remains waiting. No D3 collection, installed reads, scoring or promotion.
 
 Dependencies: all earlier phases required by the completion definition
 

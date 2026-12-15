@@ -15,6 +15,8 @@ import { buildLibraryView } from '@/services/home-shell/library-view';
 import type { LibraryDomainView, LibraryPanelView } from '@/services/home-shell/library-view';
 import { debounce } from '@/utils';
 
+const LIBRARY_VIEW_INPUTS = { metadata: PANEL_METADATA, names: DEFAULT_PANELS, domainLabels: LIBRARY_DOMAIN_LABELS };
+
 export class LibraryOverlay {
   private root: HTMLElement | null = null;
   private navEl: HTMLElement | null = null;
@@ -66,6 +68,7 @@ export class LibraryOverlay {
     // 406-panel DOM rebuild. 80 ms coalesces bursts without feeling laggy.
     const debouncedFilter = debounce(() => { this.query = search.value; this.render(); }, 80);
     search.addEventListener('input', debouncedFilter);
+    search.addEventListener('keydown', this.onSearchKeydown);
     parent.append(root);
     this.root = root;
   }
@@ -112,10 +115,7 @@ export class LibraryOverlay {
 
   private render(): void {
     if (!this.navEl || !this.contentEl) return;
-    const view = buildLibraryView(
-      { metadata: PANEL_METADATA, names: DEFAULT_PANELS, domainLabels: LIBRARY_DOMAIN_LABELS },
-      this.query,
-    );
+    const view = buildLibraryView(LIBRARY_VIEW_INPUTS, this.query);
 
     // A query can empty out the currently active domain while other
     // domains still have matches — jump to the first non-empty one rather
@@ -174,6 +174,25 @@ export class LibraryOverlay {
 
   // ── Interactions ──────────────────────────────────────────────────
 
+  private readonly onSearchKeydown = (e: KeyboardEvent): void => {
+    if (!this.visible || e.key !== 'Enter' || e.defaultPrevented || e.repeat
+      || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey
+      || document.querySelector('.cmdk-v2-overlay:not([hidden])')) return;
+
+    // Filter rendering is debounced and displays one domain at a time. Use the
+    // current input and the global match count rather than the visible cards.
+    const query = this.searchEl?.value.trim();
+    if (!query) return;
+    const view = buildLibraryView(LIBRARY_VIEW_INPUTS, query);
+    if (view.matchCount !== 1) return;
+    const domain = view.domains.find((d) => d.totalCount === 1);
+    const match = domain && (domain.featured[0] ?? domain.rest[0]);
+    if (!match) return;
+
+    e.preventDefault();
+    this.activatePanel(match.panelId);
+  };
+
   private onClick(e: MouseEvent): void {
     const target = e.target as HTMLElement;
     const action = target.closest<HTMLElement>('[data-action]')?.dataset.action;
@@ -196,13 +215,15 @@ export class LibraryOverlay {
       return;
     }
     const panelKey = target.closest<HTMLElement>('[data-panel-key]')?.dataset.panelKey;
-    if (panelKey) {
-      this.hide();
-      if (document.body.classList.contains('home-shell-active')) {
-        document.dispatchEvent(new CustomEvent('cb:open-panel', { detail: { panelKey } }));
-      } else {
-        document.dispatchEvent(new CustomEvent('cb:navigate-panel', { detail: { panelKey } }));
-      }
+    if (panelKey) this.activatePanel(panelKey);
+  }
+
+  private activatePanel(panelKey: string): void {
+    this.hide();
+    if (document.body.classList.contains('home-shell-active')) {
+      document.dispatchEvent(new CustomEvent('cb:open-panel', { detail: { panelKey } }));
+    } else {
+      document.dispatchEvent(new CustomEvent('cb:navigate-panel', { detail: { panelKey } }));
     }
   }
 }

@@ -139,7 +139,7 @@ import { startForecastAccuracy } from '@/services/forecast-accuracy';
 import { startEvidenceJournal } from '@/services/intelligence/evidence-journal-wiring';
 import { startWatchlistProximity } from '@/services/watchlist-proximity';
 import { CrystalBallSays } from '@/components/CrystalBallSays';
-import { RelatedStrip } from '@/components/RelatedStrip';
+import { mountRelatedRails } from '@/components/RelatedRails';
 import { startAlertGeoClustering } from '@/services/alert-geo-cluster';
 import { startSeverityRecalibration } from '@/services/severity-recalibration';
 import { startAlertFatigue } from '@/services/alert-fatigue';
@@ -157,7 +157,6 @@ import { startPeriodicityDetector } from '@/services/periodicity-detector';
 import { startSilenceAnomaly } from '@/services/silence-anomaly';
 import { ShiftHandoffCard } from '@/components/ShiftHandoffCard';
 import { AlertReplayScrubber } from '@/components/AlertReplayScrubber';
-import { EntityHeatRail } from '@/components/EntityHeatRail';
 import { AlertTimeline } from '@/components/AlertTimeline';
 import { StatusOverlay } from '@/components/StatusOverlay';
 import { startBlackoutSignature } from '@/services/blackout-signature';
@@ -755,6 +754,7 @@ export class PanelLayoutManager implements AppModule {
   private dcStrip: DataCenterPinnedStrip | null = null;
   private summaryStrip: SummaryStrip | null = null;
   private triageBar: TriageBar | null = null;
+  private disposeRelatedRails: (() => void) | null = null;
   private sidebarHeat: SidebarHeatController | null = null;
   private stormMode: PersonalStormMode | null = null;
   private stormMount: HTMLElement | null = null;
@@ -962,6 +962,8 @@ export class PanelLayoutManager implements AppModule {
  this.eewStatusBar?.destroy();
  this.eewStatusBar = null;
  if (this.triageBar) { this.triageBar.destroy(); this.triageBar = null; }
+ this.disposeRelatedRails?.();
+ this.disposeRelatedRails = null;
  this.sidebarHeat?.destroy();
  this.sidebarHeat = null;
  if (this._onStormDecision) { document.removeEventListener('cb:storm-decision', this._onStormDecision); this._onStormDecision = null; }
@@ -1379,11 +1381,9 @@ export class PanelLayoutManager implements AppModule {
  document.addEventListener('keydown', this._onBriefExportKey);
  const cbSays = new CrystalBallSays();
  cbSays.mount(document.body);
- const relatedStrip = new RelatedStrip();
- relatedStrip.mount(document.body);
+ this.disposeRelatedRails?.();
+ this.disposeRelatedRails = mountRelatedRails(document.body);
  startAlertGeoClustering();
- const entityRail = new EntityHeatRail();
- entityRail.mount(document.body);
  const alertTimeline = new AlertTimeline();
  alertTimeline.mount(document.body);
  const statusOverlay = new StatusOverlay();

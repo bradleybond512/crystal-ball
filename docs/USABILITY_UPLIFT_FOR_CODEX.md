@@ -1713,6 +1713,22 @@ The December 14 browser check confirms focus moves from a review row to the visi
 
 ---
 
+### UX-079 — Make Entity Heat filters keyboard operable
+
+Status: MONITOR
+Priority: B
+Evidence: Candidate #1950; [browser and mutation validation](validation/UX-079-ENTITY-HEAT-KEYBOARD.md).
+Exit condition: Verify keyboard focus and activation in the installed macOS app.
+Review after: 2027-01-07
+
+Acceptance: Use native buttons for entity filters so Tab, Enter and Space work
+without changing pointer activation or filter payloads. Keep focus on the same
+entity after an alert refresh or rank change, without moving focus into a hidden
+rail or away from controls outside it. Anomaly indicators stay informational.
+
+Scope: Entity Heat interaction and a focused browser fixture. Top-of-window
+placement, alert logic and installed-app acceptance are outside this task.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -1824,6 +1840,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-076 | Preserve failed iMessage setup drafts | MONITOR | [Merged #1900](https://github.com/bradleybond512/crystal-ball/pull/1900); [bounded design](plans/2026-11-10-ux076-imessage-draft-recovery.md). Source merged November 14; separately scoped packaged acceptance remains open. |
 | UX-077 | Reopen the globe with one activation after exit | DONE | [Draft #1932](https://github.com/bradleybond512/crystal-ball/pull/1932); [bounded design](plans/2026-11-29-ux077-globe-reentry.md). Claimed before implementation; [qualification evidence](validation/UX-077-GLOBE-REENTRY.md): Repair12 117/0, complete globe browser 10/0 twice, detecting mutation 5/0 → 4/1, integrated typechecks/build/bundle passed. Independent Sol review found no blockers. Source/browser scope complete; exact-tip Sonnet verdict and protected closeout required before merge. Native acceptance not claimed. |
 | UX-078 | Apply globe display scaling once | MONITOR | [Draft #1941](https://github.com/bradleybond512/crystal-ball/pull/1941) fixes the Home/globe handoff and review shelf. [Stage A validation](validation/UX-078-GLOBE-HANDOFF.md) records ten native entries, 3–253 ms pixel reads, and 5.3–7.4 s timer gaps overlapping UI automation; quiet 60-second Home and globe controls had zero gaps. Earlier scaling and diagnostics work is merged. First-visible-imagery latency, native resize and VoiceOver acceptance remain open. |
+| UX-079 | Make Entity Heat filters keyboard operable | MONITOR | Candidate #1950; [browser and mutation validation](validation/UX-079-ENTITY-HEAT-KEYBOARD.md). Installed acceptance is open. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

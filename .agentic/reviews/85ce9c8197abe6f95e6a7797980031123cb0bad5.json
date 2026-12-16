@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "85ce9c8197abe6f95e6a7797980031123cb0bad5",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-16T12:03:49.448Z",
+  "evidence": "**Verdict: APPROVE, no blockers.** Reviewed HEAD `85ce9c8197abe6f95e6a7797980031123cb0bad5` against macos/main `1d4b6450644ab34130243a50ed25cd6a21a77f70`.\n\n**Correctness**\n- The diff touches only `src-tauri/Cargo.lock`, six lines in total.\n- `serde`, `serde_core` and `serde_derive` all move together from 1.0.229 to 1.0.230, and each has a new checksum.\n- The `source` lines (crates.io registry) and the `dependencies` arrays are unchanged. No packages were added or removed and no dependency edges changed.\n\n**Policy**\n- No `Cargo.toml`, `.npmrc`, workflow, script, source or test files changed.\n- The Keychain prohibition and the other CLAUDE.md rules are not touched.\n- The lockfile change will trip `dependency-change-gate`. The standing delegation covers applying `dependency-change-approved` and `dependency-age-reviewed`.\n- `install-scripts-reviewed` is not needed: no install scripts and no new `bin` entries are involved.\n\n**Safety**\n- The bump replaces a yanked version, and the three crates move in lockstep, which avoids a serde / serde_core / serde_derive mismatch.\n- MSRV rises from 1.56 to 1.71 for `serde` and `serde_core`. That should be harmless for a Tauri 2 toolchain, but the hosted native build is the check that confirms it.\n\n**Not verified here** (the review forbids network and tests, so these rest on the PR description):\n- The checksums against the crates.io index.\n- The 7.6-day publish age, which clears the 7-day gate.\n- That 1.0.230 is not yanked.\n- The publisher identity.\n- The green CI, native, Clippy and serialization checks.\n\nMerge should wait on those hosted checks and the two labels above."
+}

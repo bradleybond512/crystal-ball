@@ -1519,8 +1519,8 @@ Evidence: [Merged #1903](https://github.com/bradleybond512/crystal-ball/pull/190
 Exit condition: The approved dependency checks have hosted evidence. Resolve the remaining scope of broader scheduled browser coverage before retiring this monitoring item. Changes to scheduling or budgets require separate approval.
 Review after: 2026-12-23
 
-The dependency workflow supplements the targeted selector. Both hosted
-aggregates passed with empty `failures` and `notExecuted` lists under policy
+The dependency workflow supplements the targeted selector. The December 9
+and 13 aggregates passed with empty `failures` and `notExecuted` lists under policy
 `3fefd5be6f3679c6784f7653c5a1a40b8d1db4b0`.
 
 - [December 9 scheduled run](https://github.com/bradleybond512/crystal-ball/actions/runs/48355993531/job/148496473153)
@@ -1538,7 +1538,7 @@ aggregates passed with empty `failures` and `notExecuted` lists under policy
   executions and 617 runner-seconds. The aggregate recorded no failures or
   omitted stages. Manual execution does not establish schedule punctuality.
 
-The first two runs peaked at two concurrent execution jobs. Scheduled mutation
+All three runs peaked at two concurrent execution jobs. Scheduled mutation
 controls each produced two failures. For each of two mutations in `scripts`,
 passes fell from three to one. For each of three mutations in `cb-control`,
 passes fell from four to two. Restoration recovered both clean baselines and

@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "b41177af83c9636612eb67fd126544a779e4c160",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-16T20:48:02.346Z",
+  "evidence": "**Verdict: approve, no blockers** on HEAD `b41177af83c9636612eb67fd126544a779e4c160` (base `macos/main` `de3dd96597062b3abcaeabb17f5907e6b3278bcc`). I read the exact `git diff macos/main HEAD` and did not run tests, so the claims about test results below come from the author.\n\n**Correctness**\n- **Amtrak paths:** `removeAngleSpans` is the original forward scan, unchanged. The `.trim()` moved to the call sites in `parseAtomEntries` and `parseRssItems`, so behavior there is the same.\n- **Google instructions:** this is the only real behavior change. The old regex `/<[^>]*>/g` is replaced by a linear scan, and surrounding whitespace is still preserved because the helper doesn't trim. The two differ in theory on nested `<`, for example `A<one<two>`. The author says an exhaustive comparison over strings of length 0..7 found 0 differences. I couldn't re-run it.\n- **Non-string input:** the helper throws `TypeError`, so an array instruction now makes `computeRoute` fall back to Valhalla. The fixture asserts that fallback. I did not read the catch in `routing-engine.ts` myself.\n\n**Policy and safety**\n- No Keychain, network or secret access. The only credential in the test is the literal `\"fixture\"`.\n- The removal of the `sonarjs/slow-regex` suppression is correct, since the regex is gone.\n- I wrote no marker files and made no edits, tests or network calls. Recording the verdict is yours.\n\n**Non-blocking notes**\n- The test relies on `node:module` `registerHooks`, which needs Node 22.15+ or 23.5+. The author ran it on Node 22. CI's Node version is unverified.\n- The nested-`<` equivalence rests on the author's bounded check, not a proof."
+}

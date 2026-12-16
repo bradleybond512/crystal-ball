@@ -1535,20 +1535,26 @@ The old 169-suite/25,000-case inventory is not a current measurement.
 Priority: S
 Dependencies: none
 Status: MONITOR
-Evidence: [Candidate #1904](https://github.com/bradleybond512/crystal-ball/pull/1904); [current reconciliation](validation/UX-071-SAFE-MERGE-RECONCILIATION.md) and [historical native acceptance](validation/UX-071-CI-ACCEPTANCE.md).
-Exit condition: Verify fresh hosted Linux/macOS tests, strict Clippy and detecting controls on the reconciled dependency graph, protected merge and final exact-main installed acceptance; local and historical results do not establish these pending results.
-Review after: 2026-11-29
+Evidence: [Merged #1904](https://github.com/bradleybond512/crystal-ball/pull/1904), [November reconciliation](validation/UX-071-SAFE-MERGE-RECONCILIATION.md), [historical native acceptance](validation/UX-071-CI-ACCEPTANCE.md) and [December 15 native run on main](https://github.com/bradleybond512/crystal-ball/actions/runs/49676971246/attempts/2).
+Exit condition: Verify the installed app against the exact main commit selected for acceptance after its hosted checks pass. Record the installed revision and result before closing this task.
+Review after: 2026-12-22
 
-Current workflows run cargo audit/deny but no explicit cargo test/clippy job.
-Refresh the historical test/unsafe counts and map platform requirements first.
+The protected merge landed November 28 at `05231e11dd`. On December 15,
+the native workflow passed on `ad79fa7a5a` after a macOS runner capacity
+retry. macOS passed 279 tests and Linux passed 276, with zero failures or
+ignored tests. Strict Clippy passed on both platforms. All nine macOS and
+eight Linux controls detected the intended failures and restored the original
+hashes. These results cover that source revision only.
+
+Ongoing safeguards
 
 - Identify pure fixture tests separately from Keychain, permissions, native
   services and user-state operations. No CI test may touch the real Keychain.
-- Propose locked tests/Clippy with a reviewed runner matrix and honest handling
+- Keep locked tests/Clippy with a reviewed runner matrix and honest handling
   of existing warnings. Never suppress a genuine new finding to get green.
 - New workflow/required-check decisions follow the existing approval policy.
-- Done when approved jobs have actual passing results and a deliberate failing
-  fixture proves failure detection without secrets or native user-state access.
+- Require passing results from approved jobs and a deliberate failing
+  fixture that proves failure detection without secrets or native user-state access.
 
 ### UX-072 — Design backup and restore for local user state *(High Assurance)*
 
@@ -1873,7 +1879,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-080 | Keep the Related strip clear of Entity Heat | MONITOR | Candidate #1952; [browser and mutation validation](validation/UX-080-RELATED-RAILS.md). Installed acceptance remains open. |
 | UX-069 | Auto-PR workflow warning | DONE | #1925 and [hosted acceptance](validation/UX-069-HOSTED-ACCEPTANCE.md) in #1962. Two draft pushes preserved explicit publication and protected closeout. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Candidate #1903](https://github.com/bradleybond512/crystal-ball/pull/1903); [approved design](plans/2026-11-13-ux070-dependency-test-coverage.md) and [local reconciliation evidence](validation/UX-070-DEPENDENCY-COVERAGE.md). Bounded policy and runtime contracts validated locally; complete hosted graph receipts, mixed-selection execution and full coverage acceptance remain open. Review after 2026-11-29; fresh reviews and protected CI remain required. |
-| UX-071 | Design safe Rust tests and Clippy CI | MONITOR — HIGH ASSURANCE | [Candidate #1904](https://github.com/bradleybond512/crystal-ball/pull/1904); [November 28 reconciliation](validation/UX-071-SAFE-MERGE-RECONCILIATION.md). Reviewed native code preserved on actual audit-repaired main, fresh reviews and six local suites/full gate passed. Current hosted native acceptance, protected merge and installed acceptance remain pending; safe merging and Mac installation authorized. |
+| UX-071 | Design safe Rust tests and Clippy CI | MONITOR — HIGH ASSURANCE | [Merged #1904](https://github.com/bradleybond512/crystal-ball/pull/1904) and [hosted native checks](https://github.com/bradleybond512/crystal-ball/actions/runs/49676971246/attempts/2) verified at their respective revisions. Exact-main installed acceptance remains open. |
 | UX-072 | Local user-data backup and restore | MONITOR — HIGH ASSURANCE | [Candidate #1911](https://github.com/bradleybond512/crystal-ball/pull/1911); [November 28 reconciliation](validation/UX-072-SAFE-MERGE-RECONCILIATION.md). Bounded encrypted fixture format and read-only restore preview only; full backup/restore remains open. Fresh reviews, hosted acceptance and protected merge pending; no live storage, credential or profile access. |
 | UX-073 | Scope cohesive module extractions | MONITOR — HIGH ASSURANCE | Candidate #1926; reviewed atlas extraction; current-main paired fixture pixels/browser/bundle checks passed; installed acceptance remains open; review 2026-11-29 ([QA](validation/UX-073-DELIVERY-NOV28.md)). |
 | UX-074 | Release SBOMs | MONITOR — HIGH ASSURANCE | [Candidate #1927](https://github.com/bradleybond512/crystal-ball/pull/1927); [historical inventory evidence](validation/UX-074-SBOM-PAYLOAD-INVENTORY.md); [current reconciliation](validation/UX-074-SAFE-MERGE.md). Documentation checkpoint only: fifteen source-declared combinations, all shipped coverage unverified; full UX-074 remains open. Protected merge and local Mac install now authorized; public release, deployment and destructive cleanup remain held. |

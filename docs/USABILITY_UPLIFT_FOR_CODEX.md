@@ -1514,12 +1514,37 @@ changing the workflow; do not enable broader Actions approval permissions.
 
 Priority: S
 Dependencies: none
-Exit condition: Complete passing hosted receipts for all six npm graphs and the fixture job, validate mixed dependency selection, and complete remaining dependency/scheduled coverage acceptance. Local fixtures alone do not close this task.
-Review after: 2026-11-29
+Status: MONITOR
+Evidence: [Merged #1903](https://github.com/bradleybond512/crystal-ball/pull/1903), [approved design](plans/2026-11-13-ux070-dependency-test-coverage.md) and [historical local checks](validation/UX-070-DEPENDENCY-COVERAGE.md).
+Exit condition: The approved dependency checks have hosted evidence. Resolve the remaining scope of broader scheduled browser coverage before retiring this monitoring item. Changes to scheduling or budgets require separate approval.
+Review after: 2026-12-23
 
-The targeted selector currently permits an empty selection for dependency-only
-paths; this is an explicit policy, not proof that no other CI tests execute.
-The old 169-suite/25,000-case inventory is not a current measurement.
+The dependency workflow supplements the targeted selector. The December 9
+and 13 aggregates passed with empty `failures` and `notExecuted` lists under policy
+`3fefd5be6f3679c6784f7653c5a1a40b8d1db4b0`.
+
+- [December 9 scheduled run](https://github.com/bradleybond512/crystal-ball/actions/runs/48355993531/job/148496473153)
+  used the policy revision for both head and execution. All six npm graphs
+  and the fixture job ran 61 stages with 17,594 case executions in 602 seconds
+  elapsed and 879 runner-seconds against an 8,400 runner-second ceiling.
+- [December 13 mixed selection](https://github.com/bradleybond512/crystal-ball/actions/runs/49058070654/job/150904708175)
+  used head `3d8964da3c0dfaff8d9042c98055fbe7702d300c` and execution revision
+  `45c5629d3c4572f7d8eedefff037191f277874e7`. Root, marketing and MCP ran
+  28 stages with 17,304 case executions in 421 seconds elapsed and 448
+  runner-seconds against a 3,840 runner-second ceiling.
+- [December 16 manual sweep](https://github.com/bradleybond512/crystal-ball/actions/runs/49782046207/job/153371760752)
+  used `d2e2833b2ff83bb6ee9ec779a74f527942ec11bf` for policy and execution
+  after the nested dependency updates. All 61 stages passed with 17,636 case
+  executions and 617 runner-seconds. The aggregate recorded no failures or
+  omitted stages. Manual execution does not establish schedule punctuality.
+
+All three runs peaked at two concurrent execution jobs. Scheduled mutation
+controls each produced two failures. For each of two mutations in `scripts`,
+passes fell from three to one. For each of three mutations in `cb-control`,
+passes fell from four to two. Restoration recovered both clean baselines and
+matching hashes. Counts can overlap across scopes. These receipts establish
+execution at the cited revisions only. Timing excludes delays before run
+creation. UX-071 tracks native Rust execution separately.
 
 - Inventory current npm, Rust, browser and native suites, their environments,
   cost and dependencies before choosing coverage. Compare broad selection with
@@ -1878,7 +1903,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-068 | Inventory branches and worktrees before cleanup | MONITOR — HIGH ASSURANCE | [Candidate #1924](https://github.com/bradleybond512/crystal-ball/pull/1924); [validation](validation/UX-068-WORKTREE-INVENTORY.md). Bounded offline evidence only; ownership, independent recovery, status/patch coverage and separately approved cleanup remain open. Destructive cleanup stays held. Review after 2026-11-29; fresh reviews and hosted checks required. |
 | UX-080 | Keep the Related strip clear of Entity Heat | MONITOR | Candidate #1952; [browser and mutation validation](validation/UX-080-RELATED-RAILS.md). Installed acceptance remains open. |
 | UX-069 | Auto-PR workflow warning | DONE | #1925 and [hosted acceptance](validation/UX-069-HOSTED-ACCEPTANCE.md) in #1962. Two draft pushes preserved explicit publication and protected closeout. |
-| UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Candidate #1903](https://github.com/bradleybond512/crystal-ball/pull/1903); [approved design](plans/2026-11-13-ux070-dependency-test-coverage.md) and [local reconciliation evidence](validation/UX-070-DEPENDENCY-COVERAGE.md). Bounded policy and runtime contracts validated locally; complete hosted graph receipts, mixed-selection execution and full coverage acceptance remain open. Review after 2026-11-29; fresh reviews and protected CI remain required. |
+| UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Merged #1903](https://github.com/bradleybond512/crystal-ball/pull/1903). [Seven scheduled jobs](https://github.com/bradleybond512/crystal-ball/actions/runs/48355993531) and [mixed selection](https://github.com/bradleybond512/crystal-ball/actions/runs/49058070654) passed at the revisions above. [December 16 full sweep](https://github.com/bradleybond512/crystal-ball/actions/runs/49782046207) passed. [Evidence update #1969](https://github.com/bradleybond512/crystal-ball/pull/1969). Broader browser scheduling remains open. |
 | UX-071 | Design safe Rust tests and Clippy CI | MONITOR — HIGH ASSURANCE | [Merged #1904](https://github.com/bradleybond512/crystal-ball/pull/1904) and [hosted native checks](https://github.com/bradleybond512/crystal-ball/actions/runs/49676971246/attempts/2) verified at their respective revisions. [Evidence update #1966](https://github.com/bradleybond512/crystal-ball/pull/1966). Exact-main installed acceptance remains open. |
 | UX-072 | Local user-data backup and restore | MONITOR — HIGH ASSURANCE | [Candidate #1911](https://github.com/bradleybond512/crystal-ball/pull/1911); [November 28 reconciliation](validation/UX-072-SAFE-MERGE-RECONCILIATION.md). Bounded encrypted fixture format and read-only restore preview only; full backup/restore remains open. Fresh reviews, hosted acceptance and protected merge pending; no live storage, credential or profile access. |
 | UX-073 | Scope cohesive module extractions | MONITOR — HIGH ASSURANCE | Candidate #1926; reviewed atlas extraction; current-main paired fixture pixels/browser/bundle checks passed; installed acceptance remains open; review 2026-11-29 ([QA](validation/UX-073-DELIVERY-NOV28.md)). |

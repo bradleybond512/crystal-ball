@@ -14,7 +14,8 @@ function snapshot(alerts = [row()], observedAt = NOW - 1000, source = 'network')
   return { data: { schemaVersion: 1, scope: 'national-active', completeness: 'complete', observedAt, alerts },
     source, cachedAt: observedAt, expiresAt: observedAt + 3_600_000, isStale: source !== 'network', staleDurationMs: NOW - observedAt };
 }
-function harness(result: unknown, { watermark = 0, disposition = 'applied', previous = null as ReturnType<typeof snapshot> | null, expireDuringAncillary = false } = {}) {
+function harness(result: unknown, { watermark = 0, disposition = 'applied', previous = null as ReturnType<typeof snapshot> | null,
+  expireDuringAncillary = false, winter = null as (() => Promise<unknown[]>) | null } = {}) {
   const calls = { reconcile: [] as unknown[], panel: [] as { state: string; alerts: ReturnType<typeof row>[]; observedAt: number | null }[], context: [] as unknown[], ancillary: 0, predictions: 0 };
   const methods: string[] = [];
   function visit(node: ts.Node) {
@@ -37,8 +38,12 @@ function harness(result: unknown, { watermark = 0, disposition = 'applied', prev
     fetchSpcSummary: async () => { calls.ancillary++; return null; },
     fetchMarineHazards: async () => { calls.ancillary++; return []; },
     fetchExcessiveRainfallOutlooks: async () => { calls.ancillary++; return []; },
-    fetchWinterWeatherOutlooks: async () => { calls.ancillary++; return []; },
-    recordWarningPredictions: () => { calls.predictions++; if (expireDuringAncillary) context.nwsAlerts = []; else throw new Error('stop after boot-owned prediction hook'); },
+    fetchWinterWeatherOutlooks: async () => { calls.ancillary++; return winter ? winter() : []; },
+    recordWarningPredictions: () => {
+      calls.predictions++;
+      if (expireDuringAncillary) context.nwsAlerts = [];
+      else if (!winter) throw new Error('stop after boot-owned prediction hook');
+    },
     nwsAlertMinimal: (a: unknown) => a,
     console: { warn() {} },
   };
@@ -117,6 +122,25 @@ test('boot loader retains the four ancillary fetches and prediction hook', async
   assert.equal(h.calls.ancillary, 4);
   assert.equal(h.calls.predictions, 1);
 });
+
+for (const rejected of [true, false]) {
+  test(rejected ? 'winter load rejection republishes prior outlooks' : 'successful empty winter load clears prior outlooks', async () => {
+    const h = harness(snapshot(), {
+      winter: async () => {
+        if (rejected) throw new Error('winter module unavailable');
+        return [];
+      },
+    });
+    Object.assign(h.context, { winterWeatherOutlooks: [{ id: 'previous' }] });
+    await h.owner.loadNWSAlerts();
+
+    assert.equal(h.calls.ancillary, 4);
+    assert.equal(h.calls.predictions, 1);
+    const published = h.calls.context.flatMap(patch =>
+      patch && typeof patch === 'object' && 'winterWeatherOutlooks' in patch ? [patch.winterWeatherOutlooks] : []);
+    assert.deepEqual(published, [rejected ? [{ id: 'previous' }] : []]);
+  });
+}
 
 test('App registers only the NWS refresh on a five-minute full-variant, panel-independent cadence', async () => {
   const app = readFileSync(new URL('../../src/App.ts', import.meta.url), 'utf8');

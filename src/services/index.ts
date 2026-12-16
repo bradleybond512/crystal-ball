@@ -95,7 +95,13 @@ export * from './space-launches';
 export * from './marine-hazards';
 export * from './cpc-outlook';
 export * from './wpc-excessive-rainfall';
-export * from './wpc-winter-weather';
+export type * from './wpc-winter-weather';
+
+export async function fetchWinterWeatherOutlooks() {
+  const winter = await import('./wpc-winter-weather');
+  return winter.fetchWinterWeatherOutlooks();
+}
+
 export * from './aerospace-reentry';
 export * from './congress-defense';
 export * from './fdic-failures';

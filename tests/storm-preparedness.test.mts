@@ -40,14 +40,16 @@ test('services index exports the storm preparedness service', () => {
   );
   assert.match(
  servicesIndexSrc,
- /export \* from '\.\/wpc-winter-weather';/,
- 'services index should expose WPC winter outlook ingestion for snow and ice preparedness',
-  );
-  assert.match(
- servicesIndexSrc,
  /export \* from '\.\/saved-place-weather';/,
  'services index should expose per-place NWS forecast helpers for saved-place storm briefs',
   );
+});
+
+test('services index exposes winter weather types and an async fetcher without eager exports', () => {
+  const source = servicesIndexSrc.replace(/\s+/g, ' ');
+  assert.doesNotMatch(source, /export (?:\*|\{[^}]*\}) from ['"]\.\/wpc-winter-weather['"]/);
+  assert.match(source, /export type \* from ['"]\.\/wpc-winter-weather['"]/);
+  assert.match(source, /export async function fetchWinterWeatherOutlooks\(/);
 });
 
 test('data loader integrates additional storm sources beyond raw NWS alerts', () => {

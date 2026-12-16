@@ -8,10 +8,7 @@
 
 import { dataFreshness } from '@/services/data-freshness';
 
-// eslint-disable-next-line sonarjs/slow-regex -- bounded RSS/Atom body input
-const HTML_TAG_RE = /<[^>]*>/g;
-// eslint-disable-next-line sonarjs/slow-regex -- bounded delay-string parsing
-const DELAY_HOURS_RE = /(\d+)\s*(?:hour|hr)s?\s*(?:delay|late)?/i;
+const DELAY_HOURS_RE = /(?:^|\D)(\d+)\s*(?:hour|hr)s?\s*(?:delay|late)?/i;
 
 export type AmtrakCorridor =
   | 'Northeast Corridor'
@@ -233,17 +230,31 @@ function computeSeverity(
   return 'low';
 }
 
+function stripTags(text: string): string {
+  let result = '';
+  let cursor = 0;
+  while (cursor < text.length) {
+    const open = text.indexOf('<', cursor);
+    if (open === -1) break;
+    const close = text.indexOf('>', open + 1);
+    if (close === -1) break;
+    result += text.slice(cursor, open);
+    cursor = close + 1;
+  }
+  return (result + text.slice(cursor)).trim();
+}
+
 function parseAtomEntries(doc: Document): AmtrakAlert[] {
   const entries = doc.querySelectorAll('entry');
   if (entries.length === 0) return [];
 
   return [...entries].map((entry) => {
  const title = entry.querySelector('title')?.textContent?.trim() ?? '';
- const summary = (
+ const summary = stripTags(
  entry.querySelector('summary')?.textContent ??
  entry.querySelector('content')?.textContent ??
  ''
- ).replace(HTML_TAG_RE, '').trim();
+ );
  const linkEl = entry.querySelector('link');
  const link = linkEl?.getAttribute('href') ?? linkEl?.textContent?.trim() ?? '';
  const updatedStr = entry.querySelector('updated')?.textContent?.trim() ?? '';
@@ -278,9 +289,7 @@ function parseRssItems(doc: Document): AmtrakAlert[] {
 
   return [...items].map((item) => {
  const title = item.querySelector('title')?.textContent?.trim() ?? '';
- const description = (item.querySelector('description')?.textContent ?? '')
- .replace(HTML_TAG_RE, '')
- .trim();
+ const description = stripTags(item.querySelector('description')?.textContent ?? '');
  const link = item.querySelector('link')?.textContent?.trim() ?? '';
  const pubDateStr = item.querySelector('pubDate')?.textContent?.trim() ?? '';
  const guid = item.querySelector('guid')?.textContent?.trim() ?? link;

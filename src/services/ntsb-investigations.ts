@@ -3,7 +3,7 @@
  * Sources: NTSB RSS feeds via rss-proxy
  */
 
-/* eslint-disable sonarjs/slow-regex, sonarjs/regex-complexity -- regexes parse bounded NTSB RSS feeds */
+/* eslint-disable sonarjs/regex-complexity -- regexes parse bounded NTSB RSS feeds */
 
 import { dataFreshness } from './data-freshness';
 
@@ -211,8 +211,8 @@ function parseFeedXml(text: string, _feedUrl: string): NtsbInvestigation[] {
  const mode = detectMode(combined);
  const itemType = detectItemType(title, description);
  const goTeamDeployed = detectGoTeam(title, description);
- const fatalities = extractNumber(combined, /(\d+)\s*(?:fatali|killed|dead)/i);
- const injuries = extractNumber(combined, /(\d+)\s*(?:injur)/i);
+ const fatalities = extractNumber(combined, /(?:^|\D)(\d+)\s*(?:fatali|killed|dead)/i);
+ const injuries = extractNumber(combined, /(?:^|\D)(\d+)\s*(?:injur)/i);
  const location = extractLocation(title, description);
  const severity = computeSeverity(goTeamDeployed, fatalities, injuries, itemType);
 

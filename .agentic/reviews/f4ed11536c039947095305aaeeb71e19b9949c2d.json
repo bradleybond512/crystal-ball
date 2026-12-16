@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "f4ed11536c039947095305aaeeb71e19b9949c2d",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-16T11:51:41.888Z",
+  "evidence": "**Verdict: APPROVE** on exact SHA `f4ed11536c039947095305aaeeb71e19b9949c2d` (base `macos/main` = `88afeff109542ce599142bf6e1baad724ad6b05f`). Both SHAs match the ones you supplied.\n\n**Blockers: none.**\n\n**What I verified.** I reviewed `git diff macos/main HEAD`. It touches one file, `src-tauri/Cargo.lock`, with two changed lines:\n- `pin-project-lite` version `0.2.17` becomes `0.2.19`.\n- The checksum changes from `a89322df…e6d5cd` to `f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe`.\n\nThe source stays `registry+https://github.com/rust-lang/crates.io-index`. No dependency lists, other packages, manifests, workflows, scripts or `.npmrc` change. That matches the PR description exactly, and the diff does not touch the Keychain.\n\n**Not verified here** (the no-network, no-tests rules prevented it):\n1. The checksum against the crates.io index, the 0.2.19 publish date and the yank status. These rest on the author's evidence.\n2. The claimed native compile, Clippy, audit and deny results. These need to pass in CI on the exact tip before merge.\n\n**Gate notes.**\n- This is a Cargo.lock change, so `dependency-change-gate` will require `dependency-change-approved`. The standing delegation allows an agent to apply it.\n- `dependency-age-reviewed` is only needed if the age check flags it. The description claims 13.8 days, which is above the 7-day floor, so it should not be needed. Confirm against the gate's output.\n- `install-scripts-reviewed` is not needed and must not be applied by an agent.\n\nYou record the conclusion."
+}

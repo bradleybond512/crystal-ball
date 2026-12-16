@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* eslint-disable sonarjs/cognitive-complexity, sonarjs/no-os-command-from-path, sonarjs/slow-regex, unicorn/prefer-number-properties, unicorn/import-style -- dev-tooling script: git on PATH is intentional, complexity is fine for a one-shot CLI. */
+/* eslint-disable sonarjs/cognitive-complexity, sonarjs/no-os-command-from-path, unicorn/prefer-number-properties, unicorn/import-style -- dev-tooling script: git on PATH is intentional, complexity is fine for a one-shot CLI. */
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -96,7 +96,7 @@ function checkReadme() {
   if (!readme) return [];
   const issues = [];
 
-  const panelMatch = readme.match(/(?:Default panel inventory|Panel catalog inventory)\s*\|\s*`?\s*(\d+)\s*full\s*\/\s*(\d+)\s*tech\s*\/\s*(\d+)\s*finance\s*\/\s*(\d+)\s*happy/);
+  const panelMatch = readme.match(/(?:Default panel inventory|Panel catalog inventory)\s*\|\s*(?:`\s*)?(\d+)\s*full\s*\/\s*(\d+)\s*tech\s*\/\s*(\d+)\s*finance\s*\/\s*(\d+)\s*happy/);
   if (panelMatch) {
     const stated = { full: +panelMatch[1], tech: +panelMatch[2], finance: +panelMatch[3], happy: +panelMatch[4] };
     const actual = {
@@ -164,7 +164,7 @@ function checkApiKeysDocs() {
   if (!apiKeysDoc) return issues;
 
   const actual = countSecretKeys();
-  const docKeyMatch = apiKeysDoc.match(/(\d+)\s*(API|secret)\s*key/i)
+  const docKeyMatch = apiKeysDoc.match(/(?:^|\D)(\d+)\s*(API|secret)\s*key/i)
     || apiKeysDoc.match(/All\s+(\d+)/i);
   if (docKeyMatch && actual != null) {
     const stated = +docKeyMatch[1];

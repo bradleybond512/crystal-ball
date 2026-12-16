@@ -264,6 +264,16 @@ const HAPPY_PANELS = {
   writeFileSync(join(fixtureRoot, 'README.md'), readme(3, 2).replace('Default panel inventory', 'Panel catalog inventory'));
   assert.deepEqual(docsCheck({ fixtureRoot, flags: ['--changelog-advisory'] }).json.issues, []);
 
+  writeFileSync(join(fixtureRoot, 'README.md'), '| Panel catalog inventory  |   `  13 full / 14 tech / 15 finance / 16 happy  ` |');
+  const stale = docsCheck({ fixtureRoot, flags: ['--changelog-advisory'] });
+  assert.equal(stale.code, 1);
+  assert.deepEqual(stale.json.issues, [
+    'README says 13 full panels, code has 3',
+    'README says 14 tech panels, code has 1',
+    'README says 15 finance panels, code has 1',
+    'README says 16 happy panels, code has 1',
+  ]);
+
   writeFileSync(join(fixtureRoot, 'README.md'), readme(2, 2));
   const missingEntry = docsCheck({ fixtureRoot, flags: ['--changelog-advisory'] });
   assert.equal(missingEntry.code, 1);
@@ -273,4 +283,26 @@ const HAPPY_PANELS = {
   const disabledAsEnabled = docsCheck({ fixtureRoot, flags: ['--changelog-advisory'] });
   assert.equal(disabledAsEnabled.code, 1);
   assert.ok(disabledAsEnabled.json.issues.some((issue) => /README says 3 default-enabled full panels, code has 2/.test(issue)));
+});
+
+test('docs:check prefers explicit API and secret key counts over the All fallback', () => {
+  const fixtureRoot = buildDocsFixture();
+  writeFileSync(join(fixtureRoot, 'README.md'), '| Supported secret keys | 2 |');
+  mkdirSync(join(fixtureRoot, 'docs'));
+  for (const [text, count] of [
+    ['12 API keys', 12],
+    ['32 secret keys', 32],
+    ['All 2 settings include 52 API keys', 52],
+    ['All 2 settings include 123 secret keys', 123],
+    ['All 42', 42],
+    ['All 42 settings include 2 API keys', 2],
+    ['All 2', 2],
+  ]) {
+    writeFileSync(join(fixtureRoot, 'docs', 'API_KEYS.md'), `${text}\nA_KEY B_KEY`);
+    const { code, json } = docsCheck({ fixtureRoot, flags: ['--changelog-advisory'] });
+    assert.equal(code, count === 2 ? 0 : 1, text);
+    assert.deepEqual(json.issues, count === 2 ? [] : [
+      `docs/API_KEYS.md references ${count} keys, main.rs has 2`,
+    ], text);
+  }
 });

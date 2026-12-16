@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "8018bcf1868cef0222eb0b75a8ee4f380c7ed5c2",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-16T21:54:51.450Z",
+  "evidence": "**Verdict: APPROVE** at HEAD `8018bcf1868cef0222eb0b75a8ee4f380c7ed5c2`, against macos/main `8bbb844d8b72056f659dfdd092f2c6be9de55439`.\n\n**Blockers: none.**\n\n**Correctness**\n- `replaceNonemptyAngleSpans` is linear. Each iteration advances `search` past the closing `>`, and the loop stops at the first missing `<` or `>`, so an unmatched `<` can't cause the super-linear behavior of `/<[^>]+>/g`.\n- It matches the old regex on the cases that matter:\n  - A nonempty `<...>` span becomes one space.\n  - An empty `<>` stays literal.\n  - An unmatched tail stays literal.\n  - A nested `<` belongs to the span ending at the first `>`.\n- `stripHtml` still runs the `&amp;`, `&lt;`, `&gt;` decode chain in the same order after tag stripping. That order matters, because decoding first would turn encoded text into spans that then get stripped.\n- The new test is offline and mocked. It asserts 4 parsed items, the cached second call returning the identical array, and `callCount === 3`.\n\n**Policy and safety**\n- No provider, permission, dependency, CI, Keychain or network-allowlist surface is touched.\n- The only changed source is `un-security-council.ts`, the helper import, and the new test.\n- The `eslint-disable` for `slow-regex` is removed rather than papered over.\n\n**Caveats**\n- I did not run the tests or reproduce the timing and mutation-proof claims in the PR description, because this was a read-only review.\n- The `www.un.org` allowlist gap was already there and is out of scope.\n- The diff includes `.agentic/reviews/0fcf192a14df8a8ccf38168b8f6b472577e1283f.json`, a prior verdict for a different SHA. It does not apply to this HEAD.\n- Any later code commit invalidates this verdict."
+}

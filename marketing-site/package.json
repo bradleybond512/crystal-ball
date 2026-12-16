@@ -37,7 +37,7 @@
     "vite": "8.2.4",
     "wrangler": "4.151.1",
     "lightningcss": "1.31.1",
-    "terser": "5.47.1",
+    "terser": "5.51.4",
     "braces": "file:vendor/braces"
   },
   "overrides": {

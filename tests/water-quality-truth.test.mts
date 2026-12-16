@@ -56,6 +56,30 @@ test('USGS surface-water readings remain measurements and never become potable-w
   }, RETRIEVED_AT), []);
 });
 
+test('USGS accepts finite decimal readings at zero coordinates and rejects malformed values', () => {
+  const readings = (value: unknown) => normalizeUsgsSurfaceWaterResponse({
+    type: 'FeatureCollection',
+    features: [{
+      type: 'Feature', geometry: { type: 'Point', coordinates: ['0', 0] },
+      properties: {
+        monitoring_location_id: 'USGS-04095300', parameter_code: '00010',
+        time: '2026-08-14T12:45:00Z', value,
+      },
+    }],
+  }, RETRIEVED_AT);
+
+  for (const [input, expected] of [
+    ['.5', 0.5], ['-.5', -0.5], ['2.', 2], ['0', 0], [0, 0], ['-0', -0], [' -1.25 ', -1.25],
+  ] as const) {
+    assert.deepEqual(readings(input).map(({ value, lat, lon }) => [value, lat, lon]), [[expected, 0, 0]], String(input));
+  }
+  for (const input of [
+    '1e2', '+3', '.', '1.2.3', '1 2', '0x10', '', null, NaN, Infinity, '9'.repeat(400), '0'.repeat(8192) + '1e0',
+  ]) {
+    assert.deepEqual(readings(input), [], String(input).slice(-20));
+  }
+});
+
 test('USGS latest-continuous rows require a recent, non-future source timestamp', () => {
   const feature = (time: string | undefined) => ({
     type: 'Feature', geometry: { type: 'Point', coordinates: [-86.72, 41.6] },

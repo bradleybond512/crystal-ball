@@ -1,5 +1,6 @@
 import { XMLParser } from 'fast-xml-parser';
 import { dataFreshness } from '@/services/data-freshness';
+import { replaceNonemptyAngleSpans } from '@/utils/angle-span-text';
 
 export type WinterWeatherHazardType = 'snow' | 'ice';
 export type WinterWeatherThreshold = '4in' | '8in' | '12in' | '0.25in';
@@ -32,7 +33,7 @@ interface WinterWeatherProductDescriptor {
 interface ParsedKmlDocument {
   kml?: {
  Document?: {
- description?: string;
+ description?: unknown;
  Folder?: unknown;
  };
   };
@@ -162,9 +163,9 @@ function styleToProbability(styleUrl: string | undefined, name: string | undefin
   return null;
 }
 
-function parseIssuedAt(description: string | undefined): Date {
-  // eslint-disable-next-line sonarjs/slow-regex -- bounded WPC RSS-feed HTML
-  const normalized = (description ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+function parseIssuedAt(description: unknown): Date {
+  if (description != null && typeof description !== 'string') throw new TypeError('Expected a string for the WPC description');
+  const normalized = replaceNonemptyAngleSpans(description ?? '').replace(/\s+/g, ' ').trim();
   const match = /Issued:\s*(\d{2})(\d{2})Z\s+\w+\s+([A-Z]{3})\s+(\d{1,2}),\s+(\d{4})/i.exec(normalized);
   if (!match) return new Date();
   const month = MONTHS[(match[3] ?? '').toLowerCase()];

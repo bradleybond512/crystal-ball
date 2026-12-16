@@ -1,4 +1,5 @@
 import { getRuntimeConfigSnapshot } from '@/services/runtime-config';
+import { removeAngleSpans } from '@/utils/remove-angle-spans';
 
 export type RoutingTier = 1 | 2 | 3 | 4;
 export type RoutingProfile = 'driving' | 'cycling' | 'walking';
@@ -113,11 +114,6 @@ async function tryMapbox(from: RouteCoord, to: RouteCoord, profile: RoutingProfi
   };
 }
 
-function stripHtml(html: string): string {
-  // eslint-disable-next-line sonarjs/slow-regex -- single bounded class, no nested quantifier; linear time
-  return html.replace(/<[^>]*>/g, '');
-}
-
 async function tryGoogle(from: RouteCoord, to: RouteCoord): Promise<RouteResult | null> {
   const key = getRuntimeConfigSnapshot().secrets.GOOGLE_MAPS_API_KEY?.value;
   if (!key) return null;
@@ -141,7 +137,7 @@ async function tryGoogle(from: RouteCoord, to: RouteCoord): Promise<RouteResult 
     const durObj = s.duration as Record<string, unknown>;
     const maneuver = (s.maneuver as string | undefined) ?? '';
     return {
-      instruction: stripHtml((s.html_instructions as string) ?? ''),
+      instruction: removeAngleSpans((s.html_instructions as string) ?? ''),
       distance: (distObj.value as number) ?? 0,
       duration: (durObj.value as number) ?? 0,
       maneuver,

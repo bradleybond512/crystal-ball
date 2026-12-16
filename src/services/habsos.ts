@@ -5,6 +5,7 @@
  */
 
 import { dataFreshness } from './data-freshness';
+import { replaceNonemptyAngleSpans } from '@/utils/angle-span-text';
 
 export type HabSpecies =
   | 'Karenia'
@@ -183,9 +184,7 @@ function fromEsriFeatures(features: EsriFeature[]): HabObservation[] {
 }
 
 function stripHtml(html: string): string {
-  return html
- // eslint-disable-next-line sonarjs/slow-regex -- HTML stripping on bounded RSS content
- .replace(/<[^>]+>/g, ' ')
+  return replaceNonemptyAngleSpans(html)
  .replace(/&amp;/g, '&')
  .replace(/&lt;/g, '<')
  .replace(/&gt;/g, '>')

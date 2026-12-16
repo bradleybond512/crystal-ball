@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "b229cbae940e5613428631fddc76f929aca11948",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-16T22:12:19.245Z",
+  "evidence": "**Verdict: APPROVE** on `b229cbae940e5613428631fddc76f929aca11948` (base `macos/main` = `c5cf45c3dfd046fef254adf1d665083d033b7c2e`).\n\n**Blockers: none.**\n\nWhat I checked:\n- **Equivalence:** `replaceNonemptyAngleSpans` matches `/<[^>]+>/g` on every case the test fixtures cover.\n  - `<<b>` is a single span ending at the first `>`.\n  - `<>` stays literal.\n  - An unmatched trailing `<` stays literal.\n  - A nonempty span becomes one space.\n- **Complexity:** `search` always advances past the inspected span, or the loop breaks on a missing `<` or `>`. The scan is therefore linear, which removes the super-linear behavior on unmatched `<`.\n- **Call site:** In `stripHtml`, the helper runs before the `&amp;`, `&lt;` and `&gt;` decoding. Decoded entities therefore can't be re-stripped as tags, the same order as before. The removed eslint-disable comment was only for the old regex.\n- **Tests:** The new test uses a mocked `fetch`. It covers `<<b>`, an unmatched `<b>`, `<>` with an unfinished `<`, CDATA, cache identity and request order, and has no network dependency.\n- **Policy and safety:** The diff touches only `habsos.ts` and the new test, and adds no dependencies, I/O or secrets. The helper is text extraction only, and its doc comment says it is not an HTML sanitizer. The feed content flows into the same sinks as before.\n\nLimits: I ran no tests, so the PR's stated test and mutation results are unverified by me. I read the diff and `angle-span-text.ts` on disk only. Any later commit changes the tip and invalidates this verdict. You record the conclusion; I have not recorded or self-attested it."
+}

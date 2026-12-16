@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "a6483d622794c4756d9730a4e36140f21da1039b",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-16T10:55:30.356Z",
+  "evidence": "**Verdict: APPROVE** on `a6483d622794c4756d9730a4e36140f21da1039b` against `macos/main` `d2e2833b2ff83bb6ee9ec779a74f527942ec11bf`.\n\n**Blockers: none.**\n\n**Correctness.** The diff touches only `src-tauri/Cargo.lock`. It changes the `rustix` version (1.1.4 to 1.1.6) and its checksum, and nothing else. The dependency list is unchanged, and no manifest changed.\n\n**Policy**\n- There are no CI, `.npmrc`, gate-script or manifest changes. No dependency or install script was added.\n- `dependency-change-gate` will require `dependency-change-approved`, because a lockfile changed. The standing delegation lets an agent apply that label.\n- The PR documents a release age of 50.4 days, so no age exception is needed. `dependency-age-reviewed` is supportable on that evidence.\n- `install-scripts-reviewed` is not needed and must not be applied by an agent.\n\n**Safety**\n- This is a security patch bump for RUSTSEC-2026-0486, and it is the smallest possible change for it.\n- I could not independently verify two PR claims offline. One is that the new checksum matches the crates.io archive. The other is the 50.4-day release age.\n- Native build and runtime behavior are not established by this review. Linux and macOS native CI and strict Clippy must pass, and the post-merge native checks the PR calls for remain required."
+}

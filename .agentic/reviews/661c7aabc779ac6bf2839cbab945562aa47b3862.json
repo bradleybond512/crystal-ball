@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "661c7aabc779ac6bf2839cbab945562aa47b3862",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-16T17:19:32.238Z",
+  "evidence": "**Verdict: APPROVE** on `661c7aabc779ac6bf2839cbab945562aa47b3862` (base `macos/main` = `8b92e0a1de05e05ab5b63822e0b55a8607ad00b3`).\n\n**Blockers: none.**\n\nWhat I verified from `git diff macos/main HEAD`:\n- Only `scripts/lint-baseline.json` changed, and the diff is deletion-only.\n- It removes 31 whole-file entries. No counts were added or raised.\n- The `note` header (\"Counts may only decrease\") is untouched, and the JSON structure is intact.\n- No ESLint rules, suppressions, CI scripts or product code changed.\n\nNot verified, because the constraints forbid running lint, tests or hashing:\n- That those 31 files really have zero findings on HEAD (`npm run lint:ci` on this SHA).\n- The PR's stated totals (1,203 findings in 258 files down to 979 in 227).\n- The restored SHA-256 `a10d4f42…dbcd`.\n- The synthetic nested-ternary regression proof.\n\nThese checks rest on the author's claims. If any of them is false, the ratchet gate itself will fail on `lint:ci`, because it fails on any file with findings and no baseline entry.\n\nI wrote no verdict file. You record the conclusion."
+}

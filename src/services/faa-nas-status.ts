@@ -63,12 +63,8 @@ function parseDelayMinutes(delayStr: string): number | null {
   if (!delayStr) return null;
   const normalized = delayStr.toLowerCase().trim();
 
-  // Match "2 hrs 15 mins", "1 hr 20 mins", "45 mins", "1 hr", "2 hours", etc.
-  // Patterns are bounded to small inputs from FAA API; backtracking risk is bounded.
-  /* eslint-disable sonarjs/slow-regex */
-  const hoursMatch = /(\d+)\s*hr(?:s|ours?)?/.exec(normalized);
-  const minsMatch = /(\d+)\s*min(?:s|utes?)?/.exec(normalized);
-  /* eslint-enable sonarjs/slow-regex */
+  const hoursMatch = /(?:^|\D)(\d+)\s*hr(?:s|ours?)?/.exec(normalized);
+  const minsMatch = /(?:^|\D)(\d+)\s*min(?:s|utes?)?/.exec(normalized);
 
   const hours = hoursMatch ? Number.parseInt(hoursMatch[1] ?? '0', 10) : 0;
   const minutes = minsMatch ? Number.parseInt(minsMatch[1] ?? '0', 10) : 0;

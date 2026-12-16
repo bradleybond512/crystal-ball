@@ -9,6 +9,7 @@
  */
 
 import { dataFreshness } from '@/services/data-freshness';
+import { replaceNonemptyAngleSpans } from '@/utils/angle-span-text';
 
 export type UnScItemType =
   | 'resolution' | 'presidential-statement' | 'press-statement'
@@ -56,9 +57,7 @@ const CONFLICT_REGIONS = [
 ];
 
 function stripHtml(html: string): string {
-  return html
- // eslint-disable-next-line sonarjs/slow-regex -- bounded UN RSS-feed HTML
- .replace(/<[^>]+>/g, ' ')
+  return replaceNonemptyAngleSpans(html)
  .replace(/&amp;/g, '&')
  .replace(/&lt;/g, '<')
  .replace(/&gt;/g, '>')

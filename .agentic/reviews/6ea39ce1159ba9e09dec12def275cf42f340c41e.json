@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "6ea39ce1159ba9e09dec12def275cf42f340c41e",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-16T16:55:16.170Z",
+  "evidence": "**Verdict: APPROVE** on exact SHA `6ea39ce1159ba9e09dec12def275cf42f340c41e` (base `macos/main` = `6179cb1294f830ba53adb1a227a547f0bd3f5ab6`, both verified separately).\n\n**Blockers: none.**\n\nFindings from `git diff macos/main HEAD`, which touches only `scripts/check-docs-freshness.mjs` and `tests/agentic-gate.test.mjs`:\n\n- **Panel inventory regex:** the optional backtick is now `(?:`\\s*)?`, so no two adjacent `\\s*` runs are ambiguous. Capture groups 1-4 keep their indexes.\n- **API keys regex:** the `(?:^|\\D)` prefix stops the match from starting inside a digit run, so `(\\d+)` stays group 1 and `(API|secret)` stays group 2. Without the `m` flag, `^` matches only at string start. `\\D` covers every later position, including after a newline.\n- **Precedence and fallback:** `||` ordering is unchanged. An explicit \"N API/secret keys\" still beats the `All\\s+(\\d+)` fallback, and the fallback regex is untouched.\n- **Tests:** the stale-panel fixture exercises irregular whitespace around the backtick and expects all four mismatches. The key-count test covers explicit-wins cases (`All 2 settings include 52 API keys`, `All 42 settings include 2 API keys`) and the fallback-only cases (`All 42`, `All 2`).\n- **Policy and safety:** no Keychain, credential, dependency, CI, app or lint-baseline changes. This is a dev script plus its test.\n\n**Not verified:** I ran no tests and no lint, as instructed. That the file stays lint-clean after dropping `sonarjs/slow-regex` from the file-level disable rests on the PR's stated lint evidence and mutation proofs, not on my own run."
+}

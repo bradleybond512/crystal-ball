@@ -1,16 +1,6 @@
 {
   "note": "Per-file ESLint finding counts. Managed by scripts/lint-baseline.mjs --update. Counts may only decrease.",
   "files": {
-    "api/fwdstart.js": {
-      "error:sonarjs/cognitive-complexity": 1,
-      "error:unicorn/prefer-number-properties": 1
-    },
-    "api/og-story.js": {
-      "error:@typescript-eslint/no-unused-vars": 1,
-      "error:sonarjs/no-dead-store": 1,
-      "error:sonarjs/no-nested-conditional": 1,
-      "error:sonarjs/no-unused-vars": 1
-    },
     "api/s2-underground.js": {
       "error:unicorn/prefer-number-properties": 2
     },
@@ -81,14 +71,6 @@
     "scripts/release-push-guard.mjs": {
       "error:unicorn/prefer-top-level-await": 1
     },
-    "scripts/secret-scan.mjs": {
-      "error:sonarjs/concise-regex": 1,
-      "error:sonarjs/empty-string-repetition": 1,
-      "error:sonarjs/no-empty-alternatives": 1,
-      "error:sonarjs/no-nested-conditional": 1,
-      "error:sonarjs/no-os-command-from-path": 3,
-      "error:unicorn/no-process-exit": 1
-    },
     "scripts/seed-military-bases.mjs": {
       "error:unicorn/import-style": 1,
       "error:unicorn/prefer-top-level-await": 1
@@ -131,11 +113,6 @@
       "error:unicorn/no-useless-switch-case": 1,
       "error:unicorn/switch-case-braces": 4
     },
-    "src-tauri/sidecar/sms-security.mjs": {
-      "error:sonarjs/no-nested-conditional": 1,
-      "error:unicorn/no-array-callback-reference": 3,
-      "error:unicorn/no-nested-ternary": 1
-    },
     "src-tauri/sidecar/watchboard-engine.mjs": {
       "error:@typescript-eslint/no-unused-vars": 1,
       "error:sonarjs/cognitive-complexity": 1,
@@ -156,9 +133,6 @@
       "error:unicorn/prefer-code-point": 1,
       "error:unicorn/prefer-single-call": 1,
       "error:unicorn/prefer-spread": 1
-    },
-    "src/app/desktop-updater.ts": {
-      "warning:eslint-unused-disable": 1
     },
     "src/app/pending-panel-data.ts": {
       "error:@typescript-eslint/no-unsafe-assignment": 1
@@ -190,11 +164,6 @@
       "error:sonarjs/no-nested-conditional": 1,
       "error:unicorn/no-nested-ternary": 1
     },
-    "src/components/CommsHealthPanel.ts": {
-      "error:sonarjs/cognitive-complexity": 1,
-      "error:sonarjs/no-nested-conditional": 4,
-      "error:unicorn/no-nested-ternary": 1
-    },
     "src/components/CorruptionIndexPanel.ts": {
       "error:sonarjs/void-use": 2,
       "error:unicorn/switch-case-braces": 3
@@ -204,18 +173,6 @@
     },
     "src/components/CounterfactualReplayPanel.ts": {
       "warning:eslint-unused-disable": 1
-    },
-    "src/components/CountryBriefPage.ts": {
-      "error:@typescript-eslint/no-unsafe-argument": 1,
-      "error:@typescript-eslint/prefer-nullish-coalescing": 6,
-      "error:sonarjs/cognitive-complexity": 2,
-      "error:sonarjs/deprecation": 1,
-      "error:sonarjs/no-nested-conditional": 11,
-      "error:sonarjs/no-nested-template-literals": 1,
-      "error:unicorn/no-nested-ternary": 3,
-      "error:unicorn/prefer-code-point": 1,
-      "error:unicorn/prefer-dom-node-remove": 1,
-      "error:unicorn/prefer-spread": 1
     },
     "src/components/CrisisSignaturePanel.ts": {
       "error:sonarjs/no-nested-conditional": 1,
@@ -340,13 +297,6 @@
     "src/components/MultiAgentReviewPanel.ts": {
       "warning:eslint-unused-disable": 1
     },
-    "src/components/NavigationPanel.ts": {
-      "error:@typescript-eslint/dot-notation": 2,
-      "error:sonarjs/function-return-type": 1,
-      "error:unicorn/no-negated-condition": 1,
-      "error:unicorn/prefer-dom-node-append": 14,
-      "error:unicorn/prefer-dom-node-remove": 2
-    },
     "src/components/NotificationAuditPanel.ts": {
       "warning:eslint-unused-disable": 1
     },
@@ -453,14 +403,6 @@
     "src/components/SpeciesComebackPanel.ts": {
       "error:unicorn/prefer-add-event-listener": 2
     },
-    "src/components/StoryModal.ts": {
-      "error:@typescript-eslint/no-misused-promises": 5,
-      "error:@typescript-eslint/prefer-nullish-coalescing": 1,
-      "error:@typescript-eslint/require-await": 2,
-      "error:no-console": 1,
-      "error:sonarjs/no-gratuitous-expressions": 1,
-      "error:unicorn/prefer-code-point": 1
-    },
     "src/components/StrategicPosturePanel.ts": {
       "error:@typescript-eslint/no-misused-promises": 4
     },
@@ -475,9 +417,6 @@
     "src/components/SupplyChainDisruptionPanel.ts": {
       "error:sonarjs/no-async-constructor": 1,
       "error:sonarjs/no-nested-conditional": 1
-    },
-    "src/components/SystemDiagnosticPanel.ts": {
-      "warning:eslint-unused-disable": 1
     },
     "src/components/TechEventsPanel.ts": {
       "error:no-console": 1,
@@ -537,9 +476,6 @@
     },
     "src/components/WorldClockPanel.ts": {
       "error:sonarjs/cognitive-complexity": 2
-    },
-    "src/components/__tests__/notification-panels.test.mts": {
-      "error:@typescript-eslint/no-unused-vars": 1
     },
     "src/components/arctic-competition-helpers.ts": {
       "error:unicorn/no-zero-fractions": 9,
@@ -667,18 +603,6 @@
     "src/services/action-guidance/earthquake-action-guidance.ts": {
       "error:unicorn/no-zero-fractions": 4
     },
-    "src/services/aerospace-reentry.ts": {
-      "error:@typescript-eslint/no-unused-vars": 1,
-      "error:sonarjs/cognitive-complexity": 1,
-      "error:sonarjs/function-return-type": 2,
-      "error:sonarjs/no-dead-store": 1,
-      "error:sonarjs/no-nested-conditional": 1,
-      "error:sonarjs/regex-complexity": 1,
-      "error:sonarjs/slow-regex": 1,
-      "error:sonarjs/use-type-alias": 2,
-      "error:unicorn/consistent-function-scoping": 1,
-      "error:unicorn/prefer-number-properties": 6
-    },
     "src/services/ai-classify-queue.ts": {
       "error:sonarjs/no-nested-conditional": 2
     },
@@ -742,11 +666,6 @@
     "src/services/cognition/regime-detection.ts": {
       "error:unicorn/numeric-separators-style": 1
     },
-    "src/services/congress-defense.ts": {
-      "error:sonarjs/slow-regex": 1,
-      "error:sonarjs/use-type-alias": 1,
-      "error:unicorn/prefer-number-properties": 1
-    },
     "src/services/copernicus-cems.ts": {
       "error:@typescript-eslint/no-redundant-type-constituents": 1,
       "error:@typescript-eslint/no-unsafe-assignment": 1,
@@ -759,23 +678,12 @@
       "error:@typescript-eslint/prefer-nullish-coalescing": 1,
       "error:unicorn/consistent-function-scoping": 1
     },
-    "src/services/country-geometry.ts": {
-      "error:@typescript-eslint/no-unsafe-assignment": 3,
-      "error:no-console": 1,
-      "error:sonarjs/cognitive-complexity": 1,
-      "error:unicorn/no-array-callback-reference": 1
-    },
     "src/services/cross-module-integration.ts": {
       "error:@typescript-eslint/prefer-nullish-coalescing": 6,
       "error:sonarjs/cognitive-complexity": 1
     },
     "src/services/displacement/index.ts": {
       "error:unicorn/no-array-callback-reference": 2
-    },
-    "src/services/dsca-arms-transfers.ts": {
-      "error:sonarjs/function-return-type": 2,
-      "error:sonarjs/regex-complexity": 1,
-      "error:sonarjs/slow-regex": 3
     },
     "src/services/ecdc-surveillance.ts": {
       "error:unicorn/prefer-code-point": 1,
@@ -816,9 +724,6 @@
     },
     "src/services/giving/index.ts": {
       "error:unicorn/no-array-callback-reference": 2
-    },
-    "src/services/happy-share-renderer.ts": {
-      "error:@typescript-eslint/prefer-nullish-coalescing": 1
     },
     "src/services/infrastructure-cascade.ts": {
       "error:@typescript-eslint/prefer-nullish-coalescing": 17,
@@ -866,17 +771,6 @@
       "error:@typescript-eslint/prefer-nullish-coalescing": 1,
       "error:sonarjs/different-types-comparison": 1
     },
-    "src/services/ml-worker.ts": {
-      "error:no-console": 4,
-      "error:sonarjs/cognitive-complexity": 1,
-      "error:unicorn/prefer-add-event-listener": 2
-    },
-    "src/services/newsapi.ts": {
-      "error:unicorn/no-array-callback-reference": 1
-    },
-    "src/services/newsdata.ts": {
-      "error:unicorn/no-array-callback-reference": 1
-    },
     "src/services/notifications/eew-tiers.ts": {
       "warning:eslint-unused-disable": 1
     },
@@ -895,12 +789,6 @@
     "src/services/progress-data.ts": {
       "error:unicorn/no-array-callback-reference": 1,
       "error:unicorn/prefer-number-properties": 1
-    },
-    "src/services/proximity-alerts.ts": {
-      "error:sonarjs/cognitive-complexity": 1,
-      "error:sonarjs/no-nested-conditional": 1,
-      "error:unicorn/no-nested-ternary": 1,
-      "error:unicorn/numeric-separators-style": 4
     },
     "src/services/related-assets.ts": {
       "error:sonarjs/no-misleading-array-reverse": 1
@@ -923,36 +811,12 @@
       "error:no-console": 1,
       "error:unicorn/prefer-number-properties": 1
     },
-    "src/services/settings-manager.ts": {
-      "error:@typescript-eslint/prefer-nullish-coalescing": 8
-    },
     "src/services/signal-aggregator.ts": {
       "error:@typescript-eslint/no-unused-vars": 1,
       "error:@typescript-eslint/prefer-nullish-coalescing": 6,
       "error:sonarjs/cognitive-complexity": 1,
       "error:sonarjs/no-nested-conditional": 7,
       "error:sonarjs/no-unused-vars": 1
-    },
-    "src/services/situation-correlator.ts": {
-      "error:sonarjs/cognitive-complexity": 1,
-      "error:sonarjs/no-misleading-array-reverse": 1,
-      "error:sonarjs/no-nested-template-literals": 1,
-      "error:unicorn/consistent-existence-index-check": 1,
-      "error:unicorn/prefer-ternary": 1
-    },
-    "src/services/situation-forecaster.ts": {
-      "error:sonarjs/no-nested-conditional": 1,
-      "error:unicorn/no-nested-ternary": 1,
-      "error:unicorn/no-zero-fractions": 1,
-      "error:unicorn/numeric-separators-style": 2
-    },
-    "src/services/situation-personalizer.ts": {
-      "error:@typescript-eslint/array-type": 1,
-      "error:@typescript-eslint/no-unsafe-assignment": 6,
-      "error:@typescript-eslint/no-unsafe-member-access": 4,
-      "error:sonarjs/cognitive-complexity": 2,
-      "error:sonarjs/no-nested-conditional": 1,
-      "error:unicorn/no-immediate-mutation": 1
     },
     "src/services/storm-preparedness.ts": {
       "error:@typescript-eslint/no-duplicate-type-constituents": 1,
@@ -967,19 +831,6 @@
     },
     "src/services/story-data.ts": {
       "error:@typescript-eslint/prefer-nullish-coalescing": 10
-    },
-    "src/services/story-renderer.ts": {
-      "error:@typescript-eslint/prefer-nullish-coalescing": 6,
-      "error:sonarjs/cognitive-complexity": 1,
-      "error:sonarjs/no-nested-conditional": 5,
-      "error:unicorn/no-array-callback-reference": 1,
-      "error:unicorn/prefer-add-event-listener": 1
-    },
-    "src/services/story-share.ts": {
-      "error:@typescript-eslint/prefer-nullish-coalescing": 11,
-      "error:sonarjs/no-nested-conditional": 2,
-      "error:sonarjs/no-nested-template-literals": 8,
-      "error:unicorn/prefer-code-point": 2
     },
     "src/services/street-tiles.ts": {
       "error:@typescript-eslint/require-await": 1
@@ -1021,14 +872,6 @@
       "error:@typescript-eslint/no-unused-vars": 6,
       "error:@typescript-eslint/require-await": 3
     },
-    "src/services/trending-keywords.ts": {
-      "error:@typescript-eslint/no-empty-function": 2,
-      "error:no-console": 4,
-      "error:sonarjs/different-types-comparison": 1,
-      "error:sonarjs/no-nested-conditional": 1,
-      "error:sonarjs/prefer-regexp-exec": 1,
-      "error:sonarjs/slow-regex": 1
-    },
     "src/services/tv-mode.ts": {
       "error:@typescript-eslint/no-empty-function": 2,
       "error:sonarjs/no-try-promise": 2
@@ -1038,10 +881,6 @@
       "error:sonarjs/no-nested-conditional": 4,
       "error:sonarjs/no-nested-template-literals": 3,
       "error:unicorn/no-nested-ternary": 2
-    },
-    "src/services/unrest/index.ts": {
-      "error:@typescript-eslint/prefer-nullish-coalescing": 1,
-      "error:unicorn/no-array-callback-reference": 1
     },
     "src/services/usa-spending.ts": {
       "error:@typescript-eslint/no-base-to-string": 6,
@@ -1064,26 +903,14 @@
       "error:sonarjs/cognitive-complexity": 1,
       "error:sonarjs/no-alphabetical-sort": 1
     },
-    "src/settings-main.ts": {
-      "warning:eslint-unused-disable": 1
-    },
     "src/shims/child-process-proxy.ts": {
       "error:@typescript-eslint/no-empty-function": 2,
       "error:@typescript-eslint/no-empty-object-type": 1,
       "error:@typescript-eslint/no-unused-vars": 1,
       "error:@typescript-eslint/require-await": 1
     },
-    "src/utils/keyword-match.ts": {
-      "error:sonarjs/slow-regex": 1
-    },
     "src/utils/prompt-sanitize.ts": {
       "warning:eslint-unused-disable": 1
-    },
-    "src/utils/sanitize.ts": {
-      "error:@typescript-eslint/prefer-nullish-coalescing": 1,
-      "error:sonarjs/cognitive-complexity": 1,
-      "error:sonarjs/slow-regex": 1,
-      "error:unicorn/consistent-function-scoping": 1
     },
     "src/utils/theme-colors.ts": {
       "error:@typescript-eslint/prefer-nullish-coalescing": 1

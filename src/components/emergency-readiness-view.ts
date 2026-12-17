@@ -192,7 +192,7 @@ function snapshotCards(snapshot: WorldSnapshot, now: number): [
   ];
 }
 
-function lifelinesCard(input: EmergencyReadinessLifelinesInput | null): EmergencyReadinessCard {
+function lifelinesCard(input: EmergencyReadinessLifelinesInput | null, now: number): EmergencyReadinessCard {
   if (!input?.receipt) {
     return {
       id: 'lifelines',
@@ -207,14 +207,16 @@ function lifelinesCard(input: EmergencyReadinessLifelinesInput | null): Emergenc
       expirySemantics: 'unavailable',
     };
   }
+  const expiresAtMs = input.receipt.expiresAt?.getTime() ?? null;
+  const isExpired = input.receipt.isExpired || (expiresAtMs !== null && expiresAtMs <= now);
   return {
     id: 'lifelines',
     title: 'Lifelines snapshot',
-    status: input.receipt.isExpired ? 'expired' : 'ready',
-    headline: input.receipt.isExpired ? 'Verified receipt expired' : 'Verified exact-place receipt',
+    status: isExpired ? 'expired' : 'ready',
+    headline: isExpired ? 'Verified receipt expired' : 'Verified exact-place receipt',
     detail: `${input.placeLabel} Lifelines snapshot receipt.`,
     capturedAtMs: input.receipt.capturedAt.getTime(),
-    expiresAtMs: input.receipt.expiresAt?.getTime() ?? null,
+    expiresAtMs,
     expirySemantics: input.receipt.expiresAt ? 'deadline' : 'recorded-none',
   };
 }
@@ -390,7 +392,7 @@ export function projectEmergencyReadiness(
       unavailableCard('offline-playbook', 'Offline playbook', 'Restore a valid snapshot to stage offline actions.'),
       unavailableCard('comms-fallback', 'Comms fallback', 'Restore a valid snapshot to resolve the fallback ladder.'),
     ] as const;
-  const cards: EmergencyReadinessView['cards'] = [...baseCards, lifelinesCard(lifelines)];
+  const cards: EmergencyReadinessView['cards'] = [...baseCards, lifelinesCard(lifelines, now)];
   const pack = options.emergencyPack ? projectPack(options.emergencyPack, now) : null;
   const cardDeadlines = cards.flatMap((card) => {
     if (card.expiresAtMs === null || !Number.isFinite(card.expiresAtMs)) return [];
@@ -544,20 +546,23 @@ export class EmergencyReadinessDeadlineScheduler {
 
   private schedule(generation: number): void {
     if (this.destroyed || generation !== this.generation) return;
-    const now = this.now();
-    const deadline = this.deadlines.find((candidate) => candidate > now);
+    const deadline = this.deadlines[0];
     if (deadline === undefined) return;
-    const delayMs = Math.min(deadline - now, MAX_LIFELINE_EXPIRY_TIMER_DELAY_MS);
+    const delayMs = Math.min(Math.max(0, deadline - this.now()), MAX_LIFELINE_EXPIRY_TIMER_DELAY_MS);
     this.timer = this.setTimer(() => {
       if (this.destroyed || generation !== this.generation) return;
       this.timer = null;
-      if (this.now() < deadline) {
+      const firedAt = this.now();
+      if (firedAt < deadline) {
         this.schedule(generation);
         return;
       }
-      this.deadlines = this.deadlines.filter((candidate) => candidate > deadline);
-      this.onDeadline();
-      this.schedule(generation);
+      this.deadlines = this.deadlines.filter((candidate) => candidate > firedAt);
+      try {
+        this.onDeadline();
+      } finally {
+        this.schedule(generation);
+      }
     }, delayMs);
   }
 }

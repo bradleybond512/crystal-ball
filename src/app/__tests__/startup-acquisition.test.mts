@@ -118,6 +118,67 @@ test('ACAPS tolerates an absent panel on success and rejection', async t => {
   await assert.doesNotReject(loader.loadAcapsCrises());
 });
 
+const feedPanels = [
+  ['reliefweb-crises', 'reliefweb', 'fetchReliefWebCrises', 'loadReliefWebCrises', 'updateReports'],
+  ['bellingcat-osint', 'bellingcat', 'fetchBellingcatOsint', 'loadBellingcat', 'updatePosts'],
+  ['dsca-arms-transfers', 'dsca-arms-transfers', 'fetchArmsTransfers', 'loadArmsTransfers', 'updateTransfers'],
+  ['congress-defense', 'congress-defense', 'fetchCongressDefense', 'loadCongressDefense', 'updateItems'],
+  ['combatant-commands', 'combatant-commands', 'fetchCombatantCommands', 'loadCombatantCommands', 'updateReleases'],
+  ['foreign-mil-news', 'foreign-mil-news', 'fetchForeignMilNews', 'loadForeignMilNews', 'updateItems'],
+  ['spc-mesoscale', 'spc-mesoscale', 'fetchMesoscaleDiscussions', 'loadSpcMesoscale', 'updateDiscussions'],
+] as const;
+
+for (const [panel, service, fetchName, load, update] of feedPanels) {
+  test(`${panel} delivers results through ${update}, clears on failure and recovers`, async t => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    const rows = [{ title: panel }];
+    let result: typeof rows | null = rows;
+    const { loader, ctx } = fixture('full', {
+      [`@/services/${service}`]: {
+        [fetchName]: async () => {
+          if (result === null) throw new Error('offline');
+          return result;
+        },
+      },
+    });
+    const updates: unknown[][] = [];
+    Object.assign(ctx.panels, { [panel]: { [update]: (items: unknown[]) => updates.push(items) } });
+    await loader[load]();
+    assert.deepEqual(updates, [rows]);
+    result = null;
+    await loader[load]();
+    assert.deepEqual(updates, [rows, []]);
+    result = rows;
+    await loader[load]();
+    result = [];
+    await loader[load]();
+    assert.deepEqual(updates, [rows, [], rows, []]);
+    assert.equal(warn.mock.callCount(), 1);
+
+    Reflect.deleteProperty(ctx.panels, panel);
+    result = rows;
+    await loader[load]();
+    result = null;
+    await loader[load]();
+    assert.equal(warn.mock.callCount(), 2);
+    assert.equal(updates.length, 4);
+  });
+}
+
+test('ReliefWeb clears a degraded response without passing the envelope to the panel', async t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const { loader, ctx } = fixture('full', {
+    '@/services/reliefweb': { fetchReliefWebCrises: async () => ({ reports: [], degraded: true }) },
+  });
+  const updates: unknown[][] = [];
+  Object.assign(ctx.panels, {
+    'reliefweb-crises': { updateReports: (reports: unknown[]) => updates.push(reports) },
+  });
+  await loader.loadReliefWebCrises();
+  assert.deepEqual(updates, [[]]);
+  assert.equal(warn.mock.callCount(), 0);
+});
+
 test('ShakeAlert and NWS start with news held, only for the full variant', async () => {
   for (const variant of ['full', 'tech', 'finance', 'happy']) {
     const { loader, facts, news, fred, scheduling } = fixture(variant);

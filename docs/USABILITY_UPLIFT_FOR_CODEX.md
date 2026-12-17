@@ -1841,6 +1841,10 @@ Use the registered panel keys for ReliefWeb, Bellingcat and DSCA. Dispatch Congr
 
 Keep Markets, Commodities and Crypto quotes and headlines independent in Finance. Create one localized news panel per category. Preserve category lookups, saved panel keys, other variants and network behavior. Verify unique content IDs, independent diagnostics, correct updates and complete teardown with offline fixtures. Standard UI change. Main risk is losing a panel when a quote owner is absent. No migrations or new data sources.
 
+### UX-089 — Release the status panel on workspace teardown
+
+Detach the status callback and release its panel before disposing of settings. Keep active workspace updates intact and verify partial setup, repeated teardown and replacement with offline fixtures.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -1962,6 +1966,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-086 | Validate article links in intelligence panels | DONE | [#2004](https://github.com/bradleybond512/crystal-ball/pull/2004) covers safe article links and plain-text fallbacks in web and desktop modes. |
 | UX-087 | Restore delivery to seven intelligence panels | DONE | [#2005](https://github.com/bradleybond512/crystal-ball/pull/2005) covers all seven registered panel adapters, failure, recovery and web, desktop and degraded ReliefWeb responses. |
 | UX-088 | Keep Finance headlines independent from quotes | DONE | [#2006](https://github.com/bradleybond512/crystal-ball/pull/2006) verifies six distinct mounted panels, localization, independent quote and news health, missing quotes and teardown. |
+| UX-089 | Release the status panel on workspace teardown | IN PROGRESS | Offline regression and mutation checks pending. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

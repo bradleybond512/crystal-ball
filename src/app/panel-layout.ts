@@ -1847,15 +1847,16 @@ export class PanelLayoutManager implements AppModule {
  for (const key of Object.keys(FEEDS)) {
  if (this.ctx.newsPanels[key]) continue;
  if (!Array.isArray((FEEDS as Record<string, unknown>)[key])) continue;
+ const financeNews = SITE_VARIANT === 'finance' && (key === 'markets' || key === 'commodities' || key === 'crypto');
  const altPanelKey = `${key}-news`;
- const panelKey = this.ctx.panels[key] && !this.ctx.newsPanels[key]
+ const panelKey = financeNews || this.ctx.panels[key]
  ? (altPanelKey in DEFAULT_PANELS ? altPanelKey : '')
  : key;
  if (!panelKey) continue;
  if (this.ctx.panels[panelKey]) continue;
  const panelConfig = DEFAULT_PANELS[panelKey] ?? DEFAULT_PANELS[key];
  const label = panelConfig?.name ?? key.charAt(0).toUpperCase() + key.slice(1);
- const panel = new NewsPanel(panelKey, label);
+ const panel = new NewsPanel(panelKey, financeNews ? this.getLocalizedPanelName(panelKey, label) : label);
  this.attachRelatedAssetHandlers(panel);
  this.ctx.newsPanels[key] = panel;
  this.ctx.panels[panelKey] = panel;
@@ -2865,27 +2866,6 @@ export class PanelLayoutManager implements AppModule {
  focusInvestmentOnMap(this.ctx.map, this.ctx.mapLayers, inv.lat, inv.lon);
  });
  this.ctx.panels['gcc-investments'] = investmentsPanel;
-
- // Finance-only news panels. The markets/commodities/crypto feed
- // categories live in FINANCE_FEEDS, so loadNews() already fetches
- // them every cycle — they just lacked a render target. Registering
- // under ctx.newsPanels[<feed category>] routes the fetched clusters;
- // ctx.panels[<panel id>] wires the sidebar registry (ids from
- // FINANCE_PANELS in config/panels.ts).
- const marketsNewsPanel = new NewsPanel('markets', t('panels.marketsNews'));
- this.attachRelatedAssetHandlers(marketsNewsPanel);
- this.ctx.newsPanels.markets = marketsNewsPanel;
- this.ctx.panels['markets-news'] = marketsNewsPanel;
-
- const commoditiesNewsPanel = new NewsPanel('commodities', t('panels.commoditiesNews'));
- this.attachRelatedAssetHandlers(commoditiesNewsPanel);
- this.ctx.newsPanels.commodities = commoditiesNewsPanel;
- this.ctx.panels['commodities-news'] = commoditiesNewsPanel;
-
- const cryptoNewsPanel = new NewsPanel('crypto', t('panels.cryptoNews'));
- this.attachRelatedAssetHandlers(cryptoNewsPanel);
- this.ctx.newsPanels.crypto = cryptoNewsPanel;
- this.ctx.panels['crypto-news'] = cryptoNewsPanel;
  }
 
  if (SITE_VARIANT !== 'happy') {

@@ -34,11 +34,10 @@ export interface DamSafetyAlert {
 // NWS alerts already proxied at /api/nws-alerts — we filter for dam events
 import { getApiBaseUrl } from '@/services/runtime';
 import { dataFreshness } from '@/services/data-freshness';
+import { removeAngleSpans } from '@/utils/remove-angle-spans';
 
 // eslint-disable-next-line sonarjs/regex-complexity -- alternation matches state-abbr forms; input is bounded NWS area description
 const STATE_RE = /\b([A-Z]{2})\b(?=\s*\d{5}|,\s*USA?|\s*\()/;
-// eslint-disable-next-line sonarjs/slow-regex -- bounded RSS description input; tag stripper
-const HTML_TAG_RE = /<[^>]*>/g;
 
 // FERC dam safety program news
 const FERC_RSS = 'https://www.ferc.gov/rss/news-releases.xml';
@@ -159,7 +158,7 @@ async function fetchFercAlerts(): Promise<DamSafetyAlert[]> {
 
  for (const item of items) {
  const title = item.querySelector('title')?.textContent?.trim() ?? '';
- const description = (item.querySelector('description')?.textContent ?? '').replace(HTML_TAG_RE, '').trim();
+ const description = removeAngleSpans(item.querySelector('description')?.textContent ?? '').trim();
  const link = item.querySelector('link')?.textContent?.trim() ?? '';
  const pubDateStr = item.querySelector('pubDate')?.textContent?.trim() ?? '';
 

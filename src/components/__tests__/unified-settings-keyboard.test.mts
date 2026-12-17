@@ -37,8 +37,12 @@ const dependencies: Record<string, unknown> = {
   '@/services/analytics': { hasAnalyticsConsent: () => false },
   './RuntimeConfigPanel': { RuntimeConfigPanel: class { getContentElement() { return document.createElement('div'); } destroy() {} } },
   './StatusPanel': { feedDisplayName: (name: string) => name },
-  '@/services/youtube-account': { isYouTubeConnected: () => false },
-  '@/services/imessage-bridge': { getImessageSettings: () => ({}) },
+  '@/services/youtube-account': await import('../../services/youtube-account.ts'),
+  '@/services/imessage-bridge': {
+    getImessageSettings: () => ({ enabled: false, recipient: '' }),
+    refreshImessageSettings: async () => ({ ok: true }),
+    getLegacyImessageSuggestion: () => null, getImessagePauseState: () => ({ paused: false }),
+  },
   '@/services/runtime': { getApiBaseUrl: () => '' }, '@/services/tauri-bridge': {},
   '@/services/intelligence/saved-places-filter': { getSavedPlacesFilterService: () => ({ getDefaultRadius: () => 50 }) },
   '@/services/proximity-filter': { loadProximityConfig: () => ({ location: null }) },
@@ -315,6 +319,63 @@ test('saved places refresh closed and reopened Settings but leave destroyed Sett
   } finally {
     unsubscribe();
     savedPlaces.removeSavedPlace(place.id);
+  }
+});
+
+function youtubeEvent(action: 'signed-in' | 'signed-out') {
+  browser.document.dispatchEvent(new browser.Event(`wm:youtube-${action}`));
+}
+
+test('desktop YouTube events update live Settings and preserve connection state between mounts', () => {
+  Object.assign(browser, { __TAURI_INTERNALS__: {} });
+  try {
+    const { settings, overlay, trigger } = mount({ isDesktopApp: true });
+    settings.open('general');
+    assert.equal(overlay.querySelector('#us-yt-connect')?.textContent, 'Connect');
+    youtubeEvent('signed-in');
+    assert.equal(overlay.querySelector('#us-yt-disconnect')?.textContent, 'Disconnect');
+    settings.close();
+    youtubeEvent('signed-out');
+    assert.equal(overlay.querySelector('#us-yt-connect')?.textContent, 'Connect');
+    assert.equal(document.activeElement === trigger, true);
+    settings.open('general');
+    youtubeEvent('signed-in');
+    const disconnect = overlay.querySelector('#us-yt-disconnect');
+    assert.ok(disconnect);
+    settings.destroy();
+    assert.equal(overlay.isConnected, false);
+    youtubeEvent('signed-out');
+    assert.equal(localStorage.getItem('wm-youtube-connected'), 'false');
+    assert.equal(overlay.querySelector('#us-yt-disconnect') === disconnect, true);
+    youtubeEvent('signed-in');
+    assert.equal(localStorage.getItem('wm-youtube-connected'), 'true');
+    assert.equal(overlay.querySelector('#us-yt-disconnect') === disconnect, true);
+
+    const replacement = mount({ isDesktopApp: true });
+    replacement.settings.open('general');
+    assert.equal(replacement.overlay.querySelector('#us-yt-disconnect')?.textContent, 'Disconnect');
+    settings.destroy();
+    youtubeEvent('signed-out');
+    assert.equal(replacement.overlay.querySelector('#us-yt-connect')?.textContent, 'Connect');
+    assert.equal(overlay.querySelector('#us-yt-disconnect') === disconnect, true);
+  } finally {
+    Reflect.deleteProperty(browser, '__TAURI_INTERNALS__');
+    localStorage.removeItem('wm-youtube-connected');
+  }
+});
+
+test('web Settings keep the browser session control across desktop YouTube events', () => {
+  const { settings, overlay } = mount();
+  settings.open('general');
+  const control = overlay.querySelector('#us-yt-connect');
+  assert.equal(control?.textContent, 'Open YouTube');
+  try {
+    youtubeEvent('signed-in');
+    youtubeEvent('signed-out');
+    assert.equal(overlay.querySelector('#us-yt-connect') === control, true);
+    assert.equal(overlay.querySelector('.yt-status-text')?.textContent, 'Via browser');
+  } finally {
+    localStorage.removeItem('wm-youtube-connected');
   }
 });
 

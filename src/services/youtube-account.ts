@@ -32,18 +32,27 @@ export function signOutOfYouTube(): void {
   void tryInvokeTauri('open_youtube_logout');
 }
 
-/**
- * Wire up YouTube sign-in/sign-out events. Call once at app startup or
- * when the settings UI mounts. `onUpdate` is called whenever connection
- * state changes so the UI can re-render.
- */
-export function initYouTubeAccountListeners(onUpdate: () => void): void {
-  document.addEventListener('wm:youtube-signed-in', () => {
- setYouTubeConnected(true);
- onUpdate();
-  });
-  document.addEventListener('wm:youtube-signed-out', () => {
- setYouTubeConnected(false);
- onUpdate();
-  });
+const accountUpdates = new WeakMap<Document, EventTarget>();
+
+function updatesFor(doc: Document): EventTarget {
+  const existing = accountUpdates.get(doc);
+  if (existing) return existing;
+
+  // A sign-in can finish after Settings closes, so the document owns the flag.
+  const updates = new EventTarget();
+  const setConnected = (connected: boolean) => {
+    setYouTubeConnected(connected);
+    updates.dispatchEvent(new Event('change'));
+  };
+  doc.addEventListener('wm:youtube-signed-in', () => setConnected(true));
+  doc.addEventListener('wm:youtube-signed-out', () => setConnected(false));
+  accountUpdates.set(doc, updates);
+  return updates;
+}
+
+export function initYouTubeAccountListeners(onUpdate: () => void): () => void {
+  const updates = updatesFor(document);
+  const refresh = () => onUpdate();
+  updates.addEventListener('change', refresh);
+  return () => updates.removeEventListener('change', refresh);
 }

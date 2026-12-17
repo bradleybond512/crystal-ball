@@ -266,6 +266,10 @@ import { HabsosPanel } from '@/components/HabsosPanel';
 import { UnSecurityCouncilPanel } from '@/components/UnSecurityCouncilPanel';
 import { WildfireSmokePanel } from '@/components/WildfireSmokePanel';
 import { CentralBankCalendarPanel } from '@/components/CentralBankCalendarPanel';
+import type { CongressDefensePanel } from '@/components/CongressDefensePanel';
+import type { CombatantCommandsPanel } from '@/components/CombatantCommandsPanel';
+import type { ForeignMilNewsPanel } from '@/components/ForeignMilNewsPanel';
+import type { SpcMesoscalePanel } from '@/components/SpcMesoscalePanel';
 import { fetchNatoNews } from '@/services/nato-news';
 import { fetchDodNews } from '@/services/dod-news';
 import { fetchReliefWebCrises } from '@/services/reliefweb';
@@ -4626,20 +4630,20 @@ export class DataLoaderManager implements AppModule {
   async loadReliefWebCrises(): Promise<void> {
  try {
  const crises = await fetchReliefWebCrises();
- (this.ctx.panels['reliefweb'] as ReliefWebPanel | undefined)?.updateReports(crises);
+ (this.ctx.panels['reliefweb-crises'] as ReliefWebPanel | undefined)?.updateReports(Array.isArray(crises) ? crises : []);
  } catch (error) {
  console.warn('[reliefweb] fetch failed', error);
- (this.ctx.panels['reliefweb'] as ReliefWebPanel | undefined)?.updateReports([]);
+ (this.ctx.panels['reliefweb-crises'] as ReliefWebPanel | undefined)?.updateReports([]);
  }
   }
 
   async loadBellingcat(): Promise<void> {
  try {
  const posts = await fetchBellingcatOsint();
- (this.ctx.panels['bellingcat'] as BellingcatPanel | undefined)?.updatePosts(posts);
+ (this.ctx.panels['bellingcat-osint'] as BellingcatPanel | undefined)?.updatePosts(posts);
  } catch (error) {
  console.warn('[bellingcat] fetch failed', error);
- (this.ctx.panels['bellingcat'] as BellingcatPanel | undefined)?.updatePosts([]);
+ (this.ctx.panels['bellingcat-osint'] as BellingcatPanel | undefined)?.updatePosts([]);
  }
   }
 
@@ -4806,10 +4810,10 @@ export class DataLoaderManager implements AppModule {
   async loadArmsTransfers(): Promise<void> {
  try {
  const transfers = await fetchArmsTransfers();
- (this.ctx.panels['dsca-arms'] as DscaArmsPanel | undefined)?.updateTransfers(transfers);
+ (this.ctx.panels['dsca-arms-transfers'] as DscaArmsPanel | undefined)?.updateTransfers(transfers);
  } catch (error) {
  console.warn('[dsca-arms] fetch failed', error);
- (this.ctx.panels['dsca-arms'] as DscaArmsPanel | undefined)?.updateTransfers([]);
+ (this.ctx.panels['dsca-arms-transfers'] as DscaArmsPanel | undefined)?.updateTransfers([]);
  }
   }
 
@@ -4868,40 +4872,40 @@ export class DataLoaderManager implements AppModule {
   async loadCongressDefense(): Promise<void> {
  try {
  const items = await fetchCongressDefense();
- (this.ctx.panels['congress-defense'] as any)?.update(items);
+ (this.ctx.panels['congress-defense'] as CongressDefensePanel | undefined)?.updateItems(items);
  } catch (error) {
  console.warn('[congress-defense] fetch failed', error);
- (this.ctx.panels['congress-defense'] as any)?.update([]);
+ (this.ctx.panels['congress-defense'] as CongressDefensePanel | undefined)?.updateItems([]);
  }
   }
 
   async loadCombatantCommands(): Promise<void> {
  try {
  const releases = await fetchCombatantCommands();
- (this.ctx.panels['combatant-commands'] as any)?.update(releases);
+ (this.ctx.panels['combatant-commands'] as CombatantCommandsPanel | undefined)?.updateReleases(releases);
  } catch (error) {
  console.warn('[combatant-commands] fetch failed', error);
- (this.ctx.panels['combatant-commands'] as any)?.update([]);
+ (this.ctx.panels['combatant-commands'] as CombatantCommandsPanel | undefined)?.updateReleases([]);
  }
   }
 
   async loadForeignMilNews(): Promise<void> {
  try {
  const items = await fetchForeignMilNews();
- (this.ctx.panels['foreign-mil-news'] as any)?.update(items);
+ (this.ctx.panels['foreign-mil-news'] as ForeignMilNewsPanel | undefined)?.updateItems(items);
  } catch (error) {
  console.warn('[foreign-mil-news] fetch failed', error);
- (this.ctx.panels['foreign-mil-news'] as any)?.update([]);
+ (this.ctx.panels['foreign-mil-news'] as ForeignMilNewsPanel | undefined)?.updateItems([]);
  }
   }
 
   async loadSpcMesoscale(): Promise<void> {
  try {
  const discussions = await fetchMesoscaleDiscussions();
- (this.ctx.panels['spc-mesoscale'] as any)?.update(discussions);
+ (this.ctx.panels['spc-mesoscale'] as SpcMesoscalePanel | undefined)?.updateDiscussions(discussions);
  } catch (error) {
  console.warn('[spc-mesoscale] fetch failed', error);
- (this.ctx.panels['spc-mesoscale'] as any)?.update([]);
+ (this.ctx.panels['spc-mesoscale'] as SpcMesoscalePanel | undefined)?.updateDiscussions([]);
  }
   }
 

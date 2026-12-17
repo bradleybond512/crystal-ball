@@ -1,4 +1,5 @@
 import { dataFreshness } from '@/services/data-freshness';
+import { replaceNonemptyAngleSpans } from '@/utils/angle-span-text';
 
 export type AlliedCountry = 'UK' | 'NATO' | 'Australia' | 'Canada' | 'EU' | 'IISS' | 'Other';
 
@@ -39,16 +40,12 @@ interface Cache {
 
 let _cache: Cache | null = null;
 
-// eslint-disable-next-line sonarjs/slow-regex -- bounded RSS feed body
-const HTML_TAG_RE = /<[^>]*>/g;
-
 function proxyFeedUrl(feedUrl: string): string {
   return `/api/rss-proxy?url=${encodeURIComponent(feedUrl)}`;
 }
 
 function stripHtml(html: string): string {
-  return html
- .replace(HTML_TAG_RE, ' ')
+  return replaceNonemptyAngleSpans(html).replace(/<>/g, ' ')
  .replace(/&amp;/g, '&')
  .replace(/&lt;/g, '<')
  .replace(/&gt;/g, '>')

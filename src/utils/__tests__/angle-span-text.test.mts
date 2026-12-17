@@ -5,10 +5,16 @@ import { spawn } from 'node:child_process';
 import ts from 'typescript';
 import { replaceNonemptyAngleSpans } from '../angle-span-text.ts';
 
-const consumers = ['congress-defense'];
-// Exact original function bodies from main3245ce41; never derive the oracle from modified consumers.
+const consumers = ['congress-defense', 'allied-military', 'combatant-commands'];
+// The military feeds used the same decoder as Congress but also replaced empty spans.
 const originalSource = readFileSync(new URL('../../services/__tests__/fixtures/congress-defense-original.ts.txt', import.meta.url), 'utf8');
-const originalBodies: Record<string, string> = { 'congress-defense': originalSource.match(/function stripHtml\(html: string\): string \{[\s\S]*?\n\}/)![0] };
+const congressBody = originalSource.match(/function stripHtml\(html: string\): string \{[\s\S]*?\n\}/)![0];
+const militaryBody = congressBody.replace('/<[^>]+>/g', '/<[^>]*>/g');
+const originalBodies: Record<string, string> = {
+  'congress-defense': congressBody,
+  'allied-military': militaryBody,
+  'combatant-commands': militaryBody,
+};
 const helper = new URL('../angle-span-text.ts', import.meta.url);
 function compiledConsumer(name: string, original = false): string {
   const source = readFileSync(new URL('../../services/' + name + '.ts', import.meta.url), 'utf8');
@@ -38,7 +44,11 @@ for (const name of consumers) {
     const actual = new Function(compiledConsumer(name) + ';return stripHtml;')() as (input: string) => string;
     const legacy = new Function(compiledConsumer(name, true) + ';return stripHtml;')() as (input: string) => string;
     for (const value of corpus) assert.equal(actual(value), legacy(value), JSON.stringify(value));
-    assert.equal(actual('<>'), '<>');
+    const expectedEmpty = name === 'congress-defense' ? '<>' : '';
+    assert.equal(legacy('<>'), expectedEmpty);
+    assert.equal(actual('<>'), expectedEmpty);
+    assert.equal(actual('a<>b'), name === 'congress-defense' ? 'a<>b' : 'a b');
+    assert.equal(actual('&lt;&gt;'), '<>');
     assert.equal(actual('<<tail'), '<<tail');
   });
   test(name + ': actual unmatched opening-angle tail is bounded', async () => {
@@ -75,7 +85,7 @@ for (const name of consumers) {
   });
 }
 
-test('Congress and the helper select the actual regression suite', async () => {
+test('all consumers and the helper select the actual regression suite', async () => {
   const { deriveScriptIndex, mergeOverrides, OVERRIDES, selectScripts } = await import('../../../scripts/targeted-tests.mjs');
   const scripts = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).scripts;
   const declarations = JSON.parse(readFileSync(new URL('../../../scripts/targeted-tests-overrides.json', import.meta.url), 'utf8'));

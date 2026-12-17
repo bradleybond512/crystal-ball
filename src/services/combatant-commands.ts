@@ -1,4 +1,5 @@
 import { dataFreshness } from '@/services/data-freshness';
+import { replaceNonemptyAngleSpans } from '@/utils/angle-span-text';
 
 export type CombatantCommand =
   | 'CENTCOM'
@@ -53,12 +54,8 @@ function proxyFeedUrl(feedUrl: string): string {
   return `/api/rss-proxy?url=${encodeURIComponent(feedUrl)}`;
 }
 
-// eslint-disable-next-line sonarjs/slow-regex -- bounded HTML-tag stripping; input is RSS feed body, not user-controlled
-const HTML_TAG_RE = /<[^>]*>/g;
-
 function stripHtml(html: string): string {
-  return html
- .replace(HTML_TAG_RE, ' ')
+  return replaceNonemptyAngleSpans(html).replace(/<>/g, ' ')
  .replace(/&amp;/g, '&')
  .replace(/&lt;/g, '<')
  .replace(/&gt;/g, '>')

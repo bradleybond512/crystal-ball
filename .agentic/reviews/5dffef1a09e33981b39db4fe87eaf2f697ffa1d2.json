@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "5dffef1a09e33981b39db4fe87eaf2f697ffa1d2",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-17T13:16:04.240Z",
+  "evidence": "**Verdict: APPROVE** on `5dffef1a09e33981b39db4fe87eaf2f697ffa1d2` (base `macos/main` = `3fc9e88b9a62d3250030c063e55e35d19948b3d0`).\n\n**Blockers:** none.\n\n**Checked**\n- **Correctness:** The old `initYouTubeAccountListeners` added two document listeners per call and never removed them. The patch replaces that with one shared per-document bus (`WeakMap<Document, EventTarget>`) and one lazily installed pair of document listeners. `setConnected` writes `wm-youtube-connected` first and only then dispatches `change`, so subscribers always see the updated flag. The flag still updates when no Settings UI is mounted.\n- **Lifecycle:** Each subscription wraps its callback in its own closure, so unsubscribe is independent and idempotent. `UnifiedSettings` subscribes only on desktop and calls and nulls the unsubscribe in `destroy()`.\n- **Tests:** The new tests cover write-before-notify ordering, independent disposal, repeated unsubscribe, and storage-failure skip and recovery. The Settings tests cover live, closed, destroyed and replacement instances, and a web path that keeps the browser session control.\n- **Policy and safety:** The patch makes no native, keychain, cookie or permission changes. It adds no network, dependency or lockfile changes.\n\n**Non-blocking notes**\n- The document-level listeners are kept for the document's lifetime. That is one pair per document and bounded.\n- A storage `setItem` throw propagates out of the document listener. This behavior predates the patch, and a test covers it.\n- The docs tracker row marks UX-091 DONE and cites PR #2009. Confirm the PR number and its merge state when you record this.\n\nI did not edit, test, run network calls, or record the verdict; the gate record is yours."
+}

@@ -134,6 +134,7 @@ export class UnifiedSettings {
   private apiConfigPanel: RuntimeConfigPanel | null = null;
   private _diagToken: string | null = null;
   private _diagRefreshInterval: ReturnType<typeof setInterval> | null = null;
+  private unsubscribeSavedPlaces: (() => void) | null;
   private placesDeleteConfirm: string | null = null;
   private _gpsPermissionDenied = false;
 
@@ -553,13 +554,14 @@ export class UnifiedSettings {
  initYouTubeAccountListeners(() => this.refreshGeneralTab());
  }
 
- subscribeSavedPlaces(() => {
+ this.unsubscribeSavedPlaces = subscribeSavedPlaces(() => {
  if (this.activeTab === 'places') this.renderPlacesTab();
  });
   }
 
   /** `focus: 'imessage'` is used by the paused-iMessage notice (R4-BUG-001). */
   public open(tab?: TabId, focus?: 'imessage'): void {
+ if (!this.unsubscribeSavedPlaces) return;
  if (!this.overlay.classList.contains('active')) {
  this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
  }
@@ -780,6 +782,10 @@ export class UnifiedSettings {
   }
 
   public destroy(): void {
+ const unsubscribe = this.unsubscribeSavedPlaces;
+ if (!unsubscribe) return;
+ this.unsubscribeSavedPlaces = null;
+ unsubscribe();
  this.close();
  this.config = { ...this.config, statusPanel: null };
  this.apiConfigPanel?.destroy();

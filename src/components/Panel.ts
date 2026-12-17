@@ -937,6 +937,10 @@ export class Panel {
 
   protected captureContentFocus?(): (() => void) | undefined;
 
+  protected renderUpdatesData(): boolean {
+ return true;
+  }
+
   private setContentImmediate(html: string): void {
  if (this.contentDebounceTimer) {
  clearTimeout(this.contentDebounceTimer);
@@ -958,8 +962,9 @@ export class Panel {
  this.lastAppliedContentHtml = html;
  // Real content rendered — the panel resolved out of any loading state.
  this.clearLoadingBudget();
- this.markFresh();
- try { getPanelHealthRegistry().recordRender(this.panelId, { hadData: html.trim().length > 0 }); } catch { /* diagnostics optional */ }
+ const updatesData = this.renderUpdatesData();
+ if (updatesData) this.markFresh();
+ try { getPanelHealthRegistry().recordRender(this.panelId, { hadData: updatesData && html.trim().length > 0 }); } catch { /* diagnostics optional */ }
  const cb = this.pendingOnRendered;
  this.pendingOnRendered = null;
  cb?.();

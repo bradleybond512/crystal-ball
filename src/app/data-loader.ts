@@ -276,7 +276,7 @@ import { fetchGeofonSeismic } from '@/services/geofon-seismic';
 import { fetchAcapsCrises } from '@/services/acaps';
 import { fetchLiveUaMap } from '@/services/liveuamap';
 import { fetchDebrisReentries } from '@/services/aerospace-reentry';
-import { fetchAmtrakAlerts } from '@/services/amtrak-alerts';
+import { fetchAmtrakSnapshot } from '@/services/amtrak-alerts';
 import { fetchAvalancheHazard } from '@/services/avalanche-hazard';
 import { fetchArmsTransfers } from '@/services/dsca-arms-transfers';
 import { fetchEcdcAlerts } from '@/services/ecdc-surveillance';
@@ -4789,13 +4789,8 @@ export class DataLoaderManager implements AppModule {
   }
 
   async loadAmtrakAlerts(): Promise<void> {
- try {
- const alerts = await fetchAmtrakAlerts();
- (this.ctx.panels['amtrak-alerts'] as AmtrakAlertsPanel | undefined)?.updateAlerts(alerts);
- } catch (error) {
- console.warn('[amtrak-alerts] fetch failed', error);
- (this.ctx.panels['amtrak-alerts'] as AmtrakAlertsPanel | undefined)?.updateAlerts([]);
- }
+ const snapshot = await fetchAmtrakSnapshot().catch(() => null);
+ (this.ctx.panels['amtrak-alerts'] as AmtrakAlertsPanel | undefined)?.updateSnapshot(snapshot);
   }
 
   async loadAvalancheHazard(): Promise<void> {

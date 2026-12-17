@@ -433,7 +433,8 @@ test('ephemeral facility actions suppress internal map and route effects while a
   }
 });
 
-test('ephemeral evidence expiry repaints panel-owned status without publishing document events', async () => {
+test('ephemeral evidence expiry repaints panel-owned status without publishing document events', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.parse('2026-12-17T12:00:00Z') });
   const events: string[] = [];
   const names = ['wm:local-logistics-updated', 'wm:clear-lifelines-overlay'];
   const listeners = names.map((name) => {
@@ -447,13 +448,15 @@ test('ephemeral evidence expiry repaints panel-owned status without publishing d
       fetchEphemeralSnapshot: async (_anchor: CurrentFix, options: { radiusKm: number }) => facilitySnapshot(options.radiusKm, 450),
     });
     mounted.push(panel);
-    await settle();
+    t.mock.timers.tick(200);
     required<HTMLButtonElement>(panel.getContentElement(), '[data-logistics-use-current-location]').click();
-    await settle();
+    await new Promise<void>(resolve => setImmediate(resolve));
+    t.mock.timers.tick(449);
     assert.match(panel.getContentElement().textContent ?? '', /Directory listing only/i);
+    assert.doesNotMatch(panel.getContentElement().textContent ?? '', /expired — status unknown/i);
     events.length = 0;
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    await settle();
+    t.mock.timers.tick(1);
+    t.mock.timers.tick(200);
     assert.match(panel.getContentElement().textContent ?? '', /expired — status unknown/i);
     assert.deepEqual(events, [], 'ephemeral expiry must repaint without publishing or clearing shared state');
   } finally {

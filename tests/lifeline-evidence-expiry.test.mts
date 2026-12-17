@@ -42,6 +42,13 @@ class FakeClock {
       .sort((left, right) => left - right);
   }
 
+  public takeTimer(): () => void {
+    assert.equal(this.tasks.size, 1);
+    const [id, task] = [...this.tasks][0]!;
+    this.tasks.delete(id);
+    return task.callback;
+  }
+
   public advanceBy(delayMs: number): void {
     const target = this.nowMs + delayMs;
     while (true) {
@@ -157,6 +164,19 @@ test('nearest expiry transitions panel, exact map identity, and ODIN comms witho
   assert.deepEqual(clock.pendingDelays(), [1_000], 'the next accepted expiry remains scheduled');
 });
 
+function shelterSnapshot(options: Parameters<typeof makeSnapshot>[0] = {}): LocalLogisticsSnapshot {
+  const snapshot = makeSnapshot({ ...options, includeProvider: false });
+  snapshot.providers = [{
+    id: 'fema-open-shelters',
+    state: 'empty',
+    acceptedRows: 0,
+    droppedRows: 0,
+    observedAt: new Date(NOW),
+    retrievedAt: new Date(NOW),
+  }];
+  return snapshot;
+}
+
 test('facility-provider coverage expiry repaints current-completeness claims without another event', () => {
   const clock = new FakeClock();
   const transitions: Array<{ at: number; kind: string | undefined }> = [];
@@ -166,15 +186,7 @@ test('facility-provider coverage expiry repaints current-completeness claims wit
     clearTimer: clock.clearTimer,
     onExpiry: (_snapshot, _expiresAt, kind?: string) => transitions.push({ at: clock.now(), kind }),
   });
-  const snapshot = makeSnapshot({ includeProvider: false });
-  snapshot.providers = [{
-    id: 'fema-open-shelters',
-    state: 'empty',
-    acceptedRows: 0,
-    droppedRows: 0,
-    observedAt: new Date(NOW),
-    retrievedAt: new Date(NOW),
-  }];
+  const snapshot = shelterSnapshot();
   scheduler.track(snapshot);
 
   assert.deepEqual(clock.pendingDelays(), [30 * 60_000]);
@@ -206,10 +218,109 @@ test('evidence expiry wins when it shares a provider coverage deadline', () => {
     clearTimer: clock.clearTimer,
     onExpiry: (_snapshot, _expiresAt, kind?: string) => kinds.push(kind),
   });
-  scheduler.track(makeSnapshot({ nodeExpiry: NOW + 30 * 60_000 }));
+  scheduler.track(shelterSnapshot({ nodeExpiry: NOW + 30 * 60_000 }));
 
   clock.advanceBy(30 * 60_000);
   assert.deepEqual(kinds, ['evidence']);
+});
+
+test('an early wake retains the same deadline even if the clock crosses it before rearming', () => {
+  for (const crossing of [false, true]) {
+    const clock = new FakeClock();
+    const transitions: number[] = [];
+    const scheduler = new LifelineEvidenceExpiryScheduler({
+      now: () => {
+        const sampled = clock.nowMs;
+        if (crossing && sampled === NOW + 449) clock.nowMs++;
+        return sampled;
+      },
+      setTimer: clock.setTimer,
+      clearTimer: clock.clearTimer,
+      onExpiry: (_snapshot, deadline) => transitions.push(deadline),
+    });
+    scheduler.track(makeSnapshot({ nodeExpiry: NOW + 450 }));
+    clock.nowMs = NOW + 449;
+    clock.takeTimer()();
+    if (!crossing) {
+      assert.deepEqual(transitions, []);
+      assert.deepEqual(clock.pendingDelays(), [1]);
+    }
+    clock.advanceBy(1);
+    assert.deepEqual(transitions, [NOW + 450]);
+    assert.deepEqual(clock.pendingDelays(), []);
+  }
+});
+
+test('late provider wake coalesces due evidence with its own timestamp and preserves future work', () => {
+  const clock = new FakeClock();
+  const providerDeadline = NOW + 30 * 60_000;
+  const events: unknown[] = [];
+  const scheduler = new LifelineEvidenceExpiryScheduler({
+    now: clock.now, setTimer: clock.setTimer, clearTimer: clock.clearTimer,
+    onExpiry: (snapshot, deadline, kind) => {
+      events.push([deadline, kind]);
+      applyLifelineExpiryTransition(snapshot, kind, {
+        isCurrent: () => true,
+        renderAtExpiry: () => events.push('render'),
+        clearExactOverlay: () => events.push('clear'),
+        publishSnapshot: () => events.push('publish'),
+      });
+    },
+  });
+  scheduler.track(shelterSnapshot({ nodeExpiry: providerDeadline + 1, observationExpiry: providerDeadline + 10 }));
+  assert.deepEqual(clock.pendingDelays(), [30 * 60_000]);
+  clock.nowMs = providerDeadline + 5;
+  clock.takeTimer()();
+  assert.deepEqual(events, [[providerDeadline + 1, 'evidence'], 'render', 'clear', 'publish']);
+  assert.deepEqual(clock.pendingDelays(), [5]);
+});
+
+test('a deadline crossed during expiry effects is rearmed immediately', () => {
+  const clock = new FakeClock();
+  const transitions: number[] = [];
+  const scheduler = new LifelineEvidenceExpiryScheduler({
+    now: clock.now, setTimer: clock.setTimer, clearTimer: clock.clearTimer,
+    onExpiry: (_snapshot, deadline) => {
+      transitions.push(deadline);
+      clock.nowMs = NOW + 451;
+    },
+  });
+  scheduler.track(makeSnapshot({ nodeExpiry: NOW + 450, observationExpiry: NOW + 451 }));
+  clock.nowMs = NOW + 450;
+  clock.takeTimer()();
+  assert.deepEqual(transitions, [NOW + 450]);
+  assert.deepEqual(clock.pendingDelays(), [0]);
+  clock.advanceBy(0);
+  assert.deepEqual(transitions, [NOW + 450, NOW + 451]);
+  assert.deepEqual(clock.pendingDelays(), []);
+});
+
+test('queued callbacks cannot disrupt a new generation or rearm after replacement in an effect', () => {
+  const clock = new FakeClock();
+  const transitions: string[] = [];
+  const scheduler = new LifelineEvidenceExpiryScheduler({
+    now: clock.now, setTimer: clock.setTimer, clearTimer: clock.clearTimer,
+    onExpiry: snapshot => {
+      transitions.push(snapshot.placeId);
+      if (snapshot.placeId === 'home') scheduler.track(makeSnapshot({ placeId: 'work', nodeExpiry: NOW + 800 }));
+    },
+  });
+  const home = makeSnapshot({ nodeExpiry: NOW + 450, observationExpiry: NOW + 500 });
+  scheduler.track(home);
+  const stale = clock.takeTimer();
+  scheduler.track(home);
+  clock.nowMs = NOW + 450;
+  stale();
+  assert.deepEqual(transitions, []);
+  clock.advanceBy(0);
+  assert.deepEqual(transitions, ['home']);
+  assert.deepEqual(clock.pendingDelays(), [350]);
+  const queued = clock.takeTimer();
+  scheduler.destroy();
+  clock.nowMs = NOW + 800;
+  queued();
+  assert.deepEqual(transitions, ['home']);
+  assert.deepEqual(clock.pendingDelays(), []);
 });
 
 test('replacing the exact snapshot cancels the prior place transition', () => {

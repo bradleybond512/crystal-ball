@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "7724356204409ee2b3e514b3e9ac11db4aa81573",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-17T08:35:50.730Z",
+  "evidence": "**Verdict: APPROVE** on HEAD `7724356204409ee2b3e514b3e9ac11db4aa81573` (base `macos/main` `410bbd6047dad60f27dfd9fc1579398a42af53e2). No blockers.\n\nBoth SHAs were verified separately and match what you supplied.\n\n**Correctness**\n- `removeAngleSpans` behaves the same as `/<[^>]*>/g` for matched spans, including `<<b>`, the empty `<>` span, and nested or adjacent tags.\n- An unmatched `<` with no following `>` is kept, as the regex kept it. The scanner stops at that point and leaves the tail alone, so this case is linear.\n- Removing `HTML_TAG_RE` and its slow-regex suppression comment leaves nothing dangling. The change is one call site at `dam-safety.ts:161`, with `.trim()` still applied after stripping.\n\n**Tests**\n- `dam-safety.test.mts` covers clipping after classification, nested and empty tags, the NWS merge ordering, cache identity, and the sorted request list. It restores `DOMParser` in `t.after`.\n- `dam-safety-performance.test.mts` uses a forked child with separate 15s startup and 2s processing deadlines. It uses SIGKILL on timeout and clears the timer in `finally`. It asserts the exact `'<'.repeat(400)` output, so it catches a behavior change as well as a slowdown. Your mutation checks showed both failure modes trip it.\n\n**Policy and safety**\n- Text extraction only. There are no changes to network, classification, cache, UI or dependencies, and nothing touches the Keychain.\n- The patch adds no unreviewed install scripts or lockfile changes.\n\n**Non-blocking note:** the 2s processing deadline is wall-clock timing. The margin over the linear implementation is large, so flakiness is unlikely, but a very loaded CI runner could in theory trip it.\n\nI ran no tests, per your constraints."
+}

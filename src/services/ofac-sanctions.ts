@@ -10,6 +10,7 @@
  */
 
 import { dataFreshness } from '@/services/data-freshness';
+import { replaceNonemptyAngleSpans } from '@/utils/angle-span-text';
 
 export type SanctionProgram =
   | 'Russia' | 'Iran' | 'North Korea' | 'China' | 'Venezuela'
@@ -56,9 +57,7 @@ const PROGRAM_PATTERNS: { program: SanctionProgram; pattern: RegExp }[] = [
 ];
 
 function stripHtml(html: string): string {
-  return html
- // eslint-disable-next-line sonarjs/slow-regex -- input is bounded RSS-feed HTML, not user data
- .replace(/<[^>]+>/g, ' ')
+  return replaceNonemptyAngleSpans(html)
  .replace(/&amp;/g, '&')
  .replace(/&lt;/g, '<')
  .replace(/&gt;/g, '>')

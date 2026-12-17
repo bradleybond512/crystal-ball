@@ -1837,6 +1837,10 @@ Render unsupported destinations as plain text. Permit public HTTP and HTTPS on w
 
 Use the registered panel keys for ReliefWeb, Bellingcat and DSCA. Dispatch Congress, Combatant Commands, Foreign Military News and SPC through their typed adapters. Verify populated and failed loads with synthetic data after the shared link guard lands.
 
+### UX-088 — Keep Finance headlines independent from quotes
+
+Keep Markets, Commodities and Crypto quotes and headlines independent in Finance. Create one localized news panel per category. Preserve category lookups, saved panel keys, other variants and network behavior. Verify unique content IDs, independent diagnostics, correct updates and complete teardown with offline fixtures. Standard UI change. Main risk is losing a panel when a quote owner is absent. No migrations or new data sources.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -1957,6 +1961,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-085 | Refresh Emergency Readiness at expiry | DONE | [#2003](https://github.com/bradleybond512/crystal-ball/pull/2003) covers receipt expiry at projection, timer crossings, late wakes, foreground recovery, replacement and cleanup. |
 | UX-086 | Validate article links in intelligence panels | DONE | [#2004](https://github.com/bradleybond512/crystal-ball/pull/2004) covers safe article links and plain-text fallbacks in web and desktop modes. |
 | UX-087 | Restore delivery to seven intelligence panels | DONE | [#2005](https://github.com/bradleybond512/crystal-ball/pull/2005) covers all seven registered panel adapters, failure, recovery and web, desktop and degraded ReliefWeb responses. |
+| UX-088 | Keep Finance headlines independent from quotes | IN PROGRESS | Offline regression and mutation checks pending. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  LOCKFILES,
   OVERRIDE_LABEL,
   diffInstallSurface,
   installSurface,
@@ -70,7 +71,7 @@ test('new command names are flagged (they can shadow tools our npm scripts call)
   assert.deepEqual(diff(stringBin), ['new-bin']);
 });
 
-function gitRepo(t) {
+function gitRepo(t, nestedLock, nestedBase) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'cb-drift-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const git = (...args) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
@@ -80,7 +81,12 @@ function gitRepo(t) {
   writeFileSync(path.join(dir, 'package-lock.json'), JSON.stringify(BASE));
   mkdirSync(path.join(dir, 'tools/mcp-server'), { recursive: true });
   writeFileSync(path.join(dir, 'tools/mcp-server/package-lock.json'), JSON.stringify(lock({})));
-  git('add', '-A');
+  if (nestedLock) {
+    mkdirSync(path.dirname(path.join(dir, nestedLock)), { recursive: true });
+    writeFileSync(path.join(dir, nestedLock), JSON.stringify(nestedBase));
+    git('add', nestedLock);
+  }
+  git('add', 'package-lock.json', 'tools/mcp-server/package-lock.json');
   git('commit', '-qm', 'base');
   return {
     dir,
@@ -116,6 +122,56 @@ test('CLI: the MCP server lockfile is gated too', (t) => {
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /tools\/mcp-server\/package-lock\.json: NEW install script: node_modules\/zod/);
 });
+
+test('install-script inventory covers every tracked npm lockfile', () => {
+  const files = spawnSync('git', ['ls-files', '-z', '--', 'package-lock.json', '*/package-lock.json'], { cwd: ROOT, encoding: 'utf8' });
+  assert.equal(files.status, 0, files.stderr);
+  const tracked = files.stdout.split('\0').filter(Boolean);
+  assert.ok(tracked.includes('package-lock.json'));
+  assert.deepEqual(tracked.filter(file => !LOCKFILES.includes(file)), []);
+});
+
+for (const file of ['marketing-site/package-lock.json', 'scripts/package-lock.json', 'tools/cb-control/package-lock.json']) {
+  test(`CLI: ${file} checks new hooks, scripted upgrades and commands against its own base`, (t) => {
+    const base = structuredClone(BASE);
+    base.packages['node_modules/esbuild'].version = '0.28.0';
+    const repo = gitRepo(t, file, base);
+    const check = () => repo.run(['--base', 'HEAD']);
+    assert.equal(check().status, 0);
+
+    const ordinary = structuredClone(base);
+    ordinary.packages['node_modules/lodash'].version = '4.17.22';
+    repo.write(file, ordinary);
+    assert.equal(check().status, 0);
+    const binOnly = structuredClone(base);
+    binOnly.packages['node_modules/typescript'].version = '5.9.1';
+    repo.write(file, binOnly);
+    assert.equal(check().status, 0);
+
+    for (const [pkg, change, diagnostic] of [
+      ['lodash', { hasInstallScript: true }, 'NEW install script: node_modules/lodash@4.17.21'],
+      ['esbuild', { version: '0.28.2' }, 'install-script package changed version: node_modules/esbuild 0.28.0 -> 0.28.2'],
+      ['lodash', { bin: { tool: 'cli.js' } }, 'NEW command(s) tool from node_modules/lodash'],
+    ]) {
+      const head = structuredClone(base);
+      Object.assign(head.packages[`node_modules/${pkg}`], change);
+      repo.write(file, head);
+      const denied = check();
+      assert.equal(denied.status, 1, denied.out);
+      assert.ok(denied.out.includes(`${file}: ${diagnostic}`), denied.out);
+    }
+  });
+
+  test(`CLI: a new ${file} requires install-script review even with both dependency labels`, (t) => {
+    const repo = gitRepo(t);
+    mkdirSync(path.join(repo.dir, path.dirname(file)), { recursive: true });
+    repo.write(file, lock({ 'node_modules/example': { version: '1.0.0', hasInstallScript: true } }));
+    const denied = repo.run(['--base', 'HEAD'], { PR_LABELS: 'dependency-change-approved,dependency-age-reviewed' });
+    assert.equal(denied.status, 1, denied.out);
+    assert.ok(denied.out.includes(`${file}: NEW install script: node_modules/example@1.0.0`), denied.out);
+    assert.equal(repo.run(['--base', 'HEAD'], { PR_LABELS: 'install-scripts-reviewed' }).status, 0);
+  });
+}
 
 test('install scripts are disabled for every project we install', () => {
   for (const file of ['.npmrc', 'tools/mcp-server/.npmrc']) {

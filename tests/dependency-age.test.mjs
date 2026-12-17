@@ -9,6 +9,7 @@ import path from 'node:path';
 
 import {
   MIN_AGE_DAYS,
+  NPM_LOCKFILES,
   OVERRIDE_LABEL,
   blockingResults,
   cargoRegistryVersions,
@@ -117,6 +118,10 @@ function gitRepo(t) {
   git('commit', '-qm', 'base');
   process.chdir(dir);
   return {
+    commitLock(file) {
+      assert.equal(git('add', '--', file).status, 0);
+      assert.equal(git('commit', '-qm', 'nested base').status, 0);
+    },
     npm(packages) { writeFileSync(path.join(dir, 'package-lock.json'), JSON.stringify(npmLock(packages))); },
     ciCodex(packages) {
       mkdirSync(path.join(dir, '.github/tools/codex'), { recursive: true });
@@ -164,6 +169,54 @@ test('gate: an unreadable base ref fails closed', async (t) => {
   gitRepo(t);
   assert.equal(await runAgeGate({ baseRef: 'no-such-ref', labels: [], fetchImpl: fakeFetch({}).impl, now: NOW, log: () => {} }), 2);
 });
+
+test('release-age checks cover every tracked npm lockfile', () => {
+  const files = spawnSync('git', ['ls-files', '-z', '--', ':(glob)**/package-lock.json'], {
+    cwd: new URL('..', import.meta.url), encoding: 'utf8',
+  });
+  assert.equal(files.status, 0, files.stderr);
+  const tracked = files.stdout.split('\0').filter(Boolean);
+  assert.ok(tracked.includes('package-lock.json'));
+  assert.deepEqual(tracked.filter(file => !NPM_LOCKFILES.includes(file)), []);
+});
+
+for (const file of ['marketing-site/package-lock.json', 'scripts/package-lock.json', 'tools/cb-control/package-lock.json']) {
+  test(`gate: new and changed versions in ${file} require seven days or age review`, async t => {
+    const repo = gitRepo(t);
+    mkdirSync(path.dirname(file), { recursive: true });
+    const write = version => writeFileSync(file, JSON.stringify(npmLock({ 'node_modules/b': pkg('b', version) })));
+    const cutoff = NOW - 7 * DAY;
+    const { impl, calls } = fakeFetch({
+      [`${REG}/b`]: { time: {
+        '1.0.0': new Date(NOW - DAY).toISOString(),
+        '1.0.1': new Date(cutoff).toISOString(),
+        '1.0.2': new Date(cutoff + 1).toISOString(),
+      } },
+    });
+    const logs = [];
+    const run = (labels = []) => runAgeGate({ baseRef: 'HEAD', labels, fetchImpl: impl, now: NOW, log: line => logs.push(line) });
+
+    write('1.0.0');
+    assert.equal(await run(), 1, 'a new lock with a one-day-old version blocks');
+    assert.ok(logs.some(line => line.includes(`${file}: b@1.0.0`)));
+    repo.commitLock(file);
+    calls.length = 0;
+    assert.equal(await run(), 0);
+    assert.equal(calls.length, 0, 'unchanged locks require no registry lookups');
+
+    write('1.0.1');
+    assert.equal(await run(), 0, 'exactly seven days passes');
+    assert.ok(logs.some(line => line.includes(`${file}: b@1.0.1`)));
+    write('1.0.2');
+    assert.equal(await run(), 1, 'one millisecond under seven days blocks');
+    assert.ok(logs.some(line => line.includes(`${file}: b@1.0.2`)));
+    assert.equal(await run(['dependency-change-approved', 'install-scripts-reviewed']), 1);
+    assert.equal(await run(['dependency-age-reviewed']), 0);
+    write('1.0.3');
+    assert.equal(await run(), 1, 'unknown publication time blocks');
+    assert.ok(logs.some(line => line.includes(`${file}: b@1.0.3 — publish time unknown`)));
+  });
+}
 
 test('gate: new CI Codex tool versions receive actual release-age checks', async (t) => {
   const repo = gitRepo(t);

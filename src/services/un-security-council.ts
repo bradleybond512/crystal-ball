@@ -41,6 +41,7 @@ export interface UnScSnapshot {
   coverage: 'complete' | 'incomplete' | 'unavailable';
   checkedAt: number;
   lastCompleteAt: number | null;
+  partialAt: number | null;
   current: UnScItem[];
   history: { item: UnScItem; acquiredAt: number }[];
   feeds: Record<Feed, UnScOutcome>;
@@ -209,7 +210,10 @@ function parseFeed(doc: Document, feed: Feed, receivedAt: number): FeedResult {
   const parsed: ParsedItem[] = [];
   let invalid = hasBareText(container);
   for (const row of container.children) {
-    if (row.querySelector('entry, item')) invalid = true;
+    if ([...row.getElementsByTagName('*')].some(child => child.localName === 'entry' || child.localName === 'item')) {
+      invalid = true;
+      continue;
+    }
     if (allowed.has(row.localName)) continue;
     if (row.localName !== rowName || row.namespaceURI !== container.namespaceURI) {
       invalid = true;
@@ -290,8 +294,13 @@ async function refreshSnapshot(): Promise<UnScSnapshot> {
   else if (successes || combined.length) coverage = 'incomplete';
   const checkedAt = Date.now();
   const current = selectItems(combined);
+  const selected = new Set(current);
+  const partialTimes = Object.values(results)
+    .filter(result => result.outcome === 'malformed' && result.items.some(item => selected.has(item)))
+    .map(result => result.receivedAt);
   cache = {
     coverage, checkedAt, acquiredAt, current, history,
+    partialAt: partialTimes.length ? Math.min(...partialTimes) : null,
     lastCompleteAt: coverage === 'complete' ? checkedAt : cache?.lastCompleteAt ?? null,
     feeds: { news: news.outcome, press: press.outcome, council: council.outcome },
   };

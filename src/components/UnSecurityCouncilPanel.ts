@@ -35,19 +35,23 @@ function succeeded(outcome: UnScOutcome): boolean {
   return outcome === 'populated' || outcome === 'empty' || outcome === 'filtered';
 }
 
+function retrieval(at: number, now: number): string {
+  return ` · ${now < at + FRESH_MS ? 'fresh' : 'stale'} · Retrieved ${timestamp(at)}`;
+}
+
 function coverageStatus(snapshot: UnScSnapshot, now: number): string {
   const details = feeds.map(feed => {
     const outcome = snapshot.feeds[feed];
     const at = snapshot.acquiredAt[feed];
     let detail = '';
     if (at !== null && succeeded(outcome)) {
-      detail = ` · ${now < at + FRESH_MS ? 'fresh' : 'stale'} · Retrieved ${timestamp(at)}`;
+      detail = retrieval(at, now);
     } else if (at !== null) {
       detail = ` · Last success ${timestamp(at)}`;
     }
     return `<div>${names[feed]} ${outcomes[outcome]}${detail}</div>`;
   }).join('');
-  const { coverage, checkedAt, lastCompleteAt } = snapshot;
+  const { coverage, checkedAt, lastCompleteAt, partialAt } = snapshot;
   const lastComplete = lastCompleteAt === null ? 'unknown' : timestamp(lastCompleteAt);
   const empty = feeds.every(feed => snapshot.feeds[feed] === 'empty');
   const noMatches = empty ? 'All three feeds returned no items.' : 'No matching items.';
@@ -57,6 +61,7 @@ function coverageStatus(snapshot: UnScSnapshot, now: number): string {
     <div>Checked ${timestamp(checkedAt)}</div>
     ${coverage === 'complete' ? '' : `<div>Last complete check ${lastComplete}</div>`}
     ${details}
+    ${partialAt === null ? '' : `<div>Partial items${retrieval(partialAt, now)}</div>`}
     ${snapshot.current.length ? '' : `<div>${status}</div>`}
   </div>`;
 }
@@ -104,7 +109,9 @@ export class UnSecurityCouncilPanel extends Panel {
   }
 
   private readonly refreshAge = (): void => {
-    if (this.disposed || Date.now() < this.nextExpiry) return;
+    if (this.disposed || this.expiryTimer === null || Date.now() < this.nextExpiry) return;
+    clearTimeout(this.expiryTimer);
+    this.expiryTimer = null;
     this.nextExpiry = Infinity;
     this.setAiSummaryEnabled(false);
     this.renderWhenVisible(() => this.updateSnapshot(this.snapshot));
@@ -115,6 +122,9 @@ export class UnSecurityCouncilPanel extends Panel {
     this.expiryTimer = null;
     this.nextExpiry = Infinity;
     if (!snapshot) return;
+    if (snapshot.partialAt !== null && snapshot.partialAt + FRESH_MS > now) {
+      this.nextExpiry = snapshot.partialAt + FRESH_MS;
+    }
     for (const feed of feeds) {
       const at = snapshot.acquiredAt[feed];
       if (at !== null && succeeded(snapshot.feeds[feed]) && at + FRESH_MS > now) {
@@ -122,7 +132,13 @@ export class UnSecurityCouncilPanel extends Panel {
       }
     }
     if (Number.isFinite(this.nextExpiry)) {
-      this.expiryTimer = setTimeout(this.refreshAge, this.nextExpiry - now);
+      const timer = setTimeout(() => {
+        if (this.disposed || this.expiryTimer !== timer) return;
+        const firedAt = Date.now();
+        if (firedAt < this.nextExpiry) this.scheduleExpiry(this.snapshot, firedAt);
+        else this.refreshAge();
+      }, this.nextExpiry - now);
+      this.expiryTimer = timer;
     }
   }
 

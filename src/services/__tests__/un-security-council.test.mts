@@ -64,7 +64,7 @@ const urls = [
   'https://www.un.org/press/en/rss.xml',
   'https://www.un.org/securitycouncil/sites/www.un.org.securitycouncil/files/rss.xml',
 ].map(url => `/api/rss-proxy?url=${encodeURIComponent(url)}`);
-type Reply = string | number | Error;
+type Reply = string | number | Error | Promise<string>;
 type Replies = [Reply, Reply, Reply];
 
 async function fixture(t: TestContext, replies: Replies) {
@@ -77,7 +77,7 @@ async function fixture(t: TestContext, replies: Replies) {
     const index = urls.indexOf(String(input));
     if (index < 0) throw new Error('unexpected URL');
     calls[index] = (calls[index] ?? 0) + 1;
-    const reply = replies[index];
+    const reply = await replies[index];
     if (reply instanceof Error) throw reply;
     return typeof reply === 'number' ? new Response(null, { status: reply }) : new Response(reply);
   });
@@ -190,6 +190,7 @@ test('UN malformed rows and envelopes cannot certify empty results or suppress v
   ]);
   assert.deepEqual(invalid.feeds, failed.feeds);
   assert.deepEqual(invalid.current, []);
+  assert.equal(invalid.partialAt, null);
   const mixed = await service.refresh([
     news.replace('</channel>', '<item><title> </title></item></channel>'),
     press.replace('</entry>', '<updated>invalid</updated></entry>'),
@@ -200,6 +201,31 @@ test('UN malformed rows and envelopes cannot certify empty results or suppress v
   assert.deepEqual(mixed.current.map(item => item.severity), ['critical']);
   assert.deepEqual(mixed.acquiredAt, { news: null, press: null, council: null });
   assert.equal(service.freshness().lastUpdate, null);
+});
+
+test('UN discards enclosing rows with nested items and dates surviving siblings by earliest receipt', async t => {
+  const service = await fixture(t, [empty, empty, empty]);
+  const seed = await service.fetchUnSecurityCouncilSnapshot();
+  assert.equal(seed.partialAt, null);
+  const badPress = '<entry><title>Sanctions</title><content><entry><title>Nested</title></entry></content></entry>';
+  const badCouncil = '<item><title>Bad report</title><description><x:item xmlns:x="urn:test"/></description></item>';
+  const pressResponse = Promise.withResolvers<string>();
+  const councilResponse = Promise.withResolvers<string>();
+  const pending = service.refresh(['<rss/>', pressResponse.promise, councilResponse.promise]);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  t.mock.timers.tick(1_000);
+  councilResponse.resolve(`<rss><channel>${badCouncil}<item><title>Notice</title></item></channel></rss>`);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  t.mock.timers.tick(3_000);
+  pressResponse.resolve(press.replace('</feed>', `${badPress}</feed>`));
+  const result = await pending;
+  assert.deepEqual(result.current.map(i => i.title), ['Security Council briefing', 'Notice']);
+  assert.deepEqual(result.feeds, { news: 'malformed', press: 'malformed', council: 'malformed' });
+  assert.equal(result.partialAt, START + 20 * MINUTE + 1_000);
+  assert.equal(result.checkedAt, START + 20 * MINUTE + 4_000);
+  assert.deepEqual(result.acquiredAt, { news: START, press: START, council: START });
+  assert.equal(result.lastCompleteAt, START);
+  assert.equal(service.freshness().lastUpdate?.getTime(), START);
 });
 
 test('UN accepted empty and filtered responses retire prior rows, keeping the exact 14-day boundary', async t => {
@@ -231,6 +257,9 @@ test('UN normalized title deduplication prefers current reporting over failed-fe
   const service = await fixture(t, [empty, press, duplicate]);
   const first = await service.fetchUnSecurityCouncilSnapshot();
   assert.deepEqual(first.current.map(item => item.title), ['Security Council briefing']);
+  const dropped = await service.refresh([empty, press, duplicate.replace('</feed>', '<entry/></feed>')]);
+  assert.equal(dropped.feeds.council, 'malformed');
+  assert.equal(dropped.partialAt, null);
   const partial = await service.refresh([empty, 403, duplicate]);
   assert.deepEqual(partial.current.map(item => item.title), ['Security Council Briefing!']);
   assert.deepEqual(partial.history, []);
@@ -247,4 +276,11 @@ test('UN limits current rows after sorting by severity and publication time, pre
   assert.deepEqual(current.slice(0, 2).map(i => i.url), ['https://example.org/news', 'https://example.org/50']);
   assert.equal(current.at(-1)?.title, 'Notice 2');
   assert.equal(service.freshness().lastBatchItemCount, 50);
+  const capped = await service.refresh([
+    bulletin,
+    '<feed><entry><title>Security Council</title><published>2026-12-10</published></entry><entry/></feed>',
+    `<feed>${entries.join('')}</feed>`,
+  ]);
+  assert.equal(capped.feeds.press, 'malformed');
+  assert.equal(capped.partialAt, null);
 });

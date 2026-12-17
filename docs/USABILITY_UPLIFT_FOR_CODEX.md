@@ -1853,6 +1853,10 @@ Stop saved-place notifications from updating destroyed Settings panels. Preserve
 
 Stop desktop YouTube account events from retaining and refreshing destroyed Settings instances. Standard UI subscription cleanup. Preserve existing document-scoped connection flag updates even after the last UI subscriber leaves. Keep active and replacement updates, close/reopen and web behavior intact. No native commands, login behavior, cookie, permission, or provider changes. Verify via synthetic events only.
 
+### UX-092 — Release the proximity toggle on layout teardown
+
+Release the desktop proximity button click handler and filter subscription on layout teardown and before rebinding. Preserve live delegated clicks, saved-place selection, escaping, current filter state and other subscribers. Standard UI repair. Verify stale clicks and notifications using a synthetic in-memory filter. No service, permission, alert or persistence changes.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -1977,6 +1981,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-089 | Release the status panel on workspace teardown | DONE | [#2007](https://github.com/bradleybond512/crystal-ball/pull/2007) verifies single disposal, stale callback isolation, partial setup, shared ticker lifetime and Settings focus. |
 | UX-090 | Stop updating saved places in destroyed Settings panels | DONE | [#2008](https://github.com/bradleybond512/crystal-ball/pull/2008) verifies detached Places stops updating, other subscribers remain live and replacement focus and open state survive repeated teardown. |
 | UX-091 | Release desktop account refreshes on Settings teardown | DONE | [#2009](https://github.com/bradleybond512/crystal-ball/pull/2009) covers live, detached and replacement Settings, independent disposal, late flag updates, storage failures and the web path. |
+| UX-092 | Release the proximity toggle on layout teardown | IN PROGRESS | Offline regression and mutation checks pending. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

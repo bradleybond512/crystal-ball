@@ -69,6 +69,34 @@ test('projects exactly four independent capability cards with their own timestam
   assert.equal(view.cards[3]?.expiresAtMs, NOW + 60 * 60_000);
 });
 
+function receiptView(expiresAt: Date | null, isExpired = false, now = NOW) {
+  return requireFunction('projectEmergencyReadiness')(null, {
+    placeLabel: 'Home',
+    receipt: { placeId: 'home', capturedAt: new Date(NOW - 60_000), expiresAt, isExpired },
+  }, { now });
+}
+
+test('Lifelines rechecks the receipt at projection time, including the exact deadline', () => {
+  const render = requireFunction('renderEmergencyReadiness');
+  for (const age of [0, 1]) {
+    const view = receiptView(new Date(NOW - age));
+    assert.equal(view.cards[3]?.status, 'expired');
+    assert.match(render(view), /Verified receipt expired/);
+    assert.deepEqual(view.deadlinesMs, []);
+  }
+  assert.equal(receiptView(new Date(NOW + 1)).cards[3]?.status, 'ready');
+});
+
+test('a prior expired verdict is retained and a missing timestamp never invents an expiry', () => {
+  const render = requireFunction('renderEmergencyReadiness');
+  assert.equal(receiptView(new Date(NOW + 1), true).cards[3]?.status, 'expired');
+  assert.equal(receiptView(null, true).cards[3]?.status, 'expired');
+  const view = receiptView(null);
+  assert.equal(view.cards[3]?.status, 'ready');
+  assert.deepEqual(view.deadlinesMs, []);
+  assert.match(render(view), /No recorded expiry/);
+});
+
 test('degrades cards independently and always keeps all four visible without aggregate readiness', () => {
   const project = requireFunction('projectEmergencyReadiness');
   const render = requireFunction('renderEmergencyReadiness');
@@ -180,4 +208,109 @@ test('deadline scheduler chooses the nearest expiry, bounds long waits, and igno
   assert.equal(fired, 1);
   scheduler.destroy();
   assert.ok(cleared.length >= 1, 'destroy should clear any owned timeout');
+});
+
+function deadlineFixture(onDeadline = () => {}) {
+  const Scheduler = requireFunction('EmergencyReadinessDeadlineScheduler');
+  const clock = { now: NOW, nextRead: 0 };
+  const timers = new Map<ReturnType<typeof setTimeout>, { callback: () => void; delay: number }>();
+  const calls: number[] = [];
+  let nextId = 0;
+  const scheduler = new Scheduler({
+    now: () => {
+      const time = clock.now;
+      clock.now += clock.nextRead;
+      clock.nextRead = 0;
+      return time;
+    },
+    setTimer: (callback, delay) => {
+      const handle = ++nextId as unknown as ReturnType<typeof setTimeout>;
+      timers.set(handle, { callback, delay });
+      return handle;
+    },
+    clearTimer: handle => { timers.delete(handle); },
+    onDeadline: () => { calls.push(clock.now); onDeadline(); },
+  });
+  function fire() {
+    assert.equal(timers.size, 1);
+    const [handle, timer] = [...timers][0]!;
+    timers.delete(handle);
+    timer.callback();
+  }
+  const delays = () => [...timers.values()].map(timer => timer.delay);
+  return { scheduler, clock, calls, timers, fire, delays };
+}
+
+test('a receipt that expires between projection and tracking schedules one asynchronous repaint', () => {
+  const { scheduler, clock, calls, fire, delays } = deadlineFixture();
+  const expiry = new Date(NOW + 1);
+  const view = receiptView(expiry);
+  assert.deepEqual(view.deadlinesMs, [NOW + 1]);
+  clock.now += 2;
+  scheduler.track(view.deadlinesMs);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(delays(), [0]);
+  fire();
+  assert.deepEqual(calls, [NOW + 2]);
+  assert.deepEqual(delays(), []);
+  assert.equal(receiptView(expiry, false, clock.now).cards[3]?.status, 'expired');
+});
+
+test('an early wake keeps its deadline when the clock crosses it during rearming', () => {
+  const { scheduler, clock, calls, fire, delays } = deadlineFixture();
+  scheduler.track([NOW + 450]);
+  clock.now += 449;
+  clock.nextRead = 1;
+  fire();
+  assert.deepEqual(calls, []);
+  assert.deepEqual(delays(), [0]);
+  fire();
+  assert.deepEqual(calls, [NOW + 450]);
+  assert.deepEqual(delays(), []);
+});
+
+test('a late wake repaints once for all due deadlines and retains the next one', () => {
+  const { scheduler, clock, calls, fire, delays } = deadlineFixture();
+  scheduler.track([NOW + 600, NOW + 450, NOW + 400, NOW + 450]);
+  clock.now += 500;
+  fire();
+  assert.deepEqual(calls, [NOW + 500]);
+  assert.deepEqual(delays(), [100]);
+  clock.now += 100;
+  fire();
+  assert.deepEqual(calls, [NOW + 500, NOW + 600]);
+  assert.deepEqual(delays(), []);
+});
+
+test('a failed repaint does not strand a deadline crossed while rendering', () => {
+  const { scheduler, clock, calls, fire, delays } = deadlineFixture(() => {
+    if (clock.now === NOW + 450) {
+      clock.now++;
+      throw new Error('render failed');
+    }
+  });
+  scheduler.track([NOW + 450, NOW + 451]);
+  clock.now += 450;
+  assert.throws(fire, /render failed/);
+  assert.deepEqual(delays(), [0]);
+  fire();
+  assert.deepEqual(calls, [NOW + 450, NOW + 451]);
+  assert.deepEqual(delays(), []);
+});
+
+test('reentrant tracking replaces the old schedule and destroy silences a queued callback', () => {
+  const { scheduler, clock, calls, timers, fire, delays } = deadlineFixture(() => scheduler.track([NOW + 800]));
+  scheduler.track([NOW + 450, NOW + 500]);
+  clock.now += 450;
+  fire();
+  assert.deepEqual(calls, [NOW + 450]);
+  assert.deepEqual(delays(), [350]);
+  const queued = [...timers.values()][0]!.callback;
+  scheduler.destroy();
+  assert.deepEqual(delays(), []);
+  clock.now += 350;
+  queued();
+  scheduler.track([NOW + 900]);
+  assert.deepEqual(calls, [NOW + 450]);
+  assert.deepEqual(delays(), []);
 });

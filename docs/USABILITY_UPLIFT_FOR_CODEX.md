@@ -1936,7 +1936,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-079 | Make Entity Heat filters keyboard operable | MONITOR | Candidate #1950; [browser and mutation validation](validation/UX-079-ENTITY-HEAT-KEYBOARD.md). Installed acceptance is open. |
 | UX-081 | Open the sole Library search result with Enter | MONITOR | [Candidate #1953](https://github.com/bradleybond512/crystal-ball/pull/1953): local Chromium/WebKit shortcut proof; protected checks, merge and installed macOS acceptance pending. |
 | UX-082 | Deliver results to the ACAPS Crisis Index | DONE | [#1997](https://github.com/bradleybond512/crystal-ball/pull/1997) covers populated, empty and rejected loads, recovery and absent panels in `startup-acquisition.test.mts`. |
-| UX-083 | Make Markets scrollable by keyboard | IN PROGRESS | Verify keyboard entry, scrolling, refresh and exit with synthetic data. |
+| UX-083 | Make Markets scrollable by keyboard | DONE | [#2001](https://github.com/bradleybond512/crystal-ball/pull/2001) verified Tab entry and exit, scrolling, focus retention and the axe scroll check in Chromium and WebKit with synthetic quotes. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

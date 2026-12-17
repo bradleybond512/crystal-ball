@@ -6046,6 +6046,10 @@ body.playback-mode .status-dot {
 }
 
 /* Markets */
+.panel-content.markets-scroll:focus-visible {
+  outline-offset: -3px;
+}
+
 .market-item {
   display: flex;
   justify-content: space-between;

@@ -1810,6 +1810,17 @@ Deliver results to the registered panel and use its existing empty state for
 empty responses and failures. Verify recovery and optional panel absence with
 offline fixtures. Keep feed access, scoring and refresh behavior unchanged.
 
+### UX-083 — Make Markets scrollable by keyboard
+
+The [accessibility check on main](https://github.com/bradleybond512/crystal-ball/actions/runs/50013104925/attempts/1)
+flagged `scrollable-region-focusable` on `#marketsContent`. The rows in
+`MarketPanel.renderMarkets` contain text and charts without keyboard controls.
+The unchanged retry passed, so use enough synthetic rows to force overflow.
+
+Users should be able to reach Markets with Tab, see where focus is, scroll
+through the rows and leave with Tab. Refreshes should preserve focus. Keep
+the change local to Markets and retain the existing accessibility baseline.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -1925,6 +1936,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-079 | Make Entity Heat filters keyboard operable | MONITOR | Candidate #1950; [browser and mutation validation](validation/UX-079-ENTITY-HEAT-KEYBOARD.md). Installed acceptance is open. |
 | UX-081 | Open the sole Library search result with Enter | MONITOR | [Candidate #1953](https://github.com/bradleybond512/crystal-ball/pull/1953): local Chromium/WebKit shortcut proof; protected checks, merge and installed macOS acceptance pending. |
 | UX-082 | Deliver results to the ACAPS Crisis Index | DONE | [#1997](https://github.com/bradleybond512/crystal-ball/pull/1997) covers populated, empty and rejected loads, recovery and absent panels in `startup-acquisition.test.mts`. |
+| UX-083 | Make Markets scrollable by keyboard | IN PROGRESS | Verify keyboard entry, scrolling, refresh and exit with synthetic data. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

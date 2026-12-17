@@ -212,7 +212,7 @@ test('Amtrak ignores a late summary failure after coverage becomes incomplete', 
   assert.ok(root.querySelector('.panel-ai-overlay'));
   await update(partial);
   assert.equal(summary.disabled, true);
-  assert.equal(root.querySelector('.panel-ai-overlay'), null);
+  assert.ok(!root.querySelector('.panel-ai-overlay'));
   pending.resolve(Response.json({ skipped: false }, { status: 503 }));
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(summary.disabled, true);
@@ -220,7 +220,7 @@ test('Amtrak ignores a late summary failure after coverage becomes incomplete', 
   summary.click();
   summary.dispatchEvent(new Event('click'));
   assert.equal(requests.mock.callCount(), 1);
-  assert.equal(root.querySelector('.panel-ai-overlay'), null);
+  assert.ok(!root.querySelector('.panel-ai-overlay'));
 });
 
 test('Amtrak ignores the previous summary request when a new one owns the overlay', async t => {
@@ -245,7 +245,7 @@ test('Amtrak ignores the previous summary request when a new one owns the overla
   current.resolve(Response.json({ skipped: false }, { status: 503 }));
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(summary.disabled, false);
-  assert.equal(root.querySelector('.panel-ai-overlay'), null);
+  assert.ok(!root.querySelector('.panel-ai-overlay'));
 });
 
 test('Amtrak leaves the live status node intact for repeated unavailable coverage', async t => {
@@ -285,14 +285,14 @@ test('Amtrak discards a pending summary when a different complete check replaces
   assert.equal(summary.disabled, true);
   const later = checkedAt + 600_000;
   panel.updateSnapshot({ ...full, checkedAt: later, lastCompleteAt: later, current: partial.current });
-  assert.equal(root.querySelector('.panel-ai-overlay'), null);
+  assert.ok(!root.querySelector('.panel-ai-overlay'));
   assert.equal(summary.disabled, true);
   await rendered();
   assert.match(content.textContent, /Regional cancelled/);
-  assert.equal(root.querySelector('.panel-ai-overlay'), null);
+  assert.ok(!root.querySelector('.panel-ai-overlay'));
   assert.equal(summary.disabled, false);
   pending.resolve(Response.json({ skipped: false }, { status: 503 }));
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(root.querySelector('.panel-ai-overlay'), null);
+  assert.ok(!root.querySelector('.panel-ai-overlay'));
   assert.equal(summary.disabled, false);
 });

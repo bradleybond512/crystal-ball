@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "d127b8604c231399ce55b7b8ffe77b507e8d02b1",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-17T06:26:48.676Z",
+  "evidence": "**Verdict: APPROVE** on HEAD `d127b8604c231399ce55b7b8ffe77b507e8d02b1`, diffed against `macos/main` `e526cb8f76c49011dbadf9c5acd0d76e68c1a311`. I checked both SHAs separately and they match the ones you gave.\n\n**Blockers: none.**\n\n- **Scope:** The diff changes one test file, `tests/agentic-pipeline.test.mjs`. It adds `realpathSync` to the `node:fs` import and wraps `mkdtempSync` in it inside `reviewGateFixture`. It touches no production code, workflows, dependencies, lockfiles, permissions or Keychain.\n- **Correctness:** `realpathSync` canonicalizes the fixture root once, so the bin, checkout and runnerTemp paths are all built from the physical path. That removes the `/var` vs `/private/var` mismatch behind the `startsWith(fixture.runnerTemp + '/')` and `!startsWith(fixture.checkout + '/')` checks at line 394. Child processes report the physical path, and the fixture now matches them. The assertions are unchanged, so the containment check is no weaker than before.\n- **Cleanup:** `rmSync(dir, ...)` now removes the resolved path, which is the same directory, so cleanup is unaffected.\n- **Unverified:** Per your constraints I ran no tests. I am relying on the author's report of 87 pass / 0 fail under both the default and physical `TMPDIR`.\n- **Out of scope:** The author said a separate pre-existing child script leaves empty `ci-codex-review` directories, and they removed them by hand. That is not in this diff, so it does not affect the verdict."
+}

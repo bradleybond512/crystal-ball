@@ -1951,7 +1951,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-083 | Make Markets scrollable by keyboard | DONE | [#2001](https://github.com/bradleybond512/crystal-ball/pull/2001) verified Tab entry and exit, scrolling, focus retention and the axe scroll check in Chromium and WebKit with synthetic quotes. |
 | UX-084 | Keep Lifelines evidence expiry updates on time | DONE | [#2002](https://github.com/bradleybond512/crystal-ball/pull/2002) covers early and late timers, evidence priority, replacement and private repaint. |
 | UX-085 | Refresh Emergency Readiness at expiry | DONE | [#2003](https://github.com/bradleybond512/crystal-ball/pull/2003) covers receipt expiry at projection, timer crossings, late wakes, foreground recovery, replacement and cleanup. |
-| UX-086 | Validate article links in intelligence panels | IN PROGRESS | Offline regression and mutation checks pending. |
+| UX-086 | Validate article links in intelligence panels | DONE | [#2004](https://github.com/bradleybond512/crystal-ball/pull/2004) covers safe article links and plain-text fallbacks in web and desktop modes. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

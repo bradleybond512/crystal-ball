@@ -1,5 +1,6 @@
 import { Panel } from './Panel';
-import { escapeHtml } from '@/utils/sanitize';
+import { isDesktopRuntime } from '@/services/runtime';
+import { escapeHtml, sanitizeUrl } from '@/utils/sanitize';
 
 export interface IntelItem {
   title: string | null;
@@ -39,10 +40,33 @@ function badgeColor(source: string): string {
   return SOURCE_COLORS[source] ?? '#555';
 }
 
+function isArticleHost(hostname: string): boolean {
+  const host = hostname.endsWith('.') ? hostname.slice(0, -1) : hostname;
+  if (host.length > 253) return false;
+  const labels = host.split('.');
+  if (labels.length < 2 || !/^[a-z]/.test(labels[labels.length - 1] ?? '')) return false;
+  if (host === 'home.arpa' || host.endsWith('.home.arpa') || host.endsWith('.internal') || host.endsWith('.lan')) return false;
+  return labels.every(label => /^[a-z0-9-]{1,63}$/.test(label) && !label.startsWith('-') && !label.endsWith('-'));
+}
+
+function articleHref(link: string | null, desktop: boolean): string {
+  if (typeof link !== 'string' || /[\p{Cc}\\]/u.test(link)) return '';
+  const authority = /^https?:\/\/([^/?#]+)/i.exec(link)?.[1];
+  if (!authority || authority.includes('@') || authority.endsWith(':')) return '';
+  try {
+    const url = new URL(link);
+    if (!isArticleHost(url.hostname)) return '';
+    if (desktop && (url.protocol !== 'https:' || url.href.length > 4096)) return '';
+    return sanitizeUrl(url.href);
+  } catch {
+    return '';
+  }
+}
+
 function timeAgo(dateStr: string | null): string {
   if (!dateStr) return '';
   const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return '';
+  if (Number.isNaN(d.getTime())) return '';
   const secs = Math.floor((Date.now() - d.getTime()) / 1000);
   if (secs < 60) return 'just now';
   const mins = Math.floor(secs / 60);
@@ -65,12 +89,14 @@ export class GenericIntelFeedPanel extends Panel {
  this.setContent('<div class="panel-empty">No items available.</div>');
  return;
  }
+ const desktop = isDesktopRuntime();
  const rows = items.map(item => {
  const color = badgeColor(item.badge ?? item.source);
  const badge = `<span class="sev-badge" style="background:${color};color:#fff;font-size:9px;padding:1px 5px;border-radius:3px;vertical-align:middle">${escapeHtml(item.badge ?? item.source)}</span>`;
  const title = item.title ? escapeHtml(item.title) : '(no title)';
- const titleHtml = item.link
- ? `<a href="${escapeHtml(item.link)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;font-weight:600">${title}</a>`
+ const href = articleHref(item.link, desktop);
+ const titleHtml = href
+ ? `<a href="${href}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;font-weight:600">${title}</a>`
  : `<span style="font-weight:600">${title}</span>`;
  const ago = timeAgo(item.date);
  const summary = item.summary

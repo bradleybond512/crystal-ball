@@ -260,11 +260,15 @@ test('destroyed Settings cannot reopen from an old trigger or reclaim the keyboa
   const { settings, trigger, overlay } = mount();
   settings.open('places');
   settings.destroy();
-  trigger.click();
-  assert.equal(overlay.classList.contains('active'), false);
-  assert.equal(localStorage.getItem('wm-settings-open'), null);
-  assert.equal(document.activeElement === trigger, true);
-  assert.equal(key('Escape').defaultPrevented, false);
+  try {
+    trigger.click();
+    assert.equal(overlay.classList.contains('active'), false);
+    assert.equal(localStorage.getItem('wm-settings-open'), null);
+    assert.equal(document.activeElement === trigger, true);
+    assert.equal(key('Escape').defaultPrevented, false);
+  } finally {
+    settings.close();
+  }
 });
 
 test('repeated teardown leaves replacement Settings open and focused', () => {

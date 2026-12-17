@@ -1845,6 +1845,10 @@ Keep Markets, Commodities and Crypto quotes and headlines independent in Finance
 
 Detach the status callback and release its panel before disposing of settings. Keep active workspace updates intact and verify partial setup, repeated teardown and replacement with offline fixtures.
 
+### UX-090 — Stop updating saved places in destroyed Settings panels
+
+Stop saved-place notifications from updating destroyed Settings panels. Preserve live, closed and reopened Settings behavior, focus, stored places and other subscribers. Standard cleanup. Verify independent replacement and repeated teardown using synthetic places only. No storage, network or provider changes.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -1967,6 +1971,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-087 | Restore delivery to seven intelligence panels | DONE | [#2005](https://github.com/bradleybond512/crystal-ball/pull/2005) covers all seven registered panel adapters, failure, recovery and web, desktop and degraded ReliefWeb responses. |
 | UX-088 | Keep Finance headlines independent from quotes | DONE | [#2006](https://github.com/bradleybond512/crystal-ball/pull/2006) verifies six distinct mounted panels, localization, independent quote and news health, missing quotes and teardown. |
 | UX-089 | Release the status panel on workspace teardown | DONE | [#2007](https://github.com/bradleybond512/crystal-ball/pull/2007) verifies single disposal, stale callback isolation, partial setup, shared ticker lifetime and Settings focus. |
+| UX-090 | Stop updating saved places in destroyed Settings panels | IN PROGRESS | Offline regression and mutation checks pending. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

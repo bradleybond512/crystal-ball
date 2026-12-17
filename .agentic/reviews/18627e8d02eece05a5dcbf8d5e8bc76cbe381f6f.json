@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "18627e8d02eece05a5dcbf8d5e8bc76cbe381f6f",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-17T03:25:14.388Z",
+  "evidence": "Verdict: APPROVE on exact SHA 18627e8d02eece05a5dcbf8d5e8bc76cbe381f6f (base macos/main 31600cae0363db29a5dc418f0da0fbf83c4807da). Blockers: none.\n\nBoth SHAs were verified separately and match the values supplied.\n\n**Correctness**\n- `stripHtml` now calls `replaceNonemptyAngleSpans(html)` instead of `/<[^>]+>/g`. The test's expected strings show the same behavior as the old regex: `<>` is kept, `<<b>` becomes a single space, and an unterminated `<<tail` is kept.\n- The entity-decoding chain, the 300-character clip, the Level 1 and invalid Level 5 filtering, and the per-country dedup (highest level wins) are unchanged.\n- The test asserts the exact output tuples, reuse of the cached array across the second call, exactly 2 fetch calls, and the exact proxy URLs. It restores the `DOMParser` descriptor in `t.after`.\n\n**Policy and safety**\n- The change adds no network, dependency, secret, keychain, workflow or push changes.\n- It removes the `sonarjs/slow-regex` eslint-disable, which matches the lint goal.\n\n**Non-blocking notes**\n- I did not read the helper's source, because file reads were disallowed. I inferred its signature and default single-space replacement from the diff and PR text.\n- The test never resets the module-level cache, so it relies on node:test running each file in its own process.\n- The decoding order (`&amp;` first, then `&lt;`/`&gt;`) can double-decode, but that was already the case and is out of scope.\n- I ran no tests, per your instructions."
+}

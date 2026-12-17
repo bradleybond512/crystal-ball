@@ -342,19 +342,15 @@ consumes it).
 
 ### UX-005 — Wire stable identity and mount the personal lens *(High Assurance)*
 
-Exit condition: A producer-to-renderer stable-identity design is approved and
-merged with explicit timeline-opacity composition rules.
+Status: MONITOR — HIGH ASSURANCE
 
-Reviewed 2026-10-16: The producer-to-renderer stable-identity design with explicit timeline-opacity composition is still missing from the cited task evidence; retain the design/merge hold and do not start the lens wiring. The date below is a provisional manual progress check, not an acceptance forecast; on actual completion evidence, record the UTC assessment date and refresh any outstanding reminder to at most 30 days later, before merge if stale.
-Review after: 2026-11-15
+Evidence: [Design proposal #2011](https://github.com/bradleybond512/crystal-ball/pull/2011) and [identity and appearance contract](plans/2026-12-17-ux005-board-identity.md). Reviewed December 17, 2026. Monitoring tracks the design decision only. Production wiring remains blocked.
 
-Standardize stable identity at both incoming-event production and Cesium
-entity-creation boundaries, compose existing timeline opacity with lens styling,
-then mount `lens-board` / `lens-marker-apply` / `lens-marker-style`.
+Exit condition: Obtain approval and merge the producer-to-renderer identity and timeline composition design before starting any wiring. Require separate implementation approval, proven input provenance, a single visual writer with exact restoration, and installed macOS/WebGL and screen-reader acceptance before closing the task.
 
-This remains blocked until the producer-to-renderer identity design lands — do
-not start here. Adding IDs only at the renderer is insufficient because current
-incoming-event and marker IDs do not consistently join.
+Review after: 2027-01-16
+
+The proposed earthquake pilot uses one accepted snapshot for both incoming events and Cesium entities. Renderer IDs alone cannot establish identity. No new lens, timeline opacity or personal scoring behavior is enabled by this document.
 
 ### UX-006 — Correct the stale panel count in `CLAUDE.md` *(completed in #1659)*
 
@@ -1901,7 +1897,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-002 | Best move + commit on band | NOT STARTED | — |
 | UX-003 | Emergency readiness surface | DONE | #1670 |
 | UX-004 | Contextual panel reveal | DONE | #1673 |
-| UX-005 | Stable identity + personal lens | BLOCKED — HIGH ASSURANCE | Design review in progress. Production wiring remains on hold. |
+| UX-005 | Stable identity + personal lens | MONITOR — HIGH ASSURANCE | [Design proposal #2011](https://github.com/bradleybond512/crystal-ball/pull/2011). Production blocked pending design approval, merge and separate implementation approval. |
 | UX-006 | Fix stale panel count in CLAUDE.md | DONE | #1659 |
 | UX-007 | Truthful Lifelines discovery | DONE | #1669 |
 | UX-008 | Observable Lifelines prewarm | DONE | #1676 |

@@ -1849,6 +1849,10 @@ Detach the status callback and release its panel before disposing of settings. K
 
 Stop saved-place notifications from updating destroyed Settings panels. Preserve live, closed and reopened Settings behavior, focus, stored places and other subscribers. Standard cleanup. Verify independent replacement and repeated teardown using synthetic places only. No storage, network or provider changes.
 
+### UX-091 — Release desktop account refreshes on Settings teardown
+
+Stop desktop YouTube account events from retaining and refreshing destroyed Settings instances. Standard UI subscription cleanup. Preserve existing document-scoped connection flag updates even after the last UI subscriber leaves. Keep active and replacement updates, close/reopen and web behavior intact. No native commands, login behavior, cookie, permission, or provider changes. Verify via synthetic events only.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -1972,6 +1976,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-088 | Keep Finance headlines independent from quotes | DONE | [#2006](https://github.com/bradleybond512/crystal-ball/pull/2006) verifies six distinct mounted panels, localization, independent quote and news health, missing quotes and teardown. |
 | UX-089 | Release the status panel on workspace teardown | DONE | [#2007](https://github.com/bradleybond512/crystal-ball/pull/2007) verifies single disposal, stale callback isolation, partial setup, shared ticker lifetime and Settings focus. |
 | UX-090 | Stop updating saved places in destroyed Settings panels | DONE | [#2008](https://github.com/bradleybond512/crystal-ball/pull/2008) verifies detached Places stops updating, other subscribers remain live and replacement focus and open state survive repeated teardown. |
+| UX-091 | Release desktop account refreshes on Settings teardown | IN PROGRESS | Offline regression and mutation checks pending. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

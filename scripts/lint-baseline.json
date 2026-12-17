@@ -240,9 +240,6 @@
     "src/components/ForeignAidWeaponizationPanel.ts": {
       "warning:eslint-unused-disable": 1
     },
-    "src/components/GenericIntelFeedPanel.ts": {
-      "error:unicorn/prefer-number-properties": 1
-    },
     "src/components/GeoHubsPanel.ts": {
       "error:@typescript-eslint/prefer-nullish-coalescing": 3,
       "error:sonarjs/no-nested-conditional": 2

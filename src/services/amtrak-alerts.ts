@@ -36,7 +36,27 @@ const AMTRAK_ATOM_FEED = 'https://www.amtrak.com/content/amtrak/en-us/plan/alert
 const AMTRAK_RSS_FEED = 'https://www.amtrak.com/rss.xml';
 
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
-let cache: { alerts: AmtrakAlert[]; fetchedAt: number } | null = null;
+export type AmtrakOutcome = 'denied' | 'unavailable' | 'malformed' | 'empty' | 'filtered' | 'populated';
+
+export interface AmtrakSnapshot {
+  coverage: 'complete' | 'incomplete' | 'unavailable';
+  checkedAt: number;
+  lastCompleteAt: number | null;
+  current: AmtrakAlert[];
+  history: { alert: AmtrakAlert; acquiredAt: number }[];
+  feeds: { atom: AmtrakOutcome; rss: AmtrakOutcome };
+}
+
+type Feed = keyof AmtrakSnapshot['feeds'];
+interface FeedResult {
+  outcome: AmtrakOutcome;
+  alerts: AmtrakAlert[];
+  acquiredAt: number;
+}
+
+const lastGood: Record<Feed, AmtrakSnapshot['history']> = { atom: [], rss: [] };
+let cache: AmtrakSnapshot | null = null;
+let inFlight: Promise<AmtrakSnapshot> | null = null;
 
 // Known Amtrak train names for extraction
 const AMTRAK_TRAINS: string[] = [
@@ -231,158 +251,191 @@ function computeSeverity(
   return 'low';
 }
 
-function parseAtomEntries(doc: Document): AmtrakAlert[] {
-  const entries = doc.querySelectorAll('entry');
-  if (entries.length === 0) return [];
-
-  return [...entries].map((entry) => {
- const title = entry.querySelector('title')?.textContent?.trim() ?? '';
- const summary = removeAngleSpans(
- entry.querySelector('summary')?.textContent ??
- entry.querySelector('content')?.textContent ??
- ''
- ).trim();
- const linkEl = entry.querySelector('link');
- const link = linkEl?.getAttribute('href') ?? linkEl?.textContent?.trim() ?? '';
- const updatedStr = entry.querySelector('updated')?.textContent?.trim() ?? '';
- const publishedStr = entry.querySelector('published')?.textContent?.trim() ?? updatedStr;
- const idStr = entry.querySelector('id')?.textContent?.trim() ?? link;
-
- const text = title + ' ' + summary;
- const trainName = extractTrainName(text);
- const trainNumber = extractTrainNumber(text);
- const corridor = detectCorridor(title, summary);
- const alertType = detectAlertType(title, summary);
- const severity = computeSeverity(alertType, corridor, title, summary);
-
- return {
- id: `amtrak-${idStr.split('/').pop()?.replace(/\W/g, '') ?? title.replace(/\W/g, '').slice(0, 20)}`,
- title,
- description: summary.slice(0, 500),
- trainName,
- trainNumber,
- corridor,
- alertType,
- pubDate: publishedStr ? new Date(publishedStr) : new Date(),
- url: link,
- severity,
- };
-  });
+function readDate(row: Element, feed: Feed, acquiredAt: number): Date | null {
+  const dates = new Map<string, Date>();
+  for (const child of row.children) {
+    const name = child.localName;
+    if (feed === 'atom' ? name !== 'published' && name !== 'updated' : name !== 'pubDate') continue;
+    if (child.namespaceURI !== row.namespaceURI || dates.has(name)) return null;
+    const value = child.textContent?.trim() ?? '';
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return null;
+    dates.set(name, date);
+  }
+  return dates.get('published') ?? dates.get('updated') ?? dates.get('pubDate') ?? new Date(acquiredAt);
 }
 
-function parseRssItems(doc: Document): AmtrakAlert[] {
-  const items = doc.querySelectorAll('item');
-  if (items.length === 0) return [];
-
-  return [...items].map((item) => {
- const title = item.querySelector('title')?.textContent?.trim() ?? '';
- const description = removeAngleSpans(item.querySelector('description')?.textContent ?? '').trim();
- const link = item.querySelector('link')?.textContent?.trim() ?? '';
- const pubDateStr = item.querySelector('pubDate')?.textContent?.trim() ?? '';
- const guid = item.querySelector('guid')?.textContent?.trim() ?? link;
-
- const text = title + ' ' + description;
- const trainName = extractTrainName(text);
- const trainNumber = extractTrainNumber(text);
- const corridor = detectCorridor(title, description);
- const alertType = detectAlertType(title, description);
- const severity = computeSeverity(alertType, corridor, title, description);
-
- return {
- id: `amtrak-${guid.split('/').pop()?.replace(/\W/g, '') ?? title.replace(/\W/g, '').slice(0, 20)}`,
- title,
- description: description.slice(0, 500),
- trainName,
- trainNumber,
- corridor,
- alertType,
- pubDate: pubDateStr ? new Date(pubDateStr) : new Date(),
- url: link,
- severity,
- };
-  });
+function parseAlert(row: Element, feed: Feed, acquiredAt: number): AmtrakAlert | null {
+  const atom = feed === 'atom';
+  const children = [...row.children].filter(child => child.namespaceURI === row.namespaceURI);
+  const field = (name: string) => children.find(child => child.localName === name);
+  const title = field('title')?.textContent?.trim() ?? '';
+  if (!/[\p{L}\p{N}]/u.test(removeAngleSpans(title))) return null;
+  const pubDate = readDate(row, feed, acquiredAt);
+  if (!pubDate) return null;
+  const content = atom ? field('summary') ?? field('content') : field('description');
+  const description = removeAngleSpans(content?.textContent ?? '').trim();
+  const link = field('link');
+  const url = (atom ? link?.getAttribute('href') : null) ?? link?.textContent?.trim() ?? '';
+  const id = field(atom ? 'id' : 'guid')?.textContent?.trim() ?? url;
+  const text = title + ' ' + description;
+  const corridor = detectCorridor(title, description);
+  const alertType = detectAlertType(title, description);
+  return {
+    id: `amtrak-${id.split('/').pop()?.replace(/\W/g, '') ?? title.replace(/\W/g, '').slice(0, 20)}`,
+    title,
+    description: description.slice(0, 500),
+    trainName: extractTrainName(text),
+    trainNumber: extractTrainNumber(text),
+    corridor,
+    alertType,
+    pubDate,
+    url,
+    severity: computeSeverity(alertType, corridor, title, description),
+  };
 }
 
-async function fetchFeed(feedUrl: string): Promise<AmtrakAlert[]> {
+const SEVEN_DAYS_MS = 7 * 24 * 3_600_000;
+const metadata = {
+  atom: new Set(['author', 'category', 'contributor', 'generator', 'icon', 'id', 'link', 'logo', 'rights', 'subtitle', 'title', 'updated']),
+  rss: new Set(['title', 'link', 'description', 'language', 'copyright', 'managingEditor', 'webMaster', 'pubDate', 'lastBuildDate', 'category', 'generator', 'docs', 'cloud', 'ttl', 'image', 'rating', 'textInput', 'skipHours', 'skipDays']),
+};
+
+function hasBareText(element: Element): boolean {
+  return [...element.childNodes].some(child =>
+    (child.nodeType === 3 || child.nodeType === 4) && child.textContent?.trim());
+}
+
+function feedContainer(doc: Document, feed: Feed): Element | null {
+  const root = doc.documentElement;
+  if (!root || doc.querySelector('parsererror')) return null;
+  if (feed === 'atom') {
+    if (root.namespaceURI && root.namespaceURI !== 'http://www.w3.org/2005/Atom') return null;
+    return root.localName === 'feed' ? root : null;
+  }
+  if (root.localName !== 'rss' || root.namespaceURI || root.children.length !== 1 || hasBareText(root)) return null;
+  const channel = root.firstElementChild;
+  return channel?.localName === 'channel' && !channel.namespaceURI ? channel : null;
+}
+
+function parseFeed(doc: Document, feed: Feed, acquiredAt: number): FeedResult {
+  const container = feedContainer(doc, feed);
+  if (!container) return { outcome: 'malformed', alerts: [], acquiredAt };
+
+  const rowName = feed === 'atom' ? 'entry' : 'item';
+  const alerts: AmtrakAlert[] = [];
+  let invalid = hasBareText(container);
+  for (const element of container.children) {
+    if (element.querySelector('entry, item')) invalid = true;
+    if (metadata[feed].has(element.localName)) continue;
+    if (element.localName !== rowName || element.namespaceURI !== container.namespaceURI) {
+      invalid = true;
+      continue;
+    }
+    const alert = parseAlert(element, feed, acquiredAt);
+    if (alert) alerts.push(alert);
+    else invalid = true;
+  }
+  if (invalid) return { outcome: 'malformed', alerts, acquiredAt };
+  if (!alerts.length) return { outcome: 'empty', alerts, acquiredAt };
+  const recent = alerts.some(alert => acquiredAt - alert.pubDate.getTime() < SEVEN_DAYS_MS);
+  return { outcome: recent ? 'populated' : 'filtered', alerts, acquiredAt };
+}
+
+async function fetchFeed(feed: Feed, feedUrl: string): Promise<FeedResult> {
   try {
- const proxyUrl = `/api/rss-proxy?url=${encodeURIComponent(feedUrl)}`;
- const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(12_000) });
- if (!res.ok) return [];
-
- const text = await res.text();
- const parser = new DOMParser();
- const doc = parser.parseFromString(text, 'text/xml');
- if (doc.querySelector('parsererror')) return [];
-
- // Detect Atom vs RSS
- const isAtom = !!doc.querySelector('feed');
- return isAtom ? parseAtomEntries(doc) : parseRssItems(doc);
+    const proxyUrl = `/api/rss-proxy?url=${encodeURIComponent(feedUrl)}`;
+    const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(12_000) });
+    if (!res.ok) {
+      const outcome = res.status === 401 || res.status === 403 ? 'denied' : 'unavailable';
+      return { outcome, alerts: [], acquiredAt: Date.now() };
+    }
+    const doc = new DOMParser().parseFromString(await res.text(), 'text/xml');
+    return parseFeed(doc, feed, Date.now());
   } catch {
- return [];
+    return { outcome: 'unavailable', alerts: [], acquiredAt: Date.now() };
+  }
+}
+
+function selectAlerts(alerts: AmtrakAlert[], now: number): AmtrakAlert[] {
+  const seen = new Set<string>();
+  const order = { critical: 0, high: 1, medium: 2, low: 3 };
+  return alerts.filter(alert => {
+    const key = alert.url || alert.title;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return now - alert.pubDate.getTime() < SEVEN_DAYS_MS;
+  }).sort((a, b) => order[a.severity] - order[b.severity] || b.pubDate.getTime() - a.pubDate.getTime())
+    .slice(0, 20);
+}
+
+function retainFeed(feed: Feed, result: FeedResult, checkedAt: number): boolean {
+  const { outcome, alerts, acquiredAt } = result;
+  if (outcome !== 'empty' && outcome !== 'filtered' && outcome !== 'populated') return false;
+  lastGood[feed] = selectAlerts(alerts, checkedAt).map(alert => ({ alert, acquiredAt }));
+  return true;
+}
+
+async function refreshAmtrakSnapshot(): Promise<AmtrakSnapshot> {
+  const [atom, rss] = await Promise.all([
+    fetchFeed('atom', AMTRAK_ATOM_FEED),
+    fetchFeed('rss', AMTRAK_RSS_FEED),
+  ]);
+  const checkedAt = Date.now();
+  const current = selectAlerts([...atom.alerts, ...rss.alerts], checkedAt);
+  const atomOk = retainFeed('atom', atom, checkedAt);
+  const rssOk = retainFeed('rss', rss, checkedAt);
+  const seen = new Set(current.map(alert => alert.url || alert.title));
+  const history = [...(atomOk ? [] : lastGood.atom), ...(rssOk ? [] : lastGood.rss)].filter(({ alert }) => {
+    const key = alert.url || alert.title;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  let coverage: AmtrakSnapshot['coverage'] = 'unavailable';
+  if (atomOk && rssOk) coverage = 'complete';
+  else if (atomOk || rssOk || current.length > 0) coverage = 'incomplete';
+  cache = {
+    coverage,
+    checkedAt,
+    lastCompleteAt: coverage === 'complete' ? checkedAt : cache?.lastCompleteAt ?? null,
+    current,
+    history,
+    feeds: { atom: atom.outcome, rss: rss.outcome },
+  };
+  if (coverage === 'complete') dataFreshness.recordUpdate('amtrak-alerts', current.length, checkedAt);
+  else dataFreshness.recordError('amtrak-alerts', `Amtrak feed coverage ${coverage}`);
+  return cache;
+}
+
+export async function fetchAmtrakSnapshot(): Promise<AmtrakSnapshot> {
+  if (inFlight) return inFlight;
+  if (cache && Date.now() - cache.checkedAt < CACHE_TTL_MS) return cache;
+  inFlight = refreshAmtrakSnapshot();
+  try {
+    return await inFlight;
+  } finally {
+    inFlight = null;
   }
 }
 
 export async function fetchAmtrakAlerts(): Promise<AmtrakAlert[]> {
-  if (cache && Date.now() - cache.fetchedAt < CACHE_TTL_MS) {
- return cache.alerts;
-  }
-
-  try {
-  const [atomResult, rssResult] = await Promise.allSettled([
- fetchFeed(AMTRAK_ATOM_FEED),
- fetchFeed(AMTRAK_RSS_FEED),
-  ]);
-
-  const atomAlerts = atomResult.status === 'fulfilled' ? atomResult.value : [];
-  const rssAlerts = rssResult.status === 'fulfilled' ? rssResult.value : [];
-
-  // Prefer Atom; merge and dedupe by URL/title
-  const combined = [...atomAlerts, ...rssAlerts];
-  const seen = new Set<string>();
-  const deduped: AmtrakAlert[] = [];
-  for (const a of combined) {
- const key = a.url || a.title;
- if (!seen.has(key)) {
- seen.add(key);
- deduped.push(a);
- }
-  }
-
-  const sevenDaysMs = 7 * 24 * 3_600_000;
-  const now = Date.now();
-
-  const recent = deduped
- .filter(a => now - a.pubDate.getTime() < sevenDaysMs)
- .sort((a, b) => {
- const sOrder: AmtrakAlert['severity'][] = ['critical', 'high', 'medium', 'low'];
- const sr = sOrder.indexOf(a.severity) - sOrder.indexOf(b.severity);
- if (sr !== 0) return sr;
- return b.pubDate.getTime() - a.pubDate.getTime();
- })
- .slice(0, 20);
-
-  cache = { alerts: recent, fetchedAt: Date.now() };
-  dataFreshness.recordUpdate('amtrak-alerts', recent.length);
-  return recent;
-  } catch (error) {
- dataFreshness.recordError('amtrak-alerts', String(error));
- return cache?.alerts ?? [];
-  }
+  const snapshot = await fetchAmtrakSnapshot();
+  return snapshot.current;
 }
 
 export async function fetchAmtrakStatus(): Promise<{
-  operational: boolean;
+  operational: boolean | null;
   alertCount: number;
   fetchedAt: Date;
 }> {
-  const alerts = await fetchAmtrakAlerts();
-  const criticalOrHigh = alerts.filter(
- a => a.severity === 'critical' || a.severity === 'high',
-  );
+  const { coverage, current, checkedAt } = await fetchAmtrakSnapshot();
+  const serious = current.some(alert => alert.severity === 'critical' || alert.severity === 'high');
+  const operational = coverage === 'complete' ? true : null;
   return {
- operational: criticalOrHigh.length === 0,
- alertCount: alerts.length,
- fetchedAt: new Date(),
+    operational: serious ? false : operational,
+    alertCount: current.length,
+    fetchedAt: new Date(checkedAt),
   };
 }
 

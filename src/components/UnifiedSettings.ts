@@ -135,6 +135,7 @@ export class UnifiedSettings {
   private _diagToken: string | null = null;
   private _diagRefreshInterval: ReturnType<typeof setInterval> | null = null;
   private unsubscribeSavedPlaces: (() => void) | null;
+  private unsubscribeYouTubeAccount: (() => void) | null = null;
   private placesDeleteConfirm: string | null = null;
   private _gpsPermissionDenied = false;
 
@@ -551,7 +552,7 @@ export class UnifiedSettings {
  document.body.append(this.overlay);
 
  if (this.config.isDesktopApp) {
- initYouTubeAccountListeners(() => this.refreshGeneralTab());
+ this.unsubscribeYouTubeAccount = initYouTubeAccountListeners(() => this.refreshGeneralTab());
  }
 
  this.unsubscribeSavedPlaces = subscribeSavedPlaces(() => {
@@ -786,6 +787,8 @@ export class UnifiedSettings {
  if (!unsubscribe) return;
  this.unsubscribeSavedPlaces = null;
  unsubscribe();
+ this.unsubscribeYouTubeAccount?.();
+ this.unsubscribeYouTubeAccount = null;
  this.close();
  this.config = { ...this.config, statusPanel: null };
  this.apiConfigPanel?.destroy();

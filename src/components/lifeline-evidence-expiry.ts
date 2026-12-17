@@ -43,22 +43,8 @@ function expiryDeadlines(snapshot: LocalLogisticsSnapshot, now: number): Lifelin
     ].map((item) => ({ expiresAt: item.expiresAt.getTime(), kind: 'evidence' as const })),
     ...providerDeadlines,
   ]
-    .filter((deadline) => Number.isFinite(deadline.expiresAt));
-}
-
-function nextFutureExpiry(snapshot: LocalLogisticsSnapshot, now: number): LifelineExpiryDeadline | null {
-  let next: LifelineExpiryDeadline | null = null;
-  for (const deadline of expiryDeadlines(snapshot, now)) {
-    // Already-expired evidence is already rendered as unknown. Ignoring it
-    // here prevents a zero-delay rescheduling loop.
-    if (deadline.expiresAt <= now) continue;
-    if (next === null
-      || deadline.expiresAt < next.expiresAt
-      || (deadline.expiresAt === next.expiresAt
-        && deadline.kind === 'evidence'
-        && next.kind === 'provider-coverage')) next = deadline;
-  }
-  return next;
+    .filter((deadline) => Number.isFinite(deadline.expiresAt) && deadline.expiresAt > now)
+    .sort((left, right) => left.expiresAt - right.expiresAt);
 }
 
 /**
@@ -88,7 +74,7 @@ export class LifelineEvidenceExpiryScheduler {
     this.generation += 1;
     this.cancelTimer();
     this.currentSnapshot = snapshot;
-    if (snapshot) this.schedule(snapshot, this.generation);
+    if (snapshot) this.schedule(snapshot, this.generation, expiryDeadlines(snapshot, this.now()), 0);
   }
 
   public destroy(): void {
@@ -105,25 +91,35 @@ export class LifelineEvidenceExpiryScheduler {
     this.timer = null;
   }
 
-  private schedule(snapshot: LocalLogisticsSnapshot, generation: number): void {
+  private schedule(
+    snapshot: LocalLogisticsSnapshot,
+    generation: number,
+    deadlines: readonly LifelineExpiryDeadline[],
+    index: number,
+  ): void {
     if (this.destroyed || generation !== this.generation || this.currentSnapshot !== snapshot) return;
-    const now = this.now();
-    const deadline = nextFutureExpiry(snapshot, now);
-    if (deadline === null) return;
-    const delayMs = Math.min(deadline.expiresAt - now, MAX_LIFELINE_EXPIRY_TIMER_DELAY_MS);
+    const deadline = deadlines[index];
+    if (!deadline) return;
+    const delayMs = Math.max(0, Math.min(deadline.expiresAt - this.now(), MAX_LIFELINE_EXPIRY_TIMER_DELAY_MS));
     this.timer = this.setTimer(() => {
       if (this.destroyed || generation !== this.generation || this.currentSnapshot !== snapshot) return;
       this.timer = null;
-      if (this.now() < deadline.expiresAt) {
-        this.schedule(snapshot, generation);
+      const now = this.now();
+      if (now < deadline.expiresAt) {
+        this.schedule(snapshot, generation, deadlines, index);
         return;
       }
+      // A late wake needs one repaint, plus the evidence effects if any evidence expired.
+      let due = deadline;
+      let next = index + 1;
+      while (next < deadlines.length && deadlines[next]!.expiresAt <= now) {
+        const candidate = deadlines[next++]!;
+        if (due.kind === 'provider-coverage' && candidate.kind === 'evidence') due = candidate;
+      }
       try {
-        this.onExpiry(snapshot, deadline.expiresAt, deadline.kind);
+        this.onExpiry(snapshot, due.expiresAt, due.kind);
       } finally {
-        if (!this.destroyed && generation === this.generation && this.currentSnapshot === snapshot) {
-          this.schedule(snapshot, generation);
-        }
+        this.schedule(snapshot, generation, deadlines, next);
       }
     }, delayMs);
   }

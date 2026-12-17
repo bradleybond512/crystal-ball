@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -286,7 +286,7 @@ function reviewGateScript() {
 }
 
 function reviewGateFixture(t, { npmExit = 0, codexExit = 0, missingMain = '', omitCodex = false } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'review-gate-'));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'review-gate-')));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const bin = join(dir, 'bin');
   const checkout = join(dir, 'untrusted-checkout');

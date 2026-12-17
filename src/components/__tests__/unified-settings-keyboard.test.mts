@@ -61,17 +61,18 @@ await i18next.init({ lng: 'en', resources: { en: { translation: JSON.parse(readF
 after(() => browser.happyDOM.abort());
 const mounted: InstanceType<typeof UnifiedSettings>[] = [];
 function mount(overrides = {}) {
-  const settings = new UnifiedSettings({
+  const config: import('../UnifiedSettings.ts').UnifiedSettingsConfig = {
     getPanelSettings: () => ({}), togglePanel: () => {}, setPanelsEnabled: () => {},
     getDisabledSources: () => new Set<string>(), toggleSource: () => {}, setSourcesEnabled: () => {},
     getAllSourceNames: () => [], getLocalizedPanelName: (_key, fallback) => fallback,
     isDesktopApp: false, ...overrides,
-  });
+  };
+  const settings = new UnifiedSettings(config);
   mounted.push(settings);
   const trigger = settings.getButton();
   document.body.append(trigger);
   trigger.focus();
-  return { settings, trigger, overlay: document.getElementById('unifiedSettingsModal')! };
+  return { settings, trigger, config, overlay: document.getElementById('unifiedSettingsModal')! };
 }
 function key(name: string, shiftKey = false) {
   const event = new browser.KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true, cancelable: true });
@@ -253,6 +254,31 @@ test('destroy restores focus and releases keyboard ownership', () => {
   assert.equal(document.activeElement === trigger, true);
   assert.equal(key('Tab').defaultPrevented, false);
   assert.equal(key('Escape').defaultPrevented, false);
+});
+
+test('destroy releases borrowed status data without changing the caller’s configuration', () => {
+  let reads = 0;
+  const statusPanel = {
+    getFeeds() { reads++; return new Map(); },
+    getApis() { reads++; return new Map(); },
+    formatTime() { return 'just now'; },
+  };
+  const { settings, trigger, config } = mount({ statusPanel });
+  settings.open('status');
+  settings.close();
+  assert.equal(document.activeElement === trigger, true);
+  const beforeReopen = reads;
+  settings.open('status');
+  assert.ok(reads > beforeReopen);
+  const beforeRefresh = reads;
+  settings.refreshStatusTab();
+  assert.ok(reads > beforeRefresh);
+  const beforeDestroy = reads;
+  settings.destroy();
+  settings.refreshStatusTab();
+  assert.equal(reads, beforeDestroy);
+  assert.equal(config.statusPanel, statusPanel);
+  assert.equal(document.activeElement === trigger, true);
 });
 
 test('Saved Place Escape precedes document capture and exits picking before closing', () => {

@@ -206,6 +206,12 @@ export class EventHandlerManager implements AppModule {
  }
  this.ctx.tvMode?.destroy();
  this.ctx.tvMode = null;
+ const status = this.ctx.statusPanel;
+ if (status) {
+ this.ctx.statusPanel = null;
+ status.onUpdate = null;
+ status.destroy();
+ }
  this.ctx.unifiedSettings?.destroy();
  this.ctx.unifiedSettings = null;
   }

@@ -1,7 +1,102 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import test from 'node:test';
+import test, { after, type TestContext } from 'node:test';
+import ts from 'typescript';
+import '../../../tests/panels/register-hook.mjs';
+import { happyWindow } from '../../../tests/panels/setup-dom.mts';
 import { destroyUniquePanels } from '../panel-lifecycle.ts';
+
+const { Panel } = await import('../../components/Panel.ts');
+const { StatusPanel } = await import('../../components/StatusPanel.ts');
+const { getPanelHealthRegistry } = await import('../../services/diagnostics/diagnostics-state.ts');
+after(() => happyWindow.close());
+
+function statusFixture(t: TestContext) {
+  const refresh = t.mock.fn();
+  const stop = t.mock.method(Panel, 'stopHeartbeatTicker');
+  const health = getPanelHealthRegistry();
+  const ctx = { statusPanel: null, unifiedSettings: null } as unknown as import('../app-context.ts').AppContext;
+  const disposed: boolean[] = [];
+  class UnifiedSettings {
+    refreshStatusTab = refresh;
+    destroy() {
+      disposed.push(ctx.statusPanel === null && health.get('status')?.mounted === false);
+    }
+  }
+  const dependencies: Record<string, unknown> = {
+    '@/components': { StatusPanel },
+    '@/components/UnifiedSettings': { UnifiedSettings },
+    '@/utils': { debounce: () => () => {} },
+  };
+  const source = readFileSync(new URL('../event-handlers.ts', import.meta.url), 'utf8');
+  const compiled = ts.transpileModule(source.replace(/import\.meta\.env/g, 'viteEnv'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const module = {} as typeof import('../event-handlers.ts');
+  new Function('require', 'exports', 'viteEnv', compiled)((id: string) => dependencies[id] ?? {}, module, {});
+  function start() {
+    const owner = new module.EventHandlerManager(ctx, {} as import('../event-handlers.ts').EventHandlerCallbacks);
+    owner.setupStatusPanel();
+    const status = ctx.statusPanel;
+    assert.ok(status instanceof StatusPanel);
+    t.after(() => { if (health.get('status')?.mounted) status.destroy(); });
+    assert.equal(health.get('status')?.mounted, true);
+    return { owner, status };
+  }
+  return { start, ctx, refresh, stop, disposed, health };
+}
+
+test('status teardown detaches updates before settings disposal and isolates a replacement workspace', t => {
+  const { start, ctx, refresh, stop, disposed } = statusFixture(t);
+  const { owner, status } = start();
+  const destroy = t.mock.method(status, 'destroy');
+  owner.setupUnifiedSettings();
+  status.updateApi('Finnhub', { status: 'ok' });
+  assert.equal(refresh.mock.callCount(), 1);
+  owner.destroy();
+  owner.destroy();
+  assert.deepEqual(disposed, [true]);
+  assert.equal(destroy.mock.callCount(), 1);
+  assert.equal(stop.mock.callCount(), 1);
+  assert.ok(ctx.statusPanel === null && ctx.unifiedSettings === null);
+  assert.ok(status.onUpdate === null);
+
+  const next = start();
+  next.owner.setupUnifiedSettings();
+  status.updateApi('Finnhub', { status: 'error' });
+  assert.equal(refresh.mock.callCount(), 1);
+  next.status.updateApi('Finnhub', { status: 'ok' });
+  assert.equal(refresh.mock.callCount(), 2);
+  next.owner.destroy();
+  assert.deepEqual(disposed, [true, true]);
+  assert.equal(stop.mock.callCount(), 2);
+});
+
+test('status teardown releases the last panel even if settings never started', t => {
+  const { start, ctx, health, stop } = statusFixture(t);
+  const { owner } = start();
+  owner.destroy();
+  owner.destroy();
+  assert.equal(health.get('status')?.mounted, false);
+  assert.ok(ctx.statusPanel === null);
+  assert.equal(stop.mock.callCount(), 1);
+});
+
+test('status teardown keeps the shared ticker running until the remaining panel is destroyed', t => {
+  const { start, health, stop } = statusFixture(t);
+  const { owner } = start();
+  const sibling = new Panel({ id: 'sibling', title: 'Sibling' });
+  try {
+    owner.destroy();
+    assert.equal(health.get('status')?.mounted, false);
+    assert.equal(health.get('sibling')?.mounted, true);
+    assert.equal(stop.mock.callCount(), 0);
+  } finally {
+    sibling.destroy();
+  }
+  assert.equal(health.get('sibling')?.mounted, false);
+  assert.equal(stop.mock.callCount(), 1);
+});
 
 test('panel teardown destroys every mounted panel exactly once', () => {
   let firstCalls = 0;

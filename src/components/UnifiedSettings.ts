@@ -781,6 +781,7 @@ export class UnifiedSettings {
 
   public destroy(): void {
  this.close();
+ this.config = { ...this.config, statusPanel: null };
  this.apiConfigPanel?.destroy();
  this.apiConfigPanel = null;
  this.overlay.remove();

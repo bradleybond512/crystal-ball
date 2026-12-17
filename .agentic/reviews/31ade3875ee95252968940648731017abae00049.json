@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "31ade3875ee95252968940648731017abae00049",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-17T09:40:38.590Z",
+  "evidence": "**Verdict: APPROVE on `31ade3875ee95252968940648731017abae00049`** (diffed against `macos/main` `360d74ff2ff0e3e98ed76577acbe8352286689fd`; both SHAs verified separately and match what you supplied).\n\n**Blockers: none.**\n\nFindings from the supplied patch:\n\n- **Correctness:** `MarketPanel` now gives `this.content` a single tab stop (`tabIndex=0`, `role=region`, `aria-label` equal to the localized panel title). This is the standard fix for axe `scrollable-region-focusable`. It adds no handlers and no inner tabindex, so it can't create a second stop.\n- **Scope:** Styling hangs off the new `markets-scroll` class rather than `#marketsContent`, so finance news, which shares that ID, is untouched. The `:focus-visible` offset of -3px keeps the ring inside the clipped panel.\n- **Test:** `market-panel-focus.test.mts` covers 40 rows, the attributes, no inner `[tabindex]`, no focus stealing on construction, and focus retention across a re-render and the rate-limited error render. That covers the two paths most likely to regress.\n- **Policy and safety:** No keychain, network, secret or dependency changes. The only files touched are the component, CSS, test and tracker doc.\n\nNotes, not blockers:\n\n- The tracker row says DONE with #2001 before merge. That is fine if it lands with the PR, but it is inaccurate in the interim.\n- I ran no tests, per your instructions. The Chromium and WebKit verification and the mutation results are from your PR description and not independently verified by me.\n\nThe review itself is read-only. You record the conclusion."
+}

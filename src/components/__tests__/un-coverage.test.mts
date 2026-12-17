@@ -19,14 +19,14 @@ const item: UnScItem = {
 
 function complete(at = start): UnScSnapshot {
   return {
-    coverage: 'complete', checkedAt: at, lastCompleteAt: at, current: [item], history: [],
+    coverage: 'complete', checkedAt: at, lastCompleteAt: at, partialAt: null, current: [item], history: [],
     feeds: { news: 'empty', press: 'filtered', council: 'populated' },
     acquiredAt: { news: at, press: at, council: at },
   };
 }
 
 const partial: UnScSnapshot = {
-  coverage: 'incomplete', checkedAt: start, lastCompleteAt: start - 40 * minute,
+  coverage: 'incomplete', checkedAt: start, lastCompleteAt: start - 40 * minute, partialAt: null,
   current: [item],
   history: [{
     item: { ...item, id: '2', title: 'Earlier meeting', url: 'https://example.org/meeting' },
@@ -139,6 +139,46 @@ test('UN ages each feed independently at fifteen minutes without renewing freshn
   assert.doesNotMatch(status(), /stale/i);
   assert.equal(summary.disabled, false);
   assert.ok((health()?.lastDataUpdateAt ?? 0) > first);
+});
+
+test('UN dates valid items from a malformed feed without crediting a successful acquisition', t => {
+  const { update, status, content, count, summary, advanceTo, render } = mount(t);
+  const before = health()?.lastDataUpdateAt;
+  const partialAt = start - 500;
+  update({
+    ...partial, partialAt, lastCompleteAt: null, history: [],
+    feeds: { news: 'denied', press: 'malformed', council: 'unavailable' },
+    acquiredAt: { news: null, press: null, council: null },
+  });
+  assert.match(status(), /coverage incomplete/i);
+  assert.match(status(), /press malformed/i);
+  assert.doesNotMatch(status(), /last success/i);
+  assert.match(status(), /partial items · fresh · retrieved/i);
+  assert.ok(content.querySelector(`[role="status"] time[datetime="${new Date(partialAt).toISOString()}"]`));
+  assert.equal(count.textContent, '1');
+  assert.equal(summary.disabled, true);
+  advanceTo(partialAt + 15 * minute - 1);
+  assert.match(status(), /partial items · fresh/i);
+  advanceTo(partialAt + 15 * minute);
+  render();
+  assert.match(status(), /partial items · stale/i);
+  assert.match(content.textContent, /Council briefing on Sudan/);
+  assert.equal(health()?.lastDataUpdateAt, before);
+});
+
+test('UN re-arms an early expiry timer for the last millisecond of freshness', t => {
+  const { update, summary, status, advanceTo, render } = mount(t);
+  update(complete());
+  const deadline = start + 15 * minute;
+  advanceTo(deadline - 1);
+  const wallClock = t.mock.method(Date, 'now', () => deadline - 1);
+  t.mock.timers.tick(1);
+  assert.equal(summary.disabled, false);
+  wallClock.mock.restore();
+  t.mock.timers.tick(1);
+  assert.equal(summary.disabled, true);
+  render();
+  assert.match(status(), /council items received · stale/i);
 });
 
 test('UN ages hidden coverage on resume without making a new request', t => {

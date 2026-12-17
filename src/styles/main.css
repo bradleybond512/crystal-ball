@@ -1610,6 +1610,7 @@ body.panel-resize-active iframe {
   margin-left: 4px;
   flex-shrink: 0;
 }
+.panel-ai-btn[hidden] { display: none; }
 .panel-ai-btn:hover {
   border-color: rgba(160, 100, 255, 0.8);
   color: rgb(160, 100, 255);

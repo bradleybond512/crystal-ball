@@ -29,6 +29,8 @@ function alertRow(alert: AmtrakAlert, acquiredAt?: number): string {
 }
 
 export class AmtrakAlertsPanel extends Panel {
+  private wasUnavailable = false;
+  private summaryAt: number | null = null;
   private completeAt: number | null = null;
   private lastRenderedCompleteAt: number | null = null;
 
@@ -59,11 +61,15 @@ export class AmtrakAlertsPanel extends Panel {
     this.completeAt = complete ? snapshot.checkedAt : null;
     this.setCount(snapshot?.current.length ?? 0);
     const summarize = complete && snapshot.current.length > 0;
-    if (!summarize) {
+    const summaryAt = summarize ? snapshot.checkedAt : null;
+    const isUnavailable = !snapshot || snapshot.coverage === 'unavailable';
+    if ((isUnavailable && !this.wasUnavailable) || (this.summaryAt !== null && this.summaryAt !== summaryAt)) {
       this.setAiSummaryEnabled(false);
       // A quick recovery may restore identical HTML before the pending render runs.
       this.invalidateContentCache();
     }
+    this.wasUnavailable = isUnavailable;
+    this.summaryAt = summaryAt;
     const unavailable = 'Amtrak alert coverage unavailable';
     if (!snapshot) {
       this.setErrorContent('<div role="status" tabindex="-1">Coverage unavailable. Amtrak alerts could not be checked.</div>', unavailable);

@@ -49,10 +49,16 @@ const health = () => getPanelHealthRegistry().get('amtrak-alerts');
 const lastDataUpdate = () => health()?.lastDataUpdateAt;
 
 test('Amtrak separates current alerts from dated history and exposes incomplete coverage accessibly', async t => {
+  const style = document.createElement('style');
+  const css = readFileSync(new URL('../../styles/main.css', import.meta.url), 'utf8');
+  style.textContent = css.match(/\.panel-ai-btn(?:\[hidden\])?\s*\{[^}]*\}/g)?.join('\n') ?? '';
+  document.head.append(style);
+  t.after(() => style.remove());
   const { root, content, summary, count, status, update } = mount(t);
   await update(full);
   assert.match(status(), /coverage complete/i);
   assert.equal(summary.hidden, false);
+  assert.equal(window.getComputedStyle(summary).display, 'inline-flex');
   assert.equal(summary.disabled, false);
   assert.match(content.textContent, /Acela cancelled/);
   const completeUpdate = lastDataUpdate();
@@ -74,6 +80,7 @@ test('Amtrak separates current alerts from dated history and exposes incomplete 
   assert.ok(history.querySelector(`time[datetime="${new Date(acquiredAt).toISOString()}"]`));
   assert.equal(count.textContent, '1');
   assert.equal(summary.hidden, true);
+  assert.equal(window.getComputedStyle(summary).display, 'none');
   assert.equal(summary.disabled, true);
   assert.equal(root.querySelector('.panel-heartbeat'), null);
 });
@@ -192,5 +199,100 @@ test('Amtrak loader forwards snapshots, clears current alerts on exception and r
   assert.equal(health()?.status, 'healthy');
   assert.match(content.textContent, /Acela cancelled/);
   assert.equal(count.textContent, '1');
+  assert.equal(summary.disabled, false);
+});
+
+test('Amtrak ignores a late summary failure after coverage becomes incomplete', async t => {
+  const { root, summary, update } = mount(t);
+  await update(full);
+  const pending = Promise.withResolvers<Response>();
+  const requests = t.mock.method(globalThis, 'fetch', async () => pending.promise);
+  summary.click();
+  assert.equal(requests.mock.callCount(), 1);
+  assert.ok(root.querySelector('.panel-ai-overlay'));
+  await update(partial);
+  assert.equal(summary.disabled, true);
+  assert.equal(root.querySelector('.panel-ai-overlay'), null);
+  pending.resolve(Response.json({ skipped: false }, { status: 503 }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(summary.disabled, true);
+  assert.equal(summary.hidden, true);
+  summary.click();
+  summary.dispatchEvent(new Event('click'));
+  assert.equal(requests.mock.callCount(), 1);
+  assert.equal(root.querySelector('.panel-ai-overlay'), null);
+});
+
+test('Amtrak ignores the previous summary request when a new one owns the overlay', async t => {
+  const { root, summary, update } = mount(t);
+  await update(full);
+  const old = Promise.withResolvers<Response>();
+  const current = Promise.withResolvers<Response>();
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', () => ++calls === 1 ? old.promise : current.promise);
+  summary.click();
+  await update(partial);
+  await update(full);
+  summary.click();
+  assert.equal(calls, 2);
+  const active = root.querySelector('.panel-ai-overlay');
+  assert.ok(active);
+  old.resolve(Response.json({ skipped: false }, { status: 503 }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(summary.disabled, true);
+  assert.ok(summary.classList.contains('panel-ai-btn--active'));
+  assert.ok(root.querySelector('.panel-ai-overlay') === active);
+  current.resolve(Response.json({ skipped: false }, { status: 503 }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(summary.disabled, false);
+  assert.equal(root.querySelector('.panel-ai-overlay'), null);
+});
+
+test('Amtrak leaves the live status node intact for repeated unavailable coverage', async t => {
+  const { content, update } = mount(t);
+  const unavailable: AmtrakSnapshot = { ...partial, coverage: 'unavailable', current: [], feeds: { atom: 'denied', rss: 'malformed' } };
+  await update(unavailable);
+  const status = content.querySelector('[role="status"]');
+  assert.ok(status);
+  await update(unavailable);
+  assert.ok(content.querySelector('[role="status"]') === status);
+  assert.equal(health()?.status, 'failing');
+});
+
+test('Amtrak clears a transient outage when the same partial snapshot returns before rendering', async t => {
+  const { panel, update, status } = mount(t);
+  await update(partial);
+  const previousUpdate = lastDataUpdate();
+  panel.updateSnapshot(null);
+  assert.equal(health()?.status, 'failing');
+  await update(partial);
+  assert.match(status(), /coverage incomplete/i);
+  assert.equal(health()?.lastError, undefined);
+  assert.equal(lastDataUpdate(), previousUpdate);
+});
+
+test('Amtrak discards a pending summary when a different complete check replaces the alerts', async t => {
+  const { panel, root, content, summary, update } = mount(t);
+  await update(full);
+  const pending = Promise.withResolvers<Response>();
+  const requests = t.mock.method(globalThis, 'fetch', () => pending.promise);
+  summary.click();
+  assert.equal(requests.mock.callCount(), 1);
+  const active = root.querySelector('.panel-ai-overlay');
+  assert.ok(active);
+  await update(full);
+  assert.ok(root.querySelector('.panel-ai-overlay') === active);
+  assert.equal(summary.disabled, true);
+  const later = checkedAt + 600_000;
+  panel.updateSnapshot({ ...full, checkedAt: later, lastCompleteAt: later, current: partial.current });
+  assert.equal(root.querySelector('.panel-ai-overlay'), null);
+  assert.equal(summary.disabled, true);
+  await rendered();
+  assert.match(content.textContent, /Regional cancelled/);
+  assert.equal(root.querySelector('.panel-ai-overlay'), null);
+  assert.equal(summary.disabled, false);
+  pending.resolve(Response.json({ skipped: false }, { status: 503 }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(root.querySelector('.panel-ai-overlay'), null);
   assert.equal(summary.disabled, false);
 });

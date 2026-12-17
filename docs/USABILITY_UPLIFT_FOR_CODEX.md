@@ -1800,6 +1800,16 @@ rail or away from controls outside it. Anomaly indicators stay informational.
 Scope: Entity Heat interaction and a focused browser fixture. Top-of-window
 placement, alert logic and installed-app acceptance are outside this task.
 
+### UX-082 — Deliver results to the ACAPS Crisis Index
+
+At `013b2fbfec`, `src/app/panel-layout.ts` registers `acaps-crises`, while
+`loadAcapsCrises` in `src/app/data-loader.ts` looks up `acaps`. Both the
+success and error paths skip the panel, leaving its loading message in place.
+
+Deliver results to the registered panel and use its existing empty state for
+empty responses and failures. Verify recovery and optional panel absence with
+offline fixtures. Keep feed access, scoring and refresh behavior unchanged.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -1914,6 +1924,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-078 | Apply globe display scaling once | MONITOR | [Draft #1941](https://github.com/bradleybond512/crystal-ball/pull/1941) fixes the Home/globe handoff and review shelf. [Stage A validation](validation/UX-078-GLOBE-HANDOFF.md) records ten native entries, 3–253 ms pixel reads, and 5.3–7.4 s timer gaps overlapping UI automation; quiet 60-second Home and globe controls had zero gaps. Earlier scaling and diagnostics work is merged. First-visible-imagery latency, native resize and VoiceOver acceptance remain open. |
 | UX-079 | Make Entity Heat filters keyboard operable | MONITOR | Candidate #1950; [browser and mutation validation](validation/UX-079-ENTITY-HEAT-KEYBOARD.md). Installed acceptance is open. |
 | UX-081 | Open the sole Library search result with Enter | MONITOR | [Candidate #1953](https://github.com/bradleybond512/crystal-ball/pull/1953): local Chromium/WebKit shortcut proof; protected checks, merge and installed macOS acceptance pending. |
+| UX-082 | Deliver results to the ACAPS Crisis Index | IN PROGRESS | Verify successful, empty and rejected loads against the registered panel. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

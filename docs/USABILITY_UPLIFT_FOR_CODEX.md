@@ -1821,6 +1821,10 @@ Users should be able to reach Markets with Tab, see where focus is, scroll
 through the rows and leave with Tab. Refreshes should preserve focus. Keep
 the change local to Markets and retain the existing accessibility baseline.
 
+### UX-084 — Keep Lifelines evidence expiry updates on time
+
+Retain pending deadlines across early and late timer callbacks. Prioritize overdue evidence over provider refreshes. Preserve saved-place map clearing, session privacy and the existing thresholds.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -1937,6 +1941,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-081 | Open the sole Library search result with Enter | MONITOR | [Candidate #1953](https://github.com/bradleybond512/crystal-ball/pull/1953): local Chromium/WebKit shortcut proof; protected checks, merge and installed macOS acceptance pending. |
 | UX-082 | Deliver results to the ACAPS Crisis Index | DONE | [#1997](https://github.com/bradleybond512/crystal-ball/pull/1997) covers populated, empty and rejected loads, recovery and absent panels in `startup-acquisition.test.mts`. |
 | UX-083 | Make Markets scrollable by keyboard | DONE | [#2001](https://github.com/bradleybond512/crystal-ball/pull/2001) verified Tab entry and exit, scrolling, focus retention and the axe scroll check in Chromium and WebKit with synthetic quotes. |
+| UX-084 | Keep Lifelines evidence expiry updates on time | IN PROGRESS | Offline regression and mutation checks pending. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

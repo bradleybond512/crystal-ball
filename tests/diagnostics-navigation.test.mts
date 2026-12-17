@@ -10,6 +10,11 @@ import { DEFAULT_PANELS } from '../src/config/panels.ts';
 import { buildLibraryView } from '../src/services/home-shell/library-view.ts';
 import { parseDeckPins } from '../src/services/home-shell/deck-view.ts';
 import { bindGodsVisionControls } from '../src/app/gods-vision-events.ts';
+import { destroyUniquePanels } from '../src/app/panel-lifecycle.ts';
+import { icon } from '../src/components/ui/icons.ts';
+import { SavedPlacesFilterService } from '../src/services/intelligence/saved-places-filter.ts';
+import { createSavedPlacesStore } from '../src/services/saved-places.ts';
+import { escapeHtml } from '../src/utils/sanitize.ts';
 
 const browser = new Window({ url: 'http://127.0.0.1/' });
 Object.assign(globalThis, {
@@ -111,6 +116,60 @@ test('actual navigation owner reinstall/destroy leaves one Diagnostics listener 
     assert.equal(navigations, 2);
     assert.equal(document.querySelector('.help-overlay') === null, true);
   } finally { subject.destroyNavigationShortcuts(); }
+});
+
+test('desktop proximity rebinds once and releases delegated clicks and filter paints on layout teardown', (t) => {
+  const desktop = new Window();
+  t.after(() => desktop.happyDOM.abort());
+  const places = createSavedPlacesStore(null);
+  const first = places.addPlace({ name: 'First', lat: 0, lon: 0 });
+  const home = places.addPlace({ name: '<b>Home</b> & work', lat: 1, lon: 1 });
+  const filter = new SavedPlacesFilterService({
+    adapter: { list: places.getPlaces, get: places.getPlace, subscribe: places.subscribe },
+  });
+  t.after(() => filter.resetForTesting());
+  const changes: (string | null)[] = [];
+  t.after(filter.subscribe(ctx => changes.push(ctx.activePlaceId)));
+  let hasPrimary = true;
+  const prototype = methods('src/app/panel-layout.ts', 'PanelLayoutManager', [
+    '_initModeSelector', 'destroy', 'destroyNavigationShortcuts',
+  ], {
+    document: desktop.document, icon, escapeHtml, destroyUniquePanels,
+    getSavedPlacesFilterService: () => filter, getSavedPlaces: () => [first, home],
+    getPrimarySavedPlace: () => hasPrimary ? home : null,
+    getMode: () => null, tryInvokeTauri: async () => {}, initModeTransitionCards() {}, initPanelCorrelation() {},
+  });
+  const subject = Object.assign(Object.create(prototype), {
+    ctx: { isDesktopApp: true, panels: {}, newsPanels: {} },
+    panelDragCleanupHandlers: [], lazyFactories: new Map(), _applyModePanelOrder() {},
+  });
+  const button = desktop.document.createElement('button');
+  button.id = 'savedPlacesFilterBtn';
+  desktop.document.body.append(button);
+  subject._initModeSelector();
+  subject._initModeSelector();
+  assert.equal(button.textContent.trim(), 'Proximity: OFF');
+  button.click();
+  assert.deepEqual(changes, [home.id]);
+  assert.equal(button.textContent.trim(), home.name);
+  assert.equal(button.classList.contains('mac-ghost-mode-active'), true);
+  button.querySelector('svg')!.dispatchEvent(new desktop.MouseEvent('click', { bubbles: true }));
+  assert.deepEqual(changes, [home.id, null]);
+  assert.equal(button.classList.contains('mac-ghost-mode-active'), false);
+
+  hasPrimary = false;
+  const replacement = desktop.document.createElement('button');
+  replacement.id = button.id;
+  button.replaceWith(replacement);
+  replacement.click();
+  assert.equal(replacement.textContent.trim(), first.name);
+  subject.destroy();
+  subject.destroy();
+  replacement.click();
+  assert.equal(filter.getContext().activePlaceId, first.id);
+  filter.deactivate();
+  assert.deepEqual(changes, [home.id, null, first.id, null]);
+  assert.equal(replacement.textContent.trim(), first.name, 'the released layout must not repaint');
 });
 
 test('isolated panel boot installs the real globe shortcut and releases its owned listener', () => {

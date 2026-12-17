@@ -1829,6 +1829,10 @@ Retain pending deadlines across early and late timer callbacks. Prioritize overd
 
 Recheck the receipt at projection time and retain pending deadlines through timer scheduling, early callbacks and late wakeups. Preserve expiry thresholds, reentrant tracking and teardown.
 
+### UX-086 — Validate article links in intelligence panels
+
+Render unsupported destinations as plain text. Permit public HTTP and HTTPS on web and HTTPS on desktop. Reject local, numeric and credentialed destinations. Preserve valid query parameters and existing link controls.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -1947,6 +1951,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-083 | Make Markets scrollable by keyboard | DONE | [#2001](https://github.com/bradleybond512/crystal-ball/pull/2001) verified Tab entry and exit, scrolling, focus retention and the axe scroll check in Chromium and WebKit with synthetic quotes. |
 | UX-084 | Keep Lifelines evidence expiry updates on time | DONE | [#2002](https://github.com/bradleybond512/crystal-ball/pull/2002) covers early and late timers, evidence priority, replacement and private repaint. |
 | UX-085 | Refresh Emergency Readiness at expiry | DONE | [#2003](https://github.com/bradleybond512/crystal-ball/pull/2003) covers receipt expiry at projection, timer crossings, late wakes, foreground recovery, replacement and cleanup. |
+| UX-086 | Validate article links in intelligence panels | IN PROGRESS | Offline regression and mutation checks pending. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

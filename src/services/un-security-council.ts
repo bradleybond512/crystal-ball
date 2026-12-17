@@ -26,20 +26,36 @@ export interface UnScItem {
   severity: 'critical' | 'high' | 'medium' | 'low';
 }
 
-const FEED_URLS = [
-  'https://news.un.org/feed/subscribe/en/news/topic/peace-and-security/feed/rss.xml',
-  'https://www.un.org/press/en/rss.xml',
-  'https://www.un.org/securitycouncil/sites/www.un.org.securitycouncil/files/rss.xml',
-];
+const FEED_URLS = {
+  news: 'https://news.un.org/feed/subscribe/en/news/topic/peace-and-security/feed/rss.xml',
+  press: 'https://www.un.org/press/en/rss.xml',
+  council: 'https://www.un.org/securitycouncil/sites/www.un.org.securitycouncil/files/rss.xml',
+};
 
 const CACHE_TTL_MS = 20 * 60 * 1000;
+const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+type Feed = keyof typeof FEED_URLS;
+export type UnScOutcome = 'denied' | 'unavailable' | 'malformed' | 'empty' | 'filtered' | 'populated';
 
-interface UnScCache {
-  items: UnScItem[];
-  fetchedAt: number;
+export interface UnScSnapshot {
+  coverage: 'complete' | 'incomplete' | 'unavailable';
+  checkedAt: number;
+  lastCompleteAt: number | null;
+  current: UnScItem[];
+  history: { item: UnScItem; acquiredAt: number }[];
+  feeds: Record<Feed, UnScOutcome>;
+  acquiredAt: Record<Feed, number | null>;
 }
 
-let _cache: UnScCache | null = null;
+interface FeedResult {
+  outcome: UnScOutcome;
+  items: UnScItem[];
+  receivedAt: number;
+}
+
+const lastGood: Record<Feed, UnScSnapshot['history']> = { news: [], press: [], council: [] };
+let cache: UnScSnapshot | null = null;
+let inFlight: Promise<UnScSnapshot> | null = null;
 
 // Relevance: must mention one of these OR come from securitycouncil URL
 const RELEVANCE_PATTERN = /security council|chapter vii|ceasefire|cease.fire|resolution|sanctions|peacekeeping|veto|emergency session/i;
@@ -115,87 +131,115 @@ function normalizeId(title: string): string {
   return title.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 60);
 }
 
-interface ParsedItem {
-  title: string;
-  description: string;
-  link: string;
-  pubDateStr: string;
-  sourceUrl: string;
+const metadata = {
+  feed: new Set(['author', 'category', 'contributor', 'generator', 'icon', 'id', 'link', 'logo', 'rights', 'subtitle', 'title', 'updated']),
+  channel: new Set(['title', 'link', 'description', 'language', 'copyright', 'managingEditor', 'webMaster', 'pubDate', 'lastBuildDate', 'category', 'generator', 'docs', 'cloud', 'ttl', 'image', 'rating', 'textInput', 'skipHours', 'skipDays']),
+};
+
+function hasBareText(element: Element): boolean {
+  return [...element.childNodes].some(child =>
+    (child.nodeType === 3 || child.nodeType === 4) && child.textContent?.trim());
 }
 
-function parseItems(doc: Document, sourceUrl: string): ParsedItem[] {
-  const results: ParsedItem[] = [];
-
-  // RSS <item>
-  for (const item of doc.querySelectorAll('item')) {
- const title = item.querySelector('title')?.textContent?.trim() ?? '';
- const description = stripHtml(item.querySelector('description')?.textContent ?? '');
- const link = item.querySelector('link')?.textContent?.trim() ?? '';
- const pubDateStr = item.querySelector('pubDate')?.textContent?.trim() ?? '';
- results.push({ title, description, link, pubDateStr, sourceUrl });
+function feedContainer(doc: Document): Element | null {
+  const root = doc.documentElement;
+  if (!root || doc.querySelector('parsererror')) return null;
+  if (root.localName === 'feed') {
+    if (root.namespaceURI && root.namespaceURI !== 'http://www.w3.org/2005/Atom') return null;
+    return root;
   }
-
-  // Atom <entry>
-  for (const entry of doc.querySelectorAll('entry')) {
- const title = entry.querySelector('title')?.textContent?.trim() ?? '';
- const rawContent = entry.querySelector('content')?.textContent
- ?? entry.querySelector('summary')?.textContent
- ?? '';
- const description = stripHtml(rawContent);
- const linkEl = entry.querySelector('link[rel="alternate"], link');
- const link = linkEl?.getAttribute('href') ?? entry.querySelector('link')?.textContent?.trim() ?? '';
- const pubDateStr = entry.querySelector('published')?.textContent?.trim()
- ?? entry.querySelector('updated')?.textContent?.trim()
- ?? '';
- results.push({ title, description, link, pubDateStr, sourceUrl });
-  }
-
-  return results;
+  if (root.localName !== 'rss' || root.namespaceURI || root.children.length !== 1 || hasBareText(root)) return null;
+  const channel = root.firstElementChild;
+  return channel?.localName === 'channel' && !channel.namespaceURI ? channel : null;
 }
 
-async function fetchFeedItems(feedUrl: string): Promise<UnScItem[]> {
+function readDate(row: Element, atom: boolean, receivedAt: number): Date | null {
+  const dates = new Map<string, Date>();
+  for (const child of row.children) {
+    const name = child.localName;
+    if (atom ? name !== 'published' && name !== 'updated' : name !== 'pubDate') continue;
+    if (child.namespaceURI !== row.namespaceURI || dates.has(name)) return null;
+    const date = new Date(child.textContent?.trim() ?? '');
+    if (!Number.isFinite(date.getTime())) return null;
+    dates.set(name, date);
+  }
+  return dates.get('published') ?? dates.get('updated') ?? dates.get('pubDate') ?? new Date(receivedAt);
+}
+
+type ParsedItem = Pick<UnScItem, 'title' | 'description' | 'pubDate' | 'url'>;
+
+function parseItem(row: Element, receivedAt: number): ParsedItem | null {
+  const atom = row.localName === 'entry';
+  const fields = [...row.children].filter(child => child.namespaceURI === row.namespaceURI);
+  const field = (name: string) => fields.find(child => child.localName === name);
+  const title = field('title')?.textContent?.trim() ?? '';
+  const pubDate = readDate(row, atom, receivedAt);
+  if (!pubDate || !/[\p{L}\p{N}]/u.test(stripHtml(title))) return null;
+
+  const content = atom ? field('content') ?? field('summary') : field('description');
+  const link = field('link');
+  return {
+    title,
+    description: stripHtml(content?.textContent ?? ''),
+    pubDate,
+    url: (atom ? link?.getAttribute('href') : null) ?? link?.textContent?.trim() ?? '',
+  };
+}
+
+function classifyItem({ title, description, pubDate, url }: ParsedItem): UnScItem {
+  const itemType = detectItemType(title, description);
+  return {
+    id: `unsc-${normalizeId(title)}`,
+    title,
+    description: description.slice(0, 400),
+    itemType,
+    region: detectRegion(title, description),
+    pubDate,
+    url,
+    severity: detectSeverity(itemType, title, description),
+  };
+}
+
+function parseFeed(doc: Document, feed: Feed, receivedAt: number): FeedResult {
+  const container = feedContainer(doc);
+  if (!container) return { outcome: 'malformed', items: [], receivedAt };
+  const { rowName, allowed } = container.localName === 'feed'
+    ? { rowName: 'entry', allowed: metadata.feed }
+    : { rowName: 'item', allowed: metadata.channel };
+  const parsed: ParsedItem[] = [];
+  let invalid = hasBareText(container);
+  for (const row of container.children) {
+    if (row.querySelector('entry, item')) invalid = true;
+    if (allowed.has(row.localName)) continue;
+    if (row.localName !== rowName || row.namespaceURI !== container.namespaceURI) {
+      invalid = true;
+      continue;
+    }
+    const item = parseItem(row, receivedAt);
+    if (item) parsed.push(item);
+    else invalid = true;
+  }
+  const items = parsed
+    .filter(item => item.pubDate.getTime() >= receivedAt - MAX_AGE_MS)
+    .filter(item => feed === 'council' || RELEVANCE_PATTERN.test(item.title + ' ' + item.description))
+    .map(item => classifyItem(item));
+  if (invalid) return { outcome: 'malformed', items, receivedAt };
+  if (!parsed.length) return { outcome: 'empty', items, receivedAt };
+  return { outcome: items.length ? 'populated' : 'filtered', items, receivedAt };
+}
+
+async function fetchFeedItems(feed: Feed): Promise<FeedResult> {
   try {
- const proxyUrl = `/api/rss-proxy?url=${encodeURIComponent(feedUrl)}`;
- const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(12_000) });
- if (!res.ok) return [];
-
- const text = await res.text();
- const parser = new DOMParser();
- const doc = parser.parseFromString(text, 'text/xml');
- if (doc.querySelector('parsererror')) return [];
-
- const rawItems = parseItems(doc, feedUrl);
- const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
- const items: UnScItem[] = [];
-
- for (const raw of rawItems) {
- const combined = raw.title + ' ' + raw.description;
- const fromScUrl = raw.sourceUrl.includes('securitycouncil');
-
- if (!fromScUrl && !RELEVANCE_PATTERN.test(combined)) continue;
-
- const pubDate = raw.pubDateStr ? new Date(raw.pubDateStr) : new Date();
- if (Number.isNaN(pubDate.getTime()) || pubDate.getTime() < cutoff) continue;
-
- const itemType = detectItemType(raw.title, raw.description);
- const region = detectRegion(raw.title, raw.description);
- const severity = detectSeverity(itemType, raw.title, raw.description);
-
- items.push({
- id: `unsc-${normalizeId(raw.title)}`,
- title: raw.title,
- description: raw.description.slice(0, 400),
- itemType,
- region,
- pubDate,
- url: raw.link,
- severity,
- });
- }
-
- return items;
+    const proxyUrl = `/api/rss-proxy?url=${encodeURIComponent(FEED_URLS[feed])}`;
+    const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(12_000) });
+    if (!res.ok) {
+      const outcome = res.status === 401 || res.status === 403 ? 'denied' : 'unavailable';
+      return { outcome, items: [], receivedAt: Date.now() };
+    }
+    const doc = new DOMParser().parseFromString(await res.text(), 'text/xml');
+    return parseFeed(doc, feed, Date.now());
   } catch {
- return [];
+    return { outcome: 'unavailable', items: [], receivedAt: Date.now() };
   }
 }
 
@@ -206,43 +250,70 @@ const SEVERITY_ORDER: Record<UnScItem['severity'], number> = {
   low: 3,
 };
 
-export async function fetchUnSecurityCouncil(): Promise<UnScItem[]> {
-  if (_cache && Date.now() - _cache.fetchedAt < CACHE_TTL_MS) {
- return _cache.items;
-  }
-
-  const results = await Promise.allSettled(
- FEED_URLS.map(url => fetchFeedItems(url)),
-  );
-
-  const combined: UnScItem[] = [];
-  for (const result of results) {
- if (result.status === 'fulfilled') {
- combined.push(...result.value);
- }
-  }
-
-  // Deduplicate by title hash
+function selectItems(items: UnScItem[]): UnScItem[] {
   const seen = new Set<string>();
-  const deduped: UnScItem[] = [];
-  for (const item of combined) {
- if (!seen.has(item.id)) {
- seen.add(item.id);
- deduped.push(item);
- }
+  return items.filter(item => {
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  }).sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||
+    b.pubDate.getTime() - a.pubDate.getTime()).slice(0, 50);
+}
+
+async function refreshSnapshot(): Promise<UnScSnapshot> {
+  const [news, press, council] = await Promise.all([
+    fetchFeedItems('news'), fetchFeedItems('press'), fetchFeedItems('council'),
+  ]);
+  const results = { news, press, council };
+  const combined = [...news.items, ...press.items, ...council.items];
+  const seen = new Set(combined.map(item => item.id));
+  const history: UnScSnapshot['history'] = [];
+  const acquiredAt: UnScSnapshot['acquiredAt'] = { news: null, press: null, council: null };
+  let successes = 0;
+  for (const feed of ['news', 'press', 'council'] as const) {
+    const { outcome, items, receivedAt } = results[feed];
+    if (outcome === 'populated' || outcome === 'empty' || outcome === 'filtered') {
+      successes++;
+      acquiredAt[feed] = receivedAt;
+      lastGood[feed] = selectItems(items).map(item => ({ item, acquiredAt: receivedAt }));
+      continue;
+    }
+    acquiredAt[feed] = cache?.acquiredAt[feed] ?? null;
+    for (const row of lastGood[feed]) {
+      if (seen.has(row.item.id)) continue;
+      seen.add(row.item.id);
+      history.push(row);
+    }
   }
+  let coverage: UnScSnapshot['coverage'] = 'unavailable';
+  if (successes === 3) coverage = 'complete';
+  else if (successes || combined.length) coverage = 'incomplete';
+  const checkedAt = Date.now();
+  const current = selectItems(combined);
+  cache = {
+    coverage, checkedAt, acquiredAt, current, history,
+    lastCompleteAt: coverage === 'complete' ? checkedAt : cache?.lastCompleteAt ?? null,
+    feeds: { news: news.outcome, press: press.outcome, council: council.outcome },
+  };
+  if (coverage === 'complete') dataFreshness.recordUpdate('un-security-council', current.length, checkedAt);
+  else dataFreshness.recordError('un-security-council', `UN feed coverage ${coverage}`);
+  return cache;
+}
 
-  // Sort by severity then date desc
-  deduped.sort((a, b) => {
- const sevDiff = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity];
- if (sevDiff !== 0) return sevDiff;
- return b.pubDate.getTime() - a.pubDate.getTime();
-  });
+export async function fetchUnSecurityCouncilSnapshot(): Promise<UnScSnapshot> {
+  if (inFlight) return inFlight;
+  if (cache && Date.now() - cache.checkedAt < CACHE_TTL_MS) return cache;
+  inFlight = refreshSnapshot();
+  try {
+    return await inFlight;
+  } finally {
+    inFlight = null;
+  }
+}
 
-  const items = deduped.slice(0, 50);
-  _cache = { items, fetchedAt: Date.now() };
-  dataFreshness.recordUpdate('un-security-council', items.length);
-  return items;
+export async function fetchUnSecurityCouncil(): Promise<UnScItem[]> {
+  const snapshot = await fetchUnSecurityCouncilSnapshot();
+  return snapshot.current;
 }
 
 export function unScSeverityClass(severity: UnScItem['severity']): string {

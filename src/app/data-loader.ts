@@ -282,7 +282,7 @@ import { fetchArmsTransfers } from '@/services/dsca-arms-transfers';
 import { fetchEcdcAlerts } from '@/services/ecdc-surveillance';
 import { fetchBankFailures } from '@/services/fdic-failures';
 import { fetchHabObservations } from '@/services/habsos';
-import { fetchUnSecurityCouncil } from '@/services/un-security-council';
+import { fetchUnSecurityCouncilSnapshot } from '@/services/un-security-council';
 import { fetchWildfireSmoke } from '@/services/wildfire-smoke';
 import { getUpcomingMeetings } from '@/services/central-bank-calendar';
 import { fetchCongressDefense } from '@/services/congress-defense';
@@ -4843,13 +4843,8 @@ export class DataLoaderManager implements AppModule {
   }
 
   async loadUnSecurityCouncil(): Promise<void> {
- try {
- const items = await fetchUnSecurityCouncil();
- (this.ctx.panels['un-security-council'] as UnSecurityCouncilPanel | undefined)?.updateItems(items);
- } catch (error) {
- console.warn('[un-security-council] fetch failed', error);
- (this.ctx.panels['un-security-council'] as UnSecurityCouncilPanel | undefined)?.updateItems([]);
- }
+ const snapshot = await fetchUnSecurityCouncilSnapshot().catch(() => null);
+ (this.ctx.panels['un-security-council'] as UnSecurityCouncilPanel | undefined)?.updateSnapshot(snapshot);
   }
 
   async loadWildfireSmoke(): Promise<void> {

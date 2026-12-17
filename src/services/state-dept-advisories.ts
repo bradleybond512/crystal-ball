@@ -1,4 +1,5 @@
 import { dataFreshness } from '@/services/data-freshness';
+import { replaceNonemptyAngleSpans } from '@/utils/angle-span-text';
 
 /**
  * US State Department country-level travel advisories.
@@ -56,9 +57,7 @@ const SEVERITY_MAP: Record<AdvisoryLevel, TravelAdvisory['severity']> = {
 };
 
 function stripHtml(html: string): string {
-  return html
- // eslint-disable-next-line sonarjs/slow-regex -- input is bounded RSS-feed HTML
- .replace(/<[^>]+>/g, ' ')
+  return replaceNonemptyAngleSpans(html)
  .replace(/&amp;/g, '&')
  .replace(/&lt;/g, '<')
  .replace(/&gt;/g, '>')

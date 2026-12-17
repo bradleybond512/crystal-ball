@@ -992,8 +992,8 @@ Acceptance: Verify configured and external handle paths, encode safe URL compone
 
 ### UX-040 — Expose unavailable and stale feed outcomes
 
-Status: IN PROGRESS — HIGH ASSURANCE — approved UN feed coverage repair only
-Prior evidence: #1991 — simulated Amtrak coverage, cache and recovery tests. No live feed verification. #1841 — merged bounded news/status slice; local qualification, independent review and hosted checks passed.
+Status: MONITOR — HIGH ASSURANCE — UN coverage candidate #1994, broader acceptance open
+Evidence: #1994 — simulated UN partial coverage, recovery and expiry. #1991 — simulated Amtrak coverage, cache and recovery tests. No live feed verification. #1841 — merged bounded news/status slice; local qualification, independent review and hosted checks passed.
 Exit condition: Assess remaining feed-outcome gaps from measured failures; complete any warranted broader work only after separate evidence, design and approval, or document why no further work is needed.
 Review after: 2026-12-23
 Priority: S
@@ -1874,7 +1874,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-036 | Spread refresh work and honor battery policy | MONITOR — HIGH ASSURANCE | [Candidate #1912](https://github.com/bradleybond512/crystal-ball/pull/1912); [approved fixture-only design](plans/2026-11-16-ux036-scheduling-evidence-design.md) and [evidence](validation/UX-036-SCHEDULING-EVIDENCE.md). Reviewed scheduler/battery fixtures preserve production timing. Full runtime staggering, live power/cost, browser/WebKit and packaged warning-latency acceptance remain open; review after 2026-11-29. Fresh reviews and hosted checks remain required. |
 | UX-037 | Prevent new unowned stacking levels | MONITOR — HIGH ASSURANCE | Candidate #1923; 213 declarations, lexical repair plus final CLI/CSSOM corrections; 295 scanner tests and detecting mutations passed; candidate #1933 bounded replay/palette visibility follow-up qualified locally: 20 browser / 114 interaction tests, detecting mutations and full gate ([runtime QA](validation/UX-037-RUNTIME-VISIBILITY-NOV29.md)); full behavior/installed acceptance open; review 2026-12-14 ([QA](validation/UX-037-FINAL-REPAIR-NOV28.md)). |
 | UX-038 | Constrain video-channel link construction | DONE — HIGH ASSURANCE | PR #1840 — two fixed-origin error links; 12 behavioral/helper tests, 46 HLS regressions, five clean-tree mutations and full validation ([QA](validation/UX-038-LINK-SAFETY.md)). |
-| UX-040 | Expose unavailable and stale feed outcomes | IN PROGRESS — HIGH ASSURANCE | UN feed coverage and retrieval age repair approved December 16, 2026 |
+| UX-040 | Expose unavailable and stale feed outcomes | MONITOR — HIGH ASSURANCE | Candidate #1994 separates UN coverage from retrieval age. #1991 separates Amtrak alerts from history. Prior #1841 and #1888. Live and broader acceptance open. |
 | UX-042 | Construct panels when needed without losing coverage | MONITOR | #1714 |
 | UX-043 | Reduce repeated alert subscriber scans | MONITOR | [Candidate #1914](https://github.com/bradleybond512/crystal-ball/pull/1914) — one correlation-feedback lookup per delivery; [validation](validation/UX-043-CORRELATION-SUBSCRIBER.md). Full subscriber-contract and app-wide fan-out acceptance remain open. Review after 2026-11-29. |
 | UX-044 | Announce critical UI changes accessibly | MONITOR | [Evidence](validation/UX-044-CRITICAL-ANNOUNCEMENTS.md) · [Draft #1854](https://github.com/bradleybond512/crystal-ball/pull/1854) |

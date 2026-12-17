@@ -256,6 +256,64 @@ test('destroy restores focus and releases keyboard ownership', () => {
   assert.equal(key('Escape').defaultPrevented, false);
 });
 
+test('destroyed Settings cannot reopen from an old trigger or reclaim the keyboard', () => {
+  const { settings, trigger, overlay } = mount();
+  settings.open('places');
+  settings.destroy();
+  trigger.click();
+  assert.equal(overlay.classList.contains('active'), false);
+  assert.equal(localStorage.getItem('wm-settings-open'), null);
+  assert.equal(document.activeElement === trigger, true);
+  assert.equal(key('Escape').defaultPrevented, false);
+});
+
+test('repeated teardown leaves replacement Settings open and focused', () => {
+  const original = mount();
+  original.settings.destroy();
+  const replacement = mount();
+  replacement.settings.open('places');
+  original.settings.destroy();
+  assert.equal(localStorage.getItem('wm-settings-open'), '1');
+  assert.equal(document.activeElement === replacement.overlay.querySelector('.unified-settings-close'), true);
+  assert.equal(key('Escape').defaultPrevented, true);
+  assert.equal(document.activeElement === replacement.trigger, true);
+  assert.equal(localStorage.getItem('wm-settings-open'), null);
+});
+
+test('saved places refresh closed and reopened Settings but leave destroyed Settings untouched', () => {
+  const { settings, trigger, overlay } = mount();
+  settings.open('places');
+  const place = savedPlaces.addSavedPlace({ name: 'Open fixture', lat: 0, lon: 0 });
+  const row = `.us-place-row[data-place-id="${place.id}"] .us-place-name`;
+  const seen: string[] = [];
+  const unsubscribe = savedPlaces.subscribeSavedPlaces(places => {
+    const updated = places.find(entry => entry.id === place.id);
+    if (updated) seen.push(updated.name);
+  });
+  try {
+    assert.match(overlay.querySelector(row)!.textContent!, /Open fixture/);
+    settings.close();
+    savedPlaces.updateSavedPlace(place.id, { name: 'Closed fixture' });
+    assert.match(overlay.querySelector(row)!.textContent!, /Closed fixture/);
+    assert.equal(document.activeElement === trigger, true);
+    settings.open('places');
+    savedPlaces.updateSavedPlace(place.id, { name: 'Reopened fixture' });
+    assert.match(overlay.querySelector(row)!.textContent!, /Reopened fixture/);
+    settings.destroy();
+    assert.equal(overlay.isConnected, false);
+    assert.equal(savedPlaces.getSavedPlace(place.id)?.name, 'Reopened fixture');
+    const replacement = mount();
+    replacement.settings.open('places');
+    savedPlaces.updateSavedPlace(place.id, { name: 'Replacement fixture' });
+    assert.match(replacement.overlay.querySelector(row)!.textContent!, /Replacement fixture/);
+    assert.match(overlay.querySelector(row)!.textContent!, /Reopened fixture/);
+    assert.deepEqual(seen, ['Closed fixture', 'Reopened fixture', 'Replacement fixture']);
+  } finally {
+    unsubscribe();
+    savedPlaces.removeSavedPlace(place.id);
+  }
+});
+
 test('destroy releases borrowed status data without changing the caller’s configuration', () => {
   let reads = 0;
   const statusPanel = {

@@ -11,6 +11,7 @@ import type { WorldSnapshot } from '../../services/survival/survival-types.ts';
 const NOW = Date.parse('2026-08-25T16:00:00.000Z');
 const moduleValue = await import('../EmergencyReadinessPanel.ts').catch(() => ({})) as {
   EmergencyReadinessPanel?: new (dependencies: Record<string, unknown>) => {
+    getElement: () => HTMLElement;
     getContentElement: () => HTMLElement;
     destroy: () => void;
   };
@@ -59,7 +60,15 @@ function savedPlace(overrides: Partial<SavedPlace> = {}): SavedPlace {
   };
 }
 
-beforeEach(() => {
+beforeEach((context) => {
+  const original = globalThis.IntersectionObserver;
+  globalThis.IntersectionObserver = class extends original {
+    constructor(private callback: IntersectionObserverCallback) { super(callback); }
+    override observe(target: Element): void {
+      this.callback([{ target, isIntersecting: true } as IntersectionObserverEntry], this);
+    }
+  };
+  context.after(() => { globalThis.IntersectionObserver = original; });
   happyWindow.document.body.replaceChildren();
   happyWindow.localStorage.clear();
   clearFetchCalls();
@@ -144,6 +153,56 @@ test('hydrates only, renders empty then subscribed state, and fully cleans up', 
   subscriber?.();
   savedPlacesSubscriber?.();
   assert.equal(receiptCalls, 1, 'destroyed subscriber callbacks must not render stale state');
+});
+
+test('foregrounding refreshes a receipt that expired while hidden without a new intersection', async (context) => {
+  context.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: NOW });
+  const Panel = PanelClass();
+  let reads = 0;
+  const panel = new Panel({
+    getSnapshot: () => null,
+    subscribe: () => () => undefined,
+    getPrimaryPlace: () => savedPlace(),
+    getPlaces: () => [],
+    subscribeSavedPlaces: () => () => undefined,
+    subscribeEmergencyPack: () => () => undefined,
+    hydrate: async () => undefined,
+    getReceipt: () => {
+      reads += 1;
+      return {
+        placeId: 'home',
+        capturedAt: new Date(NOW - 60_000),
+        expiresAt: new Date(NOW + 500),
+        isExpired: false,
+      };
+    },
+    now: () => Date.now(),
+  });
+  document.body.append(panel.getElement());
+  const setVisibility = (value: DocumentVisibilityState) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value });
+    document.dispatchEvent(new happyWindow.Event('visibilitychange'));
+  };
+  context.after(() => {
+    setVisibility('visible');
+    Reflect.deleteProperty(document, 'visibilityState');
+    panel.destroy();
+    panel.getElement().remove();
+  });
+
+  await Promise.resolve();
+  context.mock.timers.tick(200);
+  const lifelines = () => panel.getContentElement().querySelector('[data-readiness-card="lifelines"]')?.textContent ?? '';
+  assert.match(lifelines(), /Verified exact-place receipt/);
+  assert.equal(reads, 1);
+  setVisibility('hidden');
+  context.mock.timers.tick(500);
+  assert.equal(reads, 1);
+  setVisibility('visible');
+  context.mock.timers.tick(200);
+  assert.match(lifelines(), /Verified receipt expired/);
+  assert.equal(reads, 2);
+  assert.equal(getFetchCalls().length, 0);
 });
 
 test('a failed hydrate resolves to the truthful four-card unavailable state', async () => {

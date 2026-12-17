@@ -37,7 +37,15 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-beforeEach(() => {
+beforeEach((context) => {
+  const original = globalThis.IntersectionObserver;
+  globalThis.IntersectionObserver = class extends original {
+    constructor(private callback: IntersectionObserverCallback) { super(callback); }
+    override observe(target: Element): void {
+      this.callback([{ target, isIntersecting: true } as IntersectionObserverEntry], this);
+    }
+  };
+  context.after(() => { globalThis.IntersectionObserver = original; });
   happyWindow.document.body.replaceChildren();
   happyWindow.localStorage.clear();
 });

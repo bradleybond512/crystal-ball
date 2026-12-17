@@ -348,6 +348,7 @@ export class Panel {
  }, '✦');
  this.aiBtnHandler = (e: Event) => {
  e.stopPropagation();
+ if (aiBtn.hidden || aiBtn.hasAttribute('disabled')) return;
  void this._runAiSummary(aiBtn);
  };
  this.aiBtnEl = aiBtn;
@@ -1350,6 +1351,7 @@ export class Panel {
  triggerBtn.setAttribute('disabled', '');
 
  const resetOnFailure = () => {
+ if (this.aiSummaryOverlay !== overlay) return;
  overlay.remove();
  this.aiSummaryOverlay = null;
  triggerBtn.classList.remove('panel-ai-btn--active');
@@ -1366,6 +1368,7 @@ export class Panel {
  signal: this.abortController.signal,
  });
 
+ if (this.aiSummaryOverlay !== overlay) return;
  const ct = streamResp.headers.get('content-type') ?? '';
  if (ct.includes('text/event-stream')) {
  // Streaming path — takes over the overlay; returns when complete/stopped
@@ -1386,7 +1389,9 @@ export class Panel {
  }
 
  // ── Step 2: Non-streaming fallback (full provider chain) ──────────────
+ if (this.aiSummaryOverlay !== overlay) return;
  const result = await generateSummary(lines, undefined, this.panelId);
+ if (this.aiSummaryOverlay !== overlay) return;
  overlay.classList.remove('panel-ai-overlay--loading');
 
  if (result?.summary) {
@@ -1415,7 +1420,9 @@ export class Panel {
  } catch {
  resetOnFailure();
  } finally {
+ if (!triggerBtn.hidden && (!this.aiSummaryOverlay || this.aiSummaryOverlay === overlay)) {
  triggerBtn.removeAttribute('disabled');
+ }
  }
   }
 
@@ -1455,6 +1462,7 @@ export class Panel {
  try {
  outer: while (true) {
  const { done, value } = await reader.read();
+ if (this.aiSummaryOverlay !== overlay) return;
  if (done) break;
  sseBuffer += decoder.decode(value, { stream: true });
  const parts = sseBuffer.split('\n\n');
@@ -1490,6 +1498,7 @@ export class Panel {
  try { reader.cancel(); } catch { /* ignore */ }
  }
 
+ if (this.aiSummaryOverlay !== overlay) return;
  // Replace stop button with close button once generation is done/stopped
  providerSpan.textContent = 'AI · ollama';
  textEl.classList.remove('panel-ai-text--streaming');

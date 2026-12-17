@@ -147,6 +147,7 @@ export class EmergencyReadinessPanel extends Panel {
       title: 'Emergency Readiness',
       className: 'emergency-readiness-panel',
       trackActivity: true,
+      presentationRefreshPolicy: 'visible-only',
       infoTooltip: 'Four independent offline capability checks plus an exact, place-scoped Emergency Pack capture workflow.',
     });
     this.dependencies = { ...DEFAULT_DEPENDENCIES, ...dependencies };

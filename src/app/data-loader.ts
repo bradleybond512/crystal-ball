@@ -4761,10 +4761,10 @@ export class DataLoaderManager implements AppModule {
   async loadAcapsCrises(): Promise<void> {
  try {
  const crises = await fetchAcapsCrises();
- (this.ctx.panels['acaps'] as AcapsPanel | undefined)?.updateCrises(crises);
+ (this.ctx.panels['acaps-crises'] as AcapsPanel | undefined)?.updateCrises(crises);
  } catch (error) {
  console.warn('[acaps] fetch failed', error);
- (this.ctx.panels['acaps'] as AcapsPanel | undefined)?.updateCrises([]);
+ (this.ctx.panels['acaps-crises'] as AcapsPanel | undefined)?.updateCrises([]);
  }
   }
 

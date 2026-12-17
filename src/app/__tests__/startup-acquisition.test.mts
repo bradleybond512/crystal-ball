@@ -70,6 +70,54 @@ function fixture(variant = 'full', overrides: Record<string, unknown> = {}) {
 
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
 
+function acapsFixture(fetchAcapsCrises: () => Promise<unknown[]>) {
+  const { loader, ctx } = fixture('full', { '@/services/acaps': { fetchAcapsCrises } });
+  const updates: unknown[][] = [];
+  Object.assign(ctx.panels, {
+    'acaps-crises': { updateCrises: (rows: unknown[]) => updates.push(rows) },
+  });
+  return { loader, updates };
+}
+
+test('ACAPS delivers crises to the registered panel and clears them on an empty refresh', async () => {
+  const rows = [{ id: 'a', crisisName: 'Flood' }, { id: 'b', crisisName: 'Drought' }];
+  let result = rows;
+  const { loader, updates } = acapsFixture(async () => result);
+  await loader.loadAcapsCrises();
+  assert.deepEqual(updates, [rows]);
+  result = [];
+  await loader.loadAcapsCrises();
+  assert.deepEqual(updates, [rows, []]);
+});
+
+test('ACAPS resets the registered panel on rejection and delivers the next successful refresh', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const rows = [{ id: 'c', crisisName: 'Storm' }];
+  let offline = true;
+  const { loader, updates } = acapsFixture(async () => {
+    if (offline) throw new Error('offline');
+    return rows;
+  });
+  await loader.loadAcapsCrises();
+  assert.deepEqual(updates, [[]]);
+  offline = false;
+  await loader.loadAcapsCrises();
+  assert.deepEqual(updates, [[], rows]);
+});
+
+test('ACAPS tolerates an absent panel on success and rejection', async t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  let offline = false;
+  const { loader } = fixture('full', { '@/services/acaps': { fetchAcapsCrises: async () => {
+    if (offline) throw new Error('offline');
+    return [{ id: 'd' }];
+  } } });
+  await loader.loadAcapsCrises();
+  assert.equal(warn.mock.callCount(), 0);
+  offline = true;
+  await assert.doesNotReject(loader.loadAcapsCrises());
+});
+
 test('ShakeAlert and NWS start with news held, only for the full variant', async () => {
   for (const variant of ['full', 'tech', 'finance', 'happy']) {
     const { loader, facts, news, fred, scheduling } = fixture(variant);

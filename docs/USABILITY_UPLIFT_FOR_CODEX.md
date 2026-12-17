@@ -1924,7 +1924,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-078 | Apply globe display scaling once | MONITOR | [Draft #1941](https://github.com/bradleybond512/crystal-ball/pull/1941) fixes the Home/globe handoff and review shelf. [Stage A validation](validation/UX-078-GLOBE-HANDOFF.md) records ten native entries, 3–253 ms pixel reads, and 5.3–7.4 s timer gaps overlapping UI automation; quiet 60-second Home and globe controls had zero gaps. Earlier scaling and diagnostics work is merged. First-visible-imagery latency, native resize and VoiceOver acceptance remain open. |
 | UX-079 | Make Entity Heat filters keyboard operable | MONITOR | Candidate #1950; [browser and mutation validation](validation/UX-079-ENTITY-HEAT-KEYBOARD.md). Installed acceptance is open. |
 | UX-081 | Open the sole Library search result with Enter | MONITOR | [Candidate #1953](https://github.com/bradleybond512/crystal-ball/pull/1953): local Chromium/WebKit shortcut proof; protected checks, merge and installed macOS acceptance pending. |
-| UX-082 | Deliver results to the ACAPS Crisis Index | IN PROGRESS | Verify successful, empty and rejected loads against the registered panel. |
+| UX-082 | Deliver results to the ACAPS Crisis Index | DONE | [#1997](https://github.com/bradleybond512/crystal-ball/pull/1997) covers populated, empty and rejected loads, recovery and absent panels in `startup-acquisition.test.mts`. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

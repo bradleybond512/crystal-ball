@@ -755,6 +755,7 @@ export class PanelLayoutManager implements AppModule {
   private summaryStrip: SummaryStrip | null = null;
   private triageBar: TriageBar | null = null;
   private disposeRelatedRails: (() => void) | null = null;
+  private disposeProximityToggle: (() => void) | null = null;
   private sidebarHeat: SidebarHeatController | null = null;
   private stormMode: PersonalStormMode | null = null;
   private stormMount: HTMLElement | null = null;
@@ -896,6 +897,8 @@ export class PanelLayoutManager implements AppModule {
   destroy(): void {
  if (this.destroyed) return;
  this.destroyed = true;
+ this.disposeProximityToggle?.();
+ this.disposeProximityToggle = null;
  this.cancelPinnedLifelinePrewarm?.();
  this.cancelPinnedLifelinePrewarm = null;
  this.stopLifelineRuntime?.();
@@ -3225,8 +3228,11 @@ export class PanelLayoutManager implements AppModule {
  toggleGhostMode();
  });
  // Saved-places proximity filter toggle
+ this.disposeProximityToggle?.();
+ this.disposeProximityToggle = null;
+ const filterDocument = document;
  const syncFilterBtn = () => {
- const btn = document.getElementById('savedPlacesFilterBtn');
+ const btn = filterDocument.getElementById('savedPlacesFilterBtn');
  if (!btn) return;
  const ctx = getSavedPlacesFilterService().getContext();
  if (ctx.isActive && ctx.activePlaceName) {
@@ -3238,7 +3244,7 @@ export class PanelLayoutManager implements AppModule {
  btn.classList.remove('mac-ghost-mode-active');
  }
  };
- document.addEventListener('click', (e) => {
+ const onFilterClick = (e: MouseEvent) => {
  const target = (e.target as HTMLElement).closest('#savedPlacesFilterBtn');
  if (!target) return;
  const svc = getSavedPlacesFilterService();
@@ -3251,8 +3257,13 @@ export class PanelLayoutManager implements AppModule {
  const place = primary ?? all[0];
  if (place) svc.activate(place.id);
  }
- });
- getSavedPlacesFilterService().subscribe(syncFilterBtn);
+ };
+ const unsubscribeFilter = getSavedPlacesFilterService().subscribe(syncFilterBtn);
+ filterDocument.addEventListener('click', onFilterClick);
+ this.disposeProximityToggle = () => {
+ filterDocument.removeEventListener('click', onFilterClick);
+ unsubscribeFilter();
+ };
  syncFilterBtn();
  document.addEventListener('wm:toggle-ghost-mode', () => {
  toggleGhostMode();

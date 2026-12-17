@@ -3,6 +3,7 @@ import test from 'node:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import ts from 'typescript';
+import { replaceNonemptyAngleSpans } from '../angle-span-text.ts';
 
 const consumers = ['congress-defense'];
 // Exact original function bodies from main3245ce41; never derive the oracle from modified consumers.
@@ -25,6 +26,13 @@ for (let n = 0; n < 3125; n++) {
   for (let i = 0; i < 5; i++) { text += alphabet[value % alphabet.length]; value = Math.floor(value / alphabet.length); }
   corpus.push(text);
 }
+test('nonempty angle spans preserve both space and deletion semantics', () => {
+  for (const value of corpus) {
+    const parts = value.split(/<[^>]+>/g);
+    assert.equal(replaceNonemptyAngleSpans(value), parts.join(' '), JSON.stringify(value));
+    assert.equal(replaceNonemptyAngleSpans(value, ''), parts.join(''), JSON.stringify(value));
+  }
+});
 for (const name of consumers) {
   test(name + ': actual text extraction preserves bounded legacy outputs', () => {
     const actual = new Function(compiledConsumer(name) + ';return stripHtml;')() as (input: string) => string;

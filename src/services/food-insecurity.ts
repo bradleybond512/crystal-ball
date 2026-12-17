@@ -12,6 +12,7 @@
  * Phase 4 = Emergency  Phase 5 = Catastrophe/Famine
  */
 
+import { replaceNonemptyAngleSpans } from '@/utils/angle-span-text';
 import { dataFreshness } from './data-freshness';
 
 export type IpcPhase = 1 | 2 | 3 | 4 | 5;
@@ -70,15 +71,11 @@ async function fetchFewsNet(): Promise<FoodInsecurityAlert[]> {
  const items = doc.querySelectorAll('item');
  return [...items].slice(0, 30).map((item, i) => {
  const title = item.querySelector('title')?.textContent?.trim() ?? '';
- // RSS description from controlled FEWS NET feed; backtracking risk bounded.
- // eslint-disable-next-line sonarjs/slow-regex
- const description = (item.querySelector('description')?.textContent ?? '').replace(/<[^>]+>/g, '').trim();
+ const description = replaceNonemptyAngleSpans(item.querySelector('description')?.textContent ?? '', '').trim();
  const link = item.querySelector('link')?.textContent?.trim() ?? '';
  const pubDateStr = item.querySelector('pubDate')?.textContent?.trim() ?? '';
 
- // FEWS NET titles often start with country name; bounded input.
- /* eslint-disable-next-line sonarjs/slow-regex */
- const countryMatch = /^([A-Z][a-zA-Z\s]+?)(?:\s*[-–:|]|\s+Food)/.exec(title);
+ const countryMatch = /^([A-Z][a-zA-Z\s]+?)(?:[-–:|]|\sFood)/.exec(title);
  const country = countryMatch?.[1]?.trim() ?? 'Unknown';
 
  return {

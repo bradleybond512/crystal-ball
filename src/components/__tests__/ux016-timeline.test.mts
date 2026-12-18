@@ -8,6 +8,7 @@ import { Window } from 'happy-dom';
 import { JulianDate } from 'cesium';
 import { GlobeTimeMachine } from '../GlobeTimeMachine.ts';
 import { TimeScrubberHud } from '../TimeScrubberHud.ts';
+import { Globe4DManager } from '../gods-vision/Globe4DManager.ts';
 import { GlobeTimelineSync } from '../gods-vision/GlobeTimelineSync.ts';
 import { addTimelineEvent, pruneOlderThan } from '../../services/timeline-scrubber.ts';
 
@@ -474,6 +475,51 @@ test('host Space preserves interactive keys, repeat/modifiers, fly-mode and Esca
   view.fourD = null;
   key(dom.document.body, 'Escape');
   assert.equal(view.isActive, false);
+});
+
+test('active 4D leaves both Tab directions to the browser and exposes collapse on a persistent button', async t => {
+  const h = harness(t);
+  h.controller.destroy();
+  const state = hostFixture(h);
+  const view = new GodsVisionView();
+  t.after(() => view.destroy());
+  await view.enter();
+  const parent = document.querySelector<HTMLElement>('.gods-vision-container')!;
+  view.fourD = new Globe4DManager({
+    overlayContainer: parent, timeMachine: state.consumer,
+    dataManager: { getEventBlocks: () => [] } as never,
+  });
+  key(document.body, 't');
+  assert.equal(view.fourD.isActive(), true);
+  const toggle = parent.querySelector<HTMLButtonElement>('.ge-swimlane-controls button')!;
+  const lanes = parent.querySelector<HTMLElement>('.ge-swimlane-lanes')!;
+  const zoom = parent.querySelector<HTMLElement>('.ge-pill-group button')!;
+  const slider = parent.querySelector<HTMLInputElement>('input[type=range]')!;
+  const search = document.createElement('input');
+  search.type = 'search';
+  parent.append(search);
+  for (const target of [document.body, toggle, zoom, slider, search]) {
+    target.focus();
+    for (const shiftKey of [false, true]) {
+      assert.equal(key(target, 'Tab', { shiftKey }).defaultPrevented, false);
+      assert.equal(lanes.style.display === 'none', false);
+    }
+  }
+  toggle.focus();
+  assert.equal(toggle.type, 'button');
+  function checkState(expanded: boolean) {
+    const action = expanded ? 'Collapse swimlane' : 'Expand swimlane';
+    assert.equal(toggle.title, action);
+    assert.equal(toggle.getAttribute('aria-label'), action);
+    assert.equal(toggle.getAttribute('aria-expanded'), String(expanded));
+    assert.equal(lanes.style.display !== 'none', expanded);
+    assert.equal(document.activeElement === toggle, true);
+  }
+  checkState(true);
+  toggle.click();
+  checkState(false);
+  toggle.click();
+  checkState(true);
 });
 
 test('host without a viewer mounts no disconnected timeline control', async t => {

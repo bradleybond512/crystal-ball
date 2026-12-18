@@ -85,6 +85,7 @@ export class FreeFlyCamera {
   }
 
   private onKeyDown(e: KeyboardEvent): void {
+ if (e.target instanceof Element && e.target.matches('input.ge-search-input')) return;
  switch (e.code) {
  case 'KeyW': { this.keys.w = true; e.preventDefault(); break;
  }

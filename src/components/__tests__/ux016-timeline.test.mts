@@ -392,7 +392,7 @@ async function loadHost() {
       builder.onLoad({ filter: /.*/, namespace: 'ux016-peripheral' }, args => ({ contents: (names.get(args.path) ?? []).map(name => {
         if (name === 'CesiumGlobe') return `export class CesiumGlobe { constructor(){this.cesiumViewer=globalThis.__ux016Host.viewer;this.canvas=this.cesiumViewer?.canvas;} async initialize(){} getPerformanceSnapshot(){return {updates:0,renders:0,updateMaxMs:0,renderMaxMs:0,cycleMaxMs:0,betweenMaxMs:0};} destroy(){} }`;
         if (name === 'GlobeDataManager') return `export class GlobeDataManager { initialize(){} destroy(){} applyTimeFilter(ms){globalThis.__ux016Host.filters.push(ms);} }`;
-        if (name === 'Globe4DManager') return `export class Globe4DManager {constructor(opts){globalThis.__ux016Host.consumer=opts.timeMachine;}onChange(){}destroy(){}hasActiveTier2(){return false;}isActive(){return false;} }`;
+        if (name === 'Globe4DManager') return `export class Globe4DManager {constructor(opts){globalThis.__ux016Host.consumer=opts.timeMachine;globalThis.__ux016Host.overlay=opts.overlayContainer;}onChange(){}destroy(){}hasActiveTier2(){return false;}isActive(){return false;} }`;
         if (name === 'logToDesktop') return 'export function logToDesktop(){}';
         if (name === 'Math') return 'export const Math = { toDegrees: radians => radians * 180 / globalThis.Math.PI };';
         if (name === 'loadBookmarks' || name === 'loadWaypoints') return `export const ${name} = () => [];`;
@@ -409,7 +409,7 @@ async function loadHost() {
 const { GodsVisionView } = await loadHost();
 
 function hostFixture(h: ReturnType<typeof harness>, viewer = true) {
-  const state = { viewer: viewer ? { ...h.viewer, canvas: dom.document.createElement('canvas') } : null, filters: [] as Array<number | null>, consumer: null as GlobeTimeMachine | null, actions: [] as string[] };
+  const state = { viewer: viewer ? { ...h.viewer, canvas: dom.document.createElement('canvas') } : null, filters: [] as Array<number | null>, consumer: null as GlobeTimeMachine | null, overlay: null as HTMLElement | null, actions: [] as string[] };
   Object.assign(globalThis, { __ux016Host: state });
   return state;
 }
@@ -423,6 +423,8 @@ test('real GodsVision mount shares HUD, keyboard and existing consumer state acr
   await view.enter();
   const parent = dom.document.querySelector('.gods-vision-container')!;
   assert.equal(parent.querySelectorAll('.time-scrubber-hud').length, 1);
+  assert.equal(parent.querySelectorAll('.ge-timeline').length, 1);
+  assert.equal(parent.querySelectorAll('.ge-timeline > .time-scrubber-hud').length, 1);
   assert.equal(parent.querySelectorAll('input[type=range]').length, 1);
   assert.equal(parent.querySelectorAll('.godsvision-time-machine').length, 0);
   const controller = state.consumer!;
@@ -437,9 +439,11 @@ test('real GodsVision mount shares HUD, keyboard and existing consumer state acr
   assert.ok(button(parent as never, 'Play'));
   view.exit();
   assert.equal(h.pending.size, 0);
-  assert.equal(parent.querySelectorAll('.time-scrubber-hud').length, 0);
+  assert.equal(parent.querySelectorAll('.time-scrubber-hud, .ge-timeline').length, 0);
   await view.enter();
   assert.equal(parent.querySelectorAll('.time-scrubber-hud').length, 1);
+  assert.equal(parent.querySelectorAll('.ge-timeline').length, 1);
+  assert.equal(parent.querySelectorAll('.ge-timeline > .time-scrubber-hud').length, 1);
   key(dom.document.body);
   assert.equal(state.consumer!.isPlaying(), true, 'one Space listener survives re-entry');
   assert.equal(controller.isPlaying(), false, 'old controller stays stopped');
@@ -576,13 +580,61 @@ async function mountActive4D(t: TestContext) {
   await view.enter();
   const parent = document.querySelector<HTMLElement>('.gods-vision-container')!;
   view.fourD = new Globe4DManager({
-    overlayContainer: parent, timeMachine: state.consumer,
+    overlayContainer: state.overlay, timeMachine: state.consumer,
     dataManager: { getEventBlocks: () => [] } as never,
   });
   key(document.body, 't');
   assert.equal(view.fourD.isActive(), true);
-  return parent;
+  return { parent, view, canvas: state.viewer!.canvas as unknown as HTMLCanvasElement };
 }
+
+test('overflowing 4D timeline owns wheel scrolling at both limits without taking over zoom', async t => {
+  const { parent, view, canvas } = await mountActive4D(t);
+  const timeline = parent.querySelector<HTMLElement>('.ge-timeline')!;
+  const lane = timeline.querySelector<HTMLElement>('.ge-swimlane > .ge-swimlane-lanes .ge-lane-track');
+  assert.ok(lane, 'the 4D manager must mount its lanes inside the host timeline');
+  const play = timeline.querySelector<HTMLButtonElement>('.time-scrubber-hud__play')!;
+  const zoom: number[] = [];
+  view.globe.camera = {
+    positionCartographic: { height: 1000 },
+    zoomIn: (amount: number) => zoom.push(-amount),
+    zoomOut: (amount: number) => zoom.push(amount),
+  };
+  parent.append(canvas);
+  let height = 200;
+  Object.defineProperties(timeline, {
+    clientHeight: { value: 80 },
+    scrollHeight: { get: () => height },
+  });
+
+  function wheel(target: Element, type: string, deltaY: number, ctrlKey = false) {
+    const event = Object.assign(new dom.WheelEvent(type, { bubbles: true, cancelable: true, deltaY }), { ctrlKey });
+    target.dispatchEvent(event as unknown as Event);
+    return event.defaultPrevented;
+  }
+  for (const type of ['wheel', 'mousewheel']) {
+    timeline.scrollTop = 0;
+    assert.equal(wheel(play, type, -1), false, type + ' at the top');
+    timeline.scrollTop = 120;
+    assert.equal(wheel(lane, type, 1), false, type + ' at the bottom');
+  }
+  assert.deepEqual(zoom, []);
+  assert.equal(wheel(lane, 'wheel', -1, true), true);
+  assert.equal(zoom.at(-1), -500);
+  const pinch = Object.assign(new dom.Event('gesturechange', { bubbles: true, cancelable: true }), { scale: 1.5 });
+  play.dispatchEvent(pinch as unknown as Event);
+  assert.equal(pinch.defaultPrevented, true);
+  assert.equal(zoom.at(-1), -1500);
+  assert.equal(wheel(canvas, 'wheel', 1), true);
+  assert.equal(zoom.at(-1), 500);
+  height = 80;
+  assert.equal(wheel(lane, 'wheel', -2), true);
+  assert.equal(zoom.at(-1), -1000);
+  view.exit();
+  assert.equal(timeline.isConnected, false);
+  assert.equal(wheel(parent, 'wheel', 1), false);
+  assert.equal(wheel(parent, 'mousewheel', 1), false);
+});
 
 function scrubFixture(t: TestContext) {
   const { parent, visible } = harness(t);
@@ -694,7 +746,7 @@ test('4D drag listeners detach on teardown and stale callbacks cannot affect a r
 });
 
 test('4D zoom buttons expose one selected interval on mount, click and bracket shortcuts', async t => {
-  const parent = await mountActive4D(t);
+  const { parent } = await mountActive4D(t);
   const group = parent.querySelector<HTMLElement>('.ge-pill-group')!;
   const collapse = parent.querySelector<HTMLButtonElement>('.ge-swimlane-controls button')!;
   function checkZoom(selected: string) {
@@ -728,7 +780,7 @@ test('4D zoom buttons expose one selected interval on mount, click and bracket s
 });
 
 test('active 4D leaves both Tab directions to the browser and exposes collapse on a persistent button', async t => {
-  const parent = await mountActive4D(t);
+  const { parent } = await mountActive4D(t);
   const toggle = parent.querySelector<HTMLButtonElement>('.ge-swimlane-controls button')!;
   const lanes = parent.querySelector<HTMLElement>('.ge-swimlane-lanes')!;
   const zoom = parent.querySelector<HTMLElement>('.ge-pill-group button')!;
@@ -767,7 +819,8 @@ test('host without a viewer mounts no disconnected timeline control', async t =>
   const view = new GodsVisionView();
   t.after(() => view.destroy());
   await view.enter();
-  assert.equal(dom.document.querySelector('.time-scrubber-hud'), null);
+  assert.equal(dom.document.querySelector('.time-scrubber-hud, .ge-timeline'), null);
+  assert.equal(state.overlay, null);
   assert.equal(state.consumer, null);
   key(dom.document.body);
   assert.equal([...h.pending.values()].filter(task => task.kind !== 'interval').length, 0);

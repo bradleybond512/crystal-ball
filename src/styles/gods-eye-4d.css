@@ -88,8 +88,48 @@ body.gods-eye-4d-active .gods-eye-time-machine {
   padding: 6px 10px;
 }
 
+.ge-timeline {
+  display: contents;
+}
+
+@media not all and (min-width: 1200px) and (min-height: 720px) {
+  body.gods-eye-4d-active .gods-vision-container.gods-vision-active > .ge-timeline:has(> .ge-swimlane):has(> .time-scrubber-hud) {
+    position: absolute;
+    inset-inline: clamp(12px, calc(50% - 380px), 360px);
+    bottom: 64px;
+    max-height: max(48px, calc(100% - var(--ge-timeline-clearance, 152px)));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: auto;
+    scroll-padding-block: 5px;
+    overscroll-behavior: contain;
+    z-index: 20;
+
+    & > .time-scrubber-hud,
+    & > .ge-swimlane {
+      position: relative;
+      inset: auto;
+      flex: none;
+    }
+
+    & > .time-scrubber-hud {
+      transform: none;
+      width: 100%;
+      max-height: none;
+      overflow: visible;
+    }
+  }
+}
+
+@media (width < 1120px) {
+  body.gods-eye-4d-active .gods-vision-container.gods-vision-active:has(.ge-hud-alert-clickable) > .ge-timeline {
+    --ge-timeline-clearance: 504px;
+  }
+}
+
 @media (min-width: 1200px) and (min-height: 720px) {
-  body.gods-eye-4d-active .gods-vision-container.gods-vision-active:has(> .ge-swimlane):has(> .time-scrubber-hud) {
+  body.gods-eye-4d-active .gods-vision-container.gods-vision-active:has(> .ge-timeline > .ge-swimlane):has(> .ge-timeline > .time-scrubber-hud) {
     display: grid;
     grid-template-columns: 360px minmax(0, 1fr) 360px;
     grid-template-rows: minmax(0, 1fr) auto 8px auto 72px;
@@ -99,14 +139,14 @@ body.gods-eye-4d-active .gods-eye-time-machine {
       overflow-wrap: anywhere;
     }
 
-    & > .time-scrubber-hud,
-    & > .ge-swimlane {
+    & > .ge-timeline > .time-scrubber-hud,
+    & > .ge-timeline > .ge-swimlane {
       grid-column: 2;
       position: relative;
       inset: auto;
     }
 
-    & > .time-scrubber-hud {
+    & > .ge-timeline > .time-scrubber-hud {
       grid-row: 2;
       transform: none;
       justify-self: center;
@@ -114,7 +154,7 @@ body.gods-eye-4d-active .gods-eye-time-machine {
       max-height: none;
     }
 
-    & > .ge-swimlane {
+    & > .ge-timeline > .ge-swimlane {
       grid-row: 4;
     }
   }

@@ -693,6 +693,9 @@ export class GodsVisionView {
  addListener(document, 'keydown', (e: Event) => {
  if (!this.active) return;
  const ke = e as KeyboardEvent;
+ const saveBookmarkShortcut = (ke.metaKey || ke.ctrlKey) && ke.key >= '1' && ke.key <= '5';
+ if (ke.target instanceof Element && ke.target.matches('input.ge-search-input')
+ && ke.key !== 'Escape' && (!saveBookmarkShortcut || this.flyMode?.isActive)) return;
 
  // ── Fly Mode key intercept ────────────────────────
  if (this.flyMode?.isActive) {
@@ -776,7 +779,7 @@ export class GodsVisionView {
  }
 
  // Bookmark save: Cmd+1-5
- if ((ke.metaKey || ke.ctrlKey) && ke.key >= '1' && ke.key <= '5') {
+ if (saveBookmarkShortcut) {
  const viewer = this.globe?.cesiumViewer;
  if (!viewer) return;
  const cam = viewer.camera;

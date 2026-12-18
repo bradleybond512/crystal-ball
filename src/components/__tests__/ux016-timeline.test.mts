@@ -9,6 +9,7 @@ import { JulianDate } from 'cesium';
 import { GlobeTimeMachine } from '../GlobeTimeMachine.ts';
 import { TimeScrubberHud } from '../TimeScrubberHud.ts';
 import { Globe4DManager } from '../gods-vision/Globe4DManager.ts';
+import { FreeFlyCamera } from '../gods-vision/FlyMode/FreeFlyCamera.ts';
 import { GlobeTimelineSync } from '../gods-vision/GlobeTimelineSync.ts';
 import { addTimelineEvent, pruneOlderThan } from '../../services/timeline-scrubber.ts';
 
@@ -377,7 +378,8 @@ async function loadHost() {
   for (const match of source.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)) {
     names.set(match[2], match[1].split(',').map(value => value.trim()).filter(value => value && !value.startsWith('type ')).map(value => value.split(/\s+as\s+/)[0]));
   }
-  const real = new Set(['@/components/GlobeTimeMachine', '@/components/TimeScrubberHud', '@/components/gods-vision/GlobeTimelineSync']);
+  const real = new Set(['@/components/GlobeTimeMachine', '@/components/TimeScrubberHud',
+    '@/components/gods-vision/GlobeTimelineSync', '@/components/gods-vision/GlobeSearch']);
   const result = await build({
     entryPoints: [hostPath], bundle: true, write: false, format: 'esm', platform: 'node',
     plugins: [{ name: 'ux016-peripheral-fixtures', setup(builder) {
@@ -391,6 +393,10 @@ async function loadHost() {
         if (name === 'GlobeDataManager') return `export class GlobeDataManager { initialize(){} destroy(){} applyTimeFilter(ms){globalThis.__ux016Host.filters.push(ms);} }`;
         if (name === 'Globe4DManager') return `export class Globe4DManager {constructor(opts){globalThis.__ux016Host.consumer=opts.timeMachine;}onChange(){}destroy(){}hasActiveTier2(){return false;}isActive(){return false;} }`;
         if (name === 'logToDesktop') return 'export function logToDesktop(){}';
+        if (name === 'Math') return 'export const Math = { toDegrees: radians => radians * 180 / globalThis.Math.PI };';
+        if (name === 'loadBookmarks' || name === 'loadWaypoints') return `export const ${name} = () => [];`;
+        if (name === 'saveBookmark') return 'export const saveBookmark = key => globalThis.__ux016Host.actions.push("bookmark " + key);';
+        if (name === 'saveWaypoint') return 'export const saveWaypoint = () => globalThis.__ux016Host.actions.push("waypoint");';
         if (name === 'getMode') return 'export const getMode=()=>null;';
         if (name === 'ScreenSpaceEventType') return 'export const ScreenSpaceEventType={LEFT_CLICK:1,MOUSE_MOVE:2};';
         return `export class ${name} { constructor(){return new Proxy(this,{get:(target,key)=>key==='isActive'?false:key==='then'?undefined:()=>undefined});} }`;
@@ -402,7 +408,7 @@ async function loadHost() {
 const { GodsVisionView } = await loadHost();
 
 function hostFixture(h: ReturnType<typeof harness>, viewer = true) {
-  const state = { viewer: viewer ? { ...h.viewer, canvas: dom.document.createElement('canvas') } : null, filters: [] as Array<number | null>, consumer: null as GlobeTimeMachine | null };
+  const state = { viewer: viewer ? { ...h.viewer, canvas: dom.document.createElement('canvas') } : null, filters: [] as Array<number | null>, consumer: null as GlobeTimeMachine | null, actions: [] as string[] };
   Object.assign(globalThis, { __ux016Host: state });
   return state;
 }
@@ -475,6 +481,89 @@ test('host Space preserves interactive keys, repeat/modifiers, fly-mode and Esca
   view.fourD = null;
   key(dom.document.body, 'Escape');
   assert.equal(view.isActive, false);
+});
+
+async function mountGlobeSearch(t: TestContext) {
+  const h = harness(t);
+  h.controller.destroy();
+  const state = hostFixture(h);
+  const view = new GodsVisionView();
+  t.after(() => view.destroy());
+  await view.enter();
+  const input = document.querySelector<HTMLInputElement>('.ge-search-input')!;
+  input.focus();
+  input.value = 'Synthetic location';
+  const { actions } = state;
+  view.flyMode = {
+    isActive: false, destroy() {},
+    enter: () => actions.push('fly'), exit: () => actions.push('exit'),
+    switchSubMode: () => actions.push('submode'), toggleCockpit: () => actions.push('cockpit'),
+  };
+  return { view, state, input, actions };
+}
+
+test('globe search keeps typing local while Escape and explicit bookmarks still reach the host', async t => {
+  const { view, state, input, actions } = await mountGlobeSearch(t);
+  view.globe.cesiumViewer.camera = { positionCartographic: { height: 1000, latitude: 0, longitude: 0 }, heading: 0, pitch: 0 };
+  view.toggleNavigation = () => actions.push('navigation');
+  view.flyToTheater = () => actions.push('theater');
+  view.fourD.toggle = () => actions.push('4D');
+  view.fourD.isActive = () => true;
+  view.fourD.setPlaybackMode = () => actions.push('playback');
+  view.fourD.swimlaneZoomIn = () => actions.push('zoom');
+  const bubbled: string[] = [];
+  const observe = (event: KeyboardEvent) => bubbled.push(event.key);
+  window.addEventListener('keydown', observe);
+  t.after(() => window.removeEventListener('keydown', observe));
+  const letters = ['n', 't', 'f', 'w', '1', 'd', '[', ' ', 'Tab'];
+  for (const value of letters) assert.equal(key(input, value).defaultPrevented, false, value);
+  assert.deepEqual(bubbled, letters);
+  assert.equal(key(input, 'F', { metaKey: true }).defaultPrevented, false);
+  assert.equal(key(input, 'N', { ctrlKey: true }).defaultPrevented, false);
+  assert.equal(key(input, 'w', { altKey: true }).defaultPrevented, false);
+  assert.equal(key(input, 'W', { shiftKey: true }).defaultPrevented, false);
+  assert.equal(view.waypointTour, null);
+  assert.equal(state.consumer!.isPlaying(), false);
+  assert.deepEqual(actions, []);
+  assert.equal(key(input, '1', { metaKey: true }).defaultPrevented, true);
+  assert.equal(key(input, '5', { ctrlKey: true }).defaultPrevented, true);
+  assert.deepEqual(actions, ['bookmark 1', 'bookmark 5']);
+  input.blur();
+  for (const value of ['n', 't', 'f', 'w', '1']) key(document.body, value);
+  assert.deepEqual(actions.slice(2), ['navigation', '4D', 'fly', 'waypoint', 'theater']);
+  input.focus();
+  key(input, 'Escape');
+  assert.equal(input.value, '');
+  assert.equal(view.isActive, false);
+});
+
+test('flight ignores globe search movement and mode keys but honors release after focus moves', async t => {
+  const { view, input, actions } = await mountGlobeSearch(t);
+  view.flyMode.isActive = true;
+  const camera = { positionCartographic: { height: 1000 }, moveForward: (distance: number) => actions.push(`forward ${distance}`) };
+  const flight = new FreeFlyCamera({ camera } as never, document.createElement('canvas'));
+  flight.activate();
+  t.after(() => flight.deactivate());
+  for (const value of 'wsadqe') {
+    assert.equal(key(input, value, { code: 'Key' + value.toUpperCase() }).defaultPrevented, false, value);
+  }
+  for (const value of ['f', '1', 'c']) key(input, value);
+  assert.equal(key(input, '1', { metaKey: true }).defaultPrevented, false);
+  assert.equal(key(input, '5', { ctrlKey: true }).defaultPrevented, false);
+  key(input, 'Shift', { code: 'ShiftLeft' });
+  flight.update(0.1);
+  assert.deepEqual(actions, []);
+  input.blur();
+  assert.equal(key(document.body, 'w', { code: 'KeyW' }).defaultPrevented, true);
+  flight.update(0.1);
+  input.focus();
+  input.dispatchEvent(new dom.KeyboardEvent('keyup', { key: 'w', code: 'KeyW', bubbles: true }) as unknown as Event);
+  flight.update(0.1);
+  assert.deepEqual(actions, ['forward 10']);
+  key(input, 'Escape');
+  assert.equal(input.value, '');
+  assert.deepEqual(actions, ['forward 10', 'exit']);
+  assert.equal(view.isActive, true);
 });
 
 test('active 4D leaves both Tab directions to the browser and exposes collapse on a persistent button', async t => {

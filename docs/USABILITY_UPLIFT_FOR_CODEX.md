@@ -1873,6 +1873,10 @@ Cancel queued searches on teardown and keep retired inputs, result buttons and d
 
 Keep the full-width slider between Play and speed controls on narrow screens. Restore visible focus outlines and preserve scrolling. The separate 4D overlay overlap remains open.
 
+### UX-113 — Discard radar frames after globe teardown
+
+Allow only the current globe layer to attach completed radar imagery. Preserve ordinary loading and cleanup.
+
 ### UX-098 — Keep globe results tied to the current search
 
 Clear old suggestions immediately on edits and Escape. Ignore superseded replies and errors even when the same text is entered again. Preserve keyboard behavior and the search delay.
@@ -2039,6 +2043,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-095 | Announce the selected 4D zoom interval | DONE | [#2014](https://github.com/bradleybond512/crystal-ball/pull/2014) covers initial selection, clicks, keyboard zoom and retained focus. |
 | UX-096 | Retire location searches when the globe closes | DONE | [#2015](https://github.com/bradleybond512/crystal-ball/pull/2015) covers canceled timers, detached controls and late responses across teardown and remount. |
 | UX-097 | Align narrow globe timeline controls with keyboard order | DONE | [#2016](https://github.com/bradleybond512/crystal-ball/pull/2016) covers narrow and wide keyboard order, visible focus and short-screen scrolling. |
+| UX-113 | Discard radar frames after globe teardown | DONE | [#2029](https://github.com/bradleybond512/crystal-ball/pull/2029) covers late responses, replacement owners and ordinary cleanup. |
 | UX-098 | Keep globe results tied to the current search | DONE | [#2017](https://github.com/bradleybond512/crystal-ball/pull/2017) covers edits, Escape, repeated queries, stale replies and detached selections within one active search view. |
 | UX-099 | Keep desktop 4D events clear of playback controls | DONE | [#2018](https://github.com/bradleybond512/crystal-ball/pull/2018) covers desktop weather event selection, collapse and reopening, and restoration of inactive playback layout. |
 | UX-100 | Align the NOW marker with the 4D time scale | DONE | [#2019](https://github.com/bradleybond512/crystal-ball/pull/2019) covers marker alignment, drag mapping and adjacent targets in both text directions. |

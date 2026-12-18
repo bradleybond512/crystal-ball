@@ -326,7 +326,7 @@ test('SIGINT legend follows its layer in Classic and stays suppressed in Home', 
   await openHarness(page);
   const legend = page.locator('#sigintLegend');
   const setLayers = (layers: string[]) => page.evaluate(
-    enabled => (window as HarnessWindow).__mapHarness.setLayersForSnapshot(enabled), layers,
+    enabled => (window as unknown as HarnessWindow).__mapHarness.setLayersForSnapshot(enabled), layers,
   );
   const expectOff = async () => {
     await expect(legend).toHaveJSProperty('hidden', true);

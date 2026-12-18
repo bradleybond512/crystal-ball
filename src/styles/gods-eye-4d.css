@@ -88,6 +88,38 @@ body.gods-eye-4d-active .gods-eye-time-machine {
   padding: 6px 10px;
 }
 
+@media (min-width: 1200px) and (min-height: 720px) {
+  body.gods-eye-4d-active .gods-vision-container.gods-vision-active:has(> .ge-swimlane):has(> .time-scrubber-hud) {
+    display: grid;
+    grid-template-columns: 360px minmax(0, 1fr) 360px;
+    grid-template-rows: minmax(0, 1fr) auto 8px auto 72px;
+
+    & .ge-hud-threat-card {
+      max-width: 332px;
+      overflow-wrap: anywhere;
+    }
+
+    & > .time-scrubber-hud,
+    & > .ge-swimlane {
+      grid-column: 2;
+      position: relative;
+      inset: auto;
+    }
+
+    & > .time-scrubber-hud {
+      grid-row: 2;
+      transform: none;
+      justify-self: center;
+      width: min(760px, 100%);
+      max-height: none;
+    }
+
+    & > .ge-swimlane {
+      grid-row: 4;
+    }
+  }
+}
+
 .ge-swimlane-header {
   display: flex;
   justify-content: space-between;

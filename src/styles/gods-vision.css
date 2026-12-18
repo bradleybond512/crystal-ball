@@ -548,6 +548,101 @@ body.gods-vision-lock #panelsGrid {
   border-color: rgba(var(--ge-blue), 0.3);
 }
 
+@media not all and (min-width: 1200px) and (min-height: 720px) {
+  body.is-desktop-macos .gods-vision-hud {
+    --ge-titlebar-inset: 76px;
+  }
+
+  body.gods-eye-4d-active .gods-vision-hud:has(.ge-autofollow-card:not(.ge-hidden)) {
+    & .ge-hud-threat-card {
+      padding-top: 50px;
+    }
+
+    & .ge-hud-clock {
+      position: absolute;
+      top: -12px;
+      left: calc(var(--ge-titlebar-inset, 0px) - 12px);
+      width: 148px;
+      font-size: 12px;
+      letter-spacing: normal;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    & > div:has(> .ge-hud-ticker) {
+      display: contents;
+    }
+
+    & .ge-hud-ticker {
+      position: absolute;
+      top: 1px;
+      left: calc(var(--ge-titlebar-inset, 0px) + 156px);
+      right: 4px;
+      margin: auto;
+      max-width: 560px;
+      padding: 2px 6px;
+    }
+
+    & .ge-hud-ticker-window {
+      min-width: 0;
+    }
+
+    & .ge-exit-btn {
+      margin-top: 12px;
+      padding: 4px 8px;
+      animation: none;
+      transition: none;
+    }
+
+    & .ge-exit-btn:dir(rtl) {
+      align-self: flex-start;
+    }
+
+    & .ge-autofollow-card {
+      position: fixed;
+      top: 28px;
+      right: 92px;
+      box-sizing: border-box;
+      min-width: 0;
+      max-width: min(420px, 100vw - 96px);
+      padding: 1px 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      animation: none;
+      white-space: nowrap;
+    }
+
+    & .ge-autofollow-header {
+      gap: 4px;
+      margin: 0;
+    }
+
+    & .ge-autofollow-header .ge-hud-micro-label {
+      letter-spacing: normal;
+      margin: 0;
+    }
+
+    & .ge-autofollow-target {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin: 0;
+    }
+
+    & .ge-autofollow-skip {
+      flex: none;
+      transition: none;
+      padding-inline: 4px;
+    }
+
+    & .ge-autofollow-skip:focus-visible,
+    & .ge-exit-btn:focus-visible {
+      outline-offset: -2px;
+    }
+  }
+}
+
 /* ── Cesium widget cleanup ───────────────────────── */
 .gods-vision-container .cesium-viewer,
 .gods-vision-container .cesium-viewer-cesiumWidgetContainer,

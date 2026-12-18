@@ -204,7 +204,7 @@ async function mountTimelineHud(page: Page, baseURL: string) {
     if (url.pathname !== '/timeline-hud-fixture.html') return route.continue();
     return route.fulfill({
       contentType: 'text/html',
-      body: '<!doctype html><body class="gods-vision-lock"><div class="gods-vision-container gods-vision-active"><input id="before"></div><input id="after"></body>',
+      body: '<!doctype html><body class="gods-vision-lock"><div class="gods-vision-container gods-vision-active"><input id="before" style="position:absolute;width:1px"><div class="ge-timeline"></div></div><input id="after"></body>',
     });
   });
   await page.goto('/timeline-hud-fixture.html');
@@ -218,7 +218,7 @@ async function mountTimelineHud(page: Page, baseURL: string) {
     const { GlobeTimelineSync } = await import(`${components}/gods-vision/GlobeTimelineSync.ts`);
     const controller = new GlobeTimeMachine({ clock: {} }, { applyTimeFilter() {} });
     controller.mount();
-    const hud = new TimeScrubberHud(document.querySelector('.gods-vision-container'), controller);
+    const hud = new TimeScrubberHud(document.querySelector('.ge-timeline'), controller);
     new GlobeTimelineSync(controller, hud.element).mount();
     return controller;
   });
@@ -285,10 +285,10 @@ async function mount4DTimeline(page: Page, baseURL: string, offsetMs = 0) {
   const manager = await page.evaluateHandle(async ({ timeMachine, rows }) => {
     const modulePath = '/src/components/gods-vision/Globe4DManager.ts';
     const { Globe4DManager } = await import(modulePath);
-    const overlayContainer = document.querySelector<HTMLElement>('.gods-vision-container')!;
+    const overlayContainer = document.querySelector<HTMLElement>('.ge-timeline')!;
     const canvas = document.createElement('canvas');
     canvas.style.cssText = 'position:absolute; inset:0; width:100%; height:100%';
-    document.querySelector('#before')!.replaceWith(canvas);
+    overlayContainer.before(canvas);
     timeMachine.snapToNow();
     const dataManager = { getEventBlocks: () => rows.map(row => ({ ...row })) };
     return new Globe4DManager({ overlayContainer, timeMachine, dataManager });
@@ -404,6 +404,48 @@ test('timeline HUD refresh drops held clicks and stale tooltips on replacement o
   }
   await expect(tooltip).toBeHidden();
   await manager.evaluate(fourD => fourD.disable());
+});
+
+test('narrow timeline HUD scrolls from playback to 4D weather by keyboard and wheel', async ({ page, baseURL, browserName }) => {
+  const { manager, controller, now } = await mount4DTimeline(page, baseURL!);
+  const timeline = page.locator('.ge-timeline');
+  const controls = timeline.locator('button, input, select');
+  const weather = timeline.locator('.ge-lane-weather .ge-event-block');
+  const collapse = timeline.locator('.ge-swimlane-controls button');
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  for (const [width, height] of [[320, 200], [480, 300]] as const) {
+    await page.setViewportSize({ width, height });
+    await manager.evaluate(fourD => fourD.enable());
+    await expect(controls).toHaveCount(10);
+    expect(await timeline.evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(40);
+    expect(await timeline.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    await page.locator('#before').focus();
+    for (const control of await controls.all()) {
+      await page.keyboard.press(tab);
+      await expect(control).toBeFocused();
+      await expect(control).toBeInViewport({ ratio: 1 });
+      expect(await control.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      })).toBe(true);
+    }
+    await expect(collapse).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(weather).toBeHidden();
+    await page.keyboard.press('Space');
+    await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('End');
+    await expect(weather).toBeInViewport({ ratio: 1 });
+    await weather.hover();
+    await expect(timeline.locator('.ge-swimlane-tooltip')).toContainText('Fixture storm');
+    await weather.click();
+    expect(await controller.evaluate(clock => clock.getCurrentMs())).toBe(now - 10_800_000);
+    await page.mouse.wheel(0, -600);
+    await expect(controls.first()).toBeInViewport({ ratio: 1 });
+    await timeline.getByRole('button', { name: 'Latest' }).click();
+    await manager.evaluate(fourD => fourD.disable());
+    await expect(timeline.locator('.time-scrubber-hud')).toHaveCSS('position', 'absolute');
+  }
 });
 
 test('desktop timeline HUD leaves 4D weather events clickable across collapse and reopening', async ({ page, baseURL }) => {

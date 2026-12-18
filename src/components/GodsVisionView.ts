@@ -79,6 +79,7 @@ export class GodsVisionView {
   private globe: CesiumGlobe | null = null;
   private dataManager: GlobeDataManager | null = null;
   private hud: GlobeHUD | null = null;
+  private timelineHost: HTMLDivElement | null = null;
   private timeScrubber: TimeScrubberHud | null = null;
   private timeMachine: GlobeTimeMachine | null = null;
   private timelineSync: GlobeTimelineSync | null = null;
@@ -258,7 +259,10 @@ export class GodsVisionView {
  if (viewer && this.dataManager) {
  this.timeMachine = new GlobeTimeMachine(viewer, this.dataManager);
  this.timeMachine.mount();
- this.timeScrubber = new TimeScrubberHud(this.container, this.timeMachine);
+ this.timelineHost = document.createElement('div');
+ this.timelineHost.className = 'ge-timeline';
+ this.container.appendChild(this.timelineHost);
+ this.timeScrubber = new TimeScrubberHud(this.timelineHost, this.timeMachine);
 
  // Retained timeline counts share the control and its cursor.
  this.timelineSync = new GlobeTimelineSync(this.timeMachine, this.timeScrubber.element);
@@ -329,7 +333,7 @@ export class GodsVisionView {
  dataManager: this.dataManager,
  autoFollow: this.autoFollow,
  viewer: this.globe?.cesiumViewer ?? null,
- overlayContainer: this.container,
+ overlayContainer: this.timelineHost,
  });
  this.fourD.onChange((state) => {
  this.hud?.updateState({
@@ -466,6 +470,8 @@ export class GodsVisionView {
  this.hud = null;
  this.timeScrubber?.destroy();
  this.timeScrubber = null;
+ this.timelineHost?.remove();
+ this.timelineHost = null;
  this.dataManager?.destroy();
  this.dataManager = null;
  const resourcesEnded = performance.now();
@@ -882,12 +888,18 @@ export class GodsVisionView {
   // ── Zoom handlers ────────────────────────────────────
 
   private attachZoomHandlers(): void {
+ const scrollsTimeline = (event: WheelEvent): boolean => {
+ const host = this.timelineHost;
+ return !event.ctrlKey && !!host && host.contains(event.target as Node) && host.scrollHeight > host.clientHeight;
+ };
+
  this.cleanupHandlers.push(
  // 1. wheel on document (capture phase)
  addListener(document, 'wheel', (e: Event) => {
  if (!this.active) return;
  const we = e as WheelEvent;
  if (!this.container.contains(we.target as Node)) return;
+ if (scrollsTimeline(we)) return;
  we.preventDefault();
 
  const camera = this.globe?.camera;
@@ -900,6 +912,7 @@ export class GodsVisionView {
  // 2. wheel on container (bubble)
  addListener(this.container, 'wheel', (e: Event) => {
  const we = e as WheelEvent;
+ if (scrollsTimeline(we)) return;
  we.preventDefault();
 
  const camera = this.globe?.camera;
@@ -910,6 +923,7 @@ export class GodsVisionView {
 
  // 3. Legacy mousewheel
  addListener(this.container, 'mousewheel', (e: Event) => {
+ if (scrollsTimeline(e as WheelEvent)) return;
  e.preventDefault();
 
  const camera = this.globe?.camera;

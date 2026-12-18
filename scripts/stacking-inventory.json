@@ -1212,6 +1212,25 @@
     {
       "path": "src/styles/gods-eye-4d.css",
       "kind": "css-z-index",
+      "anchor": "css > @media not all and (min-width: 1200px) and (min-height: 720px) > body.gods-eye-4d-active .gods-vision-container.gods-vision-active > .ge-timeline:has(> .ge-swimlane):has(> .time-scrubber-hud) > z-index",
+      "expression": "20",
+      "count": 1,
+      "bindings": [],
+      "classification": "dom",
+      "owner": "GodsVisionView timeline",
+      "context": "The active small-window timeline contains the HUD and swimlane in one scroll region.",
+      "rationale": "Keep both sets of controls at the HUD level so scrolling does not hide event targets behind the globe.",
+      "evidence": [
+        {
+          "path": "src/styles/gods-eye-4d.css",
+          "anchor": "css > @media not all and (min-width: 1200px) and (min-height: 720px) > body.gods-eye-4d-active .gods-vision-container.gods-vision-active > .ge-timeline:has(> .ge-swimlane):has(> .time-scrubber-hud) > z-index",
+          "fact": "Declares z-index as 20."
+        }
+      ]
+    },
+    {
+      "path": "src/styles/gods-eye-4d.css",
+      "kind": "css-z-index",
       "anchor": "css > .ge-event-block > z-index",
       "expression": "6",
       "count": 1,

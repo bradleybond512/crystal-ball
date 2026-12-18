@@ -1212,19 +1212,38 @@
     {
       "path": "src/styles/gods-eye-4d.css",
       "kind": "css-z-index",
+      "anchor": "css > .ge-event-block > z-index",
+      "expression": "6",
+      "count": 1,
+      "bindings": [],
+      "classification": "dom",
+      "owner": "God's Eye swimlane / .ge-event-block",
+      "context": "Event blocks and the NOW line share the swimlane stacking context.",
+      "rationale": "Keep short events clickable when they coincide with the NOW line at level 5.",
+      "evidence": [
+        {
+          "path": "src/styles/gods-eye-4d.css",
+          "anchor": "css > .ge-event-block > z-index",
+          "fact": "Declares z-index as 6."
+        }
+      ]
+    },
+    {
+      "path": "src/styles/gods-eye-4d.css",
+      "kind": "css-z-index",
       "anchor": "css > .ge-event-block:hover > z-index",
-      "expression": "2",
+      "expression": "7",
       "count": 1,
       "bindings": [],
       "classification": "dom",
       "owner": "God's Eye swimlane / .ge-event-block:hover",
-      "context": "Swimlane, hovered event, current-time line and tooltip selectors; complete stacking ancestry unknown.",
-      "rationale": "Preserve the reviewed existing declaration for God's Eye swimlane / .ge-event-block:hover. Runtime ordering was not verified.",
+      "context": "Event blocks and the NOW line share the swimlane stacking context.",
+      "rationale": "Keep the hovered event above overlapping event blocks at level 6.",
       "evidence": [
         {
           "path": "src/styles/gods-eye-4d.css",
           "anchor": "css > .ge-event-block:hover > z-index",
-          "fact": "Declares z-index as 2."
+          "fact": "Declares z-index as 7."
         }
       ]
     },

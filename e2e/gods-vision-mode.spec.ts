@@ -406,10 +406,119 @@ test('timeline HUD refresh drops held clicks and stale tooltips on replacement o
   await manager.evaluate(fourD => fourD.disable());
 });
 
+test('timeline HUD gives each populated lane one Tab stop and navigates dense events by time', async ({ page, baseURL, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 200 });
+  const { manager, controller, blocks, now } = await mount4DTimeline(page, baseURL!, -7_200_000);
+  await blocks.evaluate(rows => {
+    document.documentElement.dir = 'rtl';
+    const current = rows.shift()!;
+    for (let i = 0; i < 32; i++) {
+      const startMs = current.startMs + i;
+      rows.unshift({ ...current, id: String(i), name: `Event [${i}]`, startMs, endMs: startMs + 1000 });
+    }
+  });
+  await manager.evaluate(fourD => fourD.enable());
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  const collapse = page.locator('.ge-swimlane-controls button');
+  const lane = page.locator('.ge-lane-conflicts .ge-lane-track');
+  const weather = page.locator('.ge-lane-weather .ge-event-block');
+  expect(await lane.getByRole('button').count()).toBe(32);
+  await expect(lane.locator('button[tabindex="0"]')).toHaveCount(1);
+  await collapse.focus();
+  await page.keyboard.press(tab);
+  await expect(lane.locator('button:focus')).toHaveCount(1);
+  for (const [key, index] of [['Home', 0], ['ArrowRight', 1], ['End', 31], ['ArrowLeft', 30]] as const) {
+    await page.keyboard.press(key);
+    const selected = lane.getByRole('button', { name: `Event [${index}]` });
+    await expect(selected).toBeFocused();
+    await expect(selected).toBeInViewport({ ratio: 1 });
+    expect(await selected.evaluate(el => (el as HTMLButtonElement).tabIndex)).toBe(0);
+    await expect(lane).toHaveCSS('outline-style', 'solid');
+    const marker = await lane.evaluate(el => {
+      const style = getComputedStyle(el, '::after');
+      const label = getComputedStyle(el, '::before');
+      return {
+        width: parseFloat(style.width), border: parseFloat(style.borderTopWidth), pointer: style.pointerEvents,
+        name: label.content, labelPointer: label.pointerEvents,
+      };
+    });
+    expect(marker.width).toBeGreaterThanOrEqual(8);
+    expect(marker.border).toBeGreaterThan(0);
+    expect(marker.name).toContain(`Event [${index}]`);
+    expect(marker.pointer).toBe('none');
+    expect(marker.labelPointer).toBe('none');
+  }
+  expect(await controller.evaluate(clock => clock.getCurrentMs())).toBe(now);
+  await page.keyboard.press('Enter');
+  expect(await controller.evaluate(clock => clock.getCurrentMs())).toBe(now - 7_200_000 + 30);
+  await page.keyboard.press(tab);
+  await expect(weather).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(page.locator('#after')).toBeFocused();
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(weather).toBeFocused();
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(lane.getByRole('button', { name: 'Event [30]' })).toBeFocused();
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(collapse).toBeFocused();
+  await page.keyboard.press('Space');
+  await page.keyboard.press(tab);
+  await expect(page.locator('#after')).toBeFocused();
+  await manager.evaluate(fourD => fourD.disable());
+});
+
+test('timeline HUD preserves held Space on refresh and drops it on ambiguous identity or disable', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1200, height: 720 });
+  const { manager, controller, blocks, now } = await mount4DTimeline(page, baseURL!, -7_200_000);
+  await blocks.evaluate(rows => {
+    const current = rows[0]!;
+    rows.unshift({ ...current, id: 'sibling', name: 'Sibling', startMs: current.startMs - 7_200_000, endMs: current.startMs - 3_600_000 });
+  });
+  await manager.evaluate(fourD => fourD.enable());
+  const seeks = await controller.evaluateHandle(clock => {
+    const times: number[] = [];
+    clock.onTimeChange((ms: number) => times.push(ms));
+    return times;
+  });
+  const events = page.locator('.ge-lane-conflicts .ge-event-block');
+  const held = await events.last().evaluateHandle(el => el);
+  await events.first().hover();
+  await events.last().focus();
+  expect(await events.last().evaluate(el => document.activeElement === el)).toBe(true);
+  await page.keyboard.down('Space');
+  await blocks.evaluate(rows => {
+    const current = rows.splice(1, 1)[0]!;
+    rows.unshift({ ...current, name: 'Revised event', startMs: current.startMs + 60_000 });
+  });
+  await page.clock.runFor(1501);
+  expect(await events.first().evaluate((el, original) => el === original, held)).toBe(true);
+  await expect(events.first()).toBeFocused();
+  await expect(events.first()).toHaveAccessibleName(/Revised event/);
+  await expect(page.locator('.ge-swimlane-tooltip')).toContainText('Sibling');
+  expect(await seeks.jsonValue()).toEqual([]);
+  await page.keyboard.up('Space');
+  expect(await seeks.jsonValue()).toEqual([now - 7_140_000]);
+
+  await page.keyboard.down('Space');
+  await blocks.evaluate(rows => { rows[1]!.id = rows[0]!.id; });
+  await page.clock.runFor(1501);
+  await page.keyboard.up('Space');
+  expect(await held.evaluate(el => el.isConnected)).toBe(false);
+  const collapse = page.locator('.ge-swimlane-controls button');
+  await expect(collapse).toBeFocused();
+  await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+  await events.first().focus();
+  await page.keyboard.down('Space');
+  await manager.evaluate(fourD => fourD.disable());
+  await page.keyboard.up('Space');
+  await expect(events).toHaveCount(0);
+  expect(await seeks.jsonValue()).toEqual([now - 7_140_000]);
+});
+
 test('narrow timeline HUD scrolls from playback to 4D weather by keyboard and wheel', async ({ page, baseURL, browserName }) => {
   const { manager, controller, now } = await mount4DTimeline(page, baseURL!);
   const timeline = page.locator('.ge-timeline');
-  const controls = timeline.locator('button, input, select');
+  const controls = timeline.locator('button:not(.ge-event-block), input, select');
   const weather = timeline.locator('.ge-lane-weather .ge-event-block');
   const collapse = timeline.locator('.ge-swimlane-controls button');
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';

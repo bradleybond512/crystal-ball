@@ -1269,6 +1269,44 @@
     {
       "path": "src/styles/gods-eye-4d.css",
       "kind": "css-z-index",
+      "anchor": "css > .ge-lane-track:has(> .ge-event-block:focus-visible)::after > z-index",
+      "expression": "8",
+      "count": 1,
+      "bindings": [],
+      "classification": "dom",
+      "owner": "GlobeSwimlane keyboard focus",
+      "context": "Event blocks and the NOW line share the swimlane stacking context.",
+      "rationale": "Show keyboard focus above overlapping events and the hovered event at level 7 without intercepting clicks.",
+      "evidence": [
+        {
+          "path": "src/styles/gods-eye-4d.css",
+          "anchor": "css > .ge-lane-track:has(> .ge-event-block:focus-visible)::after > z-index",
+          "fact": "Declares z-index as 8."
+        }
+      ]
+    },
+    {
+      "path": "src/styles/gods-eye-4d.css",
+      "kind": "css-z-index",
+      "anchor": "css > .ge-lane-track:has(> .ge-event-block:focus-visible)::before > z-index",
+      "expression": "8",
+      "count": 1,
+      "bindings": [],
+      "classification": "dom",
+      "owner": "GlobeSwimlane keyboard focus",
+      "context": "Event blocks and the NOW line share the swimlane stacking context.",
+      "rationale": "Show keyboard focus above overlapping events and the hovered event at level 7 without intercepting clicks.",
+      "evidence": [
+        {
+          "path": "src/styles/gods-eye-4d.css",
+          "anchor": "css > .ge-lane-track:has(> .ge-event-block:focus-visible)::before > z-index",
+          "fact": "Declares z-index as 8."
+        }
+      ]
+    },
+    {
+      "path": "src/styles/gods-eye-4d.css",
+      "kind": "css-z-index",
       "anchor": "css > .ge-now-line > z-index",
       "expression": "5",
       "count": 1,

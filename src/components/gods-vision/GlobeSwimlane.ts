@@ -10,6 +10,7 @@
  */
 
 import type { EventBlock } from '@/components/GlobeDataManager';
+import { replaceNonemptyAngleSpans } from '@/utils/angle-span-text';
 
 interface LaneConfig {
   key: EventBlock['category'];
@@ -20,8 +21,17 @@ interface LaneConfig {
 type BlockKey = string | symbol;
 
 interface VisibleBlock {
-  el: HTMLElement;
+  el: HTMLButtonElement;
   block: EventBlock;
+}
+
+const eventTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+function eventLabel(block: EventBlock): string {
+  const name = replaceNonemptyAngleSpans(block.name).replace(/\s+/g, ' ').trim() || block.layerName || block.category;
+  const date = new Date(block.startMs);
+  const time = Number.isFinite(date.getTime()) ? eventTime.format(date) : 'Time unavailable';
+  return `${name.slice(0, 120)} — ${block.isForecast ? 'Forecast, ' : ''}${time}`;
 }
 
 const LANES: readonly LaneConfig[] = [
@@ -56,6 +66,7 @@ export class GlobeSwimlane {
   private nowMs = Date.now();
   private blocks: { key: BlockKey; block: EventBlock }[] = [];
   private visible = new Map<BlockKey, VisibleBlock>();
+  private heldSpace: HTMLElement | null = null;
   private hovered: VisibleBlock | null = null;
   private endScrubDrag: (() => void) | null = null;
   private zoomPills = new Map<string, HTMLElement>();
@@ -88,6 +99,7 @@ export class GlobeSwimlane {
   destroy(): void {
     this.endScrubDrag?.();
     this.hideTooltip();
+    this.heldSpace = null;
     this.visible.clear();
     this.blocks = [];
     this.root?.remove();
@@ -126,6 +138,7 @@ export class GlobeSwimlane {
   toggleCollapse(): void {
     this.collapsed = !this.collapsed;
     if (this.collapsed) {
+      if (this.lanesContainer?.contains(document.activeElement)) this.collapseButton?.focus();
       this.endScrubDrag?.();
       this.hideTooltip();
     }
@@ -254,6 +267,20 @@ export class GlobeSwimlane {
 
       const track = document.createElement('div');
       track.className = 'ge-lane-track';
+      track.setAttribute('role', 'toolbar');
+      track.setAttribute('aria-label', `${lane.label} events`);
+      track.addEventListener('focusin', e => {
+        if (!(e.target instanceof HTMLElement)) return;
+        const previous = track.querySelector<HTMLElement>('[tabindex="0"]');
+        if (previous && previous !== e.target) previous.tabIndex = -1;
+        e.target.tabIndex = 0;
+        this.updateFocusCue(track, e.target);
+      });
+      track.addEventListener('keydown', e => this.navigateEvents(e, lane.key));
+      track.addEventListener('keyup', e => {
+        if (e.key === ' ') this.heldSpace = null;
+      });
+      track.addEventListener('focusout', () => { this.heldSpace = null; });
       this.laneTrackEls.set(lane.key, track);
 
       row.append(label, track);
@@ -261,6 +288,31 @@ export class GlobeSwimlane {
     }
 
     this.root.append(this.lanesContainer);
+  }
+
+  private navigateEvents(e: KeyboardEvent, category: EventBlock['category']): void {
+    if (!(e.target instanceof HTMLElement) || e.defaultPrevented || e.isComposing) return;
+    if (e.key === ' ') this.heldSpace = e.target;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const row = [...this.visible.values()]
+      .filter(item => item.block.category === category)
+      .sort((a, b) => a.block.startMs - b.block.startMs);
+    const index = row.findIndex(item => item.el === e.target);
+    if (index === -1) return;
+    e.preventDefault();
+    let next = index;
+    if (e.key === 'Home') next = 0;
+    if (e.key === 'End') next = row.length - 1;
+    if (e.key === 'ArrowLeft') next--;
+    if (e.key === 'ArrowRight') next++;
+    row[next]?.el.focus();
+  }
+
+  private updateFocusCue(track: HTMLElement, el: HTMLElement): void {
+    track.style.setProperty('--ge-focus-left', el.style.left);
+    track.style.setProperty('--ge-focus-width', el.style.width);
+    track.dataset.focusLabel = el.getAttribute('aria-label') ?? '';
   }
 
   private buildTooltip(): void {
@@ -324,7 +376,7 @@ export class GlobeSwimlane {
       const track = this.laneTrackEls.get(block.category);
       if (!track) continue;
       const entry = this.visible.get(key) ?? this.createEntry(key, block);
-      entry.block = block;
+      this.syncEventLabel(entry, block);
       next.set(key, entry);
       rows.get(track)?.push(entry);
 
@@ -335,28 +387,57 @@ export class GlobeSwimlane {
       entry.el.style.width = `${widthPct}%`;
     }
 
-    for (const [key, entry] of this.visible) {
-      if (next.has(key)) continue;
-      if (entry === this.hovered) this.hideTooltip();
-      entry.el.remove();
-    }
+    this.retireEvents(next);
     this.visible = next;
     for (const [track, row] of rows) this.syncRowOrder(track, row);
   }
 
+  private retireEvents(next: Map<BlockKey, VisibleBlock>): void {
+    const active = document.activeElement;
+    for (const [key, entry] of this.visible) {
+      if (next.has(key)) continue;
+      if (entry === this.hovered) this.hideTooltip();
+      if (entry.el === active) this.collapseButton?.focus();
+      entry.el.remove();
+    }
+  }
+
+  private syncEventLabel(entry: VisibleBlock, block: EventBlock): void {
+    if (entry.block.name !== block.name || entry.block.startMs !== block.startMs || entry.block.isForecast !== block.isForecast) {
+      entry.el.setAttribute('aria-label', eventLabel(block));
+    }
+    entry.block = block;
+  }
+
   private syncRowOrder(track: HTMLElement, row: VisibleBlock[]): void {
+    const first = row[0];
+    if (!first) return;
+    if (!row.some(entry => entry.el.tabIndex === 0)) {
+      const earliest = row.reduce((a, b) => b.block.startMs < a.block.startMs ? b : a, first);
+      earliest.el.tabIndex = 0;
+    }
+    const focused = document.activeElement;
+    const hovered = this.hovered?.el;
+    // Preserve native Space activation and held mouse clicks across provider reorders.
+    const anchor = focused === this.heldSpace || hovered?.parentElement !== track ? focused : hovered;
     let cursor = track.firstChild;
     for (const entry of row) {
       const { el } = entry;
-      // Moving the pressed element between mousedown and mouseup cancels the native click.
-      if (el === cursor || entry === this.hovered) cursor = el.nextSibling;
+      if (el === cursor || el === anchor) cursor = el.nextSibling;
       else if (cursor) cursor.before(el);
       else track.append(el);
+    }
+    if (focused instanceof HTMLElement && focused.parentElement === track) {
+      if (document.activeElement !== focused) focused.focus({ preventScroll: true });
+      this.updateFocusCue(track, focused);
     }
   }
 
   private createEntry(key: BlockKey, block: EventBlock): VisibleBlock {
-    const el = document.createElement('div');
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.tabIndex = -1;
+    el.setAttribute('aria-label', eventLabel(block));
     const entry = { el, block };
     el.addEventListener('click', () => {
       if (this.visible.get(key) === entry) this.onEventClickCb?.(entry.block);

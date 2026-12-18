@@ -43,6 +43,7 @@ export class GlobeSwimlane {
   private container: HTMLElement;
   private root: HTMLElement | null = null;
   private lanesContainer: HTMLElement | null = null;
+  private collapseButton: HTMLButtonElement | null = null;
   private nowLine: HTMLElement | null = null;
   private tooltip: HTMLElement | null = null;
   private collapsed = false;
@@ -71,9 +72,9 @@ export class GlobeSwimlane {
   mount(): void {
     if (this.root) return; // idempotent
     this.root = document.createElement('div');
-    this.root.className = 'ge-swimlane expanded';
     this.buildHeader();
     this.buildLanes();
+    this.syncCollapseState();
     this.buildTooltip();
     this.container.append(this.root);
     this.startNowLineUpdate();
@@ -87,6 +88,7 @@ export class GlobeSwimlane {
     }
     this.root?.remove();
     this.root = null;
+    this.collapseButton = null;
     this.tooltip?.remove();
     this.tooltip = null;
     this.zoomPills.clear();
@@ -106,8 +108,17 @@ export class GlobeSwimlane {
 
   toggleCollapse(): void {
     this.collapsed = !this.collapsed;
-    if (!this.root) return;
+    this.syncCollapseState();
+  }
+
+  private syncCollapseState(): void {
+    if (!this.root || !this.collapseButton) return;
     this.root.className = `ge-swimlane ${this.collapsed ? 'collapsed' : 'expanded'}`;
+    const label = this.collapsed ? 'Expand swimlane' : 'Collapse swimlane';
+    this.collapseButton.title = label;
+    this.collapseButton.setAttribute('aria-label', label);
+    this.collapseButton.setAttribute('aria-expanded', String(!this.collapsed));
+    this.collapseButton.textContent = this.collapsed ? '▲' : '▼';
     if (this.lanesContainer) {
       this.lanesContainer.style.display = this.collapsed ? 'none' : '';
     }
@@ -167,8 +178,7 @@ export class GlobeSwimlane {
     const collapseBtn = document.createElement('button');
     collapseBtn.type = 'button';
     collapseBtn.className = 'ge-pill';
-    collapseBtn.title = 'Collapse swimlane';
-    collapseBtn.textContent = '▼';
+    this.collapseButton = collapseBtn;
     collapseBtn.addEventListener('click', () => this.toggleCollapse());
     right.append(collapseBtn);
 

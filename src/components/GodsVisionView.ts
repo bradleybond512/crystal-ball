@@ -322,7 +322,7 @@ export class GodsVisionView {
  if (this.seismicWaves) this.hud.setSeismicWavesEnabled(this.seismicWaves.isEnabled());
  this.hud.setOnNavigationToggle(() => void this.toggleNavigation());
 
- // 4D mode orchestrator (T toggles; D/I/H pick playback mode; Tab/[/]/Esc cycle UI).
+ // 4D mode orchestrator
  this.fourD = new Globe4DManager({
  hud: this.hud,
  timeMachine: this.timeMachine,
@@ -766,12 +766,11 @@ export class GodsVisionView {
  return;
  }
 
- // 4D-only shortcuts: D/I/H playback, Tab collapse, [/] zoom.
+ // 4D-only shortcuts: D/I/H playback, [/] zoom.
  if (this.fourD?.isActive() && !ke.metaKey && !ke.ctrlKey && !ke.altKey) {
  if (ke.key === 'd' || ke.key === 'D') { this.fourD.setPlaybackMode('documentary'); return; }
  if (ke.key === 'i' || ke.key === 'I') { this.fourD.setPlaybackMode('director'); return; }
  if (ke.key === 'h' || ke.key === 'H') { this.fourD.setPlaybackMode('heartbeat'); return; }
- if (ke.key === 'Tab') { ke.preventDefault(); this.fourD.toggleSwimlaneCollapse(); return; }
  if (ke.key === '[') { this.fourD.swimlaneZoomIn(); return; }
  if (ke.key === ']') { this.fourD.swimlaneZoomOut(); return; }
  }

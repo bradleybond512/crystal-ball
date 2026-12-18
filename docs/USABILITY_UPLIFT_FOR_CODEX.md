@@ -1877,6 +1877,10 @@ Keep the full-width slider between Play and speed controls on narrow screens. Re
 
 Clear old suggestions immediately on edits and Escape. Ignore superseded replies and errors even when the same text is entered again. Preserve keyboard behavior and the search delay.
 
+### UX-099 — Keep desktop 4D events clear of playback controls
+
+Separate the active 4D event lanes from playback controls at 1200 × 720 and above. Preserve the globe canvas and inactive layout. Smaller windows need separate scrolling work.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -2008,6 +2012,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-096 | Retire location searches when the globe closes | DONE | [#2015](https://github.com/bradleybond512/crystal-ball/pull/2015) covers canceled timers, detached controls and late responses across teardown and remount. |
 | UX-097 | Align narrow globe timeline controls with keyboard order | DONE | [#2016](https://github.com/bradleybond512/crystal-ball/pull/2016) covers narrow and wide keyboard order, visible focus and short-screen scrolling. |
 | UX-098 | Keep globe results tied to the current search | DONE | [#2017](https://github.com/bradleybond512/crystal-ball/pull/2017) covers edits, Escape, repeated queries, stale replies and detached selections within one active search view. |
+| UX-099 | Keep desktop 4D events clear of playback controls | IN PROGRESS | Reproduced blocked weather event clicks in Chromium and WebKit. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

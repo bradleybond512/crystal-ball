@@ -1881,6 +1881,10 @@ Clear old suggestions immediately on edits and Escape. Ignore superseded replies
 
 Separate the active 4D event lanes from playback controls at 1200 × 720 and above. Preserve the globe canvas and inactive layout. Smaller windows need separate scrolling work.
 
+### UX-100 — Align the NOW marker with the 4D time scale
+
+Center NOW on the same track coordinate used for events and dragging in both text directions. Keep zoom and playback behavior unchanged.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -2013,6 +2017,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-097 | Align narrow globe timeline controls with keyboard order | DONE | [#2016](https://github.com/bradleybond512/crystal-ball/pull/2016) covers narrow and wide keyboard order, visible focus and short-screen scrolling. |
 | UX-098 | Keep globe results tied to the current search | DONE | [#2017](https://github.com/bradleybond512/crystal-ball/pull/2017) covers edits, Escape, repeated queries, stale replies and detached selections within one active search view. |
 | UX-099 | Keep desktop 4D events clear of playback controls | DONE | [#2018](https://github.com/bradleybond512/crystal-ball/pull/2018) covers desktop weather event selection, collapse and reopening, and restoration of inactive playback layout. |
+| UX-100 | Align the NOW marker with the 4D time scale | IN PROGRESS | Measured marker drift in both directions in Chromium and WebKit. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

@@ -106,6 +106,52 @@ test('live search debounces edits and flies to the selected result', async t => 
   assert.ok(h.result() === null);
 });
 
+test('globe location search has a persistent accessible name while typing', t => {
+  const h = mount(t);
+  h.type('synthetic');
+  assert.equal(h.input().getAttribute('aria-label'), 'Search location');
+});
+
+test('keyboard selection returns to the cleared location field without scrolling', async t => {
+  const h = mount(t);
+  await h.render('Current');
+  const input = h.input();
+  const focus = t.mock.method(input, 'focus');
+  const result = h.result();
+  result.focus();
+  result.dispatchEvent(new dom.MouseEvent('click', { bubbles: true, detail: 0 }));
+  assert.ok(dom.document.activeElement === input);
+  assert.deepEqual(focus.mock.calls.map(call => call.arguments), [[{ preventScroll: true }]]);
+  assert.equal(input.value, '');
+  assert.ok(h.result() === null);
+  assert.equal(h.flights.length, 1);
+  assert.equal(h.tasks.size, 0);
+});
+
+test('pointer, unfocused and retired location results never redirect focus', async t => {
+  const h = mount(t);
+  const outside = dom.document.createElement('button');
+  dom.document.body.append(outside);
+  t.after(() => outside.remove());
+  const focus = t.mock.method(h.input(), 'focus');
+  await h.render('Pointer');
+  const pointer = h.result();
+  pointer.focus();
+  pointer.dispatchEvent(new dom.MouseEvent('click', { bubbles: true, detail: 1 }));
+  assert.equal(h.flights.length, 1);
+  assert.equal(focus.mock.callCount(), 0);
+  await h.render('Current');
+  outside.focus();
+  pointer.click();
+  assert.ok(dom.document.activeElement === outside);
+  assert.equal(h.result().textContent, 'Current');
+  assert.equal(h.flights.length, 1);
+  h.result().click();
+  assert.ok(dom.document.activeElement === outside);
+  assert.equal(h.flights.length, 2);
+  assert.equal(focus.mock.callCount(), 0);
+});
+
 test('Escape bubbles and cancels the current debounce even after a retired callback runs', t => {
   const h = mount(t);
   let escapes = 0;

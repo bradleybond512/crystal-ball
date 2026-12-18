@@ -2047,7 +2047,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-103 | Keep 4D controls reachable in small windows | DONE | [#2022](https://github.com/bradleybond512/crystal-ball/pull/2022) covers keyboard and wheel scrolling to weather events, globe zoom, desktop layout and teardown. |
 | UX-104 | Keep Exit and Skip accessible during Auto-Follow | DONE | [#2023](https://github.com/bradleybond512/crystal-ball/pull/2023) covers keyboard focus, native clicks, clock and ticker clearance and reopening in both text directions. |
 | UX-105 | Open 4D timeline events with the keyboard | DONE | [#2024](https://github.com/bradleybond512/crystal-ball/pull/2024) covers chronological navigation, bounded Tab stops, visible focus and activation through refresh. |
-| UX-106 | Restore keyboard focus after globe searches | IN PROGRESS | Enter and Space left focus on the document body in two engines. |
+| UX-106 | Restore keyboard focus after globe searches | DONE | [#2025](https://github.com/bradleybond512/crystal-ball/pull/2025) covers returning to search after keyboard activation while preserving pointer behavior and unrelated focus. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

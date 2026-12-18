@@ -24,6 +24,7 @@ export class GlobeSearch {
  input.type = 'text';
  input.className = 'ge-search-input';
  input.placeholder = 'Search location\u2026';
+ input.setAttribute('aria-label', 'Search location');
  input.setAttribute('autocomplete', 'off');
  input.addEventListener('input', () => this.onInput(input));
  input.addEventListener('keydown', (e) => {
@@ -93,7 +94,7 @@ export class GlobeSearch {
  const item = document.createElement('button');
  item.className = 'ge-search-result-item';
  item.textContent = r.display_name;
- item.addEventListener('click', () => {
+ item.addEventListener('click', (event) => {
  if (!this.results?.contains(item)) return;
  const lat = Number(r.lat);
  const lon = Number(r.lon);
@@ -101,8 +102,10 @@ export class GlobeSearch {
  destination: Cartesian3.fromDegrees(lon, lat, 300_000),
  duration: 2,
  });
+ const restoreFocus = event.detail === 0 && document.activeElement === item;
  if (this.input) this.input.value = '';
  this.invalidateSearch();
+ if (restoreFocus) this.input?.focus({ preventScroll: true });
  });
  this.results.append(item);
  }

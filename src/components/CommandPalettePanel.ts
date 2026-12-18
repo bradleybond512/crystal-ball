@@ -165,10 +165,14 @@ export class CommandPalettePanel {
     this.filterTimer = null;
   }
 
+  private needsRefilter(): boolean {
+    return this.filterTimer !== null || this.input.value !== this.filteredQuery;
+  }
+
   private refilter(): void {
+    if (this.needsRefilter()) this.cursor = 0;
     this.cancelFilter();
     if (!this.mounted || !this.overlay.isConnected) return;
-    if (this.filteredQuery !== this.input.value) this.cursor = 0;
     this.filteredQuery = this.input.value;
     this.results = this.registry.search(this.filteredQuery, this.maxVisible);
     if (this.cursor >= this.results.length) {
@@ -243,10 +247,10 @@ export class CommandPalettePanel {
     btn.append(badge);
 
     btn.addEventListener('mousedown', event => {
-      if (this.input.value !== this.filteredQuery) event.preventDefault();
+      if (this.needsRefilter()) event.preventDefault();
     });
     btn.addEventListener('click', () => {
-      if (!this.list.contains(btn) || this.input.value !== this.filteredQuery) return;
+      if (!this.list.contains(btn) || this.needsRefilter()) return;
       this.runAt(idx);
     });
     return btn;
@@ -352,7 +356,7 @@ export class CommandPalettePanel {
     }
     const numbered = (e.metaKey === true || e.ctrlKey === true) && /^[1-9]$/.test(e.key);
     if (!numbered && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return false;
-    if (this.filterTimer !== null || this.input.value !== this.filteredQuery) this.refilter();
+    if (this.needsRefilter()) this.refilter();
     if (e.key === 'ArrowDown') {
       e.preventDefault?.();
       this.cursor = Math.min(this.cursor + 1, Math.max(0, this.results.length - 1));

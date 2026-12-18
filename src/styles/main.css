@@ -19334,6 +19334,7 @@ body.is-desktop-macos:has(.cb-summary-strip:not([hidden])) .just-in-rail {
 }
 
 /* ── SIGINT legend chip ───────────────────────────────────────────── */
+.sigint-legend[hidden] { display: none; }
 .sigint-legend {
   position: absolute;
   bottom: 8px;

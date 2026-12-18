@@ -2022,7 +2022,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-098 | Keep globe results tied to the current search | DONE | [#2017](https://github.com/bradleybond512/crystal-ball/pull/2017) covers edits, Escape, repeated queries, stale replies and detached selections within one active search view. |
 | UX-099 | Keep desktop 4D events clear of playback controls | DONE | [#2018](https://github.com/bradleybond512/crystal-ball/pull/2018) covers desktop weather event selection, collapse and reopening, and restoration of inactive playback layout. |
 | UX-100 | Align the NOW marker with the 4D time scale | DONE | [#2019](https://github.com/bradleybond512/crystal-ball/pull/2019) covers marker alignment, drag mapping and adjacent targets in both text directions. |
-| UX-101 | Keep 4D events clickable during refresh | IN PROGRESS | Reproduced lost clicks when an event refreshed before mouse release. |
+| UX-101 | Keep 4D events clickable during refresh | DONE | [#2020](https://github.com/bradleybond512/crystal-ball/pull/2020) covers held clicks during playback and refresh, updated tooltips and retiring replaced events. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

@@ -1857,6 +1857,10 @@ Release the desktop proximity button click handler and filter subscription on la
 
 Both Tab directions cancel focus movement and toggle the swimlane in 4D mode. Restore native keyboard traversal and keep collapse available through the header button with an accurate accessible name and expanded state. Preserve playback, zoom and timeline behavior. Verify with synthetic events and browser keyboard input.
 
+### UX-094 — Keep location search typing out of globe shortcuts
+
+Typing in globe search can start navigation, activate 4D or save a waypoint. Flight controls can consume letters too. Preserve native editing, browser traversal, Escape, explicit bookmark commands outside flight and movement key releases. Test with fake dependencies and no live location or search requests.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -1983,6 +1987,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-091 | Release desktop account refreshes on Settings teardown | DONE | [#2009](https://github.com/bradleybond512/crystal-ball/pull/2009) covers live, detached and replacement Settings, independent disposal, late flag updates, storage failures and the web path. |
 | UX-092 | Release the proximity toggle on layout teardown | DONE | [#2010](https://github.com/bradleybond512/crystal-ball/pull/2010) verifies single toggles after rebinding, nested clicks, escaped names, preserved selection and independent subscribers after teardown. |
 | UX-093 | Restore Tab navigation in 4D mode | DONE | [#2012](https://github.com/bradleybond512/crystal-ball/pull/2012) covers both Tab directions in active 4D and a persistent collapse button with synchronized accessible state. |
+| UX-094 | Keep location search typing out of globe shortcuts | IN PROGRESS | Reproduced in offline Chromium with simulated navigation and waypoint actions. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

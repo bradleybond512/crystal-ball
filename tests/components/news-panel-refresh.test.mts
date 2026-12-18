@@ -90,9 +90,9 @@ test('late calls on a destroyed news panel leave its replacement alone', async t
   panel.destroy();
   assert.ok(activityTracker.isNewItem('world', 'Current'));
   panel.renderFilteredEmpty('Late filter');
-  assert.equal(panel.getElement().querySelector('.panel-data-badge.live'), null);
+  assert.ok(!panel.getElement().querySelector('.panel-data-badge.live'), 'late filter must not mark a destroyed panel live');
   panel.showError('Late error');
-  assert.equal(panel.getContentElement().querySelector('.error-message'), null);
+  assert.ok(!panel.getContentElement().querySelector('.error-message'), 'late error must not replace destroyed panel content');
   panel.renderNews([article('Late')]);
   await flush();
   assert.equal(cluster.mock.callCount(), 1);

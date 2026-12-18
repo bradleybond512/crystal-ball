@@ -24,9 +24,9 @@ export class GlobeSearch {
  input.className = 'ge-search-input';
  input.placeholder = 'Search location\u2026';
  input.setAttribute('autocomplete', 'off');
- input.addEventListener('input', () => this.onInput());
+ input.addEventListener('input', () => this.onInput(input));
  input.addEventListener('keydown', (e) => {
- if (e.key === 'Escape') { input.value = ''; this.clearResults(); }
+ if (this.input === input && e.key === 'Escape') { input.value = ''; this.clearResults(); }
  });
 
  const results = document.createElement('div');
@@ -40,26 +40,41 @@ export class GlobeSearch {
   }
 
   destroy(): void {
+ this.cancelDebounce();
  this.root?.remove();
  this.root = null;
+ this.input = null;
+ this.results = null;
   }
 
-  private onInput(): void {
+  private cancelDebounce(): void {
  if (this.debounceId != null) clearTimeout(this.debounceId);
- const q = this.input?.value.trim() ?? '';
- if (q.length < 2) { this.clearResults(); return; }
- this.debounceId = window.setTimeout(() => void this.search(q), 400);
+ this.debounceId = null;
   }
 
-  private async search(q: string): Promise<void> {
+  private onInput(input: HTMLInputElement): void {
+ if (this.input !== input) return;
+ this.cancelDebounce();
+ const q = input.value.trim();
+ if (q.length < 2) { this.clearResults(); return; }
+ this.debounceId = window.setTimeout(() => {
+ if (this.input !== input) return;
+ this.debounceId = null;
+ void this.search(q, input);
+ }, 400);
+  }
+
+  private async search(q: string, input: HTMLInputElement): Promise<void> {
  try {
  const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=5`;
  const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+ if (this.input !== input) return;
  const data = await res.json() as NominatimResult[];
+ if (this.input !== input) return;
  if (!Array.isArray(data)) { this.clearResults(); return; }
  this.renderResults(data);
  } catch {
- this.clearResults();
+ if (this.input === input) this.clearResults();
  }
   }
 
@@ -71,6 +86,7 @@ export class GlobeSearch {
  item.className = 'ge-search-result-item';
  item.textContent = r.display_name;
  item.addEventListener('click', () => {
+ if (!this.results?.contains(item)) return;
  const lat = Number(r.lat);
  const lon = Number(r.lon);
  this.viewer.camera.flyTo({

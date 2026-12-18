@@ -196,8 +196,8 @@ test.describe("God's Eye Mode", () => {
 });
 
 
-test('timeline HUD visual order matches keyboard traversal at narrow and wide sizes', async ({ page, baseURL, browserName }) => {
-  const origin = new URL(baseURL!).origin;
+async function mountTimelineHud(page: Page, baseURL: string) {
+  const origin = new URL(baseURL).origin;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin || url.pathname.startsWith('/api/')) return route.abort();
@@ -208,7 +208,7 @@ test('timeline HUD visual order matches keyboard traversal at narrow and wide si
     });
   });
   await page.goto('/timeline-hud-fixture.html');
-  await page.evaluate(async () => {
+  return page.evaluateHandle(async () => {
     for (const sheet of ['base-layer', 'happy-theme', 'gods-eye-4d', 'modes', 'window-chrome', 'home-shell', 'library', 'map-feature-list']) {
       await import(`/src/styles/${sheet}.css`);
     }
@@ -220,8 +220,12 @@ test('timeline HUD visual order matches keyboard traversal at narrow and wide si
     controller.mount();
     const hud = new TimeScrubberHud(document.querySelector('.gods-vision-container'), controller);
     new GlobeTimelineSync(controller, hud.element).mount();
+    return controller;
   });
+}
 
+test('timeline HUD visual order matches keyboard traversal at narrow and wide sizes', async ({ page, baseURL, browserName }) => {
+  await mountTimelineHud(page, baseURL!);
   const hud = page.locator('.time-scrubber-hud');
   const order = ['play', 'track', 'speed', 'latest'];
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
@@ -260,6 +264,56 @@ test('timeline HUD visual order matches keyboard traversal at narrow and wide si
     }
     await hud.evaluate(root => { root.scrollTop = root.scrollHeight; });
     await expect(hud.locator('.globe-timeline-sync-badge')).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('desktop timeline HUD leaves 4D weather events clickable across collapse and reopening', async ({ page, baseURL }) => {
+  const now = Date.UTC(2026, 11, 17, 12);
+  await page.clock.install({ time: now - 60_000 });
+  const controller = await mountTimelineHud(page, baseURL!);
+  // The lane rebuilds its event elements every 250ms. Keep the target stable during native clicks.
+  await page.clock.pauseAt(now);
+  const manager = await page.evaluateHandle(async timeMachine => {
+    const modulePath = '/src/components/gods-vision/Globe4DManager.ts';
+    const { Globe4DManager } = await import(modulePath);
+    const overlayContainer = document.querySelector<HTMLElement>('.gods-vision-container')!;
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:absolute; inset:0; width:100%; height:100%';
+    document.querySelector('#before')!.replaceWith(canvas);
+    timeMachine.snapToNow();
+    const endMs = timeMachine.getCurrentMs() - 3_600_000;
+    const weather = { name: 'Fixture storm', category: 'weather', startMs: endMs - 7_200_000, endMs, isForecast: false };
+    return new Globe4DManager({ overlayContainer, timeMachine, dataManager: { getEventBlocks: () => [weather] } });
+  }, controller);
+  const hud = page.locator('.time-scrubber-hud');
+  const slider = hud.getByRole('slider');
+  const lane = page.locator('.ge-swimlane');
+  const weather = lane.locator('.ge-lane-weather .ge-event-block');
+  for (const [width, height] of [[1200, 720], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    const inactive = await hud.boundingBox();
+    const anchor = Number(await slider.getAttribute('max'));
+    await manager.evaluate(fourD => fourD.enable());
+    expect(await page.locator('canvas').boundingBox()).toEqual({ x: 0, y: 0, width, height });
+    await expect(lane).toBeInViewport({ ratio: 1 });
+    await expect(hud).toBeInViewport({ ratio: 1 });
+    expect(await hud.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(
+      await lane.evaluate(el => el.getBoundingClientRect().top),
+    );
+    await weather.hover();
+    await expect(page.locator('.ge-swimlane-tooltip')).toContainText('Fixture storm');
+    await weather.click();
+    await expect(slider).toHaveValue(String(anchor - 10_800_000));
+    await lane.getByRole('button', { name: 'Collapse swimlane' }).click();
+    await expect(weather).toBeHidden();
+    await hud.getByRole('button', { name: 'Latest' }).click();
+    await lane.getByRole('button', { name: 'Expand swimlane' }).click();
+    await weather.click();
+    await expect(hud.locator('.time-scrubber-hud__zone')).toHaveText('Selected time');
+    await hud.getByRole('button', { name: 'Latest' }).click();
+    await manager.evaluate(fourD => fourD.disable());
+    await expect(lane).toHaveCount(0);
+    expect(await hud.boundingBox()).toEqual(inactive);
   }
 });
 

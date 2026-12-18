@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "bf4694aa725baf61d00687a19f25d642518963a9",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-18T02:05:23.741Z",
+  "evidence": "**Review of `codex/ux095-zoom-state`**\n\n- HEAD: `bf4694aa725baf61d00687a19f25d642518963a9` (verified)\n- Base `macos/main`: `d7771e14735877eba47ba6945147e95cb6731eae` (verified)\n- Diff: 3 files, +56/-5\n\n**Verdict: APPROVE, zero blockers.**\n\n**Why**\n- `GlobeSwimlane.syncZoomPills()` is the one place that sets both the `active` class and `aria-pressed`. It runs on initial build and on every `setZoom`, so click and `[`/`]` shortcuts use the same path. Exactly one pill is pressed at a time.\n- The pills stay native `type=button` elements. Their names are unchanged, so focus is not moved or re-created when the state updates.\n- The collapse button is untouched and gets no `aria-pressed`. The test asserts this.\n- The new `ux016-timeline` test covers:\n  - the initial 24h state;\n  - a click to 6h;\n  - `[` and `]` shortcuts, including the clamp at 1h and at 30d;\n  - `aria-pressed` matching the `active` class at each step;\n  - focus staying on the pill throughout.\n- `mountActive4D` is extracted without changing the existing Tab test.\n\n**Non-blocking notes**\n- No explicit Space/Enter activation test. Native buttons handle it, so the risk is low.\n- The tracker row in `docs/USABILITY_UPLIFT_FOR_CODEX.md` marks UX-095 DONE and cites PR #2014 before it has merged. Fix it up if the PR changes or lands late.\n\n**Caveat:** I reviewed the diff only and did not run any tests. The focused tests and Chromium/WebKit results are as you reported them, and I have not verified the full gate you said is still running."
+}

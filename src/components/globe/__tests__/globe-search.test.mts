@@ -63,6 +63,11 @@ function mount(t: TestContext) {
       input.value = value;
       input.dispatchEvent(new dom.Event('input', { bubbles: true }));
     },
+    escape() {
+      const event = new dom.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      this.input().dispatchEvent(event);
+      return event;
+    },
     advance(ms: number) {
       now += ms;
       for (const [id, task] of tasks) {
@@ -98,8 +103,92 @@ test('live search debounces edits and flies to the selected result', async t => 
   h.result().click();
   assert.deepEqual(h.flights, [{ destination: Cartesian3.fromDegrees(1, 0, 300_000), duration: 2 }]);
   assert.equal(h.input().value, '');
-  assert.equal(h.result(), null);
+  assert.ok(h.result() === null);
 });
+
+test('Escape bubbles and cancels the current debounce even after a retired callback runs', t => {
+  const h = mount(t);
+  let escapes = 0;
+  const observe = () => escapes++;
+  dom.document.addEventListener('keydown', observe);
+  t.after(() => dom.document.removeEventListener('keydown', observe));
+  h.type('first');
+  const retired = [...h.tasks.values()][0]!;
+  h.type('second');
+  h.advance(399);
+  retired.callback();
+  assert.equal(h.requests.length, 0);
+  assert.equal(h.escape().defaultPrevented, false);
+  assert.equal(escapes, 1);
+  assert.equal(h.input().value, '');
+  assert.equal(h.tasks.size, 0);
+  h.advance(1);
+  assert.equal(h.requests.length, 0);
+});
+
+test('an edit retires visible suggestions immediately and the next result remains selectable after blur', async t => {
+  const h = mount(t);
+  h.input().focus();
+  await h.render('Old');
+  const oldButton = h.result();
+  h.type('next');
+  assert.ok(h.result() === null);
+  oldButton.click();
+  assert.deepEqual(h.flights, []);
+  assert.equal(h.input().value, 'next');
+  const queued = [...h.tasks.values()][0]!;
+  h.advance(400);
+  const current = h.requests[1]!;
+  current.headers();
+  current.respond('Current');
+  await settle();
+  h.input().blur();
+  const button = h.result();
+  assert.equal(button.textContent, 'Current');
+  button.click();
+  button.click();
+  assert.equal(h.flights.length, 1);
+  assert.equal(h.input().value, '');
+  assert.ok(h.result() === null);
+  queued.callback();
+  assert.equal(h.requests.length, 2, 'selection retires the query');
+});
+
+for (const stage of ['fetch', 'body'] as const) {
+  for (const change of ['Escape', 'short text', 'new debounce', 'same text again', 'late failure']) {
+    test(`${change} prevents an obsolete ${stage} from changing the current suggestions`, async t => {
+      const h = mount(t);
+      h.type('synthetic');
+      h.advance(400);
+      const old = h.requests[0]!;
+      if (stage === 'body') {
+        old.headers();
+        await settle();
+        assert.equal(old.reading, true);
+      }
+      if (change === 'Escape') h.escape();
+      else if (change === 'short text') h.type(' x ');
+      else h.type('replacement');
+
+      const repeated = change === 'same text again' || change === 'late failure';
+      if (repeated) await h.render('Current');
+      else h.advance(399);
+      if (change === 'late failure') {
+        const pending = stage === 'fetch' ? old.response : old.body;
+        pending.reject(new Error('Obsolete request'));
+      } else {
+        if (stage === 'fetch') old.headers();
+        old.respond('Stale');
+      }
+      await settle();
+      assert.equal(old.reading, stage === 'body');
+      assert.equal(h.result()?.textContent, repeated ? 'Current' : undefined);
+      h.advance(1);
+      assert.equal(h.requests.length, repeated || change === 'new debounce' ? 2 : 1);
+      assert.deepEqual(h.flights, []);
+    });
+  }
+}
 
 test('destroy at 399ms cancels the debounce and a retained callback cannot search after remount', t => {
   const h = mount(t);
@@ -132,7 +221,7 @@ test('retired input, Escape and result clicks cannot affect a new search', async
   assert.equal(h.input().value, 'synthetic');
   assert.equal(h.result()?.textContent, 'Current');
   h.input().dispatchEvent(new dom.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  assert.equal(h.result(), null);
+  assert.ok(h.result() === null);
   assert.equal(h.input().value, '');
 });
 

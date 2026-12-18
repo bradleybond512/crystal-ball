@@ -2007,7 +2007,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-095 | Announce the selected 4D zoom interval | DONE | [#2014](https://github.com/bradleybond512/crystal-ball/pull/2014) covers initial selection, clicks, keyboard zoom and retained focus. |
 | UX-096 | Retire location searches when the globe closes | DONE | [#2015](https://github.com/bradleybond512/crystal-ball/pull/2015) covers canceled timers, detached controls and late responses across teardown and remount. |
 | UX-097 | Align narrow globe timeline controls with keyboard order | DONE | [#2016](https://github.com/bradleybond512/crystal-ball/pull/2016) covers narrow and wide keyboard order, visible focus and short-screen scrolling. |
-| UX-098 | Keep globe results tied to the current search | IN PROGRESS | Reproduced obsolete results and stale selections with fake clocks and deferred replies. |
+| UX-098 | Keep globe results tied to the current search | DONE | [#2017](https://github.com/bradleybond512/crystal-ball/pull/2017) covers edits, Escape, repeated queries, stale replies and detached selections within one active search view. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

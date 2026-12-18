@@ -12,6 +12,7 @@ export class GlobeSearch {
   private input: HTMLInputElement | null = null;
   private results: HTMLDivElement | null = null;
   private debounceId: number | null = null;
+  private revision = 0;
 
   constructor(private viewer: Viewer, private container: HTMLElement) {}
 
@@ -26,7 +27,7 @@ export class GlobeSearch {
  input.setAttribute('autocomplete', 'off');
  input.addEventListener('input', () => this.onInput(input));
  input.addEventListener('keydown', (e) => {
- if (this.input === input && e.key === 'Escape') { input.value = ''; this.clearResults(); }
+ if (this.input === input && e.key === 'Escape') { input.value = ''; this.invalidateSearch(); }
  });
 
  const results = document.createElement('div');
@@ -40,41 +41,48 @@ export class GlobeSearch {
   }
 
   destroy(): void {
- this.cancelDebounce();
+ this.invalidateSearch();
  this.root?.remove();
  this.root = null;
  this.input = null;
  this.results = null;
   }
 
-  private cancelDebounce(): void {
+  private invalidateSearch(): void {
+ this.revision++;
  if (this.debounceId != null) clearTimeout(this.debounceId);
  this.debounceId = null;
+ this.clearResults();
+  }
+
+  private isCurrent(input: HTMLInputElement, revision: number): boolean {
+ return this.input === input && this.revision === revision;
   }
 
   private onInput(input: HTMLInputElement): void {
  if (this.input !== input) return;
- this.cancelDebounce();
+ this.invalidateSearch();
  const q = input.value.trim();
- if (q.length < 2) { this.clearResults(); return; }
+ if (q.length < 2) return;
+ const revision = this.revision;
  this.debounceId = window.setTimeout(() => {
- if (this.input !== input) return;
+ if (!this.isCurrent(input, revision)) return;
  this.debounceId = null;
- void this.search(q, input);
+ void this.search(q, input, revision);
  }, 400);
   }
 
-  private async search(q: string, input: HTMLInputElement): Promise<void> {
+  private async search(q: string, input: HTMLInputElement, revision: number): Promise<void> {
  try {
  const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=5`;
  const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
- if (this.input !== input) return;
+ if (!this.isCurrent(input, revision)) return;
  const data = await res.json() as NominatimResult[];
- if (this.input !== input) return;
+ if (!this.isCurrent(input, revision)) return;
  if (!Array.isArray(data)) { this.clearResults(); return; }
  this.renderResults(data);
  } catch {
- if (this.input === input) this.clearResults();
+ if (this.isCurrent(input, revision)) this.clearResults();
  }
   }
 
@@ -94,7 +102,7 @@ export class GlobeSearch {
  duration: 2,
  });
  if (this.input) this.input.value = '';
- this.clearResults();
+ this.invalidateSearch();
  });
  this.results.append(item);
  }

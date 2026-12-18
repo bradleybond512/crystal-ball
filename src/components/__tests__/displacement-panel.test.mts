@@ -175,3 +175,57 @@ test('delegation rejects unknown tabs and corrupted row coordinates', t => {
   }
   assert.deepEqual(calls, []);
 });
+
+test('country focus follows the same map action across ranking changes unless focus left before the flush', t => {
+  const { panel, content, calls, render } = mount(t);
+  const rival = { ...origin, code: 'CCC', name: 'Rival', refugees: 100_000, lat: 12, lon: -20 };
+  const buttons = () => content.querySelectorAll<HTMLButtonElement>('.disp-name > button');
+  panel.setData({ ...summary, countries: [origin, rival] });
+  render();
+  buttons()[0]!.focus();
+  panel.setData({ ...summary, countries: [origin, { ...rival, refugees: 500_000 }] });
+  render();
+  const retained = buttons()[1]!;
+  assert.equal(retained.textContent, origin.name);
+  assert.ok(document.activeElement === retained);
+  retained.click();
+  assert.deepEqual(calls, [[0, 0]]);
+
+  retained.focus();
+  panel.setData(summary);
+  const outside = document.createElement('button');
+  document.body.append(outside);
+  t.after(() => outside.remove());
+  outside.focus();
+  render();
+  assert.equal(buttons().length, 1);
+  assert.ok(document.activeElement === outside);
+});
+
+test('changed, missing or ambiguous country actions return focus to the pressed tab', t => {
+  const { panel, content, calls, render, tab } = mount(t);
+  panel.setData(summary);
+  render();
+  tab('hosts').click();
+  render();
+  const checkFallback = (before: CountryDisplacement[], after: CountryDisplacement[], reason: string) => {
+    panel.setData({ ...summary, countries: before });
+    render();
+    const button = content.querySelector<HTMLButtonElement>('.disp-name > button')!;
+    button.focus();
+    assert.ok(document.activeElement === button);
+    panel.setData({ ...summary, countries: after });
+    render();
+    assert.equal(tab('hosts').getAttribute('aria-pressed'), 'true');
+    assert.ok(document.activeElement === tab('hosts'), reason);
+  };
+  checkFallback([host], [{ ...host, code: 'CCC' }], 'code changed');
+  checkFallback([host], [{ ...host, name: 'Renamed' }], 'name changed');
+  checkFallback([host], [{ ...host, lat: 8 }], 'latitude changed');
+  checkFallback([host], [{ ...host, lon: 0 }], 'longitude changed');
+  checkFallback([host], [{ ...host, lat: NaN }], 'location unavailable');
+  checkFallback([host], [], 'country removed');
+  checkFallback([host], [host, { ...host }], 'new list ambiguous');
+  checkFallback([host, { ...host }], [host], 'old list ambiguous');
+  assert.deepEqual(calls, []);
+});

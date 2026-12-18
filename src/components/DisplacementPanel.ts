@@ -60,7 +60,21 @@ export class DisplacementPanel extends Panel {
 
   protected override captureContentFocus(): (() => void) | undefined {
     const active = document.activeElement;
-    if (!active?.matches('.disp-tab') || !this.content.contains(active)) return;
+    if (!active || !this.content.contains(active)) return;
+    const key = active.getAttribute('data-country-key');
+    if (key) {
+      const uniqueCountry = () => {
+        const matches = [...this.content.querySelectorAll<HTMLButtonElement>('.disp-name > button')]
+          .filter(button => button.dataset.countryKey === key);
+        return matches.length === 1 ? matches[0] : undefined;
+      };
+      const unique = uniqueCountry()?.isSameNode(active);
+      return () => {
+        const country = unique ? uniqueCountry() : undefined;
+        (country ?? this.content.querySelector<HTMLButtonElement>('.disp-tab-active'))?.focus();
+      };
+    }
+    if (!active.matches('.disp-tab')) return;
     const tab = active.getAttribute('data-tab');
     if (tab !== 'origins' && tab !== 'hosts') return;
     return () => this.content.querySelector<HTMLElement>(`.disp-tab[data-tab="${tab}"]`)?.focus({ preventScroll: true });
@@ -117,7 +131,9 @@ export class DisplacementPanel extends Panel {
  const positioned = validPosition(c.lat, c.lon);
  const coordinates = positioned ? ` data-lat="${c.lat}" data-lon="${c.lon}"` : '';
  const name = escapeHtml(c.name);
- const country = positioned ? `<button type="button">${name}</button>` : name;
+ const country = positioned
+ ? `<button type="button" data-country-key="${escapeHtml(JSON.stringify([c.code, c.name, c.lat, c.lon]))}">${name}</button>`
+ : name;
  return `<tr class="disp-row"${coordinates}>
  <td class="disp-name">${country}</td>
  <td class="disp-status">${badgeHtml}</td>

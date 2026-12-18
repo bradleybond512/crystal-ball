@@ -1897,6 +1897,10 @@ Release drag listeners when the primary button is released, focus is lost or the
 
 Allow scrolling between the time controls and event lanes without zooming the globe. Preserve desktop and standalone controls.
 
+### UX-104 — Keep Exit and Skip accessible during Auto-Follow
+
+In small 4D windows, fit Auto-Follow between the drag strip and search. Keep the clock, ticker and keyboard focus visible.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -2033,6 +2037,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-101 | Keep 4D events clickable during refresh | DONE | [#2020](https://github.com/bradleybond512/crystal-ball/pull/2020) covers held clicks during playback and refresh, updated tooltips and retiring replaced events. |
 | UX-102 | Stop interrupted 4D timeline drags | DONE | [#2021](https://github.com/bradleybond512/crystal-ball/pull/2021) covers release, interrupted drags, repeated starts and listener cleanup on teardown. |
 | UX-103 | Keep 4D controls reachable in small windows | DONE | [#2022](https://github.com/bradleybond512/crystal-ball/pull/2022) covers keyboard and wheel scrolling to weather events, globe zoom, desktop layout and teardown. |
+| UX-104 | Keep Exit and Skip accessible during Auto-Follow | IN PROGRESS | Reproduced missed clicks in both browser engines. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

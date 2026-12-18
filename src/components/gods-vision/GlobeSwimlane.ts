@@ -37,14 +37,12 @@ const ZOOM_PRESETS: readonly { key: string; ms: number }[] = [
 const DEFAULT_ZOOM_KEY = '24h';
 const PAST_RATIO = 0.58; // 58% of viewport is past, 42% future
 const NOW_LINE_REFRESH_MS = 250;
-const TRACK_LEFT_PX = 70; // matches .ge-lane-label width
 
 export class GlobeSwimlane {
   private container: HTMLElement;
   private root: HTMLElement | null = null;
   private lanesContainer: HTMLElement | null = null;
   private collapseButton: HTMLButtonElement | null = null;
-  private nowLine: HTMLElement | null = null;
   private tooltip: HTMLElement | null = null;
   private collapsed = false;
   private zoomKey = DEFAULT_ZOOM_KEY;
@@ -198,16 +196,20 @@ export class GlobeSwimlane {
     this.lanesContainer = document.createElement('div');
     this.lanesContainer.className = 'ge-swimlane-lanes';
 
-    this.nowLine = document.createElement('div');
-    this.nowLine.className = 'ge-now-line';
-    this.nowLine.title = 'Drag to scrub time';
+    const nowRail = document.createElement('div');
+    nowRail.className = 'ge-now-rail';
+    const nowLine = document.createElement('div');
+    nowLine.className = 'ge-now-line';
+    nowLine.title = 'Drag to scrub time';
+    nowLine.style.left = `${PAST_RATIO * 100}%`;
     const nowLabel = document.createElement('div');
     nowLabel.className = 'ge-now-label';
     nowLabel.textContent = 'NOW';
-    this.nowLine.append(nowLabel);
-    this.lanesContainer.append(this.nowLine);
+    nowLine.append(nowLabel);
+    nowRail.append(nowLine);
+    this.lanesContainer.append(nowRail);
 
-    this.nowLine.addEventListener('mousedown', (e) => {
+    nowLine.addEventListener('mousedown', (e) => {
       e.preventDefault();
       this.beginScrubDrag();
     });
@@ -291,11 +293,6 @@ export class GlobeSwimlane {
         el.addEventListener('mouseleave', () => this.hideTooltip());
         track.append(el);
       }
-    }
-
-    if (this.nowLine) {
-      const pct = ((now - windowStart) / this.zoomMs) * 100;
-      this.nowLine.style.left = `calc(${TRACK_LEFT_PX}px + ${pct}%)`;
     }
   }
 

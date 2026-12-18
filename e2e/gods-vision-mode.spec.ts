@@ -267,13 +267,13 @@ test('timeline HUD visual order matches keyboard traversal at narrow and wide si
   }
 });
 
-test('desktop timeline HUD leaves 4D weather events clickable across collapse and reopening', async ({ page, baseURL }) => {
+async function mount4DTimeline(page: Page, baseURL: string, offsetMs = 0) {
   const now = Date.UTC(2026, 11, 17, 12);
   await page.clock.install({ time: now - 60_000 });
-  const controller = await mountTimelineHud(page, baseURL!);
+  const controller = await mountTimelineHud(page, baseURL);
   // The lane rebuilds its event elements every 250ms. Keep the target stable during native clicks.
   await page.clock.pauseAt(now);
-  const manager = await page.evaluateHandle(async timeMachine => {
+  const manager = await page.evaluateHandle(async ({ timeMachine, offset }) => {
     const modulePath = '/src/components/gods-vision/Globe4DManager.ts';
     const { Globe4DManager } = await import(modulePath);
     const overlayContainer = document.querySelector<HTMLElement>('.gods-vision-container')!;
@@ -283,8 +283,15 @@ test('desktop timeline HUD leaves 4D weather events clickable across collapse an
     timeMachine.snapToNow();
     const endMs = timeMachine.getCurrentMs() - 3_600_000;
     const weather = { name: 'Fixture storm', category: 'weather', startMs: endMs - 7_200_000, endMs, isForecast: false };
-    return new Globe4DManager({ overlayContainer, timeMachine, dataManager: { getEventBlocks: () => [weather] } });
-  }, controller);
+    const startMs = timeMachine.getCurrentMs() + offset;
+    const current = { name: 'Fixture at NOW', category: 'conflicts', startMs, endMs: startMs + 3_600_000, isForecast: false };
+    return new Globe4DManager({ overlayContainer, timeMachine, dataManager: { getEventBlocks: () => [weather, current] } });
+  }, { timeMachine: controller, offset: offsetMs });
+  return { controller, manager, now };
+}
+
+test('desktop timeline HUD leaves 4D weather events clickable across collapse and reopening', async ({ page, baseURL }) => {
+  const { manager } = await mount4DTimeline(page, baseURL!);
   const hud = page.locator('.time-scrubber-hud');
   const slider = hud.getByRole('slider');
   const lane = page.locator('.ge-swimlane');
@@ -315,6 +322,83 @@ test('desktop timeline HUD leaves 4D weather events clickable across collapse an
     await expect(lane).toHaveCount(0);
     expect(await hud.boundingBox()).toEqual(inactive);
   }
+});
+
+test('timeline HUD aligns NOW with the event and drag scale in both text directions', async ({ page, baseURL }) => {
+  const { controller, manager, now } = await mount4DTimeline(page, baseURL!);
+  await manager.evaluate(fourD => fourD.enable());
+  for (const width of [320, 1200]) {
+    await page.setViewportSize({ width, height: 720 });
+    for (const dir of ['ltr', 'rtl']) {
+      await controller.evaluate(clock => clock.snapToNow());
+      const geometry = await page.evaluate(direction => {
+        document.documentElement.dir = direction;
+        const track = document.querySelector('.ge-lane-conflicts .ge-lane-track')!;
+        const event = track.querySelector('.ge-event-block')!;
+        const line = document.querySelector('.ge-now-line')!;
+        const empty = document.querySelector('.ge-lane-disasters .ge-lane-track')!.getBoundingClientRect();
+        const header = document.querySelector('.ge-swimlane-header')!.getBoundingClientRect();
+        const label = document.querySelector('.ge-now-label')!.getBoundingClientRect();
+        const rect = track.getBoundingClientRect();
+        const marker = line.getBoundingClientRect();
+        const center = marker.left + marker.width / 2;
+        const x = Math.round(center);
+        const y = Math.round(rect.top + rect.height / 2);
+        const dragY = Math.round(empty.top + empty.height / 2);
+        return {
+          x, y, center, left: rect.left, width: rect.width, start: event.getBoundingClientRect().left,
+          dragY, labelY: Math.round(label.top + label.height / 2), gap: marker.top - header.bottom,
+          labelClear: label.top >= header.bottom,
+          hits: [
+            document.elementFromPoint(x - 4, y) === track,
+            document.elementFromPoint(x, dragY) === line,
+            document.elementFromPoint(x + 4, y) === event,
+          ],
+        };
+      }, dir);
+      const expected = geometry.left + 0.58 * geometry.width;
+      expect(Math.abs(geometry.center - expected), `marker at ${width}px ${dir}`).toBeLessThan(0.1);
+      expect(Math.abs(geometry.start - expected)).toBeLessThan(0.1);
+      expect(geometry.gap).toBeGreaterThanOrEqual(16);
+      expect(geometry.labelClear).toBe(true);
+      expect(geometry.hits).toEqual([true, true, true]);
+      const { x, y } = geometry;
+      await page.mouse.click(x + 4, y);
+      expect(await controller.evaluate(clock => clock.isLive())).toBe(false);
+      expect(await controller.evaluate(clock => clock.getCurrentMs())).toBe(now);
+      const destination = Math.round(geometry.left + 0.4 * geometry.width);
+      const targetMs = now + ((destination - geometry.left) / geometry.width - 0.58) * 86_400_000;
+      for (const dragY of [geometry.dragY, geometry.labelY]) {
+        await controller.evaluate(clock => clock.snapToNow());
+        await page.mouse.move(x, dragY);
+        await page.mouse.down();
+        await page.mouse.move(destination, dragY);
+        await page.mouse.up();
+        expect(await controller.evaluate(clock => clock.getCurrentMs())).toBeCloseTo(targetMs, 2);
+      }
+    }
+  }
+  await manager.evaluate(fourD => fourD.disable());
+});
+
+test('timeline HUD keeps a one-hour event centered on NOW clickable at 30d', async ({ page, baseURL }) => {
+  const { controller, manager, now } = await mount4DTimeline(page, baseURL!, -1_800_000);
+  await manager.evaluate(fourD => fourD.enable());
+  await page.getByRole('button', { name: '30d', exact: true }).click();
+  for (const width of [320, 1200]) {
+    await page.setViewportSize({ width, height: 720 });
+    for (const dir of ['ltr', 'rtl']) {
+      await controller.evaluate(clock => clock.snapToNow());
+      const { x, y } = await page.locator('.ge-lane-conflicts .ge-event-block').evaluate((el, direction) => {
+        document.documentElement.dir = direction;
+        const rect = el.getBoundingClientRect();
+        return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+      }, dir);
+      await page.mouse.click(x, y);
+      expect(await controller.evaluate(clock => clock.getCurrentMs())).toBe(now - 1_800_000);
+    }
+  }
+  await manager.evaluate(fourD => fourD.disable());
 });
 
 for (const dpr of [1, 2, 3]) {

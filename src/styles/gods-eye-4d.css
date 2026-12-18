@@ -124,7 +124,7 @@ body.gods-eye-4d-active .gods-eye-time-machine {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 6px;
+  margin-bottom: 16px;
 }
 
 .ge-swimlane-header-left {
@@ -180,6 +180,7 @@ body.gods-eye-4d-active .gods-eye-time-machine {
 /* ── Lanes ────────────────────────────────────────────────────────────── */
 
 .ge-swimlane-lanes {
+  --ge-lane-label-width: 70px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -193,7 +194,8 @@ body.gods-eye-4d-active .gods-eye-time-machine {
 }
 
 .ge-lane-label {
-  width: 70px;
+  width: var(--ge-lane-label-width);
+  box-sizing: border-box;
   flex-shrink: 0;
   font: 600 11px/1 "SF Mono", ui-monospace, monospace;
   letter-spacing: 0.08em;
@@ -220,6 +222,7 @@ body.gods-eye-4d-active .gods-eye-time-machine {
 
 .ge-event-block {
   position: absolute;
+  z-index: 6;
   top: 2px;
   bottom: 2px;
   background: var(--ge-lane-color, #888);
@@ -248,7 +251,7 @@ body.gods-eye-4d-active .gods-eye-time-machine {
 .ge-event-block:hover {
   filter: brightness(1.3);
   transform: scaleY(1.15);
-  z-index: 2;
+  z-index: 7;
 }
 
 /* Per-lane color CSS variables (set inline by GlobeSwimlane), the lane
@@ -262,11 +265,19 @@ body.gods-eye-4d-active .gods-eye-time-machine {
 
 /* ── NOW line ─────────────────────────────────────────────────────────── */
 
+.ge-now-rail {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: var(--ge-lane-label-width) 0;
+  pointer-events: none;
+}
+
 .ge-now-line {
   position: absolute;
   top: 0;
   bottom: 0;
   width: 2px;
+  transform: translateX(-50%);
   background: #00e5ff;
   box-shadow: 0 0 8px rgba(0, 229, 255, 0.7);
   cursor: ew-resize;
@@ -286,7 +297,7 @@ body.gods-eye-4d-active .gods-eye-time-machine {
   font: 700 11px/1 "SF Mono", ui-monospace, monospace;
   letter-spacing: 0.1em;
   white-space: nowrap;
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 /* ── Tooltip ──────────────────────────────────────────────────────────── */

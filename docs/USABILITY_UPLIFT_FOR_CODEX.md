@@ -1829,6 +1829,10 @@ Retain pending deadlines across early and late timer callbacks. Prioritize overd
 
 Recheck the receipt at projection time and retain pending deadlines through timer scheduling, early callbacks and late wakeups. Preserve expiry thresholds, reentrant tracking and teardown.
 
+### UX-122 — Restore displacement tabs and country map actions
+
+Handle deferred and repeated panel renders once. Keep countries without coordinates visible without moving the map.
+
 ### UX-086 — Validate article links in intelligence panels
 
 Render unsupported destinations as plain text. Permit public HTTP and HTTPS on web and HTTPS on desktop. Reject local, numeric and credentialed destinations. Preserve valid query parameters and existing link controls.
@@ -2056,6 +2060,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-083 | Make Markets scrollable by keyboard | DONE | [#2001](https://github.com/bradleybond512/crystal-ball/pull/2001) verified Tab entry and exit, scrolling, focus retention and the axe scroll check in Chromium and WebKit with synthetic quotes. |
 | UX-084 | Keep Lifelines evidence expiry updates on time | DONE | [#2002](https://github.com/bradleybond512/crystal-ball/pull/2002) covers early and late timers, evidence priority, replacement and private repaint. |
 | UX-085 | Refresh Emergency Readiness at expiry | DONE | [#2003](https://github.com/bradleybond512/crystal-ball/pull/2003) covers receipt expiry at projection, timer crossings, late wakes, foreground recovery, replacement and cleanup. |
+| UX-122 | Restore displacement tabs and country map actions | IN PROGRESS | First render ignored clicks and subsequent updates could center on missing coordinates. |
 | UX-086 | Validate article links in intelligence panels | DONE | [#2004](https://github.com/bradleybond512/crystal-ball/pull/2004) covers safe article links and plain-text fallbacks in web and desktop modes. |
 | UX-087 | Restore delivery to seven intelligence panels | DONE | [#2005](https://github.com/bradleybond512/crystal-ball/pull/2005) covers all seven registered panel adapters, failure, recovery and web, desktop and degraded ReliefWeb responses. |
 | UX-088 | Keep Finance headlines independent from quotes | DONE | [#2006](https://github.com/bradleybond512/crystal-ball/pull/2006) verifies six distinct mounted panels, localization, independent quote and news health, missing quotes and teardown. |

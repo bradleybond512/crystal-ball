@@ -243,7 +243,7 @@
     "test:keyword-match": "node --test --import tsx tests/geo-keyword-matching.test.mts",
     "test:geopolitics": "tsx --test src/services/geopolitics/__tests__/grayzone-classifier.test.mts",
     "test:finance": "tsx --test src/services/finance/__tests__/stress-monitor.test.mts",
-    "test:climate": "tsx --test src/services/climate/__tests__/enso-monitor.test.mts",
+    "test:climate": "tsx --test src/services/climate/__tests__/enso-monitor.test.mts src/components/__tests__/climate-anomaly-panel.test.mts",
     "test:spaceweather": "tsx --test src/services/spaceweather/__tests__/swpc-monitor.test.mts src/services/spaceweather/__tests__/globe-overlay.test.mts src/services/spaceweather/__tests__/solar-imagery.test.mts src/services/spaceweather/__tests__/kp-fusion-observations.test.mts && node --test src-tauri/sidecar/__tests__/spaceweather-parity.test.mjs && node --import tsx --test src-tauri/sidecar/__tests__/spaceweather-imagery-parity.test.mjs",
     "test:panels:smoke": "node tests/panels/run-harness.mjs",
     "test:emergency-readiness": "tsx --import ./tests/panels/register-hook.mjs --test src/services/survival/__tests__/snapshot-store.test.mts src/services/lifelines/__tests__/lifeline-runtime.test.mts src/components/__tests__/emergency-readiness-view.test.mts src/components/__tests__/emergency-readiness-panel.test.mts tests/emergency-readiness-panel-wiring.test.mjs",

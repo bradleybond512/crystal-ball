@@ -57,6 +57,7 @@ export class GlobeSwimlane {
   private blocks: { key: BlockKey; block: EventBlock }[] = [];
   private visible = new Map<BlockKey, VisibleBlock>();
   private hovered: VisibleBlock | null = null;
+  private endScrubDrag: (() => void) | null = null;
   private zoomPills = new Map<string, HTMLElement>();
   private laneTrackEls = new Map<EventBlock['category'], HTMLElement>();
   private laneLabels = new Map<EventBlock['category'], HTMLElement>();
@@ -85,6 +86,7 @@ export class GlobeSwimlane {
   }
 
   destroy(): void {
+    this.endScrubDrag?.();
     this.hideTooltip();
     this.visible.clear();
     this.blocks = [];
@@ -123,7 +125,10 @@ export class GlobeSwimlane {
 
   toggleCollapse(): void {
     this.collapsed = !this.collapsed;
-    if (this.collapsed) this.hideTooltip();
+    if (this.collapsed) {
+      this.endScrubDrag?.();
+      this.hideTooltip();
+    }
     this.syncCollapseState();
   }
 
@@ -228,8 +233,11 @@ export class GlobeSwimlane {
     this.lanesContainer.append(nowRail);
 
     nowLine.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || document.hidden || this.collapsed || !this.lanesContainer?.contains(nowLine)) return;
+      const track = this.laneTrackEls.values().next().value;
+      if (!track || track.getBoundingClientRect().width <= 0) return;
       e.preventDefault();
-      this.beginScrubDrag();
+      this.beginScrubDrag(track);
     });
 
     for (const lane of LANES) {
@@ -262,27 +270,42 @@ export class GlobeSwimlane {
     this.container.append(this.tooltip);
   }
 
-  private beginScrubDrag(): void {
-    // The two arrow functions form a paired add/remove pair so they share
-    // closure state — extracting them to module scope would lose the `this`
-    // and bound-listener identity required for removeEventListener. The
-    // unicorn/consistent-function-scoping rule does not handle paired
-    // event-listener teardown well; disable on the two handlers below.
-    // eslint-disable-next-line unicorn/consistent-function-scoping
-    const onMove = (ev: MouseEvent): void => this.scrubFromClientX(ev.clientX);
-    // eslint-disable-next-line unicorn/consistent-function-scoping
-    const onUp = (): void => {
+  private beginScrubDrag(track: HTMLElement): void {
+    this.endScrubDrag?.();
+    const finish = (): void => {
+      if (this.endScrubDrag !== finish) return;
+      this.endScrubDrag = null;
+      document.removeEventListener('mousedown', onDown, true);
       document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      document.removeEventListener('mouseup', onUp, true);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('blur', finish);
     };
+    const onDown = (ev: MouseEvent): void => {
+      if (ev.button === 0) finish();
+    };
+    const onMove = (ev: MouseEvent): void => {
+      if (this.endScrubDrag !== finish) return;
+      if ((ev.buttons & 1) === 0 || document.hidden) return finish();
+      const rect = track.getBoundingClientRect();
+      if (rect.width <= 0) return finish();
+      this.scrubFromClientX(ev.clientX, rect);
+    };
+    const onUp = (ev: MouseEvent): void => {
+      if (ev.button === 0 || (ev.buttons & 1) === 0) finish();
+    };
+    const onVisibility = (): void => {
+      if (document.hidden) finish();
+    };
+    this.endScrubDrag = finish;
+    document.addEventListener('mousedown', onDown, true);
     document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    document.addEventListener('mouseup', onUp, true);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('blur', finish);
   }
 
-  private scrubFromClientX(clientX: number): void {
-    const track = this.laneTrackEls.values().next().value;
-    if (!track) return;
-    const rect = track.getBoundingClientRect();
+  private scrubFromClientX(clientX: number, rect: DOMRect): void {
     const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     const windowStart = this.nowMs - this.zoomMs * PAST_RATIO;
     const timeAtPct = windowStart + pct * this.zoomMs;

@@ -9,6 +9,7 @@ import { JulianDate } from 'cesium';
 import { GlobeTimeMachine } from '../GlobeTimeMachine.ts';
 import { TimeScrubberHud } from '../TimeScrubberHud.ts';
 import { Globe4DManager } from '../gods-vision/Globe4DManager.ts';
+import { GlobeSwimlane } from '../gods-vision/GlobeSwimlane.ts';
 import { FreeFlyCamera } from '../gods-vision/FlyMode/FreeFlyCamera.ts';
 import { GlobeTimelineSync } from '../gods-vision/GlobeTimelineSync.ts';
 import { addTimelineEvent, pruneOlderThan } from '../../services/timeline-scrubber.ts';
@@ -582,6 +583,115 @@ async function mountActive4D(t: TestContext) {
   assert.equal(view.fourD.isActive(), true);
   return parent;
 }
+
+function scrubFixture(t: TestContext) {
+  const { parent, visible } = harness(t);
+  const lane = new GlobeSwimlane(parent as never);
+  const times: number[] = [];
+  lane.setOnTimeChange(ms => times.push(ms));
+  t.after(() => lane.destroy());
+  const rect = new dom.DOMRect(20, 0, 100, 18);
+  function mount() {
+    lane.mount();
+    t.mock.method(parent.querySelector('.ge-lane-track')!, 'getBoundingClientRect', () => rect);
+    return parent.querySelector('.ge-now-line')!;
+  }
+  const marker = mount();
+  const mouse = (type: string, buttons: number, button = 0) =>
+    new dom.MouseEvent(type, { buttons, button, clientX: 60, bubbles: true, cancelable: true });
+  const press = (target = marker, buttons = 1, button = 0) => target.dispatchEvent(mouse('mousedown', buttons, button));
+  const move = (buttons = 1) => dom.document.dispatchEvent(mouse('mousemove', buttons));
+  const release = (buttons = 0, button = 0) => dom.document.dispatchEvent(mouse('mouseup', buttons, button));
+  return { lane, times, rect, visible, mount, marker, mouse, press, move, release };
+}
+
+test('4D scrubbing belongs to one primary press and ignores unrelated button releases', t => {
+  const h = scrubFixture(t);
+  h.press(h.marker, 2, 2);
+  h.move();
+  h.visible(false);
+  h.press();
+  h.visible(true);
+  h.move();
+  h.lane.toggleCollapse();
+  h.press();
+  h.lane.toggleCollapse();
+  h.move();
+  h.rect.width = 0;
+  h.press();
+  h.rect.width = 100;
+  h.move();
+  assert.deepEqual(h.times, []);
+  h.press();
+  h.press(h.marker.querySelector('.ge-now-label')!);
+  h.move(3);
+  h.release(1, 2);
+  h.move();
+  h.release();
+  h.move();
+  assert.deepEqual(h.times, [NOW - DAY * 0.18, NOW - DAY * 0.18]);
+});
+
+test('4D scrubbing stops on lost input, hidden or collapsed lanes, and unrelated presses', t => {
+  const h = scrubFixture(t);
+  const other = dom.document.createElement('button');
+  dom.document.body.append(other);
+  other.addEventListener('mousedown', event => event.stopPropagation());
+  other.addEventListener('mouseup', event => event.stopPropagation());
+  const interruptions = {
+    blur: () => dom.dispatchEvent(new dom.Event('blur')),
+    hidden: () => { h.visible(false); h.visible(true); },
+    collapse: () => { h.lane.toggleCollapse(); h.lane.toggleCollapse(); },
+    lostRelease: () => h.move(0),
+    lostPrimary: () => h.move(2),
+    otherPress: () => h.press(other),
+    stoppedRelease: () => other.dispatchEvent(h.mouse('mouseup', 0)),
+    noTrack: () => { h.rect.width = 0; h.move(); h.rect.width = 100; },
+  };
+  for (const [reason, interrupt] of Object.entries(interruptions)) {
+    h.press();
+    h.move();
+    assert.deepEqual(h.times.splice(0), [NOW - DAY * 0.18], reason);
+    interrupt();
+    h.move();
+    assert.deepEqual(h.times, [], reason);
+  }
+});
+
+test('4D drag listeners detach on teardown and stale callbacks cannot affect a remounted lane', t => {
+  const h = scrubFixture(t);
+  const observers = [dom.document, dom].map(target => ({
+    added: t.mock.method(target, 'addEventListener').mock,
+    removed: t.mock.method(target, 'removeEventListener').mock,
+  }));
+  const captures = (options?: boolean | EventListenerOptions) =>
+    typeof options === 'boolean' ? options : Boolean(options?.capture);
+  h.press();
+  h.lane.destroy();
+  for (const { added, removed } of observers) {
+    for (const { arguments: args } of added.calls) {
+      assert.ok(removed.calls.some(call => {
+        const [name, cb, options]: typeof args = call.arguments;
+        return name === args[0] && cb === args[1] && captures(options) === captures(args[2]);
+      }), `removed ${args[0]}`);
+    }
+  }
+  const retained = observers.flatMap(({ added }) => added.calls.map(call => call.arguments));
+  const replacement = h.mount();
+  h.press(h.marker);
+  h.move();
+  assert.deepEqual(h.times, [], 'retired marker cannot start another drag');
+  h.press(replacement);
+  for (const type of ['mousemove', 'mouseup']) {
+    const listener = retained.find(([name]) => name === type)?.[1];
+    assert.ok(typeof listener === 'function');
+    listener(h.mouse(type, type === 'mousemove' ? 1 : 0));
+  }
+  assert.deepEqual(h.times, [], 'late move cannot scrub');
+  h.move();
+  assert.deepEqual(h.times, [NOW - DAY * 0.18], 'late release cannot cancel replacement');
+  h.release();
+});
 
 test('4D zoom buttons expose one selected interval on mount, click and bracket shortcuts', async t => {
   const parent = await mountActive4D(t);

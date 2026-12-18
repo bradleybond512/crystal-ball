@@ -1901,6 +1901,10 @@ Allow scrolling between the time controls and event lanes without zooming the gl
 
 In small 4D windows, fit Auto-Follow between the drag strip and search. Keep the clock, ticker and keyboard focus visible.
 
+### UX-105 — Open 4D timeline events with the keyboard
+
+Provide one Tab stop per populated lane, chronological arrow navigation and native button activation. Retain focus across refresh without activating replaced events.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -2038,6 +2042,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-102 | Stop interrupted 4D timeline drags | DONE | [#2021](https://github.com/bradleybond512/crystal-ball/pull/2021) covers release, interrupted drags, repeated starts and listener cleanup on teardown. |
 | UX-103 | Keep 4D controls reachable in small windows | DONE | [#2022](https://github.com/bradleybond512/crystal-ball/pull/2022) covers keyboard and wheel scrolling to weather events, globe zoom, desktop layout and teardown. |
 | UX-104 | Keep Exit and Skip accessible during Auto-Follow | DONE | [#2023](https://github.com/bradleybond512/crystal-ball/pull/2023) covers keyboard focus, native clicks, clock and ticker clearance and reopening in both text directions. |
+| UX-105 | Open 4D timeline events with the keyboard | IN PROGRESS | Tab skipped all events in eight browser cases. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

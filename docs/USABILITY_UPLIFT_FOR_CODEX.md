@@ -1555,6 +1555,10 @@ creation. UX-071 tracks native Rust execution separately.
   useful failure reporting and actual execution evidence. Merely enumerating
   scripts is not a successful full test run.
 
+### UX-129 — Hide the Classic map legend when its layer is off
+
+Honor the existing visibility state of the SIGINT legend during layer changes.
+
 ### UX-071 — Design safe Rust tests and Clippy coverage in CI *(High Assurance)*
 
 Priority: S
@@ -2063,6 +2067,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-131 | Restore UCDP category and map clicks | DONE | [#2039](https://github.com/bradleybond512/crystal-ball/pull/2039) tests first render, category changes and repeated deliveries. |
 | UX-069 | Auto-PR workflow warning | DONE | #1925 and [hosted acceptance](validation/UX-069-HOSTED-ACCEPTANCE.md) in #1962. Two draft pushes preserved explicit publication and protected closeout. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Merged #1903](https://github.com/bradleybond512/crystal-ball/pull/1903). [Seven scheduled jobs](https://github.com/bradleybond512/crystal-ball/actions/runs/48355993531) and [mixed selection](https://github.com/bradleybond512/crystal-ball/actions/runs/49058070654) passed at the revisions above. [December 16 full sweep](https://github.com/bradleybond512/crystal-ball/actions/runs/49782046207) passed. [Evidence update #1969](https://github.com/bradleybond512/crystal-ball/pull/1969). Broader browser scheduling remains open. |
+| UX-129 | Hide the Classic map legend when its layer is off | IN PROGRESS | The legend stayed visible after its layer was switched off. |
 | UX-071 | Design safe Rust tests and Clippy CI | MONITOR — HIGH ASSURANCE | [Merged #1904](https://github.com/bradleybond512/crystal-ball/pull/1904) and [hosted native checks](https://github.com/bradleybond512/crystal-ball/actions/runs/49676971246/attempts/2) verified at their respective revisions. [Evidence update #1966](https://github.com/bradleybond512/crystal-ball/pull/1966). Exact-main installed acceptance remains open. |
 | UX-072 | Local user-data backup and restore | MONITOR — HIGH ASSURANCE | [Candidate #1911](https://github.com/bradleybond512/crystal-ball/pull/1911); [November 28 reconciliation](validation/UX-072-SAFE-MERGE-RECONCILIATION.md). Bounded encrypted fixture format and read-only restore preview only; full backup/restore remains open. Fresh reviews, hosted acceptance and protected merge pending; no live storage, credential or profile access. |
 | UX-073 | Scope cohesive module extractions | MONITOR — HIGH ASSURANCE | Candidate #1926; reviewed atlas extraction; current-main paired fixture pixels/browser/bundle checks passed; installed acceptance remains open; review 2026-11-29 ([QA](validation/UX-073-DELIVERY-NOV28.md)). |

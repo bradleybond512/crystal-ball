@@ -196,6 +196,73 @@ test.describe("God's Eye Mode", () => {
 });
 
 
+test('timeline HUD visual order matches keyboard traversal at narrow and wide sizes', async ({ page, baseURL, browserName }) => {
+  const origin = new URL(baseURL!).origin;
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin || url.pathname.startsWith('/api/')) return route.abort();
+    if (url.pathname !== '/timeline-hud-fixture.html') return route.continue();
+    return route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><body class="gods-vision-lock"><div class="gods-vision-container gods-vision-active"><input id="before"></div><input id="after"></body>',
+    });
+  });
+  await page.goto('/timeline-hud-fixture.html');
+  await page.evaluate(async () => {
+    for (const sheet of ['base-layer', 'happy-theme', 'gods-eye-4d', 'modes', 'window-chrome', 'home-shell', 'library', 'map-feature-list']) {
+      await import(`/src/styles/${sheet}.css`);
+    }
+    const components = '/src/components';
+    const { GlobeTimeMachine } = await import(`${components}/GlobeTimeMachine.ts`);
+    const { TimeScrubberHud } = await import(`${components}/TimeScrubberHud.ts`);
+    const { GlobeTimelineSync } = await import(`${components}/gods-vision/GlobeTimelineSync.ts`);
+    const controller = new GlobeTimeMachine({ clock: {} }, { applyTimeFilter() {} });
+    controller.mount();
+    const hud = new TimeScrubberHud(document.querySelector('.gods-vision-container'), controller);
+    new GlobeTimelineSync(controller, hud.element).mount();
+  });
+
+  const hud = page.locator('.time-scrubber-hud');
+  const order = ['play', 'track', 'speed', 'latest'];
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  for (const [width, height] of [[320, 200], [480, 300], [481, 300], [1280, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    const geometry = await hud.evaluate(root => {
+      root.scrollTop = 0;
+      const bounds = [...root.querySelectorAll('button, input, select')].map(el => {
+        const rect = el.getBoundingClientRect();
+        return { name: el.className.split('__')[1], x: rect.left, y: rect.top + rect.height / 2 };
+      });
+      const style = getComputedStyle(root);
+      const inner = root.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      return {
+        visual: bounds.sort((a, b) => Math.abs(a.y - b.y) < 3 ? a.x - b.x : a.y - b.y).map(b => b.name),
+        trackGap: inner - root.querySelector('input')!.getBoundingClientRect().width,
+        overflow: root.scrollWidth - root.clientWidth,
+      };
+    });
+    expect(geometry.visual, `visual order at ${width}px`).toEqual(order);
+    expect(geometry.overflow).toBe(0);
+    if (width <= 480) expect(geometry.trackGap).toBeLessThanOrEqual(4);
+    await page.locator('#before').focus();
+    for (const name of order) {
+      await page.keyboard.press(tab);
+      const control = hud.locator(`.time-scrubber-hud__${name}`);
+      await expect(control).toBeFocused();
+      await expect(control).toHaveCSS('outline-style', 'solid');
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
+    await page.keyboard.press(tab);
+    await expect(page.locator('#after')).toBeFocused();
+    for (const name of [...order].reverse()) {
+      await page.keyboard.press(`Shift+${tab}`);
+      await expect(hud.locator(`.time-scrubber-hud__${name}`)).toBeFocused();
+    }
+    await hud.evaluate(root => { root.scrollTop = root.scrollHeight; });
+    await expect(hud.locator('.globe-timeline-sync-badge')).toBeInViewport({ ratio: 1 });
+  }
+});
+
 for (const dpr of [1, 2, 3]) {
   test.describe(`Globe render budget at DPR ${dpr}`, () => {
     test.use({ deviceScaleFactor: dpr, viewport: { width: 320, height: 200 } });

@@ -937,12 +937,13 @@ body.gods-vision-lock #panelsGrid {
   line-height: 1.4;
 }
 .time-scrubber-hud :is(button, select, input):focus-visible {
-  outline: 2px solid var(--ge-blue, #60a5fa);
+  outline: 2px solid rgb(var(--ge-blue));
   outline-offset: 3px;
 }
 @media (max-width: 480px) {
-  .time-scrubber-hud { bottom: 12px; gap: 8px; padding: 8px; }
-  .time-scrubber-hud__track { flex-basis: 100%; order: 1; }
+  .time-scrubber-hud { bottom: 12px; gap: 6px 8px; padding: 8px; }
+  .time-scrubber-hud__track { flex-basis: 100%; }
+  .time-scrubber-hud__cursor { flex-basis: 140px; }
   .time-scrubber-hud__cursor,
   .time-scrubber-hud__anchor,
   .time-scrubber-hud__explanation,

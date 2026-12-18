@@ -1889,6 +1889,10 @@ Center NOW on the same track coordinate used for events and dragging in both tex
 
 Keep unchanged events under the pointer during timeline updates. Refresh their details and retire removed events without transferring clicks to replacements.
 
+### UX-102 — Stop interrupted 4D timeline drags
+
+Release drag listeners when the primary button is released, focus is lost or the timeline closes. Keep ordinary scrubbing unchanged.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -2023,6 +2027,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-099 | Keep desktop 4D events clear of playback controls | DONE | [#2018](https://github.com/bradleybond512/crystal-ball/pull/2018) covers desktop weather event selection, collapse and reopening, and restoration of inactive playback layout. |
 | UX-100 | Align the NOW marker with the 4D time scale | DONE | [#2019](https://github.com/bradleybond512/crystal-ball/pull/2019) covers marker alignment, drag mapping and adjacent targets in both text directions. |
 | UX-101 | Keep 4D events clickable during refresh | DONE | [#2020](https://github.com/bradleybond512/crystal-ball/pull/2020) covers held clicks during playback and refresh, updated tooltips and retiring replaced events. |
+| UX-102 | Stop interrupted 4D timeline drags | IN PROGRESS | Reproduced duplicate seeks after a missed mouse release. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

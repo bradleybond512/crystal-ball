@@ -1869,6 +1869,10 @@ The five zoom buttons expose identical accessibility states after selection chan
 
 Cancel queued searches on teardown and keep retired inputs, result buttons and delayed replies from affecting another mount. Preserve active searches and camera behavior. Verify with simulated timers, fetch responses and camera actions.
 
+### UX-097 — Align narrow globe timeline controls with keyboard order
+
+Keep the full-width slider between Play and speed controls on narrow screens. Preserve scrolling and avoid obscuring more of the swimlane.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -1998,6 +2002,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-094 | Keep location search typing out of globe shortcuts | DONE | [#2013](https://github.com/bradleybond512/crystal-ball/pull/2013) isolates search typing from globe and flight commands while preserving Escape, bookmarks outside flight and movement releases. |
 | UX-095 | Announce the selected 4D zoom interval | DONE | [#2014](https://github.com/bradleybond512/crystal-ball/pull/2014) covers initial selection, clicks, keyboard zoom and retained focus. |
 | UX-096 | Retire location searches when the globe closes | DONE | [#2015](https://github.com/bradleybond512/crystal-ball/pull/2015) covers canceled timers, detached controls and late responses across teardown and remount. |
+| UX-097 | Align narrow globe timeline controls with keyboard order | IN PROGRESS | Reproduced visual and keyboard order mismatch in Chromium and WebKit. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

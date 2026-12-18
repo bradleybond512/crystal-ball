@@ -17,6 +17,13 @@ interface LaneConfig {
   color: string;
 }
 
+type BlockKey = string | symbol;
+
+interface VisibleBlock {
+  el: HTMLElement;
+  block: EventBlock;
+}
+
 const LANES: readonly LaneConfig[] = [
   { key: 'conflicts', label: 'CONFLICTS', color: '#ff3333' },
   { key: 'disasters', label: 'DISASTERS', color: '#ffa500' },
@@ -36,7 +43,6 @@ const ZOOM_PRESETS: readonly { key: string; ms: number }[] = [
 
 const DEFAULT_ZOOM_KEY = '24h';
 const PAST_RATIO = 0.58; // 58% of viewport is past, 42% future
-const NOW_LINE_REFRESH_MS = 250;
 
 export class GlobeSwimlane {
   private container: HTMLElement;
@@ -48,12 +54,12 @@ export class GlobeSwimlane {
   private zoomKey = DEFAULT_ZOOM_KEY;
   private zoomMs = ZOOM_PRESETS.find(z => z.key === DEFAULT_ZOOM_KEY)?.ms ?? 86_400_000;
   private nowMs = Date.now();
-  private destroyed = false;
-  private blocks: EventBlock[] = [];
+  private blocks: { key: BlockKey; block: EventBlock }[] = [];
+  private visible = new Map<BlockKey, VisibleBlock>();
+  private hovered: VisibleBlock | null = null;
   private zoomPills = new Map<string, HTMLElement>();
   private laneTrackEls = new Map<EventBlock['category'], HTMLElement>();
   private laneLabels = new Map<EventBlock['category'], HTMLElement>();
-  private refreshTimeout: ReturnType<typeof setTimeout> | null = null;
 
   private onTimeChangeCb: ((ms: number) => void) | null = null;
   private onEventClickCb: ((block: EventBlock) => void) | null = null;
@@ -75,17 +81,16 @@ export class GlobeSwimlane {
     this.syncCollapseState();
     this.buildTooltip();
     this.container.append(this.root);
-    this.startNowLineUpdate();
+    this.renderBlocks();
   }
 
   destroy(): void {
-    this.destroyed = true;
-    if (this.refreshTimeout != null) {
-      clearTimeout(this.refreshTimeout);
-      this.refreshTimeout = null;
-    }
+    this.hideTooltip();
+    this.visible.clear();
+    this.blocks = [];
     this.root?.remove();
     this.root = null;
+    this.lanesContainer = null;
     this.collapseButton = null;
     this.tooltip?.remove();
     this.tooltip = null;
@@ -95,8 +100,20 @@ export class GlobeSwimlane {
   }
 
   updateBlocks(blocks: EventBlock[]): void {
-    this.blocks = blocks;
+    const counts = new Map<string, number>();
+    this.blocks = blocks.map(block => {
+      const { category, layerName, id } = block;
+      if (!layerName || !id) return { key: Symbol(), block };
+      const key = JSON.stringify([category, layerName, id]);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      return { key, block };
+    });
+    // Ambiguous identities must never carry a pending click to a different event.
+    for (const item of this.blocks) {
+      if (typeof item.key === 'string' && counts.get(item.key) !== 1) item.key = Symbol();
+    }
     this.renderBlocks();
+    if (this.hovered) this.updateTooltipText(this.hovered.block);
   }
 
   updateNow(ms: number): void {
@@ -106,6 +123,7 @@ export class GlobeSwimlane {
 
   toggleCollapse(): void {
     this.collapsed = !this.collapsed;
+    if (this.collapsed) this.hideTooltip();
     this.syncCollapseState();
   }
 
@@ -272,51 +290,78 @@ export class GlobeSwimlane {
   }
 
   private renderBlocks(): void {
-    const now = this.nowMs;
-    const windowStart = now - this.zoomMs * PAST_RATIO;
+    const windowStart = this.nowMs - this.zoomMs * PAST_RATIO;
     const windowEnd = windowStart + this.zoomMs;
+    const next = new Map<BlockKey, VisibleBlock>();
+    const rows = new Map<HTMLElement, VisibleBlock[]>();
+    for (const track of this.laneTrackEls.values()) rows.set(track, []);
 
-    for (const [category, track] of this.laneTrackEls) {
-      while (track.firstChild) track.firstChild.remove();
+    for (const { key, block } of this.blocks) {
+      if (block.endMs < windowStart || block.startMs > windowEnd) continue;
+      const track = this.laneTrackEls.get(block.category);
+      if (!track) continue;
+      const entry = this.visible.get(key) ?? this.createEntry(key, block);
+      entry.block = block;
+      next.set(key, entry);
+      rows.get(track)?.push(entry);
 
-      const categoryBlocks = this.blocks.filter(b => b.category === category);
-      for (const block of categoryBlocks) {
-        if (block.endMs < windowStart || block.startMs > windowEnd) continue;
-        const leftPct = Math.max(0, ((block.startMs - windowStart) / this.zoomMs) * 100);
-        const widthPct = Math.max(0.5, Math.min(100 - leftPct, ((block.endMs - block.startMs) / this.zoomMs) * 100));
-        const el = document.createElement('div');
-        el.className = `ge-event-block ${block.isForecast ? 'forecast' : 'past'}`;
-        el.style.left = `${leftPct}%`;
-        el.style.width = `${widthPct}%`;
-        el.addEventListener('click', () => this.onEventClickCb?.(block));
-        el.addEventListener('mouseenter', (ev) => this.showTooltip(ev, block));
-        el.addEventListener('mouseleave', () => this.hideTooltip());
-        track.append(el);
-      }
+      const leftPct = Math.max(0, ((block.startMs - windowStart) / this.zoomMs) * 100);
+      const widthPct = Math.max(0.5, Math.min(100 - leftPct, ((block.endMs - block.startMs) / this.zoomMs) * 100));
+      entry.el.className = `ge-event-block ${block.isForecast ? 'forecast' : 'past'}`;
+      entry.el.style.left = `${leftPct}%`;
+      entry.el.style.width = `${widthPct}%`;
+    }
+
+    for (const [key, entry] of this.visible) {
+      if (next.has(key)) continue;
+      if (entry === this.hovered) this.hideTooltip();
+      entry.el.remove();
+    }
+    this.visible = next;
+    for (const [track, row] of rows) this.syncRowOrder(track, row);
+  }
+
+  private syncRowOrder(track: HTMLElement, row: VisibleBlock[]): void {
+    let cursor = track.firstChild;
+    for (const entry of row) {
+      const { el } = entry;
+      // Moving the pressed element between mousedown and mouseup cancels the native click.
+      if (el === cursor || entry === this.hovered) cursor = el.nextSibling;
+      else if (cursor) cursor.before(el);
+      else track.append(el);
     }
   }
 
-  private showTooltip(e: MouseEvent, block: EventBlock): void {
+  private createEntry(key: BlockKey, block: EventBlock): VisibleBlock {
+    const el = document.createElement('div');
+    const entry = { el, block };
+    el.addEventListener('click', () => {
+      if (this.visible.get(key) === entry) this.onEventClickCb?.(entry.block);
+    });
+    el.addEventListener('mouseenter', e => {
+      if (this.visible.get(key) !== entry || !this.tooltip) return;
+      this.hovered = entry;
+      this.updateTooltipText(entry.block);
+      this.tooltip.style.display = '';
+      this.tooltip.style.left = `${e.clientX + 12}px`;
+      this.tooltip.style.top = `${e.clientY - 24}px`;
+    });
+    el.addEventListener('mouseleave', () => {
+      if (entry === this.hovered) this.hideTooltip();
+    });
+    return entry;
+  }
+
+  private updateTooltipText(block: EventBlock): void {
     if (!this.tooltip) return;
     const name = block.name.length > 50 ? `${block.name.slice(0, 47)}...` : block.name;
     const start = new Date(block.startMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const end = new Date(block.endMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     this.tooltip.textContent = `${name} — ${start} to ${end}`;
-    this.tooltip.style.display = '';
-    this.tooltip.style.left = `${e.clientX + 12}px`;
-    this.tooltip.style.top = `${e.clientY - 24}px`;
   }
 
   private hideTooltip(): void {
+    this.hovered = null;
     if (this.tooltip) this.tooltip.style.display = 'none';
-  }
-
-  private startNowLineUpdate(): void {
-    const tick = (): void => {
-      if (this.destroyed) return;
-      this.renderBlocks();
-      this.refreshTimeout = setTimeout(tick, NOW_LINE_REFRESH_MS);
-    };
-    tick();
   }
 }

@@ -271,9 +271,18 @@ async function mount4DTimeline(page: Page, baseURL: string, offsetMs = 0) {
   const now = Date.UTC(2026, 11, 17, 12);
   await page.clock.install({ time: now - 60_000 });
   const controller = await mountTimelineHud(page, baseURL);
-  // The lane rebuilds its event elements every 250ms. Keep the target stable during native clicks.
   await page.clock.pauseAt(now);
-  const manager = await page.evaluateHandle(async ({ timeMachine, offset }) => {
+  const blocks = await page.evaluateHandle(({ time, offset }) => [
+    {
+      id: 'current', layerName: 'airstrikes', severity: 10, name: 'Fixture at NOW', category: 'conflicts',
+      startMs: time + offset, endMs: time + offset + 3_600_000, isForecast: false,
+    },
+    {
+      id: 'storm', layerName: 'fires', severity: 4, name: 'Fixture storm', category: 'weather',
+      startMs: time - 10_800_000, endMs: time - 3_600_000, isForecast: false,
+    },
+  ], { time: now, offset: offsetMs });
+  const manager = await page.evaluateHandle(async ({ timeMachine, rows }) => {
     const modulePath = '/src/components/gods-vision/Globe4DManager.ts';
     const { Globe4DManager } = await import(modulePath);
     const overlayContainer = document.querySelector<HTMLElement>('.gods-vision-container')!;
@@ -281,14 +290,121 @@ async function mount4DTimeline(page: Page, baseURL: string, offsetMs = 0) {
     canvas.style.cssText = 'position:absolute; inset:0; width:100%; height:100%';
     document.querySelector('#before')!.replaceWith(canvas);
     timeMachine.snapToNow();
-    const endMs = timeMachine.getCurrentMs() - 3_600_000;
-    const weather = { name: 'Fixture storm', category: 'weather', startMs: endMs - 7_200_000, endMs, isForecast: false };
-    const startMs = timeMachine.getCurrentMs() + offset;
-    const current = { name: 'Fixture at NOW', category: 'conflicts', startMs, endMs: startMs + 3_600_000, isForecast: false };
-    return new Globe4DManager({ overlayContainer, timeMachine, dataManager: { getEventBlocks: () => [weather, current] } });
-  }, { timeMachine: controller, offset: offsetMs });
-  return { controller, manager, now };
+    const dataManager = { getEventBlocks: () => rows.map(row => ({ ...row })) };
+    return new Globe4DManager({ overlayContainer, timeMachine, dataManager });
+  }, { timeMachine: controller, rows: blocks });
+  return { controller, manager, now, blocks };
 }
+
+test('timeline HUD preserves a held click through idle refresh and active playback', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1200, height: 720 });
+  const { controller, manager, now } = await mount4DTimeline(page, baseURL!);
+  await manager.evaluate(fourD => fourD.enable());
+  const weather = page.locator('.ge-lane-weather .ge-event-block');
+  await weather.hover();
+  await page.mouse.down();
+  await page.clock.runFor(251);
+  await page.mouse.up();
+  expect(await controller.evaluate(clock => clock.getCurrentMs())).toBe(now - 10_800_000);
+
+  const from = now - 3_600_000;
+  await controller.evaluate((clock, ms) => { clock.setTime(ms); clock.play(); }, from);
+  await weather.hover();
+  await page.mouse.down();
+  await page.clock.runFor(201);
+  expect(await controller.evaluate(clock => clock.getCurrentMs())).toBe(from + 200);
+  await page.mouse.up();
+  expect(await controller.evaluate(clock => clock.getCurrentMs())).toBe(now - 10_800_000);
+  expect(await controller.evaluate(clock => clock.isPlaying())).toBe(false);
+  await manager.evaluate(fourD => fourD.disable());
+});
+
+test('timeline HUD refresh keeps the held event and uses its updated tooltip and timestamp', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1200, height: 720 });
+  const { controller, manager, now, blocks } = await mount4DTimeline(page, baseURL!, -7_200_000);
+  await manager.evaluate(fourD => fourD.enable());
+  const events = page.locator('.ge-lane-conflicts .ge-event-block');
+  const held = await events.evaluateHandle(el => el);
+  const tooltip = page.locator('.ge-swimlane-tooltip');
+  await events.hover();
+  await expect(tooltip).toContainText('Fixture at NOW');
+  await page.mouse.down();
+  await blocks.evaluate(rows => {
+    const current = rows[0]!;
+    current.name = 'Revised event';
+    current.startMs += 60_000;
+    rows.unshift({ ...current, layerName: 'conflicts', name: 'Other layer', startMs: current.startMs - 7_200_000, endMs: current.startMs - 3_600_000 });
+  });
+  await page.clock.runFor(1501);
+  await expect(events).toHaveCount(2);
+  expect(await events.last().evaluate((el, original) => el === original, held)).toBe(true);
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toContainText('Revised event');
+  await page.mouse.up();
+  expect(await controller.evaluate(clock => clock.getCurrentMs())).toBe(now - 7_140_000);
+  await manager.evaluate(fourD => fourD.disable());
+});
+
+test('timeline HUD refresh preserves a press across reordering and retires it on duplicate identity', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1200, height: 720 });
+  const { controller, manager, now, blocks } = await mount4DTimeline(page, baseURL!, -7_200_000);
+  await blocks.evaluate(rows => {
+    const current = rows[0]!;
+    rows.unshift({ ...current, id: 'sibling', name: 'Sibling', startMs: current.startMs - 7_200_000, endMs: current.startMs - 3_600_000 });
+  });
+  await manager.evaluate(fourD => fourD.enable());
+  const events = page.locator('.ge-lane-conflicts .ge-event-block');
+  const held = await events.last().evaluateHandle(el => el);
+  await events.last().hover();
+  await page.mouse.down();
+  await blocks.evaluate(rows => { rows.unshift(...rows.splice(1, 1)); });
+  await page.clock.runFor(1501);
+  expect(await events.first().evaluate((el, original) => el === original, held)).toBe(true);
+  await page.mouse.up();
+  expect(await controller.evaluate(clock => clock.getCurrentMs())).toBe(now - 7_200_000);
+
+  await controller.evaluate((clock, ms) => clock.setTime(ms), now);
+  await events.first().hover();
+  await page.mouse.down();
+  await blocks.evaluate(rows => { rows[1]!.id = rows[0]!.id; });
+  await page.clock.runFor(1501);
+  await expect(events).toHaveCount(2);
+  expect(await held.evaluate(el => el.isConnected)).toBe(false);
+  await page.mouse.up();
+  expect(await controller.evaluate(clock => clock.getCurrentMs())).toBe(now);
+  await manager.evaluate(fourD => fourD.disable());
+});
+
+test('timeline HUD refresh drops held clicks and stale tooltips on replacement or removal', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1200, height: 720 });
+  const { controller, manager, now, blocks } = await mount4DTimeline(page, baseURL!, -7_200_000);
+  await manager.evaluate(fourD => fourD.enable());
+  const event = page.locator('.ge-lane-conflicts .ge-event-block');
+  const tooltip = page.locator('.ge-swimlane-tooltip');
+  for (const change of ['id', 'layerName', 'remove']) {
+    await page.mouse.move(1, 1);
+    await event.hover();
+    await expect(tooltip).toBeVisible();
+    const previous = await tooltip.innerText();
+    const held = await event.evaluateHandle(el => el);
+    await page.mouse.down();
+    await blocks.evaluate((rows, key) => {
+      if (key === 'remove') rows.shift();
+      else if (key === 'id') Object.assign(rows[0]!, { id: 'other', name: 'New identity' });
+      else Object.assign(rows[0]!, { layerName: 'conflicts', name: 'New layer' });
+    }, change);
+    await page.clock.runFor(1501);
+    expect(await held.evaluate(el => el.isConnected)).toBe(false);
+    await expect(event).toHaveCount(change === 'remove' ? 0 : 1);
+    await expect(tooltip.filter({ hasText: previous })).toBeHidden();
+    await page.mouse.up();
+    expect(await controller.evaluate(clock => clock.getCurrentMs())).toBe(now);
+    await held.evaluate(el => el.dispatchEvent(new MouseEvent('click')));
+    expect(await controller.evaluate(clock => clock.getCurrentMs())).toBe(now);
+  }
+  await expect(tooltip).toBeHidden();
+  await manager.evaluate(fourD => fourD.disable());
+});
 
 test('desktop timeline HUD leaves 4D weather events clickable across collapse and reopening', async ({ page, baseURL }) => {
   const { manager } = await mount4DTimeline(page, baseURL!);

@@ -636,6 +636,103 @@ test('overflowing 4D timeline owns wheel scrolling at both limits without taking
   assert.equal(wheel(parent, 'mousewheel', 1), false);
 });
 
+function eventLane(t: TestContext) {
+  const { parent } = harness(t);
+  const lane = new GlobeSwimlane(parent as never);
+  lane.mount();
+  t.after(() => lane.destroy());
+  const events = () => [...document.querySelectorAll<HTMLButtonElement>('.ge-event-block')];
+  const stops = () => events().filter(el => el.tabIndex === 0);
+  const block = (id: string, offset: number) => ({
+    id, layerName: 'fixture', category: 'weather' as const, name: id, severity: 1,
+    startMs: NOW + offset, endMs: NOW + offset + 60_000, isForecast: false,
+  });
+  return { lane, events, stops, block };
+}
+
+test('4D keyboard navigation keeps one chronological stop per populated lane without stealing shortcuts', t => {
+  const { lane, events, stops, block } = eventLane(t);
+  const dense = Array.from({ length: 64 }, (_, i) => block('Storm ' + i, i));
+  lane.updateBlocks([{ ...block('Quake', 0), category: 'seismic' }, ...dense.reverse()]);
+  assert.equal(events().length, 65);
+  assert.equal(stops().length, 2);
+  const weather = document.querySelector<HTMLElement>('.ge-lane-weather .ge-lane-track')!;
+  const first = stops().find(el => weather.contains(el))!;
+  assert.equal(first.type, 'button');
+  assert.match(first.getAttribute('aria-label')!, /Storm 0\b/);
+  assert.equal(weather.getAttribute('role'), 'toolbar');
+  assert.match(weather.getAttribute('aria-label')!, /weather/i);
+  first.focus();
+  for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey', 'isComposing']) {
+    assert.equal(key(first, 'ArrowRight', { [modifier]: true }).defaultPrevented, false, modifier);
+  }
+  for (const shortcut of ['Tab', 'Escape', ' ', 'Enter']) {
+    assert.equal(key(first, shortcut).defaultPrevented, false, shortcut);
+  }
+  assert.ok(document.activeElement === first);
+  for (const [shortcut, index] of [['ArrowLeft', 0], ['ArrowRight', 1], ['End', 63], ['ArrowRight', 63], ['ArrowLeft', 62], ['Home', 0]] as const) {
+    key(document.activeElement!, shortcut);
+    assert.match(document.activeElement!.getAttribute('aria-label')!, new RegExp('Storm ' + index + '\\b'));
+    assert.equal(stops().length, 2);
+    assert.ok(stops().some(el => el === document.activeElement));
+  }
+});
+
+test('4D event labels and activation follow a focused identity across refresh and reordering', t => {
+  const { lane, events, stops, block } = eventLane(t);
+  const other = block('Fog', 0);
+  const storm = block('Storm', 10_000);
+  lane.updateBlocks([other, storm]);
+  const selected = events()[1]!;
+  selected.focus();
+  const renamed = { ...storm, name: '<b>Updated</b>  storm ' + 'x'.repeat(1000) };
+  lane.updateBlocks([renamed, other]);
+  assert.match(selected.getAttribute('aria-label')!, /Updated storm/);
+  assert.doesNotMatch(selected.getAttribute('aria-label')!, /forecast/i);
+  const revised = { ...renamed, isForecast: true };
+  lane.updateBlocks([revised, other]);
+  assert.ok(document.activeElement === selected);
+  assert.ok(stops()[0] === selected);
+  const label = selected.getAttribute('aria-label')!;
+  assert.match(label, /Updated storm/);
+  assert.match(label, /forecast/i);
+  assert.doesNotMatch(label, /<b>/);
+  assert.ok(label.length < 256);
+  const later = { ...revised, startMs: NOW + 3_600_000, endMs: NOW + 3_660_000 };
+  lane.updateBlocks([later, other]);
+  assert.notEqual(selected.getAttribute('aria-label'), label);
+  const clicks: number[] = [];
+  lane.setOnEventClick(event => clicks.push(event.startMs));
+  selected.click();
+  assert.deepEqual(clicks, [later.startMs]);
+  lane.toggleCollapse();
+  assert.ok(document.activeElement === document.querySelector('.ge-swimlane-controls button'));
+});
+
+test('4D retirement returns focus to collapse only for a lost event and ignores stale activation', t => {
+  const { lane, events, stops, block } = eventLane(t);
+  const collapse = document.querySelector('.ge-swimlane-controls button')!;
+  const storm = block('Storm', 0);
+  const clicks: string[] = [];
+  lane.setOnEventClick(event => clicks.push(event.name));
+  for (const replacement of [[], [storm, { ...storm, name: 'Duplicate' }]]) {
+    lane.updateBlocks([storm]);
+    const selected = events()[0]!;
+    selected.focus();
+    lane.updateBlocks(replacement);
+    assert.ok(document.activeElement === collapse);
+    assert.equal(selected.isConnected, false);
+    assert.equal(stops().length, replacement.length ? 1 : 0);
+    selected.click();
+    assert.deepEqual(clicks, []);
+  }
+  const outside = document.createElement('input');
+  document.body.append(outside);
+  outside.focus();
+  lane.updateBlocks([]);
+  assert.ok(document.activeElement === outside);
+});
+
 function scrubFixture(t: TestContext) {
   const { parent, visible } = harness(t);
   const lane = new GlobeSwimlane(parent as never);

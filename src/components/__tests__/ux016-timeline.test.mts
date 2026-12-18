@@ -566,7 +566,7 @@ test('flight ignores globe search movement and mode keys but honors release afte
   assert.equal(view.isActive, true);
 });
 
-test('active 4D leaves both Tab directions to the browser and exposes collapse on a persistent button', async t => {
+async function mountActive4D(t: TestContext) {
   const h = harness(t);
   h.controller.destroy();
   const state = hostFixture(h);
@@ -580,6 +580,45 @@ test('active 4D leaves both Tab directions to the browser and exposes collapse o
   });
   key(document.body, 't');
   assert.equal(view.fourD.isActive(), true);
+  return parent;
+}
+
+test('4D zoom buttons expose one selected interval on mount, click and bracket shortcuts', async t => {
+  const parent = await mountActive4D(t);
+  const group = parent.querySelector<HTMLElement>('.ge-pill-group')!;
+  const collapse = parent.querySelector<HTMLButtonElement>('.ge-swimlane-controls button')!;
+  function checkZoom(selected: string) {
+    const presets = [...group.querySelectorAll('button')];
+    assert.deepEqual(presets.map(el => el.textContent), ['1h', '6h', '24h', '7d', '30d']);
+    for (const preset of presets) {
+      const active = preset.textContent === selected;
+      assert.equal(preset.type, 'button');
+      assert.equal(preset.getAttribute('aria-pressed'), String(active), preset.textContent!);
+      assert.equal(preset.classList.contains('active'), active);
+    }
+    assert.equal(collapse.hasAttribute('aria-pressed'), false);
+  }
+  checkZoom('24h');
+  const sixHours = button(group, '6h');
+  sixHours.focus();
+  sixHours.click();
+  checkZoom('6h');
+  for (const [shortcut, expected] of [['[', '1h'], ['[', '1h'], [']', '6h']] as const) {
+    key(sixHours, shortcut);
+    checkZoom(expected);
+    assert.equal(document.activeElement === sixHours, true);
+  }
+  const month = button(group, '30d');
+  month.focus();
+  month.click();
+  checkZoom('30d');
+  key(month, ']');
+  checkZoom('30d');
+  assert.equal(document.activeElement === month, true);
+});
+
+test('active 4D leaves both Tab directions to the browser and exposes collapse on a persistent button', async t => {
+  const parent = await mountActive4D(t);
   const toggle = parent.querySelector<HTMLButtonElement>('.ge-swimlane-controls button')!;
   const lanes = parent.querySelector<HTMLElement>('.ge-swimlane-lanes')!;
   const zoom = parent.querySelector<HTMLElement>('.ge-pill-group button')!;

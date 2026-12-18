@@ -144,10 +144,16 @@ export class GlobeSwimlane {
     if (!preset) return;
     this.zoomKey = key;
     this.zoomMs = preset.ms;
-    for (const [k, el] of this.zoomPills) {
-      el.classList.toggle('active', k === key);
-    }
+    this.syncZoomPills();
     this.renderBlocks();
+  }
+
+  private syncZoomPills(): void {
+    for (const [key, pill] of this.zoomPills) {
+      const active = key === this.zoomKey;
+      pill.classList.toggle('active', active);
+      pill.setAttribute('aria-pressed', String(active));
+    }
   }
 
   private buildHeader(): void {
@@ -165,12 +171,13 @@ export class GlobeSwimlane {
     for (const preset of ZOOM_PRESETS) {
       const pill = document.createElement('button');
       pill.type = 'button';
-      pill.className = `ge-pill${preset.key === this.zoomKey ? ' active' : ''}`;
+      pill.className = 'ge-pill';
       pill.textContent = preset.key;
       pill.addEventListener('click', () => this.setZoom(preset.key));
       zoomGroup.append(pill);
       this.zoomPills.set(preset.key, pill);
     }
+    this.syncZoomPills();
     left.append(title, zoomGroup);
 
     const right = document.createElement('div');

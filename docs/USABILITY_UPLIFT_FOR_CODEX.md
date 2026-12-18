@@ -1642,6 +1642,10 @@ focus. A normal click on the original entity after closing emits exactly one
 filter with the current alert IDs. Exercise resize, triage, and teardown using
 synthetic alerts only. No release, install, or live-data validation in scope.
 
+### UX-126 — Keep Fires and Air Quality help readable
+
+Keep panel help inside the card in the dashboard grid and Home focus view.
+
 ### UX-074 — Design verifiable desktop release SBOMs *(High Assurance)*
 
 Status: MONITOR — HIGH ASSURANCE
@@ -2016,6 +2020,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-071 | Design safe Rust tests and Clippy CI | MONITOR — HIGH ASSURANCE | [Merged #1904](https://github.com/bradleybond512/crystal-ball/pull/1904) and [hosted native checks](https://github.com/bradleybond512/crystal-ball/actions/runs/49676971246/attempts/2) verified at their respective revisions. [Evidence update #1966](https://github.com/bradleybond512/crystal-ball/pull/1966). Exact-main installed acceptance remains open. |
 | UX-072 | Local user-data backup and restore | MONITOR — HIGH ASSURANCE | [Candidate #1911](https://github.com/bradleybond512/crystal-ball/pull/1911); [November 28 reconciliation](validation/UX-072-SAFE-MERGE-RECONCILIATION.md). Bounded encrypted fixture format and read-only restore preview only; full backup/restore remains open. Fresh reviews, hosted acceptance and protected merge pending; no live storage, credential or profile access. |
 | UX-073 | Scope cohesive module extractions | MONITOR — HIGH ASSURANCE | Candidate #1926; reviewed atlas extraction; current-main paired fixture pixels/browser/bundle checks passed; installed acceptance remains open; review 2026-11-29 ([QA](validation/UX-073-DELIVERY-NOV28.md)). |
+| UX-126 | Keep Fires and Air Quality help readable | IN PROGRESS | Panel edges clipped the start of help text. |
 | UX-074 | Release SBOMs | MONITOR — HIGH ASSURANCE | [Candidate #1927](https://github.com/bradleybond512/crystal-ball/pull/1927); [historical inventory evidence](validation/UX-074-SBOM-PAYLOAD-INVENTORY.md); [current reconciliation](validation/UX-074-SAFE-MERGE.md). Documentation checkpoint only: fifteen source-declared combinations, all shipped coverage unverified; full UX-074 remains open. Protected merge and local Mac install now authorized; public release, deployment and destructive cleanup remain held. |
 | UX-075 | Remove unsupported lightning tooltip measurement | DONE | #1887; late claim after implementation `95d5f64167fb`. At the pre-merge source checkpoint, final exact-tip validation, independent review and hosted gates remain required before merge. No browser/native acceptance claimed. |
 | UX-076 | Preserve failed iMessage setup drafts | MONITOR | [Merged #1900](https://github.com/bradleybond512/crystal-ball/pull/1900); [bounded design](plans/2026-11-10-ux076-imessage-draft-recovery.md). Source merged November 14; separately scoped packaged acceptance remains open. |

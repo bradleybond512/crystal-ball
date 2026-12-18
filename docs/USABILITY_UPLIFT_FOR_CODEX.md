@@ -1905,6 +1905,10 @@ In small 4D windows, fit Auto-Follow between the drag strip and search. Keep the
 
 Provide one Tab stop per populated lane, chronological arrow navigation and native button activation. Retain focus across refresh without activating replaced events.
 
+### UX-106 — Restore keyboard focus after globe searches
+
+Return keyboard users to the empty search field after selecting a result. Preserve pointer selection and globe shortcuts.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -2043,6 +2047,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-103 | Keep 4D controls reachable in small windows | DONE | [#2022](https://github.com/bradleybond512/crystal-ball/pull/2022) covers keyboard and wheel scrolling to weather events, globe zoom, desktop layout and teardown. |
 | UX-104 | Keep Exit and Skip accessible during Auto-Follow | DONE | [#2023](https://github.com/bradleybond512/crystal-ball/pull/2023) covers keyboard focus, native clicks, clock and ticker clearance and reopening in both text directions. |
 | UX-105 | Open 4D timeline events with the keyboard | DONE | [#2024](https://github.com/bradleybond512/crystal-ball/pull/2024) covers chronological navigation, bounded Tab stops, visible focus and activation through refresh. |
+| UX-106 | Restore keyboard focus after globe searches | IN PROGRESS | Enter and Space left focus on the document body in two engines. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

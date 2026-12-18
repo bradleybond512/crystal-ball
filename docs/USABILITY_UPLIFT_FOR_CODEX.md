@@ -1909,6 +1909,10 @@ Provide one Tab stop per populated lane, chronological arrow navigation and nati
 
 Return keyboard users to the empty search field after selecting a result. Preserve pointer selection and globe shortcuts.
 
+### UX-107 — Keep globe layers and Auto-Follow reachable outside 4D
+
+Keep the time controls above the layer bar and allow native scrolling without moving the camera. Preserve compact Auto-Follow controls and 4D behavior.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -2048,6 +2052,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-104 | Keep Exit and Skip accessible during Auto-Follow | DONE | [#2023](https://github.com/bradleybond512/crystal-ball/pull/2023) covers keyboard focus, native clicks, clock and ticker clearance and reopening in both text directions. |
 | UX-105 | Open 4D timeline events with the keyboard | DONE | [#2024](https://github.com/bradleybond512/crystal-ball/pull/2024) covers chronological navigation, bounded Tab stops, visible focus and activation through refresh. |
 | UX-106 | Restore keyboard focus after globe searches | DONE | [#2025](https://github.com/bradleybond512/crystal-ball/pull/2025) covers returning to search after keyboard activation while preserving pointer behavior and unrelated focus. |
+| UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

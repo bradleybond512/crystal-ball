@@ -182,6 +182,7 @@
     "test:insights6": "tsx --test src/services/insights/__tests__/presentation-export.test.mts",
     "test:self-improvement": "tsx --test tests/intelligence/self-improvement-scheduler.test.mts",
     "test:signal-noise-filter": "tsx --test tests/intelligence/signal-noise-filter.test.mts",
+    "test:domain-dependency-panel": "tsx --test src/components/__tests__/domain-dependency-panel.test.mts",
     "test:contradiction": "tsx --test tests/intelligence/cross-domain-contradiction-detector.test.mts",
     "test:causal-attribution": "tsx --test tests/intelligence/causal-attribution.test.mts",
     "test:belief-state": "tsx --test tests/intelligence/belief-state-manager.test.mts",

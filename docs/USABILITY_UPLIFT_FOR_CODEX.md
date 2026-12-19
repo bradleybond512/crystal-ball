@@ -1222,7 +1222,7 @@ Acceptance: Show validation age and distinguish unavailable validation from an i
 
 ### UX-136 — Show hourly patterns for the selected domain
 
-**Status** In progress. **Priority** Standard. **Dependencies** None.
+**Status** Implemented in #2044. **Priority** Standard. **Dependencies** None.
 
 After switching from earthquake to aviation or wildfire, all 24 hourly labels retained the earthquake pattern. Verify that the heatmap follows the selection across redraws without changing baseline or anomaly calculations.
 
@@ -2056,7 +2056,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-053 | Finish boot without awaiting all data sources | MONITOR — HIGH ASSURANCE | #1848 candidate evidence; [startup timings, tests and integration](validation/UX-053-BOOT-READINESS.md). Final integrated packaged acceptance open; installation/release/deployment paused. |
 | UX-054 | Cover subproject dependencies in security checks | DONE — HIGH ASSURANCE | #1849; [audit coverage and evidence](validation/UX-054-DEPENDENCY-AUDIT.md). Six npm locks covered; high-severity marketing fixes verified. External MCP pins remain separate. |
 | UX-055 | Surface stale credential validation honestly | DONE — HIGH ASSURANCE | [Evidence](validation/UX-055-CREDENTIAL-VALIDATION.md) · [Candidate #1851](https://github.com/bradleybond512/crystal-ball/pull/1851) |
-| UX-136 | Show hourly patterns for the selected domain | IN PROGRESS | Offline seeded patterns |
+| UX-136 | Show hourly patterns for the selected domain | DONE | [#2044](https://github.com/bradleybond512/crystal-ball/pull/2044) checks 24 hourly values, focus and teardown. |
 | UX-056 | Bound retained storage without losing user evidence | MONITOR — HIGH ASSURANCE | [Candidate #1916](https://github.com/bradleybond512/crystal-ball/pull/1916); [November 28 reconciliation](validation/UX-056-SAFE-MERGE-RECONCILIATION.md). Fixture-only measurement contract; live baseline, ownership classification and full acceptance remain open. No profile reads, cleanup or storage writes. Fresh reviews, hosted CI and protected merge pending. |
 | UX-057 | Persist panel state only when it changes | MONITOR — HIGH ASSURANCE | [Candidate #1917](https://github.com/bradleybond512/crystal-ball/pull/1917); [six-writer evidence](validation/UX-057-TIMER-PERSISTENCE.md). Fixture-only characterization preserves production behavior; TV storage recovery, cognition teardown and full integrated acceptance remain open. Review after 2026-11-29; fresh reviews and hosted checks required. |
 | UX-058 | Account for deferred and updated warnings | MONITOR — HIGH ASSURANCE | [Evidence](validation/UX-058-DEFERRED-WARNINGS.md) · [Draft #1852](https://github.com/bradleybond512/crystal-ball/pull/1852) |

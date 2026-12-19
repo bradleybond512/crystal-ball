@@ -203,6 +203,7 @@
     "test:ux016": "tsx --test src/components/__tests__/ux016-timeline.test.mts",
     "test:cesium-descriptions": "tsx --test src/components/__tests__/cesium-description-consumers.test.mts",
     "test:playback": "tsx --test src/services/playback/__tests__/timeline-cursor.test.mts",
+    "test:hub-actions": "tsx --test src/components/__tests__/hub-actions.test.mts",
     "test:globe": "tsx --test src/services/globe/__tests__/heatmap-layers.test.mts src/components/globe/__tests__/heatmap-grid.test.mts src/components/globe/__tests__/cursor-opacity.test.mts src/components/globe/__tests__/GlobeHeatmapRenderer.test.mts src/components/globe/__tests__/globe-search.test.mts",
     "test:globe-entry-work": "tsx --test src/components/__tests__/globe-entry-work.test.mts",
     "test:globe-readiness": "tsx --test src/components/__tests__/globe-readiness-timing.test.mts",

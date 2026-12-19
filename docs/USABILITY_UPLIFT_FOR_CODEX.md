@@ -1296,6 +1296,12 @@ Repair point locations rendered as invented 500 km areas, retain all source/memb
 
 Evidence: #1802 — [bounded map cleanup](validation/MAP-CLARITY-CLEANUP.md). The affected gate passed with 27/0 model/widget, 7/0 popup, 124/0 geography/ACC-509, 17/0 local-map and six real-renderer browser cases; 45 clean applied mutation proofs restored exactly. Independent Sol medium and Sonnet medium review of the source/evidence candidate found no blocking findings. Final documentation, verdict, required CI and installed macOS acceptance remain separately SHA-pinned; no native WebKit or VoiceOver result is claimed here.
 
+### UX-134 — Keep dependency lists aligned with the selected source
+
+**Status** In progress. **Priority** Standard. **Dependencies** None.
+
+With the offline graph, selecting a new source left outgoing and incoming dependencies on aviation. Verify that both lists and reachable paths follow each selection, including after redraws. Leave graph calculations unchanged.
+
 ### UX-062 — Label forecasts that trail their own baseline *(High Assurance)*
 
 Status: MONITOR — HIGH ASSURANCE
@@ -2004,6 +2010,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-059 | Retain active alerts using authoritative lifecycle evidence | DONE | #1739; [evidence](validation/UX-059-RETENTION.md); ACC-509 integration hold |
 | UX-060 | Preserve onboarding keyboard ownership against proactive digest | DONE | #1735 |
 | UX-061 | Truthful, restrained map presentation | DONE | #1802; [bounded evidence](validation/MAP-CLARITY-CLEANUP.md); native acceptance recorded separately |
+| UX-134 | Keep dependency lists aligned with the selected source | IN PROGRESS | Offline graph on 059d7298e6 |
 | UX-062 | Label forecasts that trail their baseline | MONITOR — HIGH ASSURANCE | [Candidate #1886](https://github.com/bradleybond512/crystal-ball/pull/1886); approved bounded Unverified labels; [original QA](validation/UX-062-UNVERIFIED-FORECAST-LABELS.md) and [current integration](validation/UX-062-SAFE-INTEGRATION.md). Full matched-baseline comparison, freshness and installed acceptance remain open; exit condition above, review after 2026-11-29. Safe protected integration is authorized; fresh review and required checks remain gates. |
 | UX-063 | Evaluate bounded CI Sonnet review | DONE — HIGH ASSURANCE | [Candidate #1890](https://github.com/bradleybond512/crystal-ball/pull/1890); [retained-path decision](validation/UX-063-REVIEW-PATH-DECISION.md) and [current reconciliation](validation/UX-063-SAFE-MERGE.md). Documentation-only evaluation; no new CI implementation. Exact-tip review and hosted acceptance remain required. |
 | UX-065 | Round 4 checkpoint and remaining security drafts | DONE | [Candidate #1899](https://github.com/bradleybond512/crystal-ball/pull/1899); [dated reconciliation checkpoint](SECURITY_SCAN_ROUND_4_FOR_CODEX.md) and [current integration](validation/UX-065-SAFE-MERGE.md). Documentation checkpoint only; underlying security holds remain open. Fresh exact-tip review and hosted checks remain required. |

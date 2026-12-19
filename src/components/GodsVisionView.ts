@@ -888,14 +888,17 @@ export class GodsVisionView {
   // ── Zoom handlers ────────────────────────────────────
 
   private attachZoomHandlers(): void {
- const scrollsControls = (event: WheelEvent & { wheelDeltaX?: number }): boolean => {
+ const scrollsControls = (event: WheelEvent & { wheelDeltaX?: number; wheelDeltaY?: number }): boolean => {
  const target = event.target;
  if (event.ctrlKey || !(target instanceof Element)) return false;
  const host = this.timelineHost;
  if (host?.contains(target) && host.scrollHeight > host.clientHeight) return true;
  const hud = this.timeScrubber?.element;
  if (hud?.contains(target) && hud.scrollHeight > hud.clientHeight) return true;
- if (!event.deltaX && !event.wheelDeltaX) return false;
+ const horizontal = event.deltaX
+ ? Math.abs(event.deltaX) >= Math.abs(event.deltaY)
+ : !!event.wheelDeltaX && Math.abs(event.wheelDeltaX) >= Math.abs(event.wheelDeltaY ?? 0);
+ if (!horizontal) return false;
  const bar = target.closest('.ge-layer-bar');
  return !!bar && bar.scrollWidth > bar.clientWidth;
  };

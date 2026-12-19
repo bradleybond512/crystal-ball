@@ -571,9 +571,9 @@ test('flight ignores globe search movement and mode keys but honors release afte
   assert.equal(view.isActive, true);
 });
 
-function wheel(target: Element, type: string, deltaY: number, { deltaX = 0, wheelDeltaX = 0, ctrlKey = false, shiftKey = false } = {}) {
+function wheel(target: Element, type: string, deltaY: number, { deltaX = 0, wheelDeltaX = 0, wheelDeltaY = undefined as number | undefined, ctrlKey = false, shiftKey = false } = {}) {
   const event = Object.assign(new dom.WheelEvent(type, { bubbles: true, cancelable: true, deltaY, deltaX }), {
-    ctrlKey, shiftKey, wheelDeltaX,
+    ctrlKey, shiftKey, wheelDeltaX, wheelDeltaY,
   });
   target.dispatchEvent(event as unknown as Event);
   return event.defaultPrevented;
@@ -651,6 +651,34 @@ test('globe layer bar scrolls horizontally and preserves vertical zoom with or w
   assert.equal(wheel(name, 'mousewheel', -4, { deltaX: 5 }), true);
   assert.equal(zoom[zoom.length - 1], -2000);
 });
+
+for (const type of ['wheel', 'mousewheel']) {
+  test(`overflowing globe layers use the dominant ${type} axis on diagonal gestures`, async t => {
+    const { parent, zoom } = await mountTimelineHost(t);
+    const bar = document.createElement('div');
+    bar.className = 'ge-layer-bar';
+    const layer = document.createElement('button');
+    bar.append(layer);
+    parent.append(bar);
+    Object.defineProperties(bar, { clientWidth: { value: 300 }, scrollWidth: { value: 1200 } });
+    for (const sign of [-1, 1]) {
+      const before = zoom.length;
+      assert.equal(wheel(layer, type, -sign, { deltaX: sign * 120 }), false);
+      assert.equal(wheel(layer, type, sign, { deltaX: -sign }), false, 'ties preserve horizontal scrolling');
+      assert.equal(wheel(layer, type, 0, { wheelDeltaX: sign * 120 }), false);
+      assert.equal(wheel(layer, type, sign * 120, { wheelDeltaX: 2, wheelDeltaY: -sign }), false);
+      assert.equal(wheel(layer, type, sign * 120, { wheelDeltaX: 2, wheelDeltaY: -sign * 2 }), false);
+      assert.equal(zoom.length, before, 'horizontal movement must leave the camera still');
+      assert.equal(wheel(layer, type, sign * 120, { deltaX: -sign }), true, 'horizontal noise must not suppress zoom');
+      assert.ok(zoom.length > before);
+      assert.equal(zoom.at(-1), sign * 60_000);
+      const prior = zoom.length;
+      assert.equal(wheel(layer, type, sign, { wheelDeltaX: 2, wheelDeltaY: -sign * 120 }), true, 'compare legacy axes in the same units');
+      assert.ok(zoom.length > prior);
+      assert.equal(zoom.at(-1), sign * 500);
+    }
+  });
+}
 
 async function mountActive4D(t: TestContext) {
   const host = await mountTimelineHost(t);

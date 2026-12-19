@@ -2000,7 +2000,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 
 | Task | Title | Status | PR |
 |---|---|---|---|
-| UX-000 | Zero-key first-run contract | MONITOR | #1660; [failed packaged test](https://github.com/bradleybond512/crystal-ball/issues/1725); Home #1726; request errors #1728; basic map #1729; [validation](validation/PR-1729-LOCAL-BASEMAP.md) |
+| UX-000 | Zero-key first-run contract | IN PROGRESS | Focused refresh follow-up, packaged verification pending.  #1660; [failed packaged test](https://github.com/bradleybond512/crystal-ball/issues/1725); Home #1726; request errors #1728; basic map #1729; [validation](validation/PR-1729-LOCAL-BASEMAP.md) |
 | UX-001 | Posture band on Home Shell | NOT STARTED | — |
 | UX-002 | Best move + commit on band | NOT STARTED | — |
 | UX-003 | Emergency readiness surface | DONE | #1670 |

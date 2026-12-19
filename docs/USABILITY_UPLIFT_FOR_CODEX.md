@@ -1264,6 +1264,12 @@ burst replay. UX-045 does not claim these behaviors are repaired.
 
 ---
 
+### UX-135 — Identify the station behind each tide table
+
+**Status** In progress. **Priority** Standard. **Dependencies** None.
+
+The picker can display San Francisco over New York readings. The loader requests a single station and the cache is shared. Show the returned station above its readings and clear the count when unavailable. Actual switching needs separate station-specific caching, request coordination and provider verification.
+
 ### UX-059 — Retain active alerts using authoritative lifecycle evidence
 
 Status: DONE
@@ -2001,6 +2007,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-056 | Bound retained storage without losing user evidence | MONITOR — HIGH ASSURANCE | [Candidate #1916](https://github.com/bradleybond512/crystal-ball/pull/1916); [November 28 reconciliation](validation/UX-056-SAFE-MERGE-RECONCILIATION.md). Fixture-only measurement contract; live baseline, ownership classification and full acceptance remain open. No profile reads, cleanup or storage writes. Fresh reviews, hosted CI and protected merge pending. |
 | UX-057 | Persist panel state only when it changes | MONITOR — HIGH ASSURANCE | [Candidate #1917](https://github.com/bradleybond512/crystal-ball/pull/1917); [six-writer evidence](validation/UX-057-TIMER-PERSISTENCE.md). Fixture-only characterization preserves production behavior; TV storage recovery, cognition teardown and full integrated acceptance remain open. Review after 2026-11-29; fresh reviews and hosted checks required. |
 | UX-058 | Account for deferred and updated warnings | MONITOR — HIGH ASSURANCE | [Evidence](validation/UX-058-DEFERRED-WARNINGS.md) · [Draft #1852](https://github.com/bradleybond512/crystal-ball/pull/1852) |
+| UX-135 | Identify the station behind each tide table | IN PROGRESS | Offline fixture on 059d7298e6 |
 | UX-059 | Retain active alerts using authoritative lifecycle evidence | DONE | #1739; [evidence](validation/UX-059-RETENTION.md); ACC-509 integration hold |
 | UX-060 | Preserve onboarding keyboard ownership against proactive digest | DONE | #1735 |
 | UX-061 | Truthful, restrained map presentation | DONE | #1802; [bounded evidence](validation/MAP-CLARITY-CLEANUP.md); native acceptance recorded separately |

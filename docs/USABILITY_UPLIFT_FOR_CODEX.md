@@ -1398,6 +1398,12 @@ individual denial must still be respected; past success is not a bypass.
   evidence, or a reviewed decision records that the existing path is sufficient.
   This proposal is not a prerequisite for later consolidation work.
 
+### UX-133 — Restore National Debt sorting
+
+**Status** In progress. **Priority** Standard. **Dependencies** None.
+
+In an offline fixture, clicking Debt/GDP twice left the same descending order each time. Verify the first click, repeat clicks and refreshed data. Sort the full list before limiting the display to 20 rows. Changing direction must not request new data.
+
 ### UX-065 — Reconcile the Round 4 checkpoint and remaining security drafts
 
 Priority: S
@@ -2071,6 +2077,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-061 | Truthful, restrained map presentation | DONE | #1802; [bounded evidence](validation/MAP-CLARITY-CLEANUP.md); native acceptance recorded separately |
 | UX-062 | Label forecasts that trail their baseline | MONITOR — HIGH ASSURANCE | [Candidate #1886](https://github.com/bradleybond512/crystal-ball/pull/1886); approved bounded Unverified labels; [original QA](validation/UX-062-UNVERIFIED-FORECAST-LABELS.md) and [current integration](validation/UX-062-SAFE-INTEGRATION.md). Full matched-baseline comparison, freshness and installed acceptance remain open; exit condition above, review after 2026-11-29. Safe protected integration is authorized; fresh review and required checks remain gates. |
 | UX-063 | Evaluate bounded CI Sonnet review | DONE — HIGH ASSURANCE | [Candidate #1890](https://github.com/bradleybond512/crystal-ball/pull/1890); [retained-path decision](validation/UX-063-REVIEW-PATH-DECISION.md) and [current reconciliation](validation/UX-063-SAFE-MERGE.md). Documentation-only evaluation; no new CI implementation. Exact-tip review and hosted acceptance remain required. |
+| UX-133 | Restore National Debt sorting | IN PROGRESS | Offline fixture on 059d7298e6 |
 | UX-065 | Round 4 checkpoint and remaining security drafts | DONE | [Candidate #1899](https://github.com/bradleybond512/crystal-ball/pull/1899); [dated reconciliation checkpoint](SECURITY_SCAN_ROUND_4_FOR_CODEX.md) and [current integration](validation/UX-065-SAFE-MERGE.md). Documentation checkpoint only; underlying security holds remain open. Fresh exact-tip review and hosted checks remain required. |
 | UX-066 | Dependabot backlog in reviewed batches | MONITOR | [Merged #1902](https://github.com/bradleybond512/crystal-ball/pull/1902) at `6869676878`; all 16 latest hosted workflows passed before protected closeout. [Evidence](validation/UX-066-SECURITY-INTEGRATION.md). Full backlog remains open; the separately owned dependency workflow stays untouched. Public releases, deployment and cleanup remain held. |
 | UX-132 | Restore geographic and technology hub actions | DONE | [#2040](https://github.com/bradleybond512/crystal-ball/pull/2040) checks both panels across redraws and identical deliveries. |

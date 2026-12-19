@@ -1486,6 +1486,10 @@ Evidence: [Candidate #1924](https://github.com/bradleybond512/crystal-ball/pull/
 Exit condition: Establish current owner/activity evidence, independent verified recovery and adequate status/patch coverage, then obtain separate cleanup approval and verify that no open PR or unique work is lost. Destructive branch/worktree cleanup and cleanup-workflow reactivation remain held.
 Review after: 2026-11-29
 
+### UX-131 — Restore UCDP category and map clicks after refresh
+
+Offline event fixtures reproduced an inert first category click and two map callbacks per click after repeated deliveries. Verify that category controls and event rows work once per click across delayed rendering and identical refreshes. Keep event data and map policy unchanged.
+
 ### UX-069 — Align auto-PR messaging with the actual publication path
 
 Status: DONE
@@ -1901,6 +1905,10 @@ Release drag listeners when the primary button is released, focus is lost or the
 
 Allow scrolling between the time controls and event lanes without zooming the globe. Preserve desktop and standalone controls.
 
+### UX-108 — Announce globe layer selections
+
+Expose the selected state of globe layer toggles to assistive technology. Preserve the visual selection and exclude action buttons.
+
 ### UX-104 — Keep Exit and Skip accessible during Auto-Follow
 
 In small 4D windows, fit Auto-Follow between the drag strip and search. Keep the clock, ticker and keyboard focus visible.
@@ -1912,6 +1920,10 @@ Provide one Tab stop per populated lane, chronological arrow navigation and nati
 ### UX-106 — Restore keyboard focus after globe searches
 
 Return keyboard users to the empty search field after selecting a result. Preserve pointer selection and globe shortcuts.
+
+### UX-107 — Keep globe layers and Auto-Follow reachable outside 4D
+
+Keep the time controls above the layer bar and allow native scrolling without moving the camera. Preserve compact Auto-Follow controls and 4D behavior.
 
 ## Progress Tracker
 
@@ -2015,6 +2027,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-067 | Green release-integrity signal on main | DONE | #1957 records #1898 and [strict main run](https://github.com/bradleybond512/crystal-ball/actions/runs/49418204604) on aba3c18e85. Release acceptance remains separate. |
 | UX-068 | Inventory branches and worktrees before cleanup | MONITOR — HIGH ASSURANCE | [Candidate #1924](https://github.com/bradleybond512/crystal-ball/pull/1924); [validation](validation/UX-068-WORKTREE-INVENTORY.md). Bounded offline evidence only; ownership, independent recovery, status/patch coverage and separately approved cleanup remain open. Destructive cleanup stays held. Review after 2026-11-29; fresh reviews and hosted checks required. |
 | UX-080 | Keep the Related strip clear of Entity Heat | MONITOR | Candidate #1952; [browser and mutation validation](validation/UX-080-RELATED-RAILS.md). Installed acceptance remains open. |
+| UX-131 | Restore UCDP category and map clicks | DONE | [#2039](https://github.com/bradleybond512/crystal-ball/pull/2039) tests first render, category changes and repeated deliveries. |
 | UX-069 | Auto-PR workflow warning | DONE | #1925 and [hosted acceptance](validation/UX-069-HOSTED-ACCEPTANCE.md) in #1962. Two draft pushes preserved explicit publication and protected closeout. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Merged #1903](https://github.com/bradleybond512/crystal-ball/pull/1903). [Seven scheduled jobs](https://github.com/bradleybond512/crystal-ball/actions/runs/48355993531) and [mixed selection](https://github.com/bradleybond512/crystal-ball/actions/runs/49058070654) passed at the revisions above. [December 16 full sweep](https://github.com/bradleybond512/crystal-ball/actions/runs/49782046207) passed. [Evidence update #1969](https://github.com/bradleybond512/crystal-ball/pull/1969). Broader browser scheduling remains open. |
 | UX-071 | Design safe Rust tests and Clippy CI | MONITOR — HIGH ASSURANCE | [Merged #1904](https://github.com/bradleybond512/crystal-ball/pull/1904) and [hosted native checks](https://github.com/bradleybond512/crystal-ball/actions/runs/49676971246/attempts/2) verified at their respective revisions. [Evidence update #1966](https://github.com/bradleybond512/crystal-ball/pull/1966). Exact-main installed acceptance remains open. |
@@ -2050,9 +2063,11 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-101 | Keep 4D events clickable during refresh | DONE | [#2020](https://github.com/bradleybond512/crystal-ball/pull/2020) covers held clicks during playback and refresh, updated tooltips and retiring replaced events. |
 | UX-102 | Stop interrupted 4D timeline drags | DONE | [#2021](https://github.com/bradleybond512/crystal-ball/pull/2021) covers release, interrupted drags, repeated starts and listener cleanup on teardown. |
 | UX-103 | Keep 4D controls reachable in small windows | DONE | [#2022](https://github.com/bradleybond512/crystal-ball/pull/2022) covers keyboard and wheel scrolling to weather events, globe zoom, desktop layout and teardown. |
+| UX-108 | Announce globe layer selections | DONE | [#2027](https://github.com/bradleybond512/crystal-ball/pull/2027) covers visual and accessible selection parity on mount, clicks, keyboard shortcuts and host corrections. |
 | UX-104 | Keep Exit and Skip accessible during Auto-Follow | DONE | [#2023](https://github.com/bradleybond512/crystal-ball/pull/2023) covers keyboard focus, native clicks, clock and ticker clearance and reopening in both text directions. |
 | UX-105 | Open 4D timeline events with the keyboard | DONE | [#2024](https://github.com/bradleybond512/crystal-ball/pull/2024) covers chronological navigation, bounded Tab stops, visible focus and activation through refresh. |
 | UX-106 | Restore keyboard focus after globe searches | DONE | [#2025](https://github.com/bradleybond512/crystal-ball/pull/2025) covers returning to search after keyboard activation while preserving pointer behavior and unrelated focus. |
+| UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

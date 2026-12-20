@@ -50,6 +50,9 @@ export class SpaceWeatherPanel extends Panel {
   private imageryFetchError: string | null = null;
   private imageryTimer: ReturnType<typeof setInterval> | null = null;
   private modalEl: HTMLDivElement | null = null;
+  private readonly onModalKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') this.closeModal();
+  };
 
   constructor() {
     super({
@@ -476,23 +479,17 @@ export class SpaceWeatherPanel extends Panel {
     modal.append(closeBtn, figure);
 
     modal.addEventListener('click', (event) => {
-      if (event.target === modal || event.target === closeBtn) this.closeModal();
+      if (this.modalEl === modal && (event.target === modal || event.target === closeBtn)) this.closeModal();
     });
 
     document.body.append(modal);
     this.modalEl = modal;
-
-    const onEsc = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
-        this.closeModal();
-        document.removeEventListener('keydown', onEsc);
-      }
-    };
-    document.addEventListener('keydown', onEsc);
+    document.addEventListener('keydown', this.onModalKeyDown);
   }
 
   private closeModal(): void {
     if (this.modalEl) {
+      document.removeEventListener('keydown', this.onModalKeyDown);
       this.modalEl.remove();
       this.modalEl = null;
     }

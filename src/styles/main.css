@@ -1800,6 +1800,23 @@ body.panel-resize-active iframe {
   border-bottom-color: var(--border-subtle);
 }
 
+:is(.panels-grid, .hs-focus-body) > .panel:is([data-panel="air-quality"], [data-panel="satellite-fires"]) .panel-info-wrapper {
+  position: static;
+}
+
+:is(.panels-grid, .hs-focus-body) > .panel:is([data-panel="air-quality"], [data-panel="satellite-fires"]) .panel-info-tooltip {
+  top: calc(100% + 4px);
+  width: min(300px, 100% - 24px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+}
+
+:is(.panels-grid, .hs-focus-body) > .panel:is([data-panel="air-quality"], [data-panel="satellite-fires"]) .panel-info-tooltip::before,
+:is(.panels-grid, .hs-focus-body) > .panel:is([data-panel="air-quality"], [data-panel="satellite-fires"]) .panel-info-tooltip::after {
+  display: none;
+}
+
 .panel-info-tooltip strong {
   color: var(--accent);
   display: block;
@@ -19334,6 +19351,7 @@ body.is-desktop-macos:has(.cb-summary-strip:not([hidden])) .just-in-rail {
 }
 
 /* ── SIGINT legend chip ───────────────────────────────────────────── */
+.sigint-legend[hidden] { display: none; }
 .sigint-legend {
   position: absolute;
   bottom: 8px;

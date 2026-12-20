@@ -39,6 +39,32 @@ export class LibraryOverlay {
     }
   };
 
+  private ownsFocus(): boolean {
+    if (!this.visible || !this.root || !isVisible(this.root)) return false;
+    const owners = document.querySelectorAll<HTMLElement>(
+      '.cmdk-v2-overlay, .help-overlay, .setup-wizard-overlay, .digest-overlay, .corr-overlay, '
+      + '.country-brief-overlay, [role="dialog"][aria-labelledby="cb-welcome-title"]',
+    );
+    return ![...owners].some(owner => isVisible(owner));
+  }
+
+  private readonly onTab = (e: KeyboardEvent): void => {
+    if (e.key !== 'Tab' || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!this.root || !this.ownsFocus()) return;
+    const controls = [...this.root.querySelectorAll<HTMLElement>('input, button')];
+    const active = document.activeElement;
+    const index = active instanceof HTMLElement ? controls.indexOf(active) : -1;
+    const direction = e.shiftKey ? -1 : 1;
+    const start = index === -1 && e.shiftKey ? 0 : index;
+    e.preventDefault();
+    for (let step = 1; step <= controls.length; step++) {
+      const next = controls[(start + direction * step + controls.length) % controls.length]!;
+      if (next.tabIndex < 0 || next.matches(':disabled') || !isVisible(next)) continue;
+      next.focus();
+      break;
+    }
+  };
+
   mount(parent: HTMLElement): void {
     if (this.root) return;
     const root = el('div', 'library-overlay');
@@ -64,9 +90,14 @@ export class LibraryOverlay {
     root.append(topbar, body);
 
     root.addEventListener('click', (e) => this.onClick(e));
+    root.addEventListener('keydown', this.onTab);
     // Debounce: a fast typist fires 8+ input events/s, each causing a full
     // 406-panel DOM rebuild. 80 ms coalesces bursts without feeling laggy.
-    const debouncedFilter = debounce(() => { this.query = search.value; this.render(); }, 80);
+    const debouncedFilter = debounce(() => {
+      if (this.root !== root) return;
+      this.query = search.value;
+      this.render();
+    }, 80);
     search.addEventListener('input', debouncedFilter);
     search.addEventListener('keydown', this.onSearchKeydown);
     parent.append(root);
@@ -86,7 +117,7 @@ export class LibraryOverlay {
     // close the layer underneath. Capture runs first regardless of order.
     document.addEventListener('keydown', this.onKeydown, true);
     this.render();
-    this.searchEl?.focus();
+    if (this.ownsFocus()) this.searchEl?.focus();
   }
 
   hide(): void {
@@ -107,6 +138,7 @@ export class LibraryOverlay {
 
   destroy(): void {
     this.hide();
+    this.root?.removeEventListener('keydown', this.onTab);
     this.root?.remove();
     this.root = null;
   }
@@ -115,6 +147,8 @@ export class LibraryOverlay {
 
   private render(): void {
     if (!this.navEl || !this.contentEl) return;
+    const focused = document.activeElement;
+    const recover = focused instanceof HTMLElement && (this.navEl.contains(focused) || this.contentEl.contains(focused));
     const view = buildLibraryView(LIBRARY_VIEW_INPUTS, this.query);
 
     // A query can empty out the currently active domain while other
@@ -141,13 +175,25 @@ export class LibraryOverlay {
       }),
     );
 
+    const active = view.domains.find((d) => d.domain === this.activeDomain)!;
     if (view.matchCount === 0) {
       this.contentEl.replaceChildren(el('div', 'lib-empty', `No panels match "${this.query}".`));
-      return;
+    } else {
+      this.contentEl.replaceChildren(...this.renderDomain(active));
     }
+    if (recover && document.activeElement === document.body) {
+      this.restoreFocus(focused, active);
+    }
+  }
 
-    const active = view.domains.find((d) => d.domain === this.activeDomain)!;
-    this.contentEl.replaceChildren(...this.renderDomain(active));
+  private restoreFocus(previous: HTMLElement, active: LibraryDomainView): void {
+    if (!this.root || !this.ownsFocus()) return;
+    const { action, domain, panelKey } = previous.dataset;
+    const key = action === 'expand' && domain === active.domain ? active.rest[0]?.panelId : panelKey;
+    const target = [...this.root.querySelectorAll<HTMLElement>('button')].find(button =>
+      key ? button.dataset.panelKey === key : !action && domain && button.dataset.domain === domain,
+    );
+    (target ?? this.searchEl)?.focus();
   }
 
   private renderDomain(d: LibraryDomainView): HTMLElement[] {
@@ -229,6 +275,15 @@ export class LibraryOverlay {
 }
 
 // ── Module-private helpers ──────────────────────────────────────────
+
+function isVisible(element: HTMLElement): boolean {
+  if (!element.isConnected || element.closest('[hidden], [inert], [aria-hidden="true"], .closing')) return false;
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+  }
+  return true;
+}
 
 function el(tag: string, className?: string, text?: string): HTMLElement {
   const node = document.createElement(tag);

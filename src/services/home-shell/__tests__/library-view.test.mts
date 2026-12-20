@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
+import { Window } from 'happy-dom';
 
 import { buildLibraryView } from '../library-view.ts';
 import type { LibraryInputs } from '../library-view.ts';
@@ -106,4 +107,173 @@ test('metadata entries absent from names are skipped (not in this variant)', () 
   const hazards = view.domains.find((d) => d.domain === 'hazards-weather')!;
   assert.deepEqual(hazards.rest.map((p) => p.panelId), ['earthquakes']);
   assert.ok(!hazards.rest.some((p) => p.panelId === 'full-only-panel'));
+});
+
+async function library(t: TestContext) {
+  const browser = new Window({ url: 'http://127.0.0.1/' });
+  Object.assign(globalThis, {
+    window: browser, document: browser.document, HTMLElement: browser.HTMLElement,
+    Element: browser.Element, CustomEvent: browser.CustomEvent,
+  });
+  const { LibraryOverlay } = await import('../../../components/LibraryOverlay.ts');
+  const outside = document.createElement('button');
+  document.body.append(outside);
+  const overlay = new LibraryOverlay();
+  t.after(async () => {
+    overlay.destroy();
+    await browser.happyDOM.abort();
+  });
+  overlay.mount(document.body);
+  overlay.show();
+  const root = document.querySelector<HTMLElement>('.library-overlay')!;
+  const search = root.querySelector<HTMLInputElement>('.library-search')!;
+  const close = root.querySelector<HTMLButtonElement>('.library-close')!;
+  const buttons = () => [...root.querySelectorAll<HTMLButtonElement>('button')];
+  function key(value: string, options: KeyboardEventInit = {}) {
+    const event = new browser.KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true, ...options });
+    document.activeElement!.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  function filter(query: string) {
+    search.value = query;
+    search.dispatchEvent(new browser.Event('input', { bubbles: true }));
+  }
+  return { overlay, root, search, close, outside, buttons, key, filter };
+}
+
+test('Library Tab steps through controls, wraps in both directions and skips unavailable edges', async t => {
+  const { search, close, buttons, outside, key } = await library(t);
+  const last = buttons().at(-1)!;
+  assert.ok(document.activeElement === search);
+  for (const [shiftKey, target] of [[false, close], [true, search], [true, last], [false, search]] as const) {
+    assert.equal(key('Tab', { shiftKey }), true);
+    assert.ok(document.activeElement === target);
+  }
+  last.hidden = true;
+  buttons().at(-2)!.disabled = true;
+  buttons().at(-3)!.style.display = 'none';
+  assert.equal(key('Tab', { shiftKey: true }), true);
+  assert.ok(document.activeElement === buttons().at(-4));
+  search.disabled = true;
+  assert.equal(key('Tab'), true);
+  assert.ok(document.activeElement === close);
+  outside.focus();
+  assert.equal(key('Tab'), false);
+});
+
+test('Library defers Tab and Escape to the palette and releases keys on hide and teardown', async t => {
+  const { overlay, root, search, outside, key } = await library(t);
+  for (const extra of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }, { isComposing: true }]) {
+    assert.equal(key('Tab', extra), false);
+  }
+  search.addEventListener('keydown', e => e.preventDefault(), { once: true });
+  assert.equal(key('Tab'), true);
+  assert.ok(document.activeElement === search);
+  const palette = document.createElement('div');
+  palette.className = 'cmdk-v2-overlay';
+  document.body.append(palette);
+  assert.equal(key('Tab'), false);
+  assert.equal(key('Escape'), false);
+  assert.equal(overlay.isVisible(), true);
+  palette.hidden = true;
+  assert.equal(key('Escape'), true);
+  assert.equal(overlay.isVisible(), false);
+  outside.focus();
+  assert.equal(key('Escape'), false);
+  overlay.show();
+  assert.equal(key('Tab'), true);
+  overlay.destroy();
+  assert.equal(root.isConnected, false);
+  outside.focus();
+  assert.equal(key('Tab'), false);
+  assert.equal(key('Escape'), false);
+  overlay.mount(document.body);
+  overlay.show();
+  document.body.append(root);
+  search.focus();
+  assert.equal(key('Tab'), false, 'a retained old root cannot control the remounted Library');
+  assert.ok(document.activeElement === search);
+});
+
+test('Library restores the chosen domain and moves More focus to the first newly exposed panel', async t => {
+  const { root } = await library(t);
+  const domain = () => root.querySelector<HTMLButtonElement>('.library-nav [data-domain="hazards-weather"]')!;
+  domain().focus();
+  domain().querySelector<HTMLElement>('.lib-count')!.click();
+  assert.ok(document.activeElement === domain());
+  assert.ok(domain().classList.contains('active'));
+  const cards = () => [...root.querySelectorAll<HTMLButtonElement>('.lib-card')];
+  const initial = cards().map(card => card.dataset.panelKey);
+  const more = root.querySelector<HTMLButtonElement>('.lib-more')!;
+  more.focus();
+  more.click();
+  const expanded = cards().filter(card => !initial.includes(card.dataset.panelKey));
+  assert.ok(expanded.length > 0);
+  assert.ok(document.activeElement === expanded[0]);
+  assert.ok(!root.querySelector('.lib-more'));
+});
+
+test('delayed Library filtering follows a surviving card, recovers to search and leaves other focus alone', async t => {
+  const { root, search, outside, filter } = await library(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const card = root.querySelector<HTMLButtonElement>('.lib-card')!;
+  const panelKey = card.dataset.panelKey!;
+  filter(panelKey);
+  card.focus();
+  t.mock.timers.tick(80);
+  assert.ok(document.activeElement === root.querySelector(`[data-panel-key="${panelKey}"]`));
+  filter('no-such-panel-ux160');
+  t.mock.timers.tick(80);
+  assert.ok(root.querySelector('.lib-empty'));
+  assert.ok(document.activeElement === search);
+  filter('');
+  outside.focus();
+  t.mock.timers.tick(80);
+  assert.ok(document.activeElement === outside);
+});
+
+test('a palette opening before delayed Library filtering suppresses focus recovery', async t => {
+  const { root, search, filter } = await library(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  filter('no-such-panel-ux160');
+  root.querySelector<HTMLButtonElement>('.lib-card')!.focus();
+  const palette = document.createElement('div');
+  palette.className = 'cmdk-v2-overlay';
+  document.body.append(palette);
+  const focus = t.mock.method(search, 'focus');
+  t.mock.timers.tick(80);
+  assert.ok(root.querySelector('.lib-empty'));
+  assert.equal(focus.mock.callCount(), 0);
+});
+
+test('a delayed filter from a destroyed Library cannot redraw the next mount', async t => {
+  const { overlay, filter } = await library(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  filter('no-such-panel-ux160');
+  overlay.destroy();
+  overlay.mount(document.body);
+  overlay.show();
+  const search = document.querySelector<HTMLInputElement>('.library-search')!;
+  const card = document.querySelector<HTMLButtonElement>('.lib-card')!;
+  card.focus();
+  t.mock.timers.tick(80);
+  assert.equal(search.value, '');
+  assert.ok(card.isConnected);
+  assert.ok(document.activeElement === card);
+});
+
+test('Enter routes the current unique Library query once before its delayed redraw', async t => {
+  const { overlay, outside, key, filter } = await library(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const panels: string[] = [];
+  const navigate = (event: Event) => panels.push((event as CustomEvent).detail.panelKey);
+  document.addEventListener('cb:navigate-panel', navigate);
+  t.after(() => document.removeEventListener('cb:navigate-panel', navigate));
+  filter('emergency-readiness');
+  assert.equal(key('Enter'), true);
+  assert.equal(overlay.isVisible(), false);
+  outside.focus();
+  t.mock.timers.tick(80);
+  assert.deepEqual(panels, ['emergency-readiness']);
+  assert.ok(document.activeElement === outside);
 });

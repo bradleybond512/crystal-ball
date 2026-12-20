@@ -440,8 +440,7 @@ test.describe('Library keyboard', () => {
     console.log(`[Library keyboard] Focus after activation: ${openFocus}; after Escape: ${await activeKeyboardFocus(page)}.`);
   });
 
-  test('Chromium retains the Library search-to-close Tab order', async ({ page, baseURL, browserName }) => {
-    test.skip(browserName !== 'chromium', 'WebKit baseline moves Tab to the map; this is a Chromium focus characterization');
+  test('Tab follows Library controls and wraps in both directions', async ({ page, baseURL }) => {
     if (!baseURL) throw new Error('Loopback baseURL required');
     await openFromHome(page, baseURL);
     const search = page.locator('.library-search');
@@ -449,6 +448,18 @@ test.describe('Library keyboard', () => {
     await expect(page.locator('.library-close')).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(search).toBeFocused();
+    const last = page.locator('.library-overlay button').last();
+    await page.keyboard.press('Shift+Tab');
+    await expect(last).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    const firstDomain = page.locator('.library-nav button').first();
+    await expect(firstDomain).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(firstDomain).toBeFocused();
+    expect((await readReceipt(page)).events).toEqual([]);
   });
 
   test('Enter does not open stale, blank, composing, or globally ambiguous Library results', async ({ page, baseURL }) => {

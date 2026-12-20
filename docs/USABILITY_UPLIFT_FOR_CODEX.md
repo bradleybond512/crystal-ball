@@ -1900,6 +1900,10 @@ Retain pending deadlines across early and late timer callbacks. Prioritize overd
 
 Recheck the receipt at projection time and retain pending deadlines through timer scheduling, early callbacks and late wakeups. Preserve expiry thresholds, reentrant tracking and teardown.
 
+### UX-184 — Keep Home dossier navigation on the requested situation
+
+When a briefing or command points to an expired situation, skip navigation. Preserve exact current and recent matches and the default active dossier when no ID was requested.
+
 ### UX-122 — Restore displacement tabs and country map actions
 
 Handle deferred and repeated panel renders once. Keep countries without coordinates visible without moving the map.
@@ -2308,6 +2312,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-083 | Make Markets scrollable by keyboard | DONE | [#2001](https://github.com/bradleybond512/crystal-ball/pull/2001) verified Tab entry and exit, scrolling, focus retention and the axe scroll check in Chromium and WebKit with synthetic quotes. |
 | UX-084 | Keep Lifelines evidence expiry updates on time | DONE | [#2002](https://github.com/bradleybond512/crystal-ball/pull/2002) covers early and late timers, evidence priority, replacement and private repaint. |
 | UX-085 | Refresh Emergency Readiness at expiry | DONE | [#2003](https://github.com/bradleybond512/crystal-ball/pull/2003) covers receipt expiry at projection, timer crossings, late wakes, foreground recovery, replacement and cleanup. |
+| UX-184 | Keep Home dossier navigation on the requested situation | IN PROGRESS | A synthetic Home update opened an unrelated dossier and moved the map to its coordinates. |
 | UX-122 | Restore displacement tabs and country map actions | DONE | [#2033](https://github.com/bradleybond512/crystal-ball/pull/2033) covers deferred and repeated renders, keyboard actions and missing coordinates. |
 | UX-141 | Keep typing and application zoom shortcuts out of globe zoom | MONITOR | [#2120](https://github.com/bradleybond512/crystal-ball/pull/2120) checks editors, composition, canceled keys, modifiers and repeat zoom. Installed macOS acceptance remains open. |
 | UX-086 | Validate article links in intelligence panels | DONE | [#2004](https://github.com/bradleybond512/crystal-ball/pull/2004) covers safe article links and plain-text fallbacks in web and desktop modes. |

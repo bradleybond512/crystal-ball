@@ -1577,6 +1577,15 @@ Evidence: [#2064](https://github.com/bradleybond512/crystal-ball/pull/2064) chec
 Exit condition: On a signed Mac build, collapse the sidebar with the keyboard and restore a collapsed session. Check Tab, Shift-Tab and VoiceOver navigation, the expanded state and focus after reopening. Open Settings from the sidebar, collapse with Command+Backslash, then press Escape and verify focus returns to the toolbar Settings button.
 Review after: 2026-12-28
 
+### UX-153 — Keep Escape and numbered shortcuts inside palette results
+
+Offline Chromium reproduced Escape leaving the palette open and numbered shortcuts navigating the sidebar after Tab to a command or Retry. Keep those keys in the open palette while preserving input behavior and native button activation. Use simulated commands only.
+
+Status: MONITOR
+Evidence: [#2066](https://github.com/bradleybond512/crystal-ball/pull/2066) checks Escape and numbered shortcuts from results and Retry.
+Exit condition: In a signed Mac build using simulated commands, Tab to a result and Retry. Verify Escape closes only the palette above Settings, numbered shortcuts stay in the palette and Enter still activates the focused button.
+Review after: 2026-12-28
+
 ### UX-069 — Align auto-PR messaging with the actual publication path
 
 Status: DONE
@@ -2406,6 +2415,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-150 | Restore visible desktop Search, Theme and TV controls | MONITOR | [#2063](https://github.com/bradleybond512/crystal-ball/pull/2063) exercises Search, Theme and Happy TV through visible controls. |
 | UX-152 | Return focus to a visible control after exiting Ghost Mode | MONITOR | [#2065](https://github.com/bradleybond512/crystal-ball/pull/2065) checks collapsed desktop exit focus, toolbar fallback and held keys after focus transfers. |
 | UX-151 | Keep keyboard focus out of the collapsed sidebar | MONITOR | [#2064](https://github.com/bradleybond512/crystal-ball/pull/2064) checks keyboard focus, session restore, Settings dismissal after collapse, toggling and teardown. |
+| UX-153 | Keep Escape and numbered shortcuts inside palette results | MONITOR | [#2066](https://github.com/bradleybond512/crystal-ball/pull/2066) checks Escape and numbered shortcuts from results and Retry. |
 | UX-069 | Auto-PR workflow warning | DONE | #1925 and [hosted acceptance](validation/UX-069-HOSTED-ACCEPTANCE.md) in #1962. Two draft pushes preserved explicit publication and protected closeout. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Merged #1903](https://github.com/bradleybond512/crystal-ball/pull/1903). [Seven scheduled jobs](https://github.com/bradleybond512/crystal-ball/actions/runs/48355993531) and [mixed selection](https://github.com/bradleybond512/crystal-ball/actions/runs/49058070654) passed at the revisions above. [December 16 full sweep](https://github.com/bradleybond512/crystal-ball/actions/runs/49782046207) passed. [Evidence update #1969](https://github.com/bradleybond512/crystal-ball/pull/1969). Broader browser scheduling remains open. |
 | UX-129 | Hide the Classic map legend when its layer is off | DONE | [#2038](https://github.com/bradleybond512/crystal-ball/pull/2038) checks the layer switch and Home suppression. |

@@ -289,6 +289,22 @@ test('real command palette owns keyboard above Settings and returns Tab ownershi
   await expect(page.locator('#unifiedSettingsModal')).not.toHaveClass(/active/);
 });
 
+test('Escape from a focused command row closes only the palette above Settings', async ({ page }) => {
+  await page.locator('#unifiedSettingsBtn').click();
+  await page.keyboard.press('Meta+k');
+  await expect(page.locator('.cmdk-v2-input')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.cmdk-v2-row')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.cmdk-v2-overlay')).toBeHidden();
+  await expect(page.locator('#unifiedSettingsModal')).toHaveClass(/active/);
+  expect(await page.evaluate(() => (window as unknown as { underlyingHomeEscapes: number }).underlyingHomeEscapes)).toBe(0);
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.unified-settings-close')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#unifiedSettingsBtn')).toBeFocused();
+});
+
 test('real command palette preserves saved-place draft and map picking', async ({ page }) => {
   await page.locator('#unifiedSettingsBtn').click();
   await page.locator('[data-tab="places"]').click();
@@ -315,7 +331,7 @@ test('real command palette preserves saved-place draft and map picking', async (
 
 
 // Real alert renderers, deterministic boundary data, and production shell styles.
-// These surfaces are deliberately absent from the eight keyboard-only cases above.
+// These surfaces are deliberately absent from the keyboard-only cases above.
 async function mountLayeredSurfaces(page: Page, home = false) {
   await page.evaluate(async (showHome) => {
     await import('/src/styles/macos-native.css');

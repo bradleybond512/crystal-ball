@@ -1857,6 +1857,10 @@ Stop desktop YouTube account events from retaining and refreshing destroyed Sett
 
 Release the desktop proximity button click handler and filter subscription on layout teardown and before rebinding. Preserve live delegated clicks, saved-place selection, escaping, current filter state and other subscribers. Standard UI repair. Verify stale clicks and notifications using a synthetic in-memory filter. No service, permission, alert or persistence changes.
 
+### UX-148 — Open Settings from the collapsed sidebar toolbar
+
+Wire the desktop toolbar button directly to the current Settings panel. Verify one open per activation, including after rebinding, and no action from retired buttons. Keep keyboard shortcuts, native menus and other toolbar controls unchanged. Use offline fixtures only.
+
 ### UX-093 — Restore Tab navigation in 4D mode
 
 Both Tab directions cancel focus movement and toggle the swimlane in 4D mode. Restore native keyboard traversal and keep collapse available through the header button with an accurate accessible name and expanded state. Preserve playback, zoom and timeline behavior. Verify with synthetic events and browser keyboard input.
@@ -2055,6 +2059,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-090 | Stop updating saved places in destroyed Settings panels | DONE | [#2008](https://github.com/bradleybond512/crystal-ball/pull/2008) verifies detached Places stops updating, other subscribers remain live and replacement focus and open state survive repeated teardown. |
 | UX-091 | Release desktop account refreshes on Settings teardown | DONE | [#2009](https://github.com/bradleybond512/crystal-ball/pull/2009) covers live, detached and replacement Settings, independent disposal, late flag updates, storage failures and the web path. |
 | UX-092 | Release the proximity toggle on layout teardown | DONE | [#2010](https://github.com/bradleybond512/crystal-ball/pull/2010) verifies single toggles after rebinding, nested clicks, escaped names, preserved selection and independent subscribers after teardown. |
+| UX-148 | Open Settings from the collapsed sidebar toolbar | IN PROGRESS | Verify with offline fixtures. |
 | UX-093 | Restore Tab navigation in 4D mode | DONE | [#2012](https://github.com/bradleybond512/crystal-ball/pull/2012) covers both Tab directions in active 4D and a persistent collapse button with synchronized accessible state. |
 | UX-094 | Keep location search typing out of globe shortcuts | DONE | [#2013](https://github.com/bradleybond512/crystal-ball/pull/2013) isolates search typing from globe and flight commands while preserving Escape, bookmarks outside flight and movement releases. |
 | UX-115 | Apply heatmap opacity without reloading data | DONE | [#2030](https://github.com/bradleybond512/crystal-ball/pull/2030) updates active and pending cells locally and discards superseded responses. |

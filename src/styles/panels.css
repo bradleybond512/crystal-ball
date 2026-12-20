@@ -79,8 +79,10 @@
 .disp-table th { text-align: left; color: var(--text-muted); font-weight: 600; font-size: 11px; text-transform: uppercase; padding: 4px 8px; border-bottom: 1px solid var(--border); }
 .disp-table th:nth-child(3) { text-align: right; }
 .disp-table td { padding: 5px 8px; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); }
-.disp-row { cursor: pointer; }
-.disp-row:hover { background: var(--surface-hover); }
+.disp-row[data-lat][data-lon] { cursor: pointer; }
+.disp-row[data-lat][data-lon]:hover { background: var(--surface-hover); }
+.disp-name > button { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.disp-name > button:focus-visible, .disp-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .disp-name { white-space: nowrap; }
 .disp-status { width: 70px; }
 .disp-badge { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: var(--r-xs); letter-spacing: 0.5px; }

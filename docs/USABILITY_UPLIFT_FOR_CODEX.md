@@ -1947,7 +1947,8 @@ Remove the solar image dialog keyboard listener on every close path, including r
 
 ### UX-144 — Open Settings once from the active workspace
 
-Status: IN REVIEW
+Status: MONITOR
+Evidence: [#2122](https://github.com/bradleybond512/crystal-ball/pull/2122) covers fixture onboarding, desktop routing, simulated iMessage focus and teardown. Installed macOS acceptance remains open.
 Exit condition: In the installed macOS app, verify onboarding starts only after Settings is ready and only once per live workspace. Verify desktop Settings opens once from each existing request, a simulated paused-iMessage request focuses General → iMessage without sending a message, and a retired workspace cannot reopen Settings.
 Review after: 2026-12-21
 
@@ -2226,7 +2227,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-090 | Stop updating saved places in destroyed Settings panels | DONE | [#2008](https://github.com/bradleybond512/crystal-ball/pull/2008) verifies detached Places stops updating, other subscribers remain live and replacement focus and open state survive repeated teardown. |
 | UX-091 | Release desktop account refreshes on Settings teardown | DONE | [#2009](https://github.com/bradleybond512/crystal-ball/pull/2009) covers live, detached and replacement Settings, independent disposal, late flag updates, storage failures and the web path. |
 | UX-117 | Release solar imagery Escape handlers on close | DONE | [#2031](https://github.com/bradleybond512/crystal-ball/pull/2031) covers keyboard, button, backdrop, replacement and panel teardown. |
-| UX-144 | Open Settings once from the active workspace | IN REVIEW | Exact replacement review and installed macOS acceptance are pending. |
+| UX-144 | Open Settings once from the active workspace | MONITOR | [#2122](https://github.com/bradleybond512/crystal-ball/pull/2122) covers fixture onboarding, desktop routing, simulated iMessage focus and teardown. Installed macOS acceptance remains open. |
 | UX-092 | Release the proximity toggle on layout teardown | DONE | [#2010](https://github.com/bradleybond512/crystal-ball/pull/2010) verifies single toggles after rebinding, nested clicks, escaped names, preserved selection and independent subscribers after teardown. |
 | UX-093 | Restore Tab navigation in 4D mode | DONE | [#2012](https://github.com/bradleybond512/crystal-ball/pull/2012) covers both Tab directions in active 4D and a persistent collapse button with synchronized accessible state. |
 | UX-094 | Keep location search typing out of globe shortcuts | DONE | [#2013](https://github.com/bradleybond512/crystal-ball/pull/2013) isolates search typing from globe and flight commands while preserving Escape, bookmarks outside flight and movement releases. |

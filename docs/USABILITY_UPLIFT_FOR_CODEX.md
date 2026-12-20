@@ -1865,6 +1865,10 @@ Both Tab directions cancel focus movement and toggle the swimlane in 4D mode. Re
 
 Typing in globe search can start navigation, activate 4D or save a waypoint. Flight controls can consume letters too. Preserve native editing, browser traversal, Escape, explicit bookmark commands outside flight and movement key releases. Test with fake dependencies and no live location or search requests.
 
+### UX-115 — Apply heatmap opacity without reloading data
+
+Adjust current and pending heatmap colors locally while preserving intensity. Ignore superseded results.
+
 ### UX-095 — Announce the selected 4D zoom interval
 
 The five zoom buttons expose identical accessibility states after selection changes. Keep exactly one pressed state synchronized with the visible interval on mount, clicks and keyboard zoom. Preserve button names, native focus and timeline behavior.
@@ -2057,6 +2061,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-092 | Release the proximity toggle on layout teardown | DONE | [#2010](https://github.com/bradleybond512/crystal-ball/pull/2010) verifies single toggles after rebinding, nested clicks, escaped names, preserved selection and independent subscribers after teardown. |
 | UX-093 | Restore Tab navigation in 4D mode | DONE | [#2012](https://github.com/bradleybond512/crystal-ball/pull/2012) covers both Tab directions in active 4D and a persistent collapse button with synchronized accessible state. |
 | UX-094 | Keep location search typing out of globe shortcuts | DONE | [#2013](https://github.com/bradleybond512/crystal-ball/pull/2013) isolates search typing from globe and flight commands while preserving Escape, bookmarks outside flight and movement releases. |
+| UX-115 | Apply heatmap opacity without reloading data | DONE | [#2030](https://github.com/bradleybond512/crystal-ball/pull/2030) updates active and pending cells locally and discards superseded responses. |
 | UX-095 | Announce the selected 4D zoom interval | DONE | [#2014](https://github.com/bradleybond512/crystal-ball/pull/2014) covers initial selection, clicks, keyboard zoom and retained focus. |
 | UX-139 | Run globe letter shortcuts once per press | IN PROGRESS | Check editing, modifiers and held keys. |
 | UX-096 | Retire location searches when the globe closes | DONE | [#2015](https://github.com/bradleybond512/crystal-ball/pull/2015) covers canceled timers, detached controls and late responses across teardown and remount. |

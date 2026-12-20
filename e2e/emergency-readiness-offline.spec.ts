@@ -438,9 +438,22 @@ test.describe('Library keyboard', () => {
           return node.contains(document.elementFromPoint(x + width / 2, y + height / 2));
         }), { message: `Pointer must reach ${action} at its center` }).toBe(true);
       }
+      await expect.poll(() => frame.evaluate(node => {
+        const homeHeader = node.closest('.home-shell')?.querySelector<HTMLElement>('.home-shell-header');
+        const height = homeHeader?.offsetHeight ?? 0;
+        const style = getComputedStyle(node);
+        return height > 0
+          && style.getPropertyValue('--hs-topbar-h').trim() === `${height}px`
+          && Math.abs(parseFloat(style.top) - Math.max(innerHeight * 0.04, height)) < 0.5;
+      }), { message: 'The frame uses the measured Home header height for its inset' }).toBe(true);
     };
     await checkHeader();
     await page.setViewportSize({ width: 800, height: 480 });
+    await page.locator('body').evaluate(body => body.classList.add('is-desktop-macos'));
+    const homeHeader = page.locator('.home-shell-header');
+    const before = await homeHeader.evaluate(node => node.offsetHeight);
+    await homeHeader.evaluate((node, height) => { node.style.minHeight = `${height + 24}px`; }, before);
+    await expect.poll(() => homeHeader.evaluate(node => node.offsetHeight)).toBeGreaterThanOrEqual(before + 24);
     await checkHeader();
     await page.setViewportSize({ width: 800, height: 300 });
     await checkHeader();

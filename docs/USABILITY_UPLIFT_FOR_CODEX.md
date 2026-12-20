@@ -1526,6 +1526,8 @@ Offline Chromium showed Settings covering focused wizard controls. Use the exist
 
 ### UX-165 — Keep panel actions clear of the Home header
 
+Status: MONITOR
+
 The Home header can cover Close and Open in classic, sending clicks to unrelated controls. Position the frame below the measured header and verify pointer access at compact sizes without changing overlay priority or Ghost Mode behavior.
 
 ### UX-069 — Align auto-PR messaging with the actual publication path
@@ -2129,7 +2131,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-080 | Keep the Related strip clear of Entity Heat | MONITOR | Candidate #1952; [browser and mutation validation](validation/UX-080-RELATED-RAILS.md). Installed acceptance remains open. |
 | UX-131 | Restore UCDP category and map clicks | DONE | [#2039](https://github.com/bradleybond512/crystal-ball/pull/2039) tests first render, category changes and repeated deliveries. |
 | UX-155 | Keep the Setup Wizard visible above Settings | DONE | [#2068](https://github.com/bradleybond512/crystal-ball/pull/2068) checks keyboard and pointer access above Settings. |
-| UX-165 | Keep panel actions clear of the Home header | DONE | [#2079](https://github.com/bradleybond512/crystal-ball/pull/2079) clears the measured header and checks both panel actions after resizing. |
+| UX-165 | Keep panel actions clear of the Home header | MONITOR | [#2079](https://github.com/bradleybond512/crystal-ball/pull/2079) checks the measured header and both panel actions after Chromium viewport resizing. Installed macOS acceptance remains open. |
 | UX-069 | Auto-PR workflow warning | DONE | #1925 and [hosted acceptance](validation/UX-069-HOSTED-ACCEPTANCE.md) in #1962. Two draft pushes preserved explicit publication and protected closeout. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Merged #1903](https://github.com/bradleybond512/crystal-ball/pull/1903). [Seven scheduled jobs](https://github.com/bradleybond512/crystal-ball/actions/runs/48355993531) and [mixed selection](https://github.com/bradleybond512/crystal-ball/actions/runs/49058070654) passed at the revisions above. [December 16 full sweep](https://github.com/bradleybond512/crystal-ball/actions/runs/49782046207) passed. [Evidence update #1969](https://github.com/bradleybond512/crystal-ball/pull/1969). Broader browser scheduling remains open. |
 | UX-129 | Hide the Classic map legend when its layer is off | DONE | [#2038](https://github.com/bradleybond512/crystal-ball/pull/2038) checks the layer switch and Home suppression. |

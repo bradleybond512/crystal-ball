@@ -298,6 +298,66 @@ test('actual Library projection keeps specialists in More/search and their direc
   assert.deepEqual(parseDeckPins(JSON.stringify(pins), new Set(Object.keys(DEFAULT_PANELS))), pins, 'existing specialist pins survive');
 });
 
+test('collapsed toolbar opens the current Settings once and releases retired buttons', t => {
+  const desktop = new Window();
+  t.after(() => desktop.happyDOM.abort());
+  const { document, localStorage } = desktop;
+  localStorage.setItem('crystalball-sidebar-collapsed', '1');
+  document.body.classList.add('is-desktop-macos');
+  const prototype = methods('src/app/event-handlers.ts', 'EventHandlerManager', [
+    '_initSidebarCollapse', 'destroy',
+  ], { document, localStorage });
+  const calls: string[] = [];
+  const settings = (name: string) => ({ open: () => calls.push(name), destroy() {} });
+  const subject = Object.assign(Object.create(prototype), {
+    ctx: { isDesktopApp: true, unifiedSettings: settings('initial') },
+  });
+  const toolbar = source('src/app/layout/html.ts').match(/<button [^>]*id="toolbarSettingsBtn"[^>]*>[^<]*<\/button>/);
+  assert.ok(toolbar);
+  document.body.innerHTML = toolbar[0];
+  const first = document.getElementById('toolbarSettingsBtn');
+  assert.ok(first instanceof desktop.HTMLButtonElement);
+  subject._initSidebarCollapse();
+  assert.equal(document.body.classList.contains('sidebar-collapsed'), true);
+  assert.equal(document.getElementById('unifiedSettingsMount'), null);
+  first.click();
+  assert.deepEqual(calls.splice(0), ['initial']);
+
+  subject._initSidebarCollapse();
+  subject.ctx.unifiedSettings = settings('current');
+  first.click();
+  assert.deepEqual(calls.splice(0), ['current']);
+  const replacement = first.cloneNode(true);
+  first.replaceWith(replacement);
+  subject._initSidebarCollapse();
+  first.click();
+  assert.deepEqual(calls, []);
+  replacement.click();
+  assert.deepEqual(calls.splice(0), ['current']);
+
+  replacement.remove();
+  subject._initSidebarCollapse();
+  replacement.click();
+  assert.deepEqual(calls, []);
+  document.body.append(replacement);
+  subject._initSidebarCollapse();
+  replacement.click();
+  assert.deepEqual(calls.splice(0), ['current']);
+  subject.destroy();
+  subject.destroy();
+  subject.ctx.unifiedSettings = settings('next workspace');
+  replacement.click();
+  assert.deepEqual(calls, []);
+
+  const web = Object.assign(Object.create(prototype), {
+    ctx: { isDesktopApp: false, unifiedSettings: settings('web') },
+  });
+  web._initSidebarCollapse();
+  replacement.click();
+  assert.deepEqual(calls, []);
+  web.destroy();
+});
+
 test('navigation listener, shortcut handles and Help have explicit teardown owners and old key owners are absent', () => {
   const layout = source('src/app/panel-layout.ts');
   const handlers = source('src/app/event-handlers.ts');

@@ -2111,7 +2111,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-104 | Keep Exit and Skip accessible during Auto-Follow | DONE | [#2023](https://github.com/bradleybond512/crystal-ball/pull/2023) covers keyboard focus, native clicks, clock and ticker clearance and reopening in both text directions. |
 | UX-105 | Open 4D timeline events with the keyboard | DONE | [#2024](https://github.com/bradleybond512/crystal-ball/pull/2024) covers chronological navigation, bounded Tab stops, visible focus and activation through refresh. |
 | UX-106 | Restore keyboard focus after globe searches | DONE | [#2025](https://github.com/bradleybond512/crystal-ball/pull/2025) covers returning to search after keyboard activation while preserving pointer behavior and unrelated focus. |
-| UX-199 | Identify the SIGINT legend as an event key | IN PROGRESS | Verify with offline fixtures. |
+| UX-199 | Identify the SIGINT legend as an event key | DONE | [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) checks the event heading and matches each swatch to its point color. |
 | UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)

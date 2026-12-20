@@ -30,6 +30,7 @@ import type { CustomDataSource } from 'cesium';
 import { getMode, type AppMode, type ModeChangedDetail } from '@/services/mode-manager';
 import { tryInvokeTauri } from '@/services/tauri-bridge';
 import { logToDesktop } from '@/services/log-bridge';
+import { isTypingTarget } from '@/services/keyboard/shortcut-registry';
 import { loadBookmarks, saveBookmark } from '@/services/camera-bookmarks';
 import { saveWaypoint, WaypointTour, loadWaypoints } from '@/services/globe-waypoints';
 import { GlobeSearch } from '@/components/gods-vision/GlobeSearch';
@@ -858,12 +859,15 @@ export class GodsVisionView {
  }
 
  // +/- zoom
+ if (ke.key !== '=' && ke.key !== '+' && ke.key !== '-' && ke.key !== '_') return;
+ if (ke.defaultPrevented || ke.isComposing || ke.metaKey || ke.ctrlKey || ke.altKey
+ || isTypingTarget(ke.target) || (ke.target instanceof Element && ke.target.closest('[role="textbox"]'))) return;
  const camera = this.globe?.camera;
  if (!camera) return;
  const alt = camera.positionCartographic.height;
  if (ke.key === '=' || ke.key === '+') {
  camera.zoomIn(alt * 0.4);
- } else if (ke.key === '-' || ke.key === '_') {
+ } else {
  camera.zoomOut(alt * 0.4);
  }
  }),

@@ -379,7 +379,7 @@ async function loadHost() {
   for (const match of source.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)) {
     names.set(match[2], match[1].split(',').map(value => value.trim()).filter(value => value && !value.startsWith('type ')).map(value => value.split(/\s+as\s+/)[0]));
   }
-  const real = new Set(['@/components/GlobeTimeMachine', '@/components/TimeScrubberHud',
+  const real = new Set(['@/services/keyboard/shortcut-registry', '@/components/GlobeTimeMachine', '@/components/TimeScrubberHud',
     '@/components/gods-vision/GlobeTimelineSync', '@/components/gods-vision/GlobeSearch']);
   const result = await build({
     entryPoints: [hostPath], bundle: true, write: false, format: 'esm', platform: 'node',
@@ -597,6 +597,66 @@ async function mountTimelineHost(t: TestContext) {
   };
   return { parent, canvas, zoom, view, state };
 }
+
+test('globe zoom shortcuts leave typing and nested editable targets alone', async t => {
+  const { parent, zoom } = await mountTimelineHost(t);
+  for (const html of [
+    '<input type="text">', '<input type="number">', '<input type="range">', '<textarea></textarea>', '<select><option>x</option></select>',
+    '<div contenteditable="true"><span>text</span></div>', '<div contenteditable=""><span>text</span></div>',
+    '<div contenteditable="plaintext-only"><span>text</span></div>', '<div role="textbox"><span>text</span></div>',
+  ]) {
+    const field = document.createElement('div');
+    field.innerHTML = html;
+    parent.append(field);
+    const target = field.querySelector('span') ?? field.firstElementChild!;
+    for (const symbol of ['+', '=', '-', '_']) {
+      assert.equal(key(target, symbol).defaultPrevented, false, html);
+      assert.deepEqual(zoom, [], html);
+    }
+    field.remove();
+  }
+});
+
+for (const modifier of ['isComposing', 'ctrlKey', 'metaKey', 'altKey']) {
+  test(`globe zoom leaves ${modifier} key events alone`, async t => {
+    const { canvas, zoom } = await mountTimelineHost(t);
+    for (const symbol of ['+', '=', '-', '_']) {
+      const event = key(canvas, symbol, { [modifier]: true, shiftKey: symbol === '+' || symbol === '_' });
+      assert.equal(event.defaultPrevented, false);
+    }
+    assert.deepEqual(zoom, []);
+  });
+}
+
+test('a child can cancel zoom before the document handles the shortcut', async t => {
+  const { canvas, zoom } = await mountTimelineHost(t);
+  canvas.addEventListener('keydown', event => event.preventDefault(), { once: true });
+  assert.equal(key(canvas, '+').defaultPrevented, true);
+  assert.deepEqual(zoom, []);
+  key(canvas, '+');
+  assert.deepEqual(zoom, [-400]);
+});
+
+test('globe zoom still handles plain and shifted aliases', async t => {
+  const { canvas, zoom } = await mountTimelineHost(t);
+  key(canvas, '=');
+  key(canvas, '+', { shiftKey: true });
+  key(canvas, '-');
+  key(canvas, '_', { shiftKey: true });
+  assert.deepEqual(zoom, [-400, -400, 400, 400]);
+});
+
+test('non-editable content still allows repeated globe zoom keys', async t => {
+  const { parent, zoom } = await mountTimelineHost(t);
+  const editor = document.createElement('div');
+  editor.setAttribute('contenteditable', 'true');
+  editor.innerHTML = '<div contenteditable="false"><span>non-editable</span></div>';
+  parent.append(editor);
+  const target = editor.querySelector('span')!;
+  key(target, '-');
+  key(target, '-', { repeat: true });
+  assert.deepEqual(zoom, [400, 400]);
+});
 
 test('ordinary globe leaves an overflowing scrubber scrollable at both limits', async t => {
   const { parent, canvas, zoom } = await mountTimelineHost(t);

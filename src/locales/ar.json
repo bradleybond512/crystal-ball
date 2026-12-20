@@ -633,6 +633,8 @@
  "status": {
  "dataFeeds": "تدفقات البيانات",
  "apiStatus": "حالة API",
+ "warning": "تحذير",
+ "inactive": "غير نشط",
  "storage": "التخزين",
  "systemStatus": "حالة النظام",
  "updatedJustNow": "تم التحديث للتو",

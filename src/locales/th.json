@@ -633,6 +633,8 @@
  "status": {
  "dataFeeds": "ฟีดข้อมูล",
  "apiStatus": "สถานะ API",
+ "warning": "คำเตือน",
+ "inactive": "ไม่ใช้งาน",
  "storage": "พื้นที่จัดเก็บ",
  "systemStatus": "สถานะระบบ",
  "updatedJustNow": "อัปเดตเมื่อสักครู่",

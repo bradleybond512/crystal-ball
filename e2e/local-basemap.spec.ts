@@ -319,3 +319,36 @@ for (const theme of ['dark', 'light'] as const) {
     });
   }
 }
+
+test('SIGINT legend follows its layer in Classic and stays suppressed in Home', async ({ page }) => {
+  const externalBasemaps = await setup(page);
+  await page.route(/\/(?:api|rss)\//, route => route.abort());
+  await openHarness(page);
+  const legend = page.locator('#sigintLegend');
+  const setLayers = (layers: string[]) => page.evaluate(
+    enabled => (window as unknown as HarnessWindow).__mapHarness.setLayersForSnapshot(enabled), layers,
+  );
+  const expectOff = async () => {
+    await expect(legend).toHaveJSProperty('hidden', true);
+    await expect(legend).toBeHidden();
+    expect(await legend.boundingBox()).toBeNull();
+  };
+
+  await expectOff();
+  await setLayers(['sigintConvergence']);
+  await expect(legend).toHaveJSProperty('hidden', false);
+  await expect(legend).toBeVisible();
+  await expect(legend.locator('.legend-label')).toHaveText(['GPS jamming', 'BGP anomaly', 'Cable outage']);
+
+  await page.locator('#app').evaluate(app => app.classList.add('home-shell-map'));
+  await expect(legend).toBeHidden();
+  expect(await legend.boundingBox()).toBeNull();
+  await expect(page.locator('.map-attribution')).toBeVisible();
+  await page.locator('#app').evaluate(app => app.classList.remove('home-shell-map'));
+  await expect(legend).toBeVisible();
+
+  await setLayers([]);
+  await expectOff();
+  await expect(page.locator('.map-attribution')).toContainText(/Natural Earth/i);
+  expect(externalBasemaps).toEqual([]);
+});

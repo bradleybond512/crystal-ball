@@ -680,6 +680,167 @@ for (const type of ['wheel', 'mousewheel']) {
   });
 }
 
+for (const type of ['wheel', 'mousewheel']) {
+  test(`globe applies one zoom per ${type} and releases the canvas on exit`, async t => {
+    const { view, parent, canvas, zoom } = await mountTimelineHost(t);
+    assert.equal(wheel(document.body, type, 1), false);
+    assert.deepEqual(zoom, []);
+    assert.equal(wheel(canvas, type, 2), true);
+    assert.equal(wheel(canvas, type, -3), true);
+    assert.deepEqual(zoom, [1000, -1500]);
+
+    const camera = view.globe.camera;
+    view.exit();
+    assert.equal(wheel(parent, type, 1), false);
+    assert.deepEqual(zoom, [1000, -1500]);
+    await view.enter();
+    view.globe.camera = camera;
+    parent.append(canvas);
+    assert.equal(wheel(canvas, type, 4), true);
+    assert.deepEqual(zoom, [1000, -1500, 2000]);
+  });
+
+  test(`scrollable controls keep native ${type} but Ctrl zooms exactly once`, async t => {
+    const { parent, zoom } = await mountTimelineHost(t);
+    const hud = parent.querySelector<HTMLElement>('.time-scrubber-hud')!;
+    const play = hud.querySelector('button')!;
+    Object.defineProperties(hud, { clientHeight: { value: 48 }, scrollHeight: { value: 160 } });
+    const bar = document.createElement('div');
+    bar.className = 'ge-layer-bar';
+    const layer = document.createElement('button');
+    bar.append(layer);
+    parent.append(bar);
+    Object.defineProperties(bar, { clientWidth: { value: 300 }, scrollWidth: { value: 1200 } });
+    assert.equal(wheel(play, type, -1), false);
+    assert.equal(wheel(layer, type, 1, { deltaX: 4 }), false);
+    assert.deepEqual(zoom, []);
+    assert.equal(wheel(play, type, -2, { ctrlKey: true }), true);
+    assert.equal(wheel(layer, type, 3, { deltaX: 4, ctrlKey: true }), true);
+    assert.deepEqual(zoom, [-1000, 1500]);
+  });
+}
+
+test('globe captures wheel zoom even when the canvas stops propagation', async t => {
+  const { canvas, zoom } = await mountTimelineHost(t);
+  canvas.addEventListener('wheel', event => event.stopPropagation(), { once: true });
+  assert.equal(wheel(canvas, 'wheel', -2), true);
+  assert.deepEqual(zoom, [-1000]);
+});
+
+for (const type of ['wheel', 'mousewheel']) {
+  test(`globe respects prior cancellation of ${type} and handles non-cancelable events once`, async t => {
+    const { canvas, zoom } = await mountTimelineHost(t);
+    const canceled = new dom.WheelEvent(type, { bubbles: true, cancelable: true, deltaY: 2 });
+    canceled.preventDefault();
+    canvas.dispatchEvent(canceled as unknown as Event);
+    assert.deepEqual(zoom, []);
+
+    const next = new dom.WheelEvent(type, { bubbles: true, cancelable: false, deltaY: -1 });
+    canvas.dispatchEvent(next as unknown as Event);
+    assert.equal(next.defaultPrevented, false);
+    assert.deepEqual(zoom, [-500]);
+  });
+}
+
+async function mountControlledGlobe(t: TestContext) {
+  const host = await mountTimelineHost(t);
+  const controller = {
+    enableInputs: true, enableZoom: true,
+    minimumZoomDistance: 1500, maximumZoomDistance: 5e7,
+  };
+  Object.assign(host.view.globe.camera.positionCartographic, { height: 1e6 });
+  Object.assign(host.state.viewer!, { scene: { screenSpaceCameraController: controller } });
+  return { ...host, controller };
+}
+
+for (const metaKey of [false, true]) {
+  test(`Cesium owns ${metaKey ? 'Meta' : 'ordinary'} wheel only on its own canvas`, async t => {
+    const { canvas, parent, zoom } = await mountControlledGlobe(t);
+    const delivered: boolean[] = [];
+    canvas.addEventListener('wheel', event => delivered.push(event.defaultPrevented));
+    for (const deltaY of [-2, 3]) {
+      const event = Object.assign(new dom.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY }), { metaKey });
+      canvas.dispatchEvent(event as unknown as Event);
+    }
+    assert.deepEqual(delivered, [false, false]);
+    assert.deepEqual(zoom, []);
+    const overlay = document.createElement('canvas');
+    parent.append(overlay);
+    assert.equal(wheel(overlay, 'wheel', 2), true);
+    assert.deepEqual(zoom, [1000]);
+  });
+}
+
+test('modified canvas wheel and legacy input get a single host zoom', async t => {
+  const { canvas, zoom } = await mountControlledGlobe(t);
+  for (const modifiers of [{ ctrlKey: true }, { shiftKey: true }, { altKey: true }, { ctrlKey: true, metaKey: true }]) {
+    const event = Object.assign(new dom.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -2 }), modifiers);
+    canvas.dispatchEvent(event as unknown as Event);
+    assert.equal(event.defaultPrevented, true);
+  }
+  assert.equal(wheel(canvas, 'mousewheel', 3), true);
+  assert.deepEqual(zoom, [-1000, -1000, -1000, -1000, 1500]);
+});
+
+for (const permission of ['enableInputs', 'enableZoom'] as const) {
+  test(`disabling ${permission} blocks host zoom but leaves native HUD scroll available`, async t => {
+    const { canvas, parent, controller, zoom } = await mountControlledGlobe(t);
+    const hud = parent.querySelector<HTMLElement>('.time-scrubber-hud')!;
+    const play = hud.querySelector('button')!;
+    Object.defineProperties(hud, { clientHeight: { value: 48 }, scrollHeight: { value: 160 } });
+    let canvasEvents = 0;
+    let controlEvents = 0;
+    canvas.addEventListener('wheel', () => { canvasEvents++; });
+    play.addEventListener('wheel', () => { controlEvents++; });
+    controller[permission] = false;
+    for (const type of ['wheel', 'mousewheel']) {
+      assert.equal(wheel(play, type, -1), false);
+      assert.equal(wheel(canvas, type, -2), true);
+      assert.equal(wheel(canvas, type, 2, { ctrlKey: true }), true);
+      assert.equal(wheel(play, type, -3, { ctrlKey: true }), true);
+      assert.equal(wheel(parent, type, 3), true);
+    }
+    assert.deepEqual(zoom, []);
+    assert.equal(canvasEvents, 0, 'no movement may be queued on the canvas while disabled');
+    assert.equal(controlEvents, 2, 'HUD propagation is unaffected');
+    const canceled = new dom.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -3 });
+    canceled.preventDefault();
+    canvas.dispatchEvent(canceled as unknown as Event);
+    assert.equal(canvasEvents, 0, 'a pre-canceled wheel must not queue movement either');
+    controller[permission] = true;
+    assert.equal(wheel(canvas, 'wheel', -1), false);
+    assert.equal(canvasEvents, 1);
+    assert.equal(wheel(play, 'wheel', 1), false);
+    assert.equal(wheel(play, 'wheel', 1, { ctrlKey: true }), true);
+    assert.deepEqual(zoom, [500]);
+  });
+}
+
+test('a canceled canvas wheel never queues movement on resume', async t => {
+  const { canvas, controller, zoom } = await mountControlledGlobe(t);
+  let delivered = 0;
+  canvas.addEventListener('wheel', () => { delivered++; });
+  for (const enabled of [false, true]) {
+    controller.enableInputs = enabled;
+    const event = new dom.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 1 });
+    event.preventDefault();
+    canvas.dispatchEvent(event as unknown as Event);
+  }
+  assert.equal(delivered, 0);
+  assert.deepEqual(zoom, []);
+});
+
+for (const type of ['wheel', 'mousewheel']) {
+  test(type + ' host zoom respects current limits', async t => {
+    const { canvas, view, zoom } = await mountControlledGlobe(t);
+    for (const [height, deltaY] of [[1500, -1], [2500, -10], [50_000_000, 1], [49_999_999, 3]] as const) {
+      view.globe.camera.positionCartographic.height = height;
+      assert.equal(wheel(canvas, type, deltaY, { ctrlKey: true }), true);
+    }
+    assert.deepEqual(zoom, [-1000, 1]);
+  });
+}
+
 async function mountActive4D(t: TestContext) {
   const host = await mountTimelineHost(t);
   const { view, state } = host;

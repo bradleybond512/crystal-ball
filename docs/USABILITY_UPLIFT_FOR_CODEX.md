@@ -1950,6 +1950,10 @@ Review after: 2026-12-27
 
 Stop desktop YouTube account events from retaining and refreshing destroyed Settings instances. Standard UI subscription cleanup. Preserve existing document-scoped connection flag updates even after the last UI subscriber leaves. Keep active and replacement updates, close/reopen and web behavior intact. No native commands, login behavior, cookie, permission, or provider changes. Verify via synthetic events only.
 
+### UX-171 — Discard late webcam pins when the globe closes
+
+Closing or reopening the globe during layer setup or feed loading must leave no orphan pins or stale writes to the next globe. Verify with deferred local fixtures.
+
 ### UX-117 — Release solar imagery Escape handlers on close
 
 Remove the solar image dialog keyboard listener on every close path, including replacement and panel teardown.
@@ -2309,6 +2313,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-090 | Stop updating saved places in destroyed Settings panels | DONE | [#2008](https://github.com/bradleybond512/crystal-ball/pull/2008) verifies detached Places stops updating, other subscribers remain live and replacement focus and open state survive repeated teardown. |
 | UX-140 | Handle each globe wheel event once | MONITOR | [#2050](https://github.com/bradleybond512/crystal-ball/pull/2050) checks simulated wheel ownership, scrollable controls, cancellation and zoom limits. Native Mac input verification remains open. |
 | UX-091 | Release desktop account refreshes on Settings teardown | DONE | [#2009](https://github.com/bradleybond512/crystal-ball/pull/2009) covers live, detached and replacement Settings, independent disposal, late flag updates, storage failures and the web path. |
+| UX-171 | Discard late webcam pins when the globe closes | IN PROGRESS | Check layer setup and delayed feeds across teardown and remount. |
 | UX-117 | Release solar imagery Escape handlers on close | DONE | [#2031](https://github.com/bradleybond512/crystal-ball/pull/2031) covers keyboard, button, backdrop, replacement and panel teardown. |
 | UX-144 | Open Settings once from the active workspace | MONITOR | [#2122](https://github.com/bradleybond512/crystal-ball/pull/2122) covers fixture onboarding, desktop routing, simulated iMessage focus and teardown. Installed macOS acceptance remains open. |
 | UX-092 | Release the proximity toggle on layout teardown | DONE | [#2010](https://github.com/bradleybond512/crystal-ball/pull/2010) verifies single toggles after rebinding, nested clicks, escaped names, preserved selection and independent subscribers after teardown. |

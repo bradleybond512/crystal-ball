@@ -354,6 +354,40 @@ for (const home of [false, true]) {
   });
 }
 
+test('Setup Wizard controls receive focus and clicks above Settings', async ({ page }) => {
+  await mountLayeredSurfaces(page);
+  await openSettings(page, 'api-keys');
+  const opener = page.locator('#unifiedSettingsModal [data-tab="api-keys"]');
+  const wizard = page.getByRole('dialog', { name: 'Credential setup' });
+  const finish = wizard.getByRole('button', { name: 'Finish for now' });
+  const next = wizard.getByRole('button', { name: 'Continue →' });
+  for (const size of [{ width: 1200, height: 720 }, { width: 640, height: 360 }]) {
+    await page.setViewportSize(size);
+    await opener.focus();
+    await page.evaluate(async () => {
+      const { SetupWizard } = await import('/src/components/SetupWizard.ts');
+      // Start at the checkpoint so no credential field or clipboard watcher is needed.
+      new SetupWizard(document.body, { isSet: () => true, onClose: () => {} }).open();
+    });
+    await expect(finish).toBeFocused();
+    await expectHit(page, '.setup-wizard-footer button:first-child');
+    await page.keyboard.press('Shift+Tab');
+    await expect(next).toBeFocused();
+    await expectHit(page, '.setup-wizard-footer .primary');
+    await page.keyboard.press('Tab');
+    await expect(finish).toBeFocused();
+    await finish.click();
+    await expect(wizard).toHaveCount(0);
+    await expect(page.locator('#unifiedSettingsModal')).toHaveClass(/active/);
+    await expect(opener).toBeFocused();
+    await expectHit(page, '.unified-settings-close');
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#unifiedSettingsModal')).not.toHaveClass(/active/);
+  expect(await page.evaluate(() => (window as unknown as { fixtureEffects: unknown }).fixtureEffects))
+    .toEqual({ review: 0, keepOff: 0, shelfClicks: 0, backgroundClicks: 0 });
+});
+
 test('Settings has one content scroller and keeps header, tabs and last controls reachable', async ({ page }, info) => {
   await page.setViewportSize({ width: 640, height: 360 });
   await mountLayeredSurfaces(page);

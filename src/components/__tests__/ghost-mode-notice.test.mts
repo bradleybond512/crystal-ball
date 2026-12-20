@@ -63,6 +63,97 @@ test('keyboard button exits restored Ghost and returns focus to the mode control
   assert.ok(document.activeElement === f.toolbar, 'focus on expected control');
 });
 
+for (const target of ['toolbarModeBtn', 'sidebarCollapseBtn']) {
+  test(`collapsed desktop returns Ghost exit focus to ${target}`, (t) => {
+    const f = setup(t);
+    const toggle = document.createElement('button');
+    toggle.id = 'sidebarCollapseBtn';
+    const mode = document.createElement('button');
+    mode.id = 'toolbarModeBtn';
+    const classes = document.body.className;
+    document.body.classList.add('is-desktop-macos', 'sidebar-collapsed');
+    document.body.append(toggle);
+    if (target === mode.id) document.body.append(mode);
+    t.after(() => {
+      document.body.className = classes;
+      toggle.remove();
+      mode.remove();
+    });
+
+    const exit = f.action('exit-ghost');
+    exit.focus();
+    exit.click();
+    assert.equal(f.exitCalls.length, 1);
+    assert.equal(f.root.hidden, true);
+    assert.equal(document.activeElement?.id, target);
+  });
+}
+
+function noticeKey(target: HTMLButtonElement, key: string, repeat: boolean, type = 'keydown') {
+  const event = new window.KeyboardEvent(type, { key, repeat, bubbles: true, cancelable: true });
+  target.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+for (const key of ['Enter', ' ']) {
+  test(`Ghost focus transfers suppress held ${key === ' ' ? 'Space' : key} until a fresh activation`, t => {
+    const f = setup(t, { mode: null, preference: 'unknown' });
+    const classes = document.body.className;
+    document.body.classList.add('is-desktop-macos', 'sidebar-collapsed');
+    t.after(() => { document.body.className = classes; });
+    f.toolbar.id = 'toolbarModeBtn';
+    const choose = f.action('use-ghost');
+    const exit = f.action('exit-ghost');
+    choose.focus();
+    choose.click();
+    assert.deepEqual(f.choices, ['ghost']);
+    assert.ok(document.activeElement === exit);
+    assert.equal(noticeKey(exit, key, true), true);
+    assert.equal(noticeKey(exit, 'ArrowDown', true), false);
+    assert.equal(noticeKey(exit, key, true), true);
+    assert.deepEqual(f.exitCalls, []);
+    assert.equal(noticeKey(exit, key, false), false);
+    assert.equal(noticeKey(exit, key, true), false, 'a fresh press releases the old guard');
+    exit.click();
+    assert.equal(f.exitCalls.length, 1);
+    assert.ok(document.activeElement === f.toolbar);
+    assert.equal(noticeKey(f.toolbar, key, true), true);
+    assert.equal(noticeKey(f.toolbar, 'Tab', false), false);
+    assert.equal(noticeKey(f.toolbar, key, true), true);
+    assert.equal(noticeKey(f.toolbar, key, false, 'keyup'), false);
+    assert.equal(noticeKey(f.toolbar, key, true), false, 'keyup releases the transferred toolbar');
+    assert.equal(noticeKey(f.toolbar, key, false), false);
+  });
+}
+
+test('unmount during focus transfer cannot leave a guard on the toolbar', t => {
+  const f = setup(t);
+  f.toolbar.addEventListener('focus', () => f.unmount(), { once: true });
+  f.action('exit-ghost').focus();
+  f.action('exit-ghost').click();
+  assert.equal(f.root.isConnected, false);
+  assert.equal(noticeKey(f.toolbar, 'Enter', true), false);
+});
+
+for (const cleanup of ['blur', 'unmount']) {
+  test(`Ghost exit releases its repeat guard on ${cleanup}`, t => {
+    const f = setup(t);
+    const exit = f.action('exit-ghost');
+    exit.focus();
+    exit.click();
+    assert.ok(document.activeElement === f.toolbar);
+    assert.equal(noticeKey(f.toolbar, 'Enter', true), true);
+    if (cleanup === 'blur') {
+      f.toolbar.blur();
+      f.toolbar.focus();
+    } else {
+      f.unmount();
+    }
+    assert.equal(noticeKey(f.toolbar, 'Enter', true), false);
+    assert.equal(f.exitCalls.length, 1);
+  });
+}
+
 test('unknown preference explains the hold, offers an explicit choice and withholds Ghost counters', (t) => {
   const f = setup(t, { mode: null, preference: 'unknown' });
   assert.equal(f.root.hidden, false);

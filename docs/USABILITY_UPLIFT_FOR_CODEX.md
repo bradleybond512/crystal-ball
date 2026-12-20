@@ -1950,6 +1950,10 @@ Adjust current and pending heatmap colors locally while preserving intensity. Ig
 
 ### UX-175 — Show disabled news feeds accurately in Settings
 
+Status: MONITOR
+Exit condition: In the installed macOS app, disable all sources in a news category and in Intel, refresh, and verify that disabled rows clear their timestamps and counts while enabled rows are unaffected. Re-enable sources and verify that the next refresh restores their ordinary status, timestamps and counts.
+Review after: 2026-12-21
+
 When every source in a category or Intel is off, clear its status count and update time on the next refresh. Preserve the normal status of enabled feeds.
 
 ### UX-095 — Announce the selected 4D zoom interval
@@ -2173,7 +2177,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-094 | Keep location search typing out of globe shortcuts | DONE | [#2013](https://github.com/bradleybond512/crystal-ball/pull/2013) isolates search typing from globe and flight commands while preserving Escape, bookmarks outside flight and movement releases. |
 | UX-116 | Keep unsupported heatmaps from clearing the globe | DONE | [#2053](https://github.com/bradleybond512/crystal-ball/pull/2053) checks disabled choices, accessible selection and pending data. |
 | UX-115 | Apply heatmap opacity without reloading data | DONE | [#2030](https://github.com/bradleybond512/crystal-ball/pull/2030) updates active and pending cells locally and discards superseded responses. |
-| UX-175 | Show disabled news feeds accurately in Settings | DONE | [#2090](https://github.com/bradleybond512/crystal-ball/pull/2090) clears disabled category and Intel timestamps and counts on refresh. |
+| UX-175 | Show disabled news feeds accurately in Settings | MONITOR | [#2090](https://github.com/bradleybond512/crystal-ball/pull/2090) tests disabled category and Intel status, enabled-feed isolation, and recovery after re-enabling. Installed macOS acceptance remains open. |
 | UX-095 | Announce the selected 4D zoom interval | DONE | [#2014](https://github.com/bradleybond512/crystal-ball/pull/2014) covers initial selection, clicks, keyboard zoom and retained focus. |
 | UX-139 | Run globe letter shortcuts once per press | DONE | [#2049](https://github.com/bradleybond512/crystal-ball/pull/2049) checks editing, modifiers, held keys and flight transitions. |
 | UX-096 | Retire location searches when the globe closes | DONE | [#2015](https://github.com/bradleybond512/crystal-ball/pull/2015) covers canceled timers, detached controls and late responses across teardown and remount. |

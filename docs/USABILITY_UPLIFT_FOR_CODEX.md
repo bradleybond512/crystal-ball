@@ -1901,6 +1901,10 @@ Clear old suggestions immediately on edits and Escape. Ignore superseded replies
 
 Separate the active 4D event lanes from playback controls at 1200 × 720 and above. Preserve the globe canvas and inactive layout. Smaller windows need separate scrolling work.
 
+### UX-178 — Keep focus outside a closing Welcome dialog
+
+When Escape closes Welcome during a step transition, discard the delayed advance so the next step cannot take focus from the opener.
+
 ### UX-100 — Align the NOW marker with the 4D time scale
 
 Center NOW on the same track coordinate used for events and dragging in both text directions. Keep zoom and playback behavior unchanged.
@@ -2074,6 +2078,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-113 | Discard radar frames after globe teardown | DONE | [#2029](https://github.com/bradleybond512/crystal-ball/pull/2029) covers late responses, replacement owners and ordinary cleanup. |
 | UX-098 | Keep globe results tied to the current search | DONE | [#2017](https://github.com/bradleybond512/crystal-ball/pull/2017) covers edits, Escape, repeated queries, stale replies and detached selections within one active search view. |
 | UX-099 | Keep desktop 4D events clear of playback controls | DONE | [#2018](https://github.com/bradleybond512/crystal-ball/pull/2018) covers desktop weather event selection, collapse and reopening, and restoration of inactive playback layout. |
+| UX-178 | Keep focus outside a closing Welcome dialog | IN PROGRESS | Check late transition events and the timeout fallback after Escape. |
 | UX-100 | Align the NOW marker with the 4D time scale | DONE | [#2019](https://github.com/bradleybond512/crystal-ball/pull/2019) covers marker alignment, drag mapping and adjacent targets in both text directions. |
 | UX-101 | Keep 4D events clickable during refresh | DONE | [#2020](https://github.com/bradleybond512/crystal-ball/pull/2020) covers held clicks during playback and refresh, updated tooltips and retiring replaced events. |
 | UX-102 | Stop interrupted 4D timeline drags | DONE | [#2021](https://github.com/bradleybond512/crystal-ball/pull/2021) covers release, interrupted drags, repeated starts and listener cleanup on teardown. |

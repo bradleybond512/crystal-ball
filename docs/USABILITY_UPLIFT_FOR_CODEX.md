@@ -1486,6 +1486,10 @@ Evidence: [Candidate #1924](https://github.com/bradleybond512/crystal-ball/pull/
 Exit condition: Establish current owner/activity evidence, independent verified recovery and adequate status/patch coverage, then obtain separate cleanup approval and verify that no open PR or unique work is lost. Destructive branch/worktree cleanup and cleanup-workflow reactivation remain held.
 Review after: 2026-11-29
 
+### UX-131 — Restore UCDP category and map clicks after refresh
+
+Offline event fixtures reproduced an inert first category click and two map callbacks per click after repeated deliveries. Verify that category controls and event rows work once per click across delayed rendering and identical refreshes. Keep event data and map policy unchanged.
+
 ### UX-069 — Align auto-PR messaging with the actual publication path
 
 Status: DONE
@@ -1829,6 +1833,10 @@ Retain pending deadlines across early and late timer callbacks. Prioritize overd
 
 Recheck the receipt at projection time and retain pending deadlines through timer scheduling, early callbacks and late wakeups. Preserve expiry thresholds, reentrant tracking and teardown.
 
+### UX-122 — Restore displacement tabs and country map actions
+
+Handle deferred and repeated panel renders once. Keep countries without coordinates visible without moving the map.
+
 ### UX-086 — Validate article links in intelligence panels
 
 Render unsupported destinations as plain text. Permit public HTTP and HTTPS on web and HTTPS on desktop. Reject local, numeric and credentialed destinations. Preserve valid query parameters and existing link controls.
@@ -1840,6 +1848,10 @@ Use the registered panel keys for ReliefWeb, Bellingcat and DSCA. Dispatch Congr
 ### UX-088 — Keep Finance headlines independent from quotes
 
 Keep Markets, Commodities and Crypto quotes and headlines independent in Finance. Create one localized news panel per category. Preserve category lookups, saved panel keys, other variants and network behavior. Verify unique content IDs, independent diagnostics, correct updates and complete teardown with offline fixtures. Standard UI change. Main risk is losing a panel when a quote owner is absent. No migrations or new data sources.
+
+### UX-118 — Count enabled sources from the current catalog
+
+Keep enabled totals accurate when saved preferences include sources absent from the current catalog.
 
 ### UX-089 — Release the status panel on workspace teardown
 
@@ -1853,6 +1865,10 @@ Stop saved-place notifications from updating destroyed Settings panels. Preserve
 
 Stop desktop YouTube account events from retaining and refreshing destroyed Settings instances. Standard UI subscription cleanup. Preserve existing document-scoped connection flag updates even after the last UI subscriber leaves. Keep active and replacement updates, close/reopen and web behavior intact. No native commands, login behavior, cookie, permission, or provider changes. Verify via synthetic events only.
 
+### UX-117 — Release solar imagery Escape handlers on close
+
+Remove the solar image dialog keyboard listener on every close path, including replacement and panel teardown.
+
 ### UX-092 — Release the proximity toggle on layout teardown
 
 Release the desktop proximity button click handler and filter subscription on layout teardown and before rebinding. Preserve live delegated clicks, saved-place selection, escaping, current filter state and other subscribers. Standard UI repair. Verify stale clicks and notifications using a synthetic in-memory filter. No service, permission, alert or persistence changes.
@@ -1865,6 +1881,10 @@ Both Tab directions cancel focus movement and toggle the swimlane in 4D mode. Re
 
 Typing in globe search can start navigation, activate 4D or save a waypoint. Flight controls can consume letters too. Preserve native editing, browser traversal, Escape, explicit bookmark commands outside flight and movement key releases. Test with fake dependencies and no live location or search requests.
 
+### UX-115 — Apply heatmap opacity without reloading data
+
+Adjust current and pending heatmap colors locally while preserving intensity. Ignore superseded results.
+
 ### UX-095 — Announce the selected 4D zoom interval
 
 The five zoom buttons expose identical accessibility states after selection changes. Keep exactly one pressed state synchronized with the visible interval on mount, clicks and keyboard zoom. Preserve button names, native focus and timeline behavior.
@@ -1876,6 +1896,10 @@ Cancel queued searches on teardown and keep retired inputs, result buttons and d
 ### UX-097 — Align narrow globe timeline controls with keyboard order
 
 Keep the full-width slider between Play and speed controls on narrow screens. Restore visible focus outlines and preserve scrolling. The separate 4D overlay overlap remains open.
+
+### UX-113 — Discard radar frames after globe teardown
+
+Allow only the current globe layer to attach completed radar imagery. Preserve ordinary loading and cleanup.
 
 ### UX-098 — Keep globe results tied to the current search
 
@@ -1901,6 +1925,10 @@ Release drag listeners when the primary button is released, focus is lost or the
 
 Allow scrolling between the time controls and event lanes without zooming the globe. Preserve desktop and standalone controls.
 
+### UX-108 — Announce globe layer selections
+
+Expose the selected state of globe layer toggles to assistive technology. Preserve the visual selection and exclude action buttons.
+
 ### UX-104 — Keep Exit and Skip accessible during Auto-Follow
 
 In small 4D windows, fit Auto-Follow between the drag strip and search. Keep the clock, ticker and keyboard focus visible.
@@ -1912,6 +1940,10 @@ Provide one Tab stop per populated lane, chronological arrow navigation and nati
 ### UX-106 — Restore keyboard focus after globe searches
 
 Return keyboard users to the empty search field after selecting a result. Preserve pointer selection and globe shortcuts.
+
+### UX-107 — Keep globe layers and Auto-Follow reachable outside 4D
+
+Keep the time controls above the layer bar and allow native scrolling without moving the camera. Preserve compact Auto-Follow controls and 4D behavior.
 
 ## Progress Tracker
 
@@ -2015,6 +2047,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-067 | Green release-integrity signal on main | DONE | #1957 records #1898 and [strict main run](https://github.com/bradleybond512/crystal-ball/actions/runs/49418204604) on aba3c18e85. Release acceptance remains separate. |
 | UX-068 | Inventory branches and worktrees before cleanup | MONITOR — HIGH ASSURANCE | [Candidate #1924](https://github.com/bradleybond512/crystal-ball/pull/1924); [validation](validation/UX-068-WORKTREE-INVENTORY.md). Bounded offline evidence only; ownership, independent recovery, status/patch coverage and separately approved cleanup remain open. Destructive cleanup stays held. Review after 2026-11-29; fresh reviews and hosted checks required. |
 | UX-080 | Keep the Related strip clear of Entity Heat | MONITOR | Candidate #1952; [browser and mutation validation](validation/UX-080-RELATED-RAILS.md). Installed acceptance remains open. |
+| UX-131 | Restore UCDP category and map clicks | DONE | [#2039](https://github.com/bradleybond512/crystal-ball/pull/2039) tests first render, category changes and repeated deliveries. |
 | UX-069 | Auto-PR workflow warning | DONE | #1925 and [hosted acceptance](validation/UX-069-HOSTED-ACCEPTANCE.md) in #1962. Two draft pushes preserved explicit publication and protected closeout. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Merged #1903](https://github.com/bradleybond512/crystal-ball/pull/1903). [Seven scheduled jobs](https://github.com/bradleybond512/crystal-ball/actions/runs/48355993531) and [mixed selection](https://github.com/bradleybond512/crystal-ball/actions/runs/49058070654) passed at the revisions above. [December 16 full sweep](https://github.com/bradleybond512/crystal-ball/actions/runs/49782046207) passed. [Evidence update #1969](https://github.com/bradleybond512/crystal-ball/pull/1969). Broader browser scheduling remains open. |
 | UX-071 | Design safe Rust tests and Clippy CI | MONITOR — HIGH ASSURANCE | [Merged #1904](https://github.com/bradleybond512/crystal-ball/pull/1904) and [hosted native checks](https://github.com/bradleybond512/crystal-ball/actions/runs/49676971246/attempts/2) verified at their respective revisions. [Evidence update #1966](https://github.com/bradleybond512/crystal-ball/pull/1966). Exact-main installed acceptance remains open. |
@@ -2032,27 +2065,34 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-083 | Make Markets scrollable by keyboard | DONE | [#2001](https://github.com/bradleybond512/crystal-ball/pull/2001) verified Tab entry and exit, scrolling, focus retention and the axe scroll check in Chromium and WebKit with synthetic quotes. |
 | UX-084 | Keep Lifelines evidence expiry updates on time | DONE | [#2002](https://github.com/bradleybond512/crystal-ball/pull/2002) covers early and late timers, evidence priority, replacement and private repaint. |
 | UX-085 | Refresh Emergency Readiness at expiry | DONE | [#2003](https://github.com/bradleybond512/crystal-ball/pull/2003) covers receipt expiry at projection, timer crossings, late wakes, foreground recovery, replacement and cleanup. |
+| UX-122 | Restore displacement tabs and country map actions | DONE | [#2033](https://github.com/bradleybond512/crystal-ball/pull/2033) covers deferred and repeated renders, keyboard actions and missing coordinates. |
 | UX-086 | Validate article links in intelligence panels | DONE | [#2004](https://github.com/bradleybond512/crystal-ball/pull/2004) covers safe article links and plain-text fallbacks in web and desktop modes. |
 | UX-087 | Restore delivery to seven intelligence panels | DONE | [#2005](https://github.com/bradleybond512/crystal-ball/pull/2005) covers all seven registered panel adapters, failure, recovery and web, desktop and degraded ReliefWeb responses. |
 | UX-088 | Keep Finance headlines independent from quotes | DONE | [#2006](https://github.com/bradleybond512/crystal-ball/pull/2006) verifies six distinct mounted panels, localization, independent quote and news health, missing quotes and teardown. |
+| UX-118 | Count enabled sources from the current catalog | DONE | [#2032](https://github.com/bradleybond512/crystal-ball/pull/2032) covers stale preferences, empty catalogs, filtered bulk changes and individual selections. |
 | UX-089 | Release the status panel on workspace teardown | DONE | [#2007](https://github.com/bradleybond512/crystal-ball/pull/2007) verifies single disposal, stale callback isolation, partial setup, shared ticker lifetime and Settings focus. |
 | UX-090 | Stop updating saved places in destroyed Settings panels | DONE | [#2008](https://github.com/bradleybond512/crystal-ball/pull/2008) verifies detached Places stops updating, other subscribers remain live and replacement focus and open state survive repeated teardown. |
 | UX-091 | Release desktop account refreshes on Settings teardown | DONE | [#2009](https://github.com/bradleybond512/crystal-ball/pull/2009) covers live, detached and replacement Settings, independent disposal, late flag updates, storage failures and the web path. |
+| UX-117 | Release solar imagery Escape handlers on close | DONE | [#2031](https://github.com/bradleybond512/crystal-ball/pull/2031) covers keyboard, button, backdrop, replacement and panel teardown. |
 | UX-092 | Release the proximity toggle on layout teardown | DONE | [#2010](https://github.com/bradleybond512/crystal-ball/pull/2010) verifies single toggles after rebinding, nested clicks, escaped names, preserved selection and independent subscribers after teardown. |
 | UX-093 | Restore Tab navigation in 4D mode | DONE | [#2012](https://github.com/bradleybond512/crystal-ball/pull/2012) covers both Tab directions in active 4D and a persistent collapse button with synchronized accessible state. |
 | UX-094 | Keep location search typing out of globe shortcuts | DONE | [#2013](https://github.com/bradleybond512/crystal-ball/pull/2013) isolates search typing from globe and flight commands while preserving Escape, bookmarks outside flight and movement releases. |
+| UX-115 | Apply heatmap opacity without reloading data | DONE | [#2030](https://github.com/bradleybond512/crystal-ball/pull/2030) updates active and pending cells locally and discards superseded responses. |
 | UX-095 | Announce the selected 4D zoom interval | DONE | [#2014](https://github.com/bradleybond512/crystal-ball/pull/2014) covers initial selection, clicks, keyboard zoom and retained focus. |
 | UX-096 | Retire location searches when the globe closes | DONE | [#2015](https://github.com/bradleybond512/crystal-ball/pull/2015) covers canceled timers, detached controls and late responses across teardown and remount. |
 | UX-097 | Align narrow globe timeline controls with keyboard order | DONE | [#2016](https://github.com/bradleybond512/crystal-ball/pull/2016) covers narrow and wide keyboard order, visible focus and short-screen scrolling. |
+| UX-113 | Discard radar frames after globe teardown | DONE | [#2029](https://github.com/bradleybond512/crystal-ball/pull/2029) covers late responses, replacement owners and ordinary cleanup. |
 | UX-098 | Keep globe results tied to the current search | DONE | [#2017](https://github.com/bradleybond512/crystal-ball/pull/2017) covers edits, Escape, repeated queries, stale replies and detached selections within one active search view. |
 | UX-099 | Keep desktop 4D events clear of playback controls | DONE | [#2018](https://github.com/bradleybond512/crystal-ball/pull/2018) covers desktop weather event selection, collapse and reopening, and restoration of inactive playback layout. |
 | UX-100 | Align the NOW marker with the 4D time scale | DONE | [#2019](https://github.com/bradleybond512/crystal-ball/pull/2019) covers marker alignment, drag mapping and adjacent targets in both text directions. |
 | UX-101 | Keep 4D events clickable during refresh | DONE | [#2020](https://github.com/bradleybond512/crystal-ball/pull/2020) covers held clicks during playback and refresh, updated tooltips and retiring replaced events. |
 | UX-102 | Stop interrupted 4D timeline drags | DONE | [#2021](https://github.com/bradleybond512/crystal-ball/pull/2021) covers release, interrupted drags, repeated starts and listener cleanup on teardown. |
 | UX-103 | Keep 4D controls reachable in small windows | DONE | [#2022](https://github.com/bradleybond512/crystal-ball/pull/2022) covers keyboard and wheel scrolling to weather events, globe zoom, desktop layout and teardown. |
+| UX-108 | Announce globe layer selections | DONE | [#2027](https://github.com/bradleybond512/crystal-ball/pull/2027) covers visual and accessible selection parity on mount, clicks, keyboard shortcuts and host corrections. |
 | UX-104 | Keep Exit and Skip accessible during Auto-Follow | DONE | [#2023](https://github.com/bradleybond512/crystal-ball/pull/2023) covers keyboard focus, native clicks, clock and ticker clearance and reopening in both text directions. |
 | UX-105 | Open 4D timeline events with the keyboard | DONE | [#2024](https://github.com/bradleybond512/crystal-ball/pull/2024) covers chronological navigation, bounded Tab stops, visible focus and activation through refresh. |
 | UX-106 | Restore keyboard focus after globe searches | DONE | [#2025](https://github.com/bradleybond512/crystal-ball/pull/2025) covers returning to search after keyboard activation while preserving pointer behavior and unrelated focus. |
+| UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

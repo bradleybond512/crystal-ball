@@ -1458,6 +1458,12 @@ must be diagnosed and rerun after reconciliation rather than waived.
   superseded, and accessible security alerts have been triaged. Do not claim
   alerts were read when access or evidence is missing.
 
+### UX-132 — Keep both hub panels responsive after refresh
+
+**Priority** Standard. **Dependencies** None.
+
+With offline fixtures, a nested click after each delivery of Paris, Paris, Paris and London triggered zero, one, two and zero map actions in both panels. Expect one per current hub click. Preserve separate story links and unchanged activity data.
+
 ### UX-067 — Restore a trustworthy release-integrity signal on main
 
 Priority: S
@@ -2074,6 +2080,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-133 | Restore National Debt sorting | DONE | [#2041](https://github.com/bradleybond512/crystal-ball/pull/2041) checks sorting, focus and freshness with offline fixtures. |
 | UX-065 | Round 4 checkpoint and remaining security drafts | DONE | [Candidate #1899](https://github.com/bradleybond512/crystal-ball/pull/1899); [dated reconciliation checkpoint](SECURITY_SCAN_ROUND_4_FOR_CODEX.md) and [current integration](validation/UX-065-SAFE-MERGE.md). Documentation checkpoint only; underlying security holds remain open. Fresh exact-tip review and hosted checks remain required. |
 | UX-066 | Dependabot backlog in reviewed batches | MONITOR | [Merged #1902](https://github.com/bradleybond512/crystal-ball/pull/1902) at `6869676878`; all 16 latest hosted workflows passed before protected closeout. [Evidence](validation/UX-066-SECURITY-INTEGRATION.md). Full backlog remains open; the separately owned dependency workflow stays untouched. Public releases, deployment and cleanup remain held. |
+| UX-132 | Restore geographic and technology hub actions | DONE | [#2040](https://github.com/bradleybond512/crystal-ball/pull/2040) checks both panels across redraws and identical deliveries. |
 | UX-067 | Green release-integrity signal on main | DONE | #1957 records #1898 and [strict main run](https://github.com/bradleybond512/crystal-ball/actions/runs/49418204604) on aba3c18e85. Release acceptance remains separate. |
 | UX-068 | Inventory branches and worktrees before cleanup | MONITOR — HIGH ASSURANCE | [Candidate #1924](https://github.com/bradleybond512/crystal-ball/pull/1924); [validation](validation/UX-068-WORKTREE-INVENTORY.md). Bounded offline evidence only; ownership, independent recovery, status/patch coverage and separately approved cleanup remain open. Destructive cleanup stays held. Review after 2026-11-29; fresh reviews and hosted checks required. |
 | UX-124 | Discard outdated news enrichment | DONE | [#2035](https://github.com/bradleybond512/crystal-ball/pull/2035) covers superseded clustering and sentiment, disabled sources and panel replacement. |

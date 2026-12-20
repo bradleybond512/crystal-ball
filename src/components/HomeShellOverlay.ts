@@ -347,12 +347,18 @@ export class HomeShellOverlay {
     this.root = root;
   }
 
-  private resolveSituation(id?: string): SituationDescriptor | undefined {
+  private openBriefingDossier(situationId: string): void {
+    const subject = this.resolveSituation(situationId);
+    if (subject) this.dossier?.open(subject);
+  }
+
+  private resolveSituation(id: unknown): SituationDescriptor | undefined {
     const active = getActiveSituation();
-    if (!id) return active;
+    if (id === undefined) return active;
+    if (typeof id !== 'string' || !id.trim()) return undefined;
     if (active?.id === id) return active;
     const event = getRecentEvents().find((e) => e.eventId === id);
-    if (!event) return active;
+    if (!event) return undefined;
     return {
       id: event.eventId,
       title: event.description,
@@ -519,7 +525,10 @@ export class HomeShellOverlay {
       category: 'navigation',
       icon: '🗂️',
       weight: 1,
-      action: () => document.dispatchEvent(new CustomEvent('cb:open-dossier', { detail: { situationId: active.id } })),
+      action: () => {
+        if (!this.resolveSituation(active.id)) return;
+        document.dispatchEvent(new CustomEvent('cb:open-dossier', { detail: { situationId: active.id } }));
+      },
     });
     this.lastSituationCommandId = id;
   }
@@ -860,11 +869,8 @@ export class HomeShellOverlay {
       return;
     }
     const situationId = target.closest<HTMLElement>('[data-situation-id]')?.dataset.situationId;
-    if (situationId) {
-      this.dossier?.open(
-        this.resolveSituation(situationId) ??
-          { id: situationId, title: situationId, category: 'severe_weather', severityScore: 50, confidence: 'low' },
-      );
+    if (situationId !== undefined) {
+      this.openBriefingDossier(situationId);
       return;
     }
     const key = target.closest<HTMLElement>('[data-panel-key]')?.dataset.panelKey;

@@ -90,6 +90,7 @@ export class EventHandlerManager implements AppModule {
   private snapshotIntervalId: ReturnType<typeof setInterval> | null = null;
   private clockIntervalId: ReturnType<typeof setInterval> | null = null;
   private _unsubActivity: (() => void) | null = null;
+  private _unbindToolbarSettings: (() => void) | null = null;
   private readonly IDLE_PAUSE_MS = 2 * 60 * 1000;
   private debouncedUrlSync = debounce(() => {
  const shareUrl = this.getShareUrl();
@@ -195,6 +196,8 @@ export class EventHandlerManager implements AppModule {
  }
  this._unsubActivity?.();
  this._unsubActivity = null;
+ this._unbindToolbarSettings?.();
+ this._unbindToolbarSettings = null;
  if (this._panelViewObserver) {
  this._panelViewObserver.disconnect();
  this._panelViewObserver = null;
@@ -456,9 +459,14 @@ export class EventHandlerManager implements AppModule {
  document.getElementById('sidebarExpandTab')?.addEventListener('click', () => this._toggleSidebar());
 
  // Toolbar overflow — Settings button
- document.getElementById('toolbarSettingsBtn')?.addEventListener('click', () => {
- (document.querySelector('#unifiedSettingsMount .mac-sidebar-footer-btn') as HTMLElement)?.click();
- });
+ this._unbindToolbarSettings?.();
+ this._unbindToolbarSettings = null;
+ const toolbarSettings = document.getElementById('toolbarSettingsBtn');
+ if (this.ctx.isDesktopApp && toolbarSettings) {
+ const openSettings = () => this.ctx.unifiedSettings?.open();
+ toolbarSettings.addEventListener('click', openSettings);
+ this._unbindToolbarSettings = () => toolbarSettings.removeEventListener('click', openSettings);
+ }
 
  // Toolbar overflow — Theme button
  document.getElementById('toolbarThemeBtn')?.addEventListener('click', () => {

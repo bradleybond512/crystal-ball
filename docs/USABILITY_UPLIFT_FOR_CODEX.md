@@ -1904,6 +1904,15 @@ Recheck the receipt at projection time and retain pending deadlines through time
 
 Handle deferred and repeated panel renders once. Keep countries without coordinates visible without moving the map.
 
+### UX-141 — Keep typing and application zoom shortcuts out of globe zoom
+
+Status: MONITOR
+Evidence: [Original candidate #2051](https://github.com/bradleybond512/crystal-ball/pull/2051) and its automated globe keyboard tests cover editors, text composition, canceled keys, modified commands and ordinary repeat zoom. Installed macOS keyboard delivery and overlay focus ownership remain unverified.
+Exit condition: On the signed Mac app from verified main, type plus or minus in an editor, including during composition, and invoke the application's modified zoom shortcuts without moving the globe. Focus the globe and hold ordinary and shifted plus or minus keys; confirm that only these move the camera repeatedly. Record the installed revision and result.
+Review after: 2026-12-21
+
+Ignore plus and minus shortcuts during editing, composition or a modified application command. Preserve ordinary, shifted and repeated globe zoom keys.
+
 ### UX-086 — Validate article links in intelligence panels
 
 Render unsupported destinations as plain text. Permit public HTTP and HTTPS on web and HTTPS on desktop. Reject local, numeric and credentialed destinations. Preserve valid query parameters and existing link controls.
@@ -2191,6 +2200,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-084 | Keep Lifelines evidence expiry updates on time | DONE | [#2002](https://github.com/bradleybond512/crystal-ball/pull/2002) covers early and late timers, evidence priority, replacement and private repaint. |
 | UX-085 | Refresh Emergency Readiness at expiry | DONE | [#2003](https://github.com/bradleybond512/crystal-ball/pull/2003) covers receipt expiry at projection, timer crossings, late wakes, foreground recovery, replacement and cleanup. |
 | UX-122 | Restore displacement tabs and country map actions | DONE | [#2033](https://github.com/bradleybond512/crystal-ball/pull/2033) covers deferred and repeated renders, keyboard actions and missing coordinates. |
+| UX-141 | Keep typing and application zoom shortcuts out of globe zoom | MONITOR | [Original candidate #2051](https://github.com/bradleybond512/crystal-ball/pull/2051) checks editors, composition, canceled keys, modifiers and repeat zoom. Installed macOS acceptance remains open. |
 | UX-086 | Validate article links in intelligence panels | DONE | [#2004](https://github.com/bradleybond512/crystal-ball/pull/2004) covers safe article links and plain-text fallbacks in web and desktop modes. |
 | UX-087 | Restore delivery to seven intelligence panels | DONE | [#2005](https://github.com/bradleybond512/crystal-ball/pull/2005) covers all seven registered panel adapters, failure, recovery and web, desktop and degraded ReliefWeb responses. |
 | UX-088 | Keep Finance headlines independent from quotes | DONE | [#2006](https://github.com/bradleybond512/crystal-ball/pull/2006) verifies six distinct mounted panels, localization, independent quote and news health, missing quotes and teardown. |

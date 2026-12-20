@@ -865,12 +865,15 @@ export class GodsVisionView {
  }
 
  // +/- zoom
+ if (ke.key !== '=' && ke.key !== '+' && ke.key !== '-' && ke.key !== '_') return;
+ if (ke.defaultPrevented || ke.isComposing || ke.metaKey || ke.ctrlKey || ke.altKey
+ || isTypingTarget(ke.target) || (ke.target instanceof Element && ke.target.closest('[role="textbox"]'))) return;
  const camera = this.globe?.camera;
  if (!camera) return;
  const alt = camera.positionCartographic.height;
  if (ke.key === '=' || ke.key === '+') {
  camera.zoomIn(alt * 0.4);
- } else if (ke.key === '-' || ke.key === '_') {
+ } else {
  camera.zoomOut(alt * 0.4);
  }
  }),

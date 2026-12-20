@@ -384,6 +384,26 @@ async function loadHost() {
   const result = await build({
     entryPoints: [hostPath], bundle: true, write: false, format: 'esm', platform: 'node',
     plugins: [{ name: 'ux016-peripheral-fixtures', setup(builder) {
+      builder.onResolve({ filter: /^@\/components\/NavigationPanel$/ }, () => ({
+        path: path.resolve('src/components/NavigationPanel.ts'),
+      }));
+      builder.onResolve({ filter: /^(maplibre-gl|\.\/maplibre-worker|@\/services\/runtime-config)$/ }, args => {
+        if (args.importer.endsWith('/NavigationPanel.ts')) return { path: args.path, namespace: 'ux016-map' };
+      });
+      builder.onLoad({ filter: /.*/, namespace: 'ux016-map' }, () => ({ contents: `
+        export function configureMapLibreWorker() {}
+        export function getRuntimeConfigSnapshot() { return { secrets: {} }; }
+        export class Map {
+          constructor({ container }) {
+            const canvas = document.createElement('canvas');
+            canvas.className = 'maplibregl-canvas';
+            container.append(canvas);
+          }
+          addControl() {} remove() {}
+        }
+        export class NavigationControl {}
+        export class ScaleControl {}
+      ` }));
       builder.onResolve({ filter: /.*/ }, args => {
         if (args.importer !== hostPath) return;
         if (real.has(args.path)) return { path: pathToFileURL(path.resolve('src', args.path.slice(2) + '.ts')).href, external: true };
@@ -726,6 +746,80 @@ test('overflowing 4D timeline owns wheel scrolling at both limits without taking
   assert.equal(timeline.isConnected, false);
   assert.equal(wheel(parent, 'wheel', 1), false);
   assert.equal(wheel(parent, 'mousewheel', 1), false);
+});
+
+async function mountNavigation(t: TestContext) {
+  const host = await mountTimelineHost(t);
+  const panel = host.view.navPanel;
+  host.view.navigationActive = true;
+  panel.show();
+  const map = host.parent.querySelector<HTMLCanvasElement>('.maplibregl-canvas')!;
+  const directions = map.parentElement!.nextElementSibling!;
+  assert.equal(window.getComputedStyle(directions).overflowY, 'auto');
+  return { ...host, panel, map, directions };
+}
+
+for (const type of ['wheel', 'mousewheel']) {
+  test(`visible navigation keeps map and directions ${type} away from the globe`, async t => {
+    const { map, directions, panel, parent, zoom } = await mountNavigation(t);
+    for (const target of [map, directions]) {
+      let received = 0;
+      target.addEventListener(type, () => { received++; });
+      assert.equal(wheel(target, type, 1), false);
+      assert.equal(wheel(target, type, -1, { ctrlKey: true }), false);
+      assert.equal(received, 2);
+    }
+    assert.deepEqual(zoom, []);
+    panel.hide();
+    assert.equal(wheel(parent, type, 2), true);
+    assert.ok(zoom.length > 0);
+    assert.equal(zoom[zoom.length - 1], 1000);
+    const before = zoom.length;
+    panel.show();
+    assert.equal(wheel(map, type, -2), false);
+    assert.equal(zoom.length, before);
+  });
+}
+
+test('visible navigation preserves pinch defaults and releases them when hidden', async t => {
+  const { map, directions, panel, parent, zoom } = await mountNavigation(t);
+  function gesture(target: Element, scale?: number) {
+    const type = scale === undefined ? 'gesturestart' : 'gesturechange';
+    const event = Object.assign(new dom.Event(type, { bubbles: true, cancelable: true }), { scale });
+    target.dispatchEvent(event as unknown as Event);
+    return event.defaultPrevented;
+  }
+  assert.equal(gesture(map), false);
+  assert.equal(gesture(map, 1.25), false);
+  assert.equal(gesture(directions, 0.75), false);
+  assert.deepEqual(zoom, []);
+  panel.hide();
+  assert.equal(gesture(parent), true);
+  assert.equal(gesture(parent, 0.75), true);
+  assert.deepEqual(zoom, [750]);
+  panel.show();
+  assert.equal(gesture(map), false);
+  assert.equal(gesture(map, 0.75), false);
+  assert.deepEqual(zoom, [750]);
+});
+
+test('navigation protects globe zoom keys only while its map is visible', async t => {
+  const { map, directions, panel, zoom } = await mountNavigation(t);
+  for (const symbol of ['+', '=', '-', '_']) {
+    assert.equal(key(map, symbol).defaultPrevented, false);
+    assert.equal(key(directions, symbol).defaultPrevented, false);
+  }
+  assert.deepEqual(zoom, []);
+  panel.hide();
+  key(document.body, '+');
+  assert.deepEqual(zoom, [-400]);
+  panel.show();
+  key(document.body, '-');
+  assert.deepEqual(zoom, [-400]);
+  key(map, 'n');
+  assert.equal(panel.visible, false);
+  key(document.body, '-');
+  assert.deepEqual(zoom, [-400, 400]);
 });
 
 function eventLane(t: TestContext) {

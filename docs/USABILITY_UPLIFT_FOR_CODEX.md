@@ -1917,6 +1917,10 @@ Keep unchanged events under the pointer during timeline updates. Refresh their d
 
 Release drag listeners when the primary button is released, focus is lost or the timeline closes. Keep ordinary scrubbing unchanged.
 
+### UX-181 — Preserve Space activation while Entity Heat refreshes
+
+A refresh between keydown and keyup cancels the focused button’s native action. Keep the same visible entity operable with its current alert IDs, including after rank changes.
+
 ### UX-103 — Keep 4D controls reachable in small windows
 
 Allow scrolling between the time controls and event lanes without zooming the globe. Preserve desktop and standalone controls.
@@ -2082,6 +2086,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-100 | Align the NOW marker with the 4D time scale | DONE | [#2019](https://github.com/bradleybond512/crystal-ball/pull/2019) covers marker alignment, drag mapping and adjacent targets in both text directions. |
 | UX-101 | Keep 4D events clickable during refresh | DONE | [#2020](https://github.com/bradleybond512/crystal-ball/pull/2020) covers held clicks during playback and refresh, updated tooltips and retiring replaced events. |
 | UX-102 | Stop interrupted 4D timeline drags | DONE | [#2021](https://github.com/bradleybond512/crystal-ball/pull/2021) covers release, interrupted drags, repeated starts and listener cleanup on teardown. |
+| UX-181 | Preserve Space activation while Entity Heat refreshes | IN PROGRESS | Check subscriber and timer updates, reordered entities and removal. |
 | UX-103 | Keep 4D controls reachable in small windows | DONE | [#2022](https://github.com/bradleybond512/crystal-ball/pull/2022) covers keyboard and wheel scrolling to weather events, globe zoom, desktop layout and teardown. |
 | UX-108 | Announce globe layer selections | DONE | [#2027](https://github.com/bradleybond512/crystal-ball/pull/2027) covers visual and accessible selection parity on mount, clicks, keyboard shortcuts and host corrections. |
 | UX-104 | Keep Exit and Skip accessible during Auto-Follow | DONE | [#2023](https://github.com/bradleybond512/crystal-ball/pull/2023) covers keyboard focus, native clicks, clock and ticker clearance and reopening in both text directions. |

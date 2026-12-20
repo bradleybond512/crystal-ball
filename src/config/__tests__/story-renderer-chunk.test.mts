@@ -16,6 +16,24 @@ const manualChunks = splitting.groups?.find(group => typeof group.name === 'func
 assert.equal(typeof manualChunks, 'function');
 const chunkFor = (id: string) => (manualChunks as (id: string) => string | undefined)(id);
 
+test('the HTML bootstrap leaves the main chunk name for the application', () => {
+  const input = loaded.config.build?.rollupOptions?.input;
+  assert.ok(input && typeof input === 'object' && !Array.isArray(input));
+  assert.equal(input.bootstrap, path.resolve('index.html'));
+  assert.equal(Object.hasOwn(input, 'main'), false);
+});
+
+for (const [panel, group] of [
+  ['CommandCenter', 'panels-diagnostic'],
+  ['MaritimeIntel', 'panels-transit'],
+] as const) {
+  test(`only the exact ${panel}Panel module keeps its lazy split`, () => {
+    assert.equal(chunkFor(`/repo/src/components/${panel}Panel.ts`), undefined);
+    assert.equal(chunkFor(`/repo/src/components/${panel}DetailPanel.ts`), group);
+    assert.equal(chunkFor(`/repo/src/components/nested/${panel}Panel.ts`), group);
+  });
+}
+
 test('manual chunks gives the story renderer its own stable chunk name', () => {
   assert.equal(chunkFor('/repo/src/services/story-renderer.ts'), 'story-renderer');
 });

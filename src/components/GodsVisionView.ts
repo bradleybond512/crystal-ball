@@ -30,6 +30,7 @@ import type { CustomDataSource } from 'cesium';
 import { getMode, type AppMode, type ModeChangedDetail } from '@/services/mode-manager';
 import { tryInvokeTauri } from '@/services/tauri-bridge';
 import { logToDesktop } from '@/services/log-bridge';
+import { isTypingTarget } from '@/services/keyboard/shortcut-registry';
 import { loadBookmarks, saveBookmark } from '@/services/camera-bookmarks';
 import { saveWaypoint, WaypointTour, loadWaypoints } from '@/services/globe-waypoints';
 import { GlobeSearch } from '@/components/gods-vision/GlobeSearch';
@@ -702,6 +703,12 @@ export class GodsVisionView {
  const saveBookmarkShortcut = (ke.metaKey || ke.ctrlKey) && ke.key >= '1' && ke.key <= '5';
  if (ke.target instanceof Element && ke.target.matches('input.ge-search-input')
  && ke.key !== 'Escape' && (!saveBookmarkShortcut || this.flyMode?.isActive)) return;
+
+ const modeShortcut = ke.key === 'n' || ke.key === 'N' || ke.key === 'f' || ke.key === 'F'
+ || ke.key === 'l' || ke.key === 'L' || ke.key === 'c' || ke.key === 'C';
+ if (modeShortcut
+ && (ke.defaultPrevented || ke.repeat || ke.isComposing || ke.metaKey || ke.ctrlKey || ke.altKey
+ || isTypingTarget(ke.target) || (ke.target instanceof Element && ke.target.closest('[role="textbox"]')))) return;
 
  // ── Fly Mode key intercept ────────────────────────
  if (this.flyMode?.isActive) {

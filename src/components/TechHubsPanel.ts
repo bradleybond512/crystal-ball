@@ -74,6 +74,13 @@ export class TechHubsPanel extends Panel {
  lowColor: getCSSColor('--text-dim'),
  }),
  });
+ this.content.addEventListener('click', (event) => {
+ if (!(event.target instanceof Element) || event.target.closest('a')) return;
+ const hubId = event.target.closest<HTMLDivElement>('div.tech-hub-item')?.dataset.hubId;
+ if (!hubId) return;
+ const hub = this.activities.find(a => a.hubId === hubId);
+ if (hub) this.onHubClick?.(hub);
+ }, { signal: this.signal });
   }
 
   public setOnHubClick(handler: (hub: TechHubActivity) => void): void {
@@ -87,7 +94,7 @@ export class TechHubsPanel extends Panel {
   }
 
   private getFlag(country: string): string {
- return COUNTRY_FLAGS[country] || '🌐';
+ return COUNTRY_FLAGS[country] ?? '🌐';
   }
 
   private render(): void {
@@ -97,9 +104,13 @@ export class TechHubsPanel extends Panel {
  }
 
  const html = this.activities.map((hub, index) => {
- const trendIcon = hub.trend === 'rising' ? '↑' : (hub.trend === 'falling' ? '↓' : '');
+ let trendIcon = '';
+ if (hub.trend === 'rising') trendIcon = '↑';
+ else if (hub.trend === 'falling') trendIcon = '↓';
  const breakingTag = hub.hasBreaking ? '<span class="hub-breaking">ALERT</span>' : '';
  const topStory = hub.topStories[0];
+ const storyTitle = topStory?.title ?? '';
+ const displayTitle = storyTitle.length > 80 ? storyTitle.slice(0, 77) + '...' : storyTitle;
 
  return `
  <div class="tech-hub-item ${hub.activityLevel}" data-hub-id="${escapeHtml(hub.hubId)}" data-index="${index}">
@@ -121,26 +132,12 @@ export class TechHubsPanel extends Panel {
  </div>
  ${topStory ? `
  <a class="hub-top-story" href="${sanitizeUrl(topStory.link)}" target="_blank" rel="noopener" data-hub-id="${escapeHtml(hub.hubId)}">
- ${escapeHtml(topStory.title.length > 80 ? topStory.title.slice(0, 77) + '...' : topStory.title)}
+ ${escapeHtml(displayTitle)}
  </a>
  ` : ''}
  `;
  }).join('');
 
  this.setContent(html);
- this.bindEvents();
-  }
-
-  private bindEvents(): void {
- const items = this.content.querySelectorAll<HTMLDivElement>('.tech-hub-item');
- items.forEach((item) => {
- item.addEventListener('click', () => {
- const hubId = item.dataset.hubId;
- const hub = this.activities.find(a => a.hubId === hubId);
- if (hub && this.onHubClick) {
- this.onHubClick(hub);
- }
- });
- });
   }
 }

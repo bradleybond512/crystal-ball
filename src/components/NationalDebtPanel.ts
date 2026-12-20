@@ -37,6 +37,17 @@ export class NationalDebtPanel extends Panel {
  showCount: true,
  infoTooltip: 'Government debt as % of GDP for the world\'s most indebted nations. Source: World Bank (free, updated annually).',
  });
+ this.content.addEventListener('click', (event) => {
+ if (!(event.target instanceof Element)) return;
+ const button = event.target.closest('button[data-sort-debt]');
+ const body = button?.closest('table.debt-table')?.querySelector('tbody');
+ if (!button || !body || !Array.isArray(this.data?.countries)) return;
+ this.sortAsc = !this.sortAsc;
+ body.innerHTML = this.renderRows(this.data.countries);
+ button.closest('th')?.setAttribute('aria-sort', this.sortAsc ? 'ascending' : 'descending');
+ button.textContent = this.sortAsc ? '↑' : '↓';
+ this.invalidateContentCache();
+ }, { signal: this.signal });
  void this.fetchData();
   }
 
@@ -70,13 +81,36 @@ export class NationalDebtPanel extends Panel {
  return;
  }
 
- const sorted = [...d.countries]
+ const rows = this.renderRows(d.countries);
+ const arrow = this.sortAsc ? '↑' : '↓';
+ const html = `
+ <div style="overflow:auto;max-height:100%">
+ <table class="debt-table" style="width:100%;border-collapse:collapse;font-size:0.9em">
+ <thead>
+ <tr style="border-bottom:1px solid var(--border-color,#333)">
+ <th style="padding:4px 8px;text-align:left">Country</th>
+ <th aria-sort="${this.sortAsc ? 'ascending' : 'descending'}" style="padding:4px 8px;text-align:left">
+ Debt/GDP
+ <button type="button" aria-label="Sort by debt to GDP ratio" data-sort-debt class="debt-sort-btn" style="background:none;border:none;cursor:pointer;color:var(--text-muted,#888);font-size:0.85em;padding:0 2px">${arrow}</button>
+ </th>
+ <th style="padding:4px 8px;text-align:left">Year</th>
+ </tr>
+ </thead>
+ <tbody>${rows}</tbody>
+ </table>
+ </div>`;
+
+ this.setContent(html);
+  }
+
+  private renderRows(countries: DebtCountry[]): string {
+ const sorted = [...countries]
  .sort((a, b) => this.sortAsc ? a.debtPctGdp - b.debtPctGdp : b.debtPctGdp - a.debtPctGdp)
  .slice(0, 20);
 
  this.setCount(sorted.length);
 
- const rows = sorted.map(c => {
+ return sorted.map(c => {
  const barWidth = Math.min((c.debtPctGdp / 300) * 100, 100).toFixed(1);
  const color = debtColor(c.debtPctGdp);
  return `<tr>
@@ -90,31 +124,5 @@ export class NationalDebtPanel extends Panel {
  <td style="padding:4px 8px;color:var(--text-muted,#888);font-size:0.8em">${escapeHtml(c.year)}</td>
  </tr>`;
  }).join('');
-
- const arrow = this.sortAsc ? '&#8593;' : '&#8595;';
- const html = `
- <div style="overflow:auto;max-height:100%">
- <table class="debt-table" style="width:100%;border-collapse:collapse;font-size:0.9em">
- <thead>
- <tr style="border-bottom:1px solid var(--border-color,#333)">
- <th style="padding:4px 8px;text-align:left">Country</th>
- <th style="padding:4px 8px;text-align:left">
- Debt/GDP
- <button data-sort-debt class="debt-sort-btn" style="background:none;border:none;cursor:pointer;color:var(--text-muted,#888);font-size:0.85em;padding:0 2px">${arrow}</button>
- </th>
- <th style="padding:4px 8px;text-align:left">Year</th>
- </tr>
- </thead>
- <tbody>${rows}</tbody>
- </table>
- </div>`;
-
- this.setContent(html);
-
- const btn = this.getContentElement().querySelector('[data-sort-debt]');
- btn?.addEventListener('click', () => {
- this.sortAsc = !this.sortAsc;
- this.renderPanel();
- });
   }
 }

@@ -379,7 +379,7 @@ async function loadHost() {
   for (const match of source.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)) {
     names.set(match[2], match[1].split(',').map(value => value.trim()).filter(value => value && !value.startsWith('type ')).map(value => value.split(/\s+as\s+/)[0]));
   }
-  const real = new Set(['@/components/GlobeTimeMachine', '@/components/TimeScrubberHud',
+  const real = new Set(['@/services/keyboard/shortcut-registry', '@/components/GlobeTimeMachine', '@/components/TimeScrubberHud',
     '@/components/gods-vision/GlobeTimelineSync', '@/components/gods-vision/GlobeSearch']);
   const result = await build({
     entryPoints: [hostPath], bundle: true, write: false, format: 'esm', platform: 'node',
@@ -1107,4 +1107,77 @@ test('host without a viewer mounts no disconnected timeline control', async t =>
   assert.equal(state.consumer, null);
   key(dom.document.body);
   assert.equal([...h.pending.values()].filter(task => task.kind !== 'interval').length, 0);
+});
+
+async function mountLetterShortcuts(t: TestContext, flying = false) {
+  const { view, parent, canvas, state } = await mountTimelineHost(t);
+  const actions: string[] = [];
+  view.toggleNavigation = () => actions.push('navigation');
+  view.hud = { toggleTerminator: () => actions.push('terminator'), updateFlyMode() {}, destroy() {} };
+  view.flyMode = {
+    isActive: flying,
+    enter(mode: number) { this.isActive = true; actions.push('fly ' + mode); },
+    exit() { this.isActive = false; actions.push('exit'); },
+    switchSubMode: (mode: number) => actions.push('mode ' + mode),
+    toggleCockpit: () => actions.push('cockpit'),
+    destroy() {},
+  };
+  return { view, parent, canvas, actions, state };
+}
+
+for (const [letter, flying] of [['n', false], ['l', false], ['f', false], ['f', true], ['c', true]] as const) {
+  const context = (flying ? 'flight ' : 'globe ') + letter;
+  test(context + ' leaves timeline editing controls and text entry alone', async t => {
+    const { parent, actions } = await mountLetterShortcuts(t, flying);
+    const speed = parent.querySelector<HTMLSelectElement>('select.time-scrubber-hud__speed')!;
+    const track = parent.querySelector<HTMLInputElement>('input.time-scrubber-hud__track')!;
+    const field = document.createElement('div');
+    field.innerHTML = '<div role="textbox"><span tabindex="0">name</span></div><div contenteditable="true"><b tabindex="0">notes</b></div>';
+    parent.append(field);
+    for (const target of [speed, track, field.querySelector('span')!, field.querySelector('b')!]) {
+      target.focus();
+      assert.equal(key(target, letter).defaultPrevented, false);
+      assert.equal(key(target, letter.toUpperCase(), { shiftKey: true }).defaultPrevented, false);
+      assert.deepEqual(actions, [], target.outerHTML);
+      assert.ok(document.activeElement === target);
+    }
+  });
+
+  test(context + ' respects browser modifiers, composition, repeat and cancellation', async t => {
+    const { canvas, actions } = await mountLetterShortcuts(t, flying);
+    for (const flag of ['metaKey', 'ctrlKey', 'altKey', 'isComposing', 'repeat']) {
+      assert.equal(key(canvas, letter, { [flag]: true }).defaultPrevented, false, flag);
+      assert.deepEqual(actions, [], flag);
+    }
+    canvas.addEventListener('keydown', event => event.preventDefault(), { once: true });
+    assert.equal(key(canvas, letter).defaultPrevented, true);
+    assert.deepEqual(actions, []);
+  });
+}
+
+test('globe toggles work from the canvas and a focused timeline button without starting playback', async t => {
+  const { canvas, parent, actions, state } = await mountLetterShortcuts(t);
+  const play = parent.querySelector<HTMLButtonElement>('.time-scrubber-hud__play')!;
+  for (const letter of ['n', 'l', 'c']) key(canvas, letter);
+  play.focus();
+  for (const letter of ['N', 'L', 'F', 'C']) key(play, letter, { shiftKey: true });
+  assert.deepEqual(actions, ['navigation', 'terminator', 'navigation', 'terminator', 'fly 1', 'cockpit']);
+  assert.equal(state.consumer!.isPlaying(), false);
+  assert.ok(document.activeElement === play);
+});
+
+test('holding F across entry and exit never reverses the flight transition', async t => {
+  const { canvas, view, actions } = await mountLetterShortcuts(t);
+  key(canvas, 'f');
+  key(canvas, 'f', { repeat: true });
+  assert.deepEqual(actions, ['fly 1']);
+  for (const letter of ['n', 'l', '2', 'c']) key(canvas, letter);
+  key(canvas, 'c', { repeat: true });
+  key(canvas, 'F', { shiftKey: true });
+  key(canvas, 'F', { shiftKey: true, repeat: true });
+  assert.deepEqual(actions, ['fly 1', 'mode 2', 'cockpit', 'exit']);
+  key(canvas, 'f');
+  key(canvas, 'Escape');
+  assert.deepEqual(actions.slice(4), ['fly 1', 'exit']);
+  assert.equal(view.isActive, true);
 });

@@ -1927,6 +1927,10 @@ Both Tab directions cancel focus movement and toggle the swimlane in 4D mode. Re
 
 Typing in globe search can start navigation, activate 4D or save a waypoint. Flight controls can consume letters too. Preserve native editing, browser traversal, Escape, explicit bookmark commands outside flight and movement key releases. Test with fake dependencies and no live location or search requests.
 
+### UX-116 — Keep unsupported heatmaps from clearing the globe
+
+Make Cyber and Conflict unavailable in the globe heatmap selector. Identify the active choice and keep Seismic and Fire working while retaining all four palette configurations.
+
 ### UX-115 — Apply heatmap opacity without reloading data
 
 Adjust current and pending heatmap colors locally while preserving intensity. Ignore superseded results.
@@ -1950,6 +1954,10 @@ Allow only the current globe layer to attach completed radar imagery. Preserve o
 ### UX-098 — Keep globe results tied to the current search
 
 Clear old suggestions immediately on edits and Escape. Ignore superseded replies and errors even when the same text is entered again. Preserve keyboard behavior and the search delay.
+
+### UX-142 — Keep desktop globe heatmaps clear of theater hints
+
+Keep Fire and the opacity slider reachable beside the hint card and expanded search at 1080 × 576 and larger. Preserve compact placement.
 
 ### UX-099 — Keep desktop 4D events clear of playback controls
 
@@ -2140,12 +2148,14 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-092 | Release the proximity toggle on layout teardown | DONE | [#2010](https://github.com/bradleybond512/crystal-ball/pull/2010) verifies single toggles after rebinding, nested clicks, escaped names, preserved selection and independent subscribers after teardown. |
 | UX-093 | Restore Tab navigation in 4D mode | DONE | [#2012](https://github.com/bradleybond512/crystal-ball/pull/2012) covers both Tab directions in active 4D and a persistent collapse button with synchronized accessible state. |
 | UX-094 | Keep location search typing out of globe shortcuts | DONE | [#2013](https://github.com/bradleybond512/crystal-ball/pull/2013) isolates search typing from globe and flight commands while preserving Escape, bookmarks outside flight and movement releases. |
+| UX-116 | Keep unsupported heatmaps from clearing the globe | DONE | [#2053](https://github.com/bradleybond512/crystal-ball/pull/2053) checks disabled choices, accessible selection and pending data. |
 | UX-115 | Apply heatmap opacity without reloading data | DONE | [#2030](https://github.com/bradleybond512/crystal-ball/pull/2030) updates active and pending cells locally and discards superseded responses. |
 | UX-095 | Announce the selected 4D zoom interval | DONE | [#2014](https://github.com/bradleybond512/crystal-ball/pull/2014) covers initial selection, clicks, keyboard zoom and retained focus. |
 | UX-096 | Retire location searches when the globe closes | DONE | [#2015](https://github.com/bradleybond512/crystal-ball/pull/2015) covers canceled timers, detached controls and late responses across teardown and remount. |
 | UX-097 | Align narrow globe timeline controls with keyboard order | DONE | [#2016](https://github.com/bradleybond512/crystal-ball/pull/2016) covers narrow and wide keyboard order, visible focus and short-screen scrolling. |
 | UX-113 | Discard radar frames after globe teardown | DONE | [#2029](https://github.com/bradleybond512/crystal-ball/pull/2029) covers late responses, replacement owners and ordinary cleanup. |
 | UX-098 | Keep globe results tied to the current search | DONE | [#2017](https://github.com/bradleybond512/crystal-ball/pull/2017) covers edits, Escape, repeated queries, stale replies and detached selections within one active search view. |
+| UX-142 | Keep desktop globe heatmaps clear of theater hints | DONE | [#2054](https://github.com/bradleybond512/crystal-ball/pull/2054) checks search and hint clearance in both text directions. |
 | UX-099 | Keep desktop 4D events clear of playback controls | DONE | [#2018](https://github.com/bradleybond512/crystal-ball/pull/2018) covers desktop weather event selection, collapse and reopening, and restoration of inactive playback layout. |
 | UX-100 | Align the NOW marker with the 4D time scale | DONE | [#2019](https://github.com/bradleybond512/crystal-ball/pull/2019) covers marker alignment, drag mapping and adjacent targets in both text directions. |
 | UX-101 | Keep 4D events clickable during refresh | DONE | [#2020](https://github.com/bradleybond512/crystal-ball/pull/2020) covers held clicks during playback and refresh, updated tooltips and retiring replaced events. |

@@ -584,4 +584,13 @@ test('teardown retires the open explanation without disrupting a same-id replace
   assert.equal(next.button.getAttribute('aria-expanded'), 'true');
   h.win.document.body.click();
   assert.equal(next.button.getAttribute('aria-expanded'), 'false');
+
+  const replacement = methodology(h, 'fires');
+  next.button.click();
+  replacement.button.click();
+  next.panel.destroy();
+  assert.ok(replacement.tooltip.classList.contains('visible'));
+  methodology(h, 'air-quality').button.click();
+  assert.ok(!replacement.tooltip.classList.contains('visible'));
+  assert.equal(replacement.button.getAttribute('aria-expanded'), 'false');
 });

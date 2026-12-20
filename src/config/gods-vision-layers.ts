@@ -2,6 +2,7 @@ export interface GodsVisionLayerConfig {
   name: string;
   category: 'spatial' | 'intelligence' | 'aesthetic' | 'analytical';
   enabled: boolean;
+  planned?: boolean;
   description: string;
 }
 
@@ -200,6 +201,7 @@ export const DEFAULT_GODS_VISION_LAYERS: GodsVisionLayers = {
   terrain: {
  name: '3D Terrain',
  category: 'spatial',
+ planned: true,
  enabled: false,
  description: 'Cesium World Terrain with elevation',
   },
@@ -212,24 +214,28 @@ export const DEFAULT_GODS_VISION_LAYERS: GodsVisionLayers = {
   aircraft3d: {
  name: '3D Aircraft',
  category: 'spatial',
+ planned: true,
  enabled: false,
  description: 'Detailed glTF aircraft models at real altitude with heading',
   },
   entityGraph: {
  name: 'Entity Graph',
  category: 'analytical',
+ planned: true,
  enabled: false,
  description: 'Force-directed graph of entity relationships and connections',
   },
   rfCoverage: {
  name: 'RF Coverage',
  category: 'intelligence',
+ planned: true,
  enabled: false,
  description: 'Radio frequency coverage and signal propagation zones',
   },
   timeline: {
  name: 'Timeline',
  category: 'analytical',
+ planned: true,
  enabled: false,
  description: 'Temporal playback with event scrubbing',
   },

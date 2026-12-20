@@ -1877,18 +1877,28 @@
       "path": "src/styles/macos-native.css",
       "kind": "css-z-index",
       "anchor": "css > .setup-wizard-overlay > z-index",
-      "expression": "9999",
+      "expression": "var(--z-modal-top)",
       "count": 1,
       "bindings": [],
       "classification": "dom",
-      "owner": "macOS sidebar, God's Eye time machine and setup styling / .setup-wizard-overlay",
-      "context": "Mode-scoped sidebar pseudo-elements and positioned controls; actual parent and stacking ancestry unknown.",
-      "rationale": "Preserve the reviewed existing declaration for macOS sidebar, God's Eye time machine and setup styling / .setup-wizard-overlay. Runtime ordering was not verified.",
+      "owner": "SetupWizard",
+      "context": "RuntimeConfigPanel opens the wizard on document.body while UnifiedSettings remains open on the same parent.",
+      "rationale": "Keep wizard controls above Settings so pointer input reaches the dialog that owns keyboard focus.",
       "evidence": [
         {
           "path": "src/styles/macos-native.css",
           "anchor": "css > .setup-wizard-overlay > z-index",
-          "fact": "Declares z-index as 9999."
+          "fact": "Declares z-index as var(--z-modal-top)."
+        },
+        {
+          "path": "src/styles/main.css",
+          "anchor": "css > :root > --z-modal-top",
+          "fact": "Defines the upper modal layer as 10002."
+        },
+        {
+          "path": "src/styles/main.css",
+          "anchor": "css > #unifiedSettingsModal, #savedPlaceModal > z-index",
+          "fact": "Settings uses the lower --z-modal-raised layer."
         }
       ]
     },

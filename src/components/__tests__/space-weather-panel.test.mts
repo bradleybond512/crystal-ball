@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { Window, type HTMLElement, type KeyboardEvent } from 'happy-dom';
+import ts from 'typescript';
 
 import {
   alertSeverityClass,
@@ -311,4 +314,102 @@ test('windObservationAge tolerates the small forward skew of a propagated stamp'
   // ahead of the wall clock is routine. Beyond the tolerance it is corrupt.
   assert.equal(windObservationAge(new Date(NOW + 5 * 60 * 1000).toISOString(), NOW).stale, false);
   assert.equal(windObservationAge(new Date(NOW + 60 * 60 * 1000).toISOString(), NOW).label, 'age unknown');
+});
+
+function solarPanel(dom: Window) {
+  const source = readFileSync(new URL('../SpaceWeatherPanel.ts', import.meta.url), 'utf8');
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  });
+  const content = dom.document.createElement('div');
+  const handlers = new Set<(event: KeyboardEvent) => void>();
+  const document = {
+    body: dom.document.body,
+    createElement: dom.document.createElement.bind(dom.document),
+    addEventListener(type: string, listener: (event: KeyboardEvent) => void) {
+      assert.equal(type, 'keydown');
+      handlers.add(listener);
+    },
+    removeEventListener(type: string, listener: (event: KeyboardEvent) => void) {
+      assert.equal(type, 'keydown');
+      handlers.delete(listener);
+    },
+  };
+  const imports = {
+    Panel: class {
+      showLoading() {}
+      getContentElement() { return content; }
+      destroy() { content.remove(); }
+    },
+    t: (key: string) => key,
+    getApiBaseUrl: () => '',
+    buildDefaultImageryResponse: () => ({
+      images: [{ slug: 'sun', label: 'Sun', description: 'Solar fixture', proxyUrl: 'data:image/png;base64,' }],
+    }),
+  };
+  const load = new Function('exports', 'require', 'document', 'queueMicrotask', 'setInterval', 'clearInterval',
+    'fetch', outputText + '\nreturn exports.SpaceWeatherPanel;');
+  const Panel = load({}, () => imports, document, () => {}, () => 1, () => {}, () => assert.fail('unexpected fetch')) as new () => { destroy(): void };
+  const panel = new Panel();
+  const button = dom.document.createElement('button');
+  button.dataset.swImageryOpen = 'sun';
+  content.append(button);
+  document.body.append(content);
+  const dialog = () => document.body.querySelector<HTMLElement>('[role=dialog]');
+  function open() {
+    button.click();
+    const current = dialog();
+    assert.ok(current);
+    assert.equal(document.body.querySelectorAll('[role=dialog]').length, 1);
+    return current;
+  }
+  return {
+    panel, handlers, open, dialog,
+    key(key: string) {
+      const event = new dom.KeyboardEvent('keydown', { key });
+      for (const handler of [...handlers]) handler(event);
+    },
+  };
+}
+
+for (const action of ['close button', 'backdrop', 'Escape', 'destroy']) {
+  test(`solar imagery releases its document listener on ${action}`, t => {
+    const dom = new Window();
+    t.after(() => dom.happyDOM.abort());
+    const h = solarPanel(dom);
+    const keys: string[] = [];
+    h.handlers.add(event => keys.push(event.key));
+    for (let i = 0; i < (action === 'destroy' ? 1 : 3); i++) {
+      const modal = h.open();
+      assert.equal(h.handlers.size, 2);
+      h.key('ArrowRight');
+      modal.querySelector('img')!.click();
+      assert.ok(h.dialog() === modal);
+      if (action === 'close button') modal.querySelector('button')!.click();
+      else if (action === 'backdrop') modal.click();
+      else if (action === 'Escape') h.key('Escape');
+      else h.panel.destroy();
+      assert.ok(!h.dialog());
+      assert.equal(h.handlers.size, 1);
+      h.key('Enter');
+      assert.deepEqual(keys.splice(0), action === 'Escape' ? ['ArrowRight', 'Escape', 'Enter'] : ['ArrowRight', 'Enter']);
+    }
+  });
+}
+
+test('replacing a solar dialog retires its handler and detached close controls', t => {
+  const dom = new Window();
+  t.after(() => dom.happyDOM.abort());
+  const h = solarPanel(dom);
+  const old = h.open();
+  const current = h.open();
+  assert.equal(old.isConnected, false);
+  old.querySelector('button')!.click();
+  old.click();
+  assert.ok(h.dialog() === current);
+  assert.equal(h.handlers.size, 1);
+  h.key('Escape');
+  assert.ok(!h.dialog());
+  assert.equal(h.handlers.size, 0);
+  h.panel.destroy();
 });

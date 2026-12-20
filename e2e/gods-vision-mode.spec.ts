@@ -576,6 +576,55 @@ async function mountAutoFollowHud(page: Page, fourDActive: boolean) {
   }, fourDActive);
 }
 
+test('desktop heatmap stays clear of theater hints and expanded search in both directions', async ({ page, baseURL }) => {
+  await mountTimelineHud(page, baseURL!);
+  const toggle = await page.evaluateHandle(async () => {
+    const modulePath = '/src/components/gods-vision/GlobeHeatmapToggle.ts';
+    const { GlobeHeatmapToggle } = await import(modulePath);
+    const heatmap = new GlobeHeatmapToggle(document.querySelector('.gods-vision-container'));
+    heatmap.mount();
+    return heatmap;
+  });
+  await mountAutoFollowHud(page, false);
+  await page.locator('.ge-search-results').evaluate(results => {
+    for (let i = 0; i < 4; i++) {
+      const item = document.createElement('button');
+      item.className = 'ge-search-result-item';
+      item.textContent = 'Offline result ' + i;
+      results.append(item);
+    }
+  });
+  const heatmap = page.locator('.globe-heatmap-toggle');
+  const fire = heatmap.getByRole('button', { name: 'Fire' });
+  const slider = heatmap.getByRole('slider');
+  for (const [width, height] of [[1080, 576], [1280, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const dir of ['ltr', 'rtl']) {
+      await page.evaluate(direction => {
+        document.documentElement.dir = direction;
+        for (const animation of document.getAnimations()) {
+          if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+        }
+      }, dir);
+      await expect(heatmap).toBeInViewport({ ratio: 1 });
+      const search = (await page.locator('.ge-search-root').boundingBox())!;
+      const hints = (await page.locator('.ge-hud-hints').boundingBox())!;
+      const panel = (await heatmap.boundingBox())!;
+      expect(search.x + search.width).toBeLessThanOrEqual(panel.x);
+      expect(panel.x + panel.width).toBeLessThanOrEqual(hints.x);
+      await fire.click();
+      expect(await toggle.evaluate(control => control.getState().selected)).toBe('fire');
+      const range = (await slider.boundingBox())!;
+      await slider.click({ position: { x: range.width / 4, y: range.height / 2 } });
+      const opacity = await toggle.evaluate(control => control.getState().opacity);
+      if (dir === 'ltr') expect(opacity).toBeLessThan(0.5);
+      else expect(opacity).toBeGreaterThan(0.5);
+      await fire.click();
+      expect(await toggle.evaluate(control => control.getState().selected)).toBeNull();
+    }
+  }
+});
+
 test('timeline HUD keeps Exit and Skip reachable while auto-follow opens and closes', async ({ page, baseURL, browserName }) => {
   const { manager } = await mount4DTimeline(page, baseURL!);
   await manager.evaluate(fourD => fourD.enable());

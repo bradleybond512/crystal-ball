@@ -339,11 +339,18 @@ export class NewsPanel extends Panel {
  this.deviationEl.title = `z-score: ${zScore} (vs 7-day avg)`;
   }
 
+  public override showError(message?: string): void {
+ if (this.signal.aborted) return;
+ this.renderRequestId += 1;
+ super.showError(message);
+  }
+
   public renderNews(items: NewsItem[]): void {
+ if (this.signal.aborted) return;
+ const requestId = ++this.renderRequestId;
  if (items.length === 0) {
- this.renderRequestId += 1; // Cancel in-flight clustering from previous renders.
  this.setDataBadge('unavailable');
- this.showError(t('common.noNewsAvailable'));
+ super.showError(t('common.noNewsAvailable'));
  return;
  }
 
@@ -354,11 +361,12 @@ export class NewsPanel extends Panel {
  this.renderFlat(items);
 
  if (this.clusteredMode) {
- void this.renderClustersAsync(items);
+ void this.renderClustersAsync(items, requestId);
  }
   }
 
   public renderFilteredEmpty(message: string): void {
+ if (this.signal.aborted) return;
  this.renderRequestId += 1; // Cancel in-flight clustering from previous renders.
  this.setDataBadge('live');
  this.setCount(0);
@@ -369,13 +377,12 @@ export class NewsPanel extends Panel {
  this.setContent(`<div class="panel-empty">${escapeHtml(message)}</div>`);
   }
 
-  private async renderClustersAsync(items: NewsItem[]): Promise<void> {
- const requestId = ++this.renderRequestId;
-
+  private async renderClustersAsync(items: NewsItem[], requestId: number): Promise<void> {
  try {
  const clusters = await analysisWorker.clusterNews(items);
  if (requestId !== this.renderRequestId) return;
  const enriched = await enrichWithVelocityML(clusters);
+ if (requestId !== this.renderRequestId) return;
  this.renderClusters(enriched);
  } catch (error) {
  if (requestId !== this.renderRequestId) return;
@@ -697,6 +704,9 @@ export class NewsPanel extends Panel {
  * Clean up resources
  */
   public destroy(): void {
+ if (this.signal.aborted) return;
+ this.renderRequestId += 1;
+
  // Clean up windowed list
  this.windowedList?.destroy();
  this.windowedList = null;

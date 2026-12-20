@@ -1901,6 +1901,10 @@ Center NOW on the same track coordinate used for events and dragging in both tex
 
 Keep unchanged events under the pointer during timeline updates. Refresh their details and retire removed events without transferring clicks to replacements.
 
+### UX-109 — Hide globe controls that have no effect
+
+Omit the planned terrain, 3D aircraft, entity graph, RF coverage and timeline buttons from the globe layer bar. Preserve preferences and keep supported layers available even when empty.
+
 ### UX-102 — Stop interrupted 4D timeline drags
 
 Release drag listeners when the primary button is released, focus is lost or the timeline closes. Keep ordinary scrubbing unchanged.
@@ -2066,6 +2070,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-099 | Keep desktop 4D events clear of playback controls | DONE | [#2018](https://github.com/bradleybond512/crystal-ball/pull/2018) covers desktop weather event selection, collapse and reopening, and restoration of inactive playback layout. |
 | UX-100 | Align the NOW marker with the 4D time scale | DONE | [#2019](https://github.com/bradleybond512/crystal-ball/pull/2019) covers marker alignment, drag mapping and adjacent targets in both text directions. |
 | UX-101 | Keep 4D events clickable during refresh | DONE | [#2020](https://github.com/bradleybond512/crystal-ball/pull/2020) covers held clicks during playback and refresh, updated tooltips and retiring replaced events. |
+| UX-109 | Hide globe controls that have no effect | IN PROGRESS | Check supported layers and saved flags. |
 | UX-102 | Stop interrupted 4D timeline drags | DONE | [#2021](https://github.com/bradleybond512/crystal-ball/pull/2021) covers release, interrupted drags, repeated starts and listener cleanup on teardown. |
 | UX-103 | Keep 4D controls reachable in small windows | DONE | [#2022](https://github.com/bradleybond512/crystal-ball/pull/2022) covers keyboard and wheel scrolling to weather events, globe zoom, desktop layout and teardown. |
 | UX-108 | Announce globe layer selections | DONE | [#2027](https://github.com/bradleybond512/crystal-ball/pull/2027) covers visual and accessible selection parity on mount, clicks, keyboard shortcuts and host corrections. |

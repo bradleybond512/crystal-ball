@@ -2196,7 +2196,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-096 | Retire location searches when the globe closes | DONE | [#2015](https://github.com/bradleybond512/crystal-ball/pull/2015) covers canceled timers, detached controls and late responses across teardown and remount. |
 | UX-097 | Align narrow globe timeline controls with keyboard order | DONE | [#2016](https://github.com/bradleybond512/crystal-ball/pull/2016) covers narrow and wide keyboard order, visible focus and short-screen scrolling. |
 | UX-113 | Discard radar frames after globe teardown | DONE | [#2029](https://github.com/bradleybond512/crystal-ball/pull/2029) covers late responses, replacement owners and ordinary cleanup. |
-| UX-176 | Read feed and API health without color | IN PROGRESS | Check all four levels, refreshed rows and narrow views. |
+| UX-176 | Read feed and API health without color | DONE | [#2091](https://github.com/bradleybond512/crystal-ball/pull/2091) adds localized text beside decorative dots on initial display and refresh. |
 | UX-098 | Keep globe results tied to the current search | DONE | [#2017](https://github.com/bradleybond512/crystal-ball/pull/2017) covers edits, Escape, repeated queries, stale replies and detached selections within one active search view. |
 | UX-142 | Keep desktop globe heatmaps clear of theater hints | DONE | [#2054](https://github.com/bradleybond512/crystal-ball/pull/2054) checks search and hint clearance in both text directions. |
 | UX-099 | Keep desktop 4D events clear of playback controls | DONE | [#2018](https://github.com/bradleybond512/crystal-ball/pull/2018) covers desktop weather event selection, collapse and reopening, and restoration of inactive playback layout. |

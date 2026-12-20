@@ -73,6 +73,7 @@ const geometry = (p) =>
     return {
       top: r.top,
       left: r.left,
+      right: r.right,
       height: r.height,
       cap: (innerHeight - r.top) * 0.4,
       published: parseFloat(
@@ -112,6 +113,41 @@ const hit = async (p, selector) => {
   );
   await p.locator(selector).click();
 };
+const checkDesktopDirections = async (p) => {
+  const initial = p.viewportSize();
+  for (const [dir, width, collapsed, left, right] of [
+    ["rtl", 1200, false, 0, 1020],
+    ["rtl", 1200, true, 0, 1200],
+    ["rtl", 720, false, 0, 720],
+    ["rtl", 721, false, 0, 541],
+    ["ltr", initial.width, false, 180, initial.width],
+  ]) {
+    await p.setViewportSize({ width, height: 720 });
+    await p.evaluate(({ dir, width, collapsed }) => {
+      document.documentElement.dir = dir;
+      document.body.classList.toggle("sidebar-collapsed", collapsed);
+      // At full width a warning must clear even the first unpadded nav row.
+      document.body.classList.toggle("has-staleness-banner", width <= 720);
+    }, { dir, width, collapsed });
+    const shelf = await check(p);
+    await p.locator(".mac-sidebar").evaluate((el) =>
+      Promise.all(el.getAnimations().map((animation) => animation.finished)),
+    );
+    await hit(p, collapsed ? "#toolbar-action" : "#nav-action");
+    assert.deepEqual(
+      [shelf.left, shelf.right],
+      [left, right],
+      `${dir} ${width}px collapsed=${collapsed} warning shelf edges`,
+    );
+    await hit(p, ".fixture-warning button");
+  }
+  assert.deepEqual(await p.evaluate(() => actions), [0, 0, 0, 0, 0]);
+  await p.evaluate(() => {
+    actions.length = 0;
+    document.body.classList.add("has-staleness-banner");
+  });
+  await p.setViewportSize(initial);
+};
 let browser,
   pass = 0,
   fail = 0;
@@ -149,6 +185,7 @@ try {
       assert.equal((await check(p)).height, 0);
       await p.evaluate(() => rows(1));
       assert.equal((await check(p)).height, 48);
+      if (scenario.native && scenario.width > 720) await checkDesktopDirections(p);
       await p.evaluate(() => rows(20));
       const full = await check(p);
       assert.ok(Math.abs(full.height - full.cap) < 1);

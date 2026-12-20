@@ -180,6 +180,88 @@ test('the explicit 3D buildings control makes one request and tears it down when
   assert.deepEqual(resets, []);
 });
 
+const cesium = await import('cesium');
+const { isUsableLatLon } = await import('../../services/geo/geo-math.ts');
+const displacementMethod = methodText('GlobeDataManager.ts', 'GlobeDataManager', 'loadDisplacement');
+const { parsed: globeSource } = classParts('GlobeDataManager.ts', 'GlobeDataManager');
+const positionHelper = globeSource.statements.find(node => ts.isFunctionDeclaration(node)
+  && node.name?.text === 'displacementPosition');
+const displacementCode = ts.transpileModule(`
+  ${positionHelper?.getText(globeSource) ?? ''}
+  class Subject { ${displacementMethod} }
+  return new Subject();
+`, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+}).outputText;
+
+async function displacement(countries: unknown[], topFlows: unknown[], ok = true, registered = true) {
+  const source = new cesium.CustomDataSource('displacement');
+  let requests = 0;
+  const bindings = {
+    require(id: string) {
+      assert.equal(id, '@/services/displacement');
+      return { fetchUnhcrPopulation: async () => { requests++; return { ok, data: { countries, topFlows } }; } };
+    },
+    isUsableLatLon, ICON_DISPLACEMENT: 'fixture', LABEL_OFFSET_SM: new cesium.Cartesian2(),
+    C: { displacement: cesium.Color.WHITE, displacementHigh: cesium.Color.RED, displacementFlow: cesium.Color.BLUE },
+    Cartesian3: cesium.Cartesian3, Color: cesium.Color, ColorMaterialProperty: cesium.ColorMaterialProperty,
+    NearFarScalar: cesium.NearFarScalar, DistanceDisplayCondition: cesium.DistanceDisplayCondition,
+    VerticalOrigin: cesium.VerticalOrigin, HorizontalOrigin: cesium.HorizontalOrigin, HeightReference: cesium.HeightReference,
+  };
+  const subject = new Function(...Object.keys(bindings), displacementCode)(...Object.values(bindings));
+  subject.layers = new Map(registered ? [['displacement', { source }]] : []);
+  await subject.loadDisplacement();
+  assert.equal(requests, registered ? 1 : 0);
+  const now = cesium.JulianDate.now();
+  return {
+    markers: source.entities.values.filter(e => e.billboard).map(e => e.position?.getValue(now)),
+    arcs: source.entities.values.filter(e => e.polyline).map(e => e.polyline?.positions?.getValue(now)),
+  };
+}
+
+const country = (name: string, lat: unknown, lon: unknown, totalDisplaced = 10_000) =>
+  ({ name, lat, lon, totalDisplaced, refugees: totalDisplaced, idps: 0 });
+const flow = (origin: ReturnType<typeof country>, asylum: ReturnType<typeof country>, refugees = 50_000) => ({
+  originName: origin.name, originLat: origin.lat, originLon: origin.lon,
+  asylumName: asylum.name, asylumLat: asylum.lat, asylumLon: asylum.lon, refugees,
+});
+
+test('displacement renders equator, prime meridian and inclusive boundaries at either end of a flow', async () => {
+  const countries = [country('KEN', 0, 38), country('Meridian', 42, 0), country('Zero', 0, 0),
+    country('North', 90, 180), country('South', -90, -180)];
+  const positions = [[38, 0], [0, 42], [0, 0], [180, 90], [-180, -90]]
+    .map(([lon, lat]) => cesium.Cartesian3.fromDegrees(lon!, lat!));
+  const som = country('SOM', 5.2, 46.2);
+  const anchor = cesium.Cartesian3.fromDegrees(46.2, 5.2);
+  const { markers, arcs } = await displacement(countries, countries.flatMap(c => [flow(c, som), flow(som, c)]));
+  assert.deepEqual(markers, positions);
+  assert.deepEqual(arcs, positions.flatMap(p => [[p, anchor], [anchor, p]]));
+});
+
+for (const axis of ['lat', 'lon']) {
+  test(`invalid displacement ${axis} cannot place a marker or either end of an arc`, async () => {
+    const bound = axis === 'lat' ? 90 : 180;
+    const invalid = [undefined, null, '1', true, NaN, Infinity, -Infinity, bound + 0.01, -bound - 0.01]
+      .map(value => ({ ...country('invalid', 15, 30), [axis]: value }));
+    const valid = country('valid', 5, 12);
+    const { markers, arcs } = await displacement([...invalid, valid], invalid.flatMap(c => [flow(c, valid), flow(valid, c)]));
+    assert.deepEqual(markers, [cesium.Cartesian3.fromDegrees(12, 5)]);
+    assert.deepEqual(arcs, []);
+  });
+}
+
+test('displacement keeps marker and flow thresholds and limits eligibility to the first 30 flows', async () => {
+  const a = country('A', 2, 3);
+  const b = country('B', 4, 5, 9999);
+  const flows = [...Array.from({ length: 29 }, () => flow(a, b, 49_999)), flow(a, b), flow(b, a)];
+  const { markers, arcs } = await displacement([a, b], flows);
+  const first = cesium.Cartesian3.fromDegrees(3, 2);
+  assert.deepEqual(markers, [first]);
+  assert.deepEqual(arcs, [[first, cesium.Cartesian3.fromDegrees(5, 4)]]);
+  assert.deepEqual(await displacement([a], flows, false), { markers: [], arcs: [] });
+  assert.deepEqual(await displacement([a], flows, true, false), { markers: [], arcs: [] });
+});
+
 function pendingRadar() {
   const { parsed, declaration } = classParts('GlobeDataManager.ts', 'GlobeDataManager');
   const members = declaration.members.filter(node => ts.isPropertyDeclaration(node) || ts.isConstructorDeclaration(node)

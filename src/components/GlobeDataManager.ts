@@ -33,6 +33,7 @@ import { applyClustering } from '@/components/globeClustering';
 import { GlobeHeatmapRenderer } from '@/components/globe/GlobeHeatmapRenderer';
 import { coerceTimestampMs, opacityForEntity } from '@/components/globe/cursor-opacity';
 import { escapeHtml } from '@/utils/sanitize';
+import { isUsableLatLon } from '@/services/geo/geo-math';
 import { modelLoader } from '@/services/model-loader';
 import { boardEntityId } from '@/services/survival/board-events';
 import { fetchSatelliteCatalog, filterNotable, type SatelliteTLE } from '@/services/satellite-catalog';
@@ -541,6 +542,11 @@ export interface EntityPositionSample {
   lat: number;
   lon: number;
   timeMs: number;
+}
+
+function displacementPosition(lat?: number, lon?: number): Cartesian3 | undefined {
+  if (typeof lat !== 'number' || typeof lon !== 'number' || !isUsableLatLon(lat, lon)) return undefined;
+  return Cartesian3.fromDegrees(lon, lat);
 }
 
 function readDescriptionValue(description: Entity['description'], time: JulianDate): unknown {
@@ -2406,13 +2412,14 @@ ${pkg.composition.map(u => u.type + ' x' + String(u.count)).join(', ')}`,
 
  // Country markers for displacement origin countries
  for (const country of result.data.countries) {
- if (!country.lat || !country.lon || country.totalDisplaced < 10_000) continue;
+ const position = displacementPosition(country.lat, country.lon);
+ if (!position || country.totalDisplaced < 10_000) continue;
  const isHigh = country.totalDisplaced > 1_000_000;
  const color = isHigh ? C.displacementHigh : C.displacement;
  const scale = Math.min(0.5, 0.2 + Math.log10(country.totalDisplaced) * 0.04);
 
  layer.source.entities.add({
- position: Cartesian3.fromDegrees(country.lon, country.lat),
+ position,
  billboard: {
  image: ICON_DISPLACEMENT,
  color,
@@ -2442,15 +2449,14 @@ ${pkg.composition.map(u => u.type + ' x' + String(u.count)).join(', ')}`,
 
  // Arc lines for top refugee flows
  for (const flow of result.data.topFlows.slice(0, 30)) {
- if (!flow.originLat || !flow.originLon || !flow.asylumLat || !flow.asylumLon) continue;
  if (flow.refugees < 50_000) continue;
+ const origin = displacementPosition(flow.originLat, flow.originLon);
+ const asylum = displacementPosition(flow.asylumLat, flow.asylumLon);
+ if (!origin || !asylum) continue;
 
  layer.source.entities.add({
  polyline: {
- positions: [
- Cartesian3.fromDegrees(flow.originLon, flow.originLat),
- Cartesian3.fromDegrees(flow.asylumLon, flow.asylumLat),
- ],
+ positions: [origin, asylum],
  width: Math.min(4, 1 + Math.log10(flow.refugees) * 0.3),
  material: new ColorMaterialProperty(C.displacementFlow),
  clampToGround: true,

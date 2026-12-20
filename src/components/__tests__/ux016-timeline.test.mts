@@ -591,6 +591,257 @@ test('flight ignores globe search movement and mode keys but honors release afte
   assert.equal(view.isActive, true);
 });
 
+function flight(t: TestContext) {
+  const h = harness(t);
+  h.controller.destroy();
+  const canvas = document.createElement('canvas');
+  canvas.tabIndex = 0;
+  document.body.append(canvas);
+  canvas.focus();
+  const calls: string[] = [];
+  const movement = (name: string) => (amount: number) => calls.push(name + ' ' + amount);
+  const camera = {
+    positionCartographic: { height: 1000 },
+    moveForward: movement('forward'), moveBackward: movement('backward'),
+    moveLeft: movement('left'), moveRight: movement('right'),
+    moveDown: movement('down'), moveUp: movement('up'),
+    lookRight: movement('yaw'), lookDown: movement('pitch'),
+  };
+  const controller = new FreeFlyCamera({ camera } as never, canvas);
+  controller.activate();
+  t.after(() => controller.deactivate());
+  function key(code: string, target: Element = canvas, type = 'keydown', extras = {}) {
+    const event = new dom.KeyboardEvent(type, { code, bubbles: true, cancelable: true, ...extras });
+    target.dispatchEvent(event as unknown as Event);
+    return event.defaultPrevented;
+  }
+  function mouse(type: string, target: Element = canvas) {
+    const event = new dom.MouseEvent(type, {
+      button: 2, buttons: type === 'mouseup' ? 0 : 2, movementX: 10, movementY: -5, bubbles: true, cancelable: true,
+    });
+    target.dispatchEvent(event as unknown as Event);
+    return event.defaultPrevented;
+  }
+  function tick() {
+    controller.update(0.1);
+    return calls.splice(0);
+  }
+  function visibility(hidden: boolean) { h.visible(!hidden); }
+  function hold() {
+    key('ShiftLeft');
+    assert.equal(key('KeyW', canvas, 'keydown', { shiftKey: true }), true);
+    mouse('mousedown');
+    mouse('mousemove');
+    assert.deepEqual(tick(), ['yaw 0.01', 'pitch -0.005', 'forward 100']);
+  }
+  return { canvas, key, mouse, tick, visibility, hold, controller };
+}
+
+for (const reason of ['window blur', 'hidden tab']) {
+  test(reason + ' releases movement, speed modifiers and mouse look until fresh input', t => {
+    const { canvas, hold, visibility, mouse, tick, key } = flight(t);
+    hold();
+    if (reason === 'window blur') window.dispatchEvent(new dom.Event('blur') as unknown as Event);
+    else visibility(true);
+    mouse('mousemove');
+    assert.deepEqual(tick(), []);
+    if (reason === 'hidden tab') visibility(false);
+    else window.dispatchEvent(new dom.Event('focus') as unknown as Event);
+    mouse('mousemove');
+    assert.deepEqual(tick(), []);
+    key('KeyW');
+    assert.deepEqual(tick(), ['forward 10']);
+    key('ControlRight');
+    assert.deepEqual(tick(), ['forward 1']);
+    key('ControlRight', canvas, 'keyup');
+    key('ShiftRight');
+    assert.deepEqual(tick(), ['forward 100']);
+    mouse('mousedown');
+    mouse('mousemove');
+    assert.deepEqual(tick(), ['yaw 0.01', 'pitch -0.005', 'forward 100']);
+  });
+}
+
+for (const html of [
+  '<input class="ge-search-input">', '<input type="range">', '<select><option>1x</option></select>',
+  '<textarea></textarea>', '<div contenteditable="true"><span tabindex="0">text</span></div>',
+  '<div role="textbox"><span tabindex="0">text</span></div>',
+]) {
+  test('focusing ' + html + ' stops flight and leaves typing alone', t => {
+    const { canvas, hold, tick, key, mouse } = flight(t);
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    document.body.append(root);
+    const field = root.querySelector<HTMLElement>('span') ?? root.firstElementChild as HTMLElement;
+    hold();
+    field.focus();
+    assert.ok(document.activeElement === field);
+    mouse('mousemove');
+    assert.deepEqual(tick(), []);
+    for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ControlLeft', 'ShiftRight']) {
+      assert.equal(key(code, field), false, code);
+    }
+    assert.deepEqual(tick(), []);
+    canvas.focus();
+    key('KeyW');
+    assert.deepEqual(tick(), ['forward 10']);
+    key('KeyW', field, 'keyup');
+    assert.deepEqual(tick(), []);
+  });
+}
+
+test('visible updates leave flight active, teardown releases all inputs and reactivation works once', t => {
+  const { canvas, hold, controller, tick, key, mouse, visibility } = flight(t);
+  hold();
+  visibility(false);
+  assert.deepEqual(tick(), ['forward 100']);
+  assert.equal(mouse('contextmenu'), true);
+  controller.deactivate();
+  assert.equal(key('KeyW'), false);
+  assert.equal(mouse('contextmenu'), false);
+  mouse('mousedown');
+  mouse('mousemove');
+  assert.deepEqual(tick(), []);
+  controller.activate();
+  assert.deepEqual(tick(), []);
+  key('ControlLeft');
+  key('KeyS', canvas, 'keydown', { ctrlKey: true });
+  mouse('mousedown');
+  mouse('mousemove');
+  assert.deepEqual(tick(), ['yaw 0.01', 'pitch -0.005', 'backward 1']);
+  mouse('mouseup');
+  mouse('mousemove');
+  key('KeyS', canvas, 'keyup');
+  assert.deepEqual(tick(), []);
+});
+
+test('hidden input cannot queue movement or right drag on return', t => {
+  const { canvas, visibility, key, mouse, tick } = flight(t);
+  visibility(true);
+  key('ControlRight');
+  key('KeyD');
+  mouse('mousedown');
+  visibility(false);
+  mouse('mousemove');
+  assert.deepEqual(tick(), []);
+  key('KeyA', canvas);
+  assert.deepEqual(tick(), ['left 10']);
+});
+
+test('canceled and composing movement keys stay local and editing right clicks do not start a drag', t => {
+  const { canvas, key, mouse, tick } = flight(t);
+  canvas.addEventListener('keydown', event => event.preventDefault(), { once: true });
+  assert.equal(key('KeyQ'), true);
+  assert.equal(key('KeyE', canvas, 'keydown', { isComposing: true }), false);
+  assert.deepEqual(tick(), []);
+  const field = document.createElement('textarea');
+  document.body.append(field);
+  field.focus();
+  mouse('mousedown', field);
+  mouse('mousemove', field);
+  assert.deepEqual(tick(), []);
+});
+
+test('a repeated Ctrl+W after blur stays consumed without starting flight again', t => {
+  const { canvas, key, tick } = flight(t);
+  key('ControlLeft');
+  assert.equal(key('KeyW', canvas, 'keydown', { ctrlKey: true }), true);
+  assert.deepEqual(tick(), ['forward 1']);
+  window.dispatchEvent(new dom.Event('blur') as unknown as Event);
+  window.dispatchEvent(new dom.Event('focus') as unknown as Event);
+  key('ControlLeft', canvas, 'keydown', { repeat: true });
+  assert.equal(key('KeyW', canvas, 'keydown', { ctrlKey: true, repeat: true }), true);
+  assert.deepEqual(tick(), []);
+  key('KeyW', canvas, 'keyup');
+  key('ControlLeft', canvas, 'keyup');
+  key('KeyW');
+  assert.deepEqual(tick(), ['forward 10']);
+});
+
+test('repeated movement and speed keys cannot restore held input after the window loses focus', t => {
+  const { canvas, key, tick } = flight(t);
+  const directions = {
+    KeyW: 'forward', KeyS: 'backward', KeyA: 'left', KeyD: 'right', KeyQ: 'up', KeyE: 'down',
+  };
+  for (const [code, direction] of Object.entries(directions)) {
+    key(code);
+    key(code, canvas, 'keydown', { repeat: true });
+    assert.deepEqual(tick(), [direction + ' 10']);
+    window.dispatchEvent(new dom.Event('blur') as unknown as Event);
+    window.dispatchEvent(new dom.Event('focus') as unknown as Event);
+    assert.equal(key(code, canvas, 'keydown', { repeat: true }), true);
+    assert.deepEqual(tick(), [], code);
+    key(code, canvas, 'keyup');
+  }
+  for (const code of ['ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight']) {
+    key(code, canvas, 'keydown', { repeat: true });
+    key('KeyW');
+    assert.deepEqual(tick(), ['forward 10'], code);
+    key('KeyW', canvas, 'keyup');
+    key(code, canvas, 'keyup');
+  }
+});
+
+test('Command shortcuts never arm flight when the movement key release is lost', t => {
+  const { canvas, key, tick } = flight(t);
+  key('MetaLeft', canvas, 'keydown', { metaKey: true });
+  assert.equal(key('KeyW', canvas, 'keydown', { metaKey: true }), false);
+  key('MetaLeft', canvas, 'keyup');
+  assert.deepEqual(tick(), []);
+  key('KeyD');
+  assert.deepEqual(tick(), ['right 10']);
+});
+
+for (const code of ['MetaLeft', 'MetaRight']) {
+  for (const type of ['keydown', 'keyup']) {
+    test(code + ' ' + type + ' releases held flight keys without ending mouse look', t => {
+      const { canvas, key, mouse, hold, tick } = flight(t);
+      hold();
+      assert.equal(key(code, canvas, type), false);
+      mouse('mousemove');
+      assert.deepEqual(tick(), ['yaw 0.01', 'pitch -0.005']);
+      if (type === 'keydown') assert.equal(key(code, canvas, 'keyup'), false);
+      key('KeyD');
+      assert.deepEqual(tick(), ['right 10']);
+    });
+  }
+}
+
+test('a canceled Command shortcut still releases movement when Command down was missed', t => {
+  const { canvas, key, tick } = flight(t);
+  key('ControlLeft');
+  key('KeyW');
+  assert.deepEqual(tick(), ['forward 1']);
+  canvas.addEventListener('keydown', event => event.preventDefault(), { once: true });
+  assert.equal(key('KeyD', canvas, 'keydown', { metaKey: true }), true);
+  assert.deepEqual(tick(), []);
+  key('KeyA');
+  assert.deepEqual(tick(), ['left 10']);
+  assert.equal(key('KeyA', canvas, 'keyup', { metaKey: true }), false);
+  assert.deepEqual(tick(), []);
+});
+
+test('deactivation unregisters the flight reset listeners', t => {
+  const { controller } = flight(t);
+  controller.deactivate();
+  const windowAdded = t.mock.method(window, 'addEventListener');
+  const windowRemoved = t.mock.method(window, 'removeEventListener');
+  const documentAdded = t.mock.method(document, 'addEventListener');
+  const documentRemoved = t.mock.method(document, 'removeEventListener');
+  controller.activate();
+  controller.deactivate();
+  for (const [event, added, removed] of [
+    ['blur', windowAdded, windowRemoved],
+    ['visibilitychange', documentAdded, documentRemoved],
+    ['focusin', documentAdded, documentRemoved],
+  ] as const) {
+    const registrations = added.mock.calls.filter(call => call.arguments[0] === event);
+    assert.equal(registrations.length, 1, event);
+    const callback = registrations[0]!.arguments[1];
+    assert.ok(removed.mock.calls.some(call => call.arguments[0] === event && call.arguments[1] === callback), event);
+  }
+});
+
 function wheel(target: Element, type: string, deltaY: number, { deltaX = 0, wheelDeltaX = 0, wheelDeltaY = undefined as number | undefined, ctrlKey = false, shiftKey = false } = {}) {
   const event = Object.assign(new dom.WheelEvent(type, { bubbles: true, cancelable: true, deltaY, deltaX }), {
     ctrlKey, shiftKey, wheelDeltaX, wheelDeltaY,

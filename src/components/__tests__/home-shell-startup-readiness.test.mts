@@ -842,6 +842,176 @@ test('contextual Open leaves persisted pins byte-for-byte unchanged and exposes 
   shell.destroy();
 });
 
+async function pinPicker() {
+  const win = installDom();
+  const { HomeShellOverlay } = await import('../HomeShellOverlay.ts');
+  const storageKey = 'crystalball-deck-pins';
+  localStorage.setItem(storageKey, '["live-news"]');
+  const shell = new HomeShellOverlay({
+    getPanel: () => undefined,
+    ensurePanel: async () => undefined,
+    contextualProjection: READY_CONTEXTUAL_PROJECTION,
+    contextualSnapshotSource: { get: () => null, subscribe: () => () => {}, hydrate: async () => {} },
+  });
+  shell.mount(document.body);
+  shell.show();
+  const input = () => document.querySelector<HTMLInputElement>('.hs-pin-input')!;
+  const list = () => document.querySelector<HTMLElement>('.hs-pin-list')!;
+  const options = () => [...list().querySelectorAll<HTMLElement>('[role="option"]')];
+  const pins = () => JSON.parse(localStorage.getItem(storageKey)!) as string[];
+  const filter = (value: string) => {
+    input().value = value;
+    input().dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const press = (key: string, init: KeyboardEventInit & { canceled?: boolean; keyCode?: number } = {}) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    if (init.keyCode) Object.defineProperty(event, 'keyCode', { value: init.keyCode });
+    if (init.isComposing) Object.defineProperty(event, 'isComposing', { value: true });
+    if (init.canceled) event.preventDefault();
+    input().dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  input().focus();
+  return { win, shell, input, list, options, pins, filter, press };
+}
+
+test('pin picker announces arrow selection and only explicit Enter pins once, returning to the closed picker', async t => {
+  const { shell, input, list, options, pins, filter, press } = await pinPicker();
+  t.after(() => shell.destroy());
+  const original = input();
+  filter('Weather');
+  assert.equal(original.getAttribute('role'), 'combobox');
+  assert.equal(original.getAttribute('aria-label'), 'Pin a panel');
+  assert.equal(original.getAttribute('aria-autocomplete'), 'list');
+  assert.equal(original.getAttribute('aria-expanded'), 'true');
+  assert.equal(list().getAttribute('role'), 'listbox');
+  assert.ok(list().id && original.getAttribute('aria-controls') === list().id);
+  const choices = options();
+  assert.ok(choices.length > 2);
+  assert.equal(original.hasAttribute('aria-activedescendant'), false);
+  press('Enter');
+  assert.deepEqual(pins(), ['live-news']);
+  for (const [key, index] of [['ArrowUp', -1], ['ArrowDown', 0], ['ArrowDown', 1], ['ArrowUp', 0]] as const) {
+    assert.ok(press(key));
+    assert.ok(document.activeElement === original);
+    const choice = choices[index === -1 ? choices.length - 1 : index]!;
+    assert.ok(choice.id && original.getAttribute('aria-activedescendant') === choice.id);
+    assert.ok(document.getElementById(choice.id) === choice);
+    assert.equal(list().querySelectorAll('[aria-selected="true"]').length, 1);
+    assert.equal(choice.getAttribute('aria-selected'), 'true');
+  }
+  assert.deepEqual(pins(), ['live-news']);
+  const storage = localStorage;
+  const writes = t.mock.fn(storage.setItem.bind(storage));
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, writable: true, value: { getItem: storage.getItem.bind(storage), setItem: writes },
+  });
+  t.after(() => { globalThis.localStorage = storage; });
+  const scroll = t.mock.method(HTMLInputElement.prototype, 'scrollIntoView');
+  window.resizeTo(800, 300);
+  assert.ok(press('Enter'));
+  assert.deepEqual(pins(), ['live-news', choices[0]!.dataset.panelKey]);
+  assert.ok(!original.isConnected && document.activeElement === input());
+  assert.equal(scroll.mock.callCount(), 1);
+  assert.ok(scroll.mock.calls[0]?.this === input());
+  assert.deepEqual(scroll.mock.calls[0]?.arguments, [{ block: 'nearest', inline: 'nearest' }]);
+  assert.equal(input().value, '');
+  assert.equal(input().getAttribute('aria-expanded'), 'false');
+  assert.ok(list().hidden);
+  assert.equal(input().hasAttribute('aria-activedescendant'), false);
+  press('Enter', { repeat: true });
+  assert.deepEqual(pins(), ['live-news', choices[0]!.dataset.panelKey]);
+  assert.equal(writes.mock.calls.filter(call => call.arguments[0] === 'crystalball-deck-pins').length, 1);
+});
+
+test('pin picker guards canceled, modified, composing and held commits even with a single result', async t => {
+  const { shell, filter, press, pins, options } = await pinPicker();
+  t.after(() => shell.destroy());
+  filter('Tactical Comms');
+  assert.equal(options().length, 1);
+  press('Enter');
+  assert.deepEqual(pins(), ['live-news']);
+  for (const init of [{ isComposing: true }, { keyCode: 229 }, { canceled: true }, { repeat: true },
+    { ctrlKey: true }, { altKey: true }, { metaKey: true }, { shiftKey: true }]) {
+    filter('Tactical Comms');
+    press('ArrowDown');
+    assert.equal(options()[0]?.getAttribute('aria-selected'), 'true');
+    press('Enter', init);
+    assert.deepEqual(pins(), ['live-news'], JSON.stringify(init));
+  }
+});
+
+test('Escape dismisses the pin list first, and composition or a held Escape cannot dismiss Home', async t => {
+  const { shell, input, list, filter, press, pins } = await pinPicker();
+  t.after(() => shell.destroy());
+  filter('Weather');
+  press('ArrowDown');
+  for (const init of [{ isComposing: true }, { keyCode: 229 }, { canceled: true }]) {
+    press('Escape', init);
+    assert.ok(shell.isVisible() && !list().hidden);
+  }
+  const scroll = t.mock.method(input(), 'scrollIntoView');
+  window.resizeTo(800, 300);
+  assert.ok(press('Escape'));
+  assert.deepEqual(scroll.mock.calls.map(call => call.arguments), [[{ block: 'nearest', inline: 'nearest' }]]);
+  assert.ok(list().hidden && shell.isVisible());
+  assert.equal(list().querySelector('[aria-selected="true"]'), null);
+  assert.ok(document.activeElement === input());
+  assert.equal(input().getAttribute('aria-expanded'), 'false');
+  assert.equal(input().hasAttribute('aria-activedescendant'), false);
+  press('Escape', { repeat: true });
+  assert.ok(shell.isVisible());
+  press('Enter');
+  assert.deepEqual(pins(), ['live-news']);
+  press('Escape');
+  assert.equal(shell.isVisible(), false);
+});
+
+test('changing the filter or invalidating a selected pin prevents stale keyboard activation', async t => {
+  const { shell, input, options, filter, press, pins } = await pinPicker();
+  t.after(() => shell.destroy());
+  filter('Weather');
+  press('ArrowDown');
+  filter('Tactical Comms');
+  assert.equal(input().hasAttribute('aria-activedescendant'), false);
+  press('Enter');
+  assert.deepEqual(pins(), ['live-news']);
+  for (const change of ['query', 'removed', 'hidden', 'id', 'text', 'key']) {
+    filter('Tactical Comms');
+    press('ArrowDown');
+    const active = options()[0]!;
+    if (change === 'query') input().value = 'Tactical';
+    else if (change === 'removed') active.remove();
+    else if (change === 'hidden') active.hidden = true;
+    else if (change === 'id') active.id = 'stale-option';
+    else if (change === 'text') active.textContent = 'Stale option';
+    else active.dataset.panelKey = 'weather-radar';
+    press('Enter');
+    assert.deepEqual(pins(), ['live-news'], change);
+  }
+});
+
+test('leaving the picker clears selection and pointer activation still pins the clicked result', async t => {
+  const { win, shell, input, list, options, filter, press, pins } = await pinPicker();
+  t.after(() => shell.destroy());
+  filter('Weather');
+  press('ArrowDown');
+  const scroll = t.mock.method(input(), 'scrollIntoView');
+  document.querySelector<HTMLButtonElement>('.home-shell-library')!.focus();
+  assert.equal(scroll.mock.callCount(), 0);
+  assert.ok(list().hidden);
+  assert.equal(input().hasAttribute('aria-activedescendant'), false);
+  assert.deepEqual(pins(), ['live-news']);
+  input().focus();
+  press('ArrowDown');
+  const second = options()[1]!;
+  const down = new win.MouseEvent('mousedown', { bubbles: true, cancelable: true });
+  second.dispatchEvent(down as unknown as MouseEvent);
+  assert.ok(down.defaultPrevented && document.activeElement === input());
+  second.click();
+  assert.deepEqual(pins(), ['live-news', second.dataset.panelKey]);
+});
+
 test('persisting a pin immediately removes its canonical contextual suggestion', async () => {
   const happyWindow = installDom();
   const { HomeShellOverlay } = await import('../HomeShellOverlay.ts');

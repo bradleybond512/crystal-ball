@@ -1860,6 +1860,10 @@ Deliver results to the registered panel and use its existing empty state for
 empty responses and failures. Verify recovery and optional panel absence with
 offline fixtures. Keep feed access, scoring and refresh behavior unchanged.
 
+### UX-127 — Keep delayed headlines from replacing newer news states
+
+A pending flat list can erase a newer source error or replace a windowed news list. Retire obsolete updates and keep panel diagnostics aligned with the content on screen.
+
 ### UX-123 — Prevent the palette from running an obsolete search result
 
 Resolve pending searches before keyboard selection and discard stale pointer actions and delayed resets.
@@ -2141,6 +2145,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-079 | Make Entity Heat filters keyboard operable | MONITOR | Candidate #1950; [browser and mutation validation](validation/UX-079-ENTITY-HEAT-KEYBOARD.md). Installed acceptance is open. |
 | UX-081 | Open the sole Library search result with Enter | MONITOR | [Candidate #1953](https://github.com/bradleybond512/crystal-ball/pull/1953): local Chromium/WebKit shortcut proof; protected checks, merge and installed macOS acceptance pending. |
 | UX-082 | Deliver results to the ACAPS Crisis Index | DONE | [#1997](https://github.com/bradleybond512/crystal-ball/pull/1997) covers populated, empty and rejected loads, recovery and absent panels in `startup-acquisition.test.mts`. |
+| UX-127 | Keep delayed headlines from replacing newer news states | IN PROGRESS | Offline fixtures reproduced stale updates after the render delay. |
 | UX-123 | Prevent the palette from running an obsolete search result | DONE | [#2034](https://github.com/bradleybond512/crystal-ball/pull/2034) covers immediate keyboard actions, stale clicks, composition and reopening. |
 | UX-083 | Make Markets scrollable by keyboard | DONE | [#2001](https://github.com/bradleybond512/crystal-ball/pull/2001) verified Tab entry and exit, scrolling, focus retention and the axe scroll check in Chromium and WebKit with synthetic quotes. |
 | UX-084 | Keep Lifelines evidence expiry updates on time | DONE | [#2002](https://github.com/bradleybond512/crystal-ball/pull/2002) covers early and late timers, evidence priority, replacement and private repaint. |

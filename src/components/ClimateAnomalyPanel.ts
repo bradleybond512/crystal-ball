@@ -3,6 +3,12 @@ import { escapeHtml } from '@/utils/sanitize';
 import { type ClimateAnomaly, getSeverityIcon, formatDelta } from '@/services/climate';
 import { t } from '@/services/i18n';
 
+function severityRank(severity: ClimateAnomaly['severity']): number {
+  if (severity === 'extreme') return 0;
+  if (severity === 'moderate') return 1;
+  return 2;
+}
+
 export class ClimateAnomalyPanel extends Panel {
   private anomalies: ClimateAnomaly[] = [];
   private onZoneClick?: (lat: number, lon: number) => void;
@@ -34,10 +40,7 @@ export class ClimateAnomalyPanel extends Panel {
  return;
  }
 
- const sorted = [...this.anomalies].sort((a, b) => {
- const severityOrder = { extreme: 0, moderate: 1, normal: 2 };
- return (severityOrder[a.severity] || 2) - (severityOrder[b.severity] || 2);
- });
+ const sorted = [...this.anomalies].sort((a, b) => severityRank(a.severity) - severityRank(b.severity));
 
  const rows = sorted.map(a => {
  const icon = getSeverityIcon(a);

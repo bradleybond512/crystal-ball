@@ -1951,6 +1951,10 @@ Allow only the current globe layer to attach completed radar imagery. Preserve o
 
 Clear old suggestions immediately on edits and Escape. Ignore superseded replies and errors even when the same text is entered again. Preserve keyboard behavior and the search delay.
 
+### UX-142 — Keep desktop globe heatmaps clear of theater hints
+
+Keep Fire and the opacity slider reachable beside the hint card and expanded search at 1080 × 576 and larger. Preserve compact placement.
+
 ### UX-099 — Keep desktop 4D events clear of playback controls
 
 Separate the active 4D event lanes from playback controls at 1200 × 720 and above. Preserve the globe canvas and inactive layout. Smaller windows need separate scrolling work.
@@ -2142,6 +2146,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-097 | Align narrow globe timeline controls with keyboard order | DONE | [#2016](https://github.com/bradleybond512/crystal-ball/pull/2016) covers narrow and wide keyboard order, visible focus and short-screen scrolling. |
 | UX-113 | Discard radar frames after globe teardown | DONE | [#2029](https://github.com/bradleybond512/crystal-ball/pull/2029) covers late responses, replacement owners and ordinary cleanup. |
 | UX-098 | Keep globe results tied to the current search | DONE | [#2017](https://github.com/bradleybond512/crystal-ball/pull/2017) covers edits, Escape, repeated queries, stale replies and detached selections within one active search view. |
+| UX-142 | Keep desktop globe heatmaps clear of theater hints | IN PROGRESS | Verify desktop placement in both text directions. |
 | UX-099 | Keep desktop 4D events clear of playback controls | DONE | [#2018](https://github.com/bradleybond512/crystal-ball/pull/2018) covers desktop weather event selection, collapse and reopening, and restoration of inactive playback layout. |
 | UX-100 | Align the NOW marker with the 4D time scale | DONE | [#2019](https://github.com/bradleybond512/crystal-ball/pull/2019) covers marker alignment, drag mapping and adjacent targets in both text directions. |
 | UX-101 | Keep 4D events clickable during refresh | DONE | [#2020](https://github.com/bradleybond512/crystal-ball/pull/2020) covers held clicks during playback and refresh, updated tooltips and retiring replaced events. |

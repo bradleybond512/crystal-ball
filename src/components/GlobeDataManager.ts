@@ -2507,8 +2507,11 @@ ${pkg.composition.map(u => u.type + ' x' + String(u.count)).join(', ')}`,
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   private async loadWeatherRadar(): Promise<void> {
+ const layer = this.layers.get('weatherRadar');
+ if (!layer) return;
  try {
  const state = await fetchRadarFrames();
+ if (this.layers.get('weatherRadar') !== layer) return;
  const tileUrl = getRadarTileUrl(state);
  if (!tileUrl) return;
  const provider = new UrlTemplateImageryProvider({ url: tileUrl, maximumLevel: 6 });

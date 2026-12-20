@@ -553,7 +553,7 @@ body.gods-vision-lock #panelsGrid {
     --ge-titlebar-inset: 76px;
   }
 
-  body.gods-eye-4d-active .gods-vision-hud:has(.ge-autofollow-card:not(.ge-hidden)) {
+  body .gods-vision-hud:has(.ge-autofollow-card:not(.ge-hidden)) {
     & .ge-hud-threat-card {
       padding-top: 50px;
     }
@@ -1043,4 +1043,24 @@ body.gods-vision-lock #panelsGrid {
   .time-scrubber-hud__anchor,
   .time-scrubber-hud__explanation,
   .time-scrubber-hud .globe-timeline-sync-badge { order: 2; text-align: left; }
+}
+
+body:not(.gods-eye-4d-active) .gods-vision-container.gods-vision-active:has(.ge-layer-bar) .time-scrubber-hud {
+  bottom: 64px;
+  max-height: max(48px, calc(100% - 240px));
+  scroll-padding-block: 5px;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 1200px) and (min-height: 720px) {
+  body:not(.gods-eye-4d-active) .ge-autofollow-card {
+    min-width: 0;
+    max-width: min(300px, 50vw - 402px);
+  }
+}
+
+@media (width < 1120px) {
+  body:not(.gods-eye-4d-active) .gods-vision-container.gods-vision-active:has(.ge-hud-alert-clickable) .time-scrubber-hud {
+    max-height: max(48px, calc(100% - 504px));
+  }
 }

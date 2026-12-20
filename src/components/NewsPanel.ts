@@ -342,6 +342,7 @@ export class NewsPanel extends Panel {
   public override showError(message?: string): void {
  if (this.signal.aborted) return;
  this.renderRequestId += 1;
+ this.discardPendingContent();
  super.showError(message);
   }
 
@@ -350,6 +351,7 @@ export class NewsPanel extends Panel {
  const requestId = ++this.renderRequestId;
  if (items.length === 0) {
  this.setDataBadge('unavailable');
+ this.discardPendingContent();
  super.showError(t('common.noNewsAvailable'));
  return;
  }
@@ -383,7 +385,7 @@ export class NewsPanel extends Panel {
  if (requestId !== this.renderRequestId) return;
  const enriched = await enrichWithVelocityML(clusters);
  if (requestId !== this.renderRequestId) return;
- this.renderClusters(enriched);
+ this.renderClusters(enriched, items);
  } catch (error) {
  if (requestId !== this.renderRequestId) return;
  // Keep already-rendered flat list visible when clustering fails.
@@ -424,7 +426,7 @@ export class NewsPanel extends Panel {
  this.setContent(html);
   }
 
-  private renderClusters(clusters: ClusteredEvent[]): void {
+  private renderClusters(clusters: ClusteredEvent[], items: NewsItem[]): void {
  // Sort by threat priority, then by time within same level
  const sorted = [...clusters].sort((a, b) => {
  const pa = THREAT_PRIORITY[a.threat?.level ?? 'info'];
@@ -474,7 +476,17 @@ export class NewsPanel extends Panel {
 
  // Use windowed rendering for large lists, direct render for small
  if (this.useVirtualScroll && sorted.length > VIRTUAL_SCROLL_THRESHOLD && this.windowedList) {
+ try {
  this.windowedList.setItems(prepared);
+ } catch (error) {
+ // The windowed renderer can clear an already committed flat list before failing.
+ this.invalidateContentCache();
+ this.renderFlat(items);
+ throw error;
+ }
+ this.discardPendingContent();
+ this.invalidateContentCache();
+ this.recordContentRendered(prepared.length > 0);
  } else {
  // Direct render for small lists
  const html = prepared

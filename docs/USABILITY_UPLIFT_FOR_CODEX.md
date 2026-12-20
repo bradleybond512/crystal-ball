@@ -1868,6 +1868,15 @@ Deliver results to the registered panel and use its existing empty state for
 empty responses and failures. Verify recovery and optional panel absence with
 offline fixtures. Keep feed access, scoring and refresh behavior unchanged.
 
+### UX-127 — Keep delayed headlines from replacing newer news states
+
+A pending flat list can erase a newer source error or replace a windowed news list. Retire obsolete updates and keep panel diagnostics aligned with the content on screen.
+
+Status: MONITOR
+Evidence: [Candidate #2106](https://github.com/bradleybond512/crystal-ball/pull/2106) adds synthetic regression coverage for delayed updates, source errors, virtual-render freshness, and fallback recovery. Focused source tests passed on the integrated code; hosted checks and packaged Apple WebKit acceptance are unverified.
+Exit condition: Verify the landed build in the installed macOS News panel with synthetic fixtures: load a 16-article list, replace it with a source-disabled or empty state within the 150 ms debounce, confirm that state persists after the timer or hide/show, then reload the list and confirm the Why controls and panel diagnostics match the current content.
+Review after: 2026-12-27
+
 ### UX-123 — Prevent the palette from running an obsolete search result
 
 Resolve pending searches before keyboard selection and discard stale pointer actions and delayed resets.
@@ -2150,6 +2159,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-079 | Make Entity Heat filters keyboard operable | MONITOR | Candidate #1950; [browser and mutation validation](validation/UX-079-ENTITY-HEAT-KEYBOARD.md). Installed acceptance is open. |
 | UX-081 | Open the sole Library search result with Enter | MONITOR | [Candidate #1953](https://github.com/bradleybond512/crystal-ball/pull/1953): local Chromium/WebKit shortcut proof; protected checks, merge and installed macOS acceptance pending. |
 | UX-082 | Deliver results to the ACAPS Crisis Index | DONE | [#1997](https://github.com/bradleybond512/crystal-ball/pull/1997) covers populated, empty and rejected loads, recovery and absent panels in `startup-acquisition.test.mts`. |
+| UX-127 | Keep delayed headlines from replacing newer news states | MONITOR | [Candidate #2106](https://github.com/bradleybond512/crystal-ball/pull/2106) has focused synthetic regression evidence; hosted checks and packaged macOS acceptance remain open. |
 | UX-123 | Prevent the palette from running an obsolete search result | DONE | [#2034](https://github.com/bradleybond512/crystal-ball/pull/2034) covers immediate keyboard actions, stale clicks, composition and reopening. |
 | UX-083 | Make Markets scrollable by keyboard | DONE | [#2001](https://github.com/bradleybond512/crystal-ball/pull/2001) verified Tab entry and exit, scrolling, focus retention and the axe scroll check in Chromium and WebKit with synthetic quotes. |
 | UX-084 | Keep Lifelines evidence expiry updates on time | DONE | [#2002](https://github.com/bradleybond512/crystal-ball/pull/2002) covers early and late timers, evidence priority, replacement and private repaint. |

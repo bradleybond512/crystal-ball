@@ -22,6 +22,29 @@
 
 export type HeatmapDomain = 'seismic' | 'wildfire' | 'weather' | 'infrastructure';
 
+/**
+ * The toggle UI uses a wider/older domain set (`fire`, `cyber`,
+ * `conflict`) inherited from the deck.gl config builder; this renderer
+ * uses the spec-defined set (`seismic` / `wildfire` / `weather` /
+ * `infrastructure`). Map between them so existing toggle dispatches
+ * land cleanly without coordinating a second UI change.
+ *
+ * Anything not in this map → `null` (no render, clear). When the
+ * toggle is later extended to dispatch `weather` + `infrastructure`
+ * directly, those pass through unchanged.
+ */
+export function mapToggleDomain(raw: string | null | undefined): HeatmapDomain | null {
+  if (!raw) return null;
+  switch (raw) {
+    case 'seismic':         { return 'seismic'; }
+    case 'fire':
+    case 'wildfire':        { return 'wildfire'; }
+    case 'weather':         { return 'weather'; }
+    case 'infrastructure':  { return 'infrastructure'; }
+    default:                { return null; }
+  }
+}
+
 export interface HeatmapPoint {
   lat: number;
   lon: number;

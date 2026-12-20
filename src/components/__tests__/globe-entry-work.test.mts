@@ -176,3 +176,84 @@ test('the explicit 3D buildings control makes one request and tears it down when
   assert.equal(destroys, 1);
   assert.deepEqual(resets, []);
 });
+
+function pendingRadar() {
+  const { parsed, declaration } = classParts('GlobeDataManager.ts', 'GlobeDataManager');
+  const members = declaration.members.filter(node => ts.isPropertyDeclaration(node) || ts.isConstructorDeclaration(node)
+    || (ts.isMethodDeclaration(node) && ['registerLayer', 'loadWeatherRadar', 'destroy'].includes(node.name.getText(parsed))));
+  const compiled = ts.transpileModule(`class Subject { ${members.map(node => node.getText(parsed)).join('\n')} } return Subject;`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const events: unknown[] = [];
+  let resolve!: (url: string) => void;
+  let reject!: (error: Error) => void;
+  const frames = new Promise<string>((ok, fail) => { resolve = ok; reject = fail; });
+  const Subject = new Function('CustomDataSource', 'fetchRadarFrames', 'getRadarTileUrl', 'UrlTemplateImageryProvider',
+    'satellitePropagator', compiled)(
+    class {},
+    () => { events.push('fetch'); return frames; },
+    (url: string) => { events.push('tile'); return url; },
+    class { constructor(options: unknown) { events.push(options); } },
+    { stop() {} },
+  ) as new (viewer: unknown) => {
+    layers: Map<string, unknown>;
+    weatherImageryLayers: unknown[];
+    registerLayer(name: string, load: () => Promise<void>): void;
+    loadWeatherRadar(): Promise<void>;
+    destroy(): void;
+  };
+  const image = { alpha: 0 };
+  const manager = new Subject({
+    dataSources: { add() {}, remove() {} },
+    get imageryLayers() {
+      events.push('imagery');
+      return {
+        addImageryProvider() { events.push('add'); return image; },
+        remove(layer: unknown, destroy: boolean) { events.push(['remove', layer, destroy]); },
+      };
+    },
+  });
+  const register = () => manager.registerLayer('weatherRadar', () => manager.loadWeatherRadar());
+  register();
+  const pending = manager.loadWeatherRadar();
+  assert.deepEqual(events, ['fetch']);
+  return { manager, register, pending, resolve, reject, events, image };
+}
+
+for (const action of ['destroy', 'replace registration', 'reject']) {
+  test(`pending radar cannot attach imagery after teardown: ${action}`, async () => {
+    const { manager, register, pending, resolve, reject, events } = pendingRadar();
+    manager.destroy();
+    assert.equal(manager.layers.size, 0);
+    if (action === 'replace registration') register();
+    if (action === 'reject') reject(new Error('radar unavailable'));
+    else resolve('fixture-tile');
+    await pending;
+    assert.deepEqual(events, ['fetch']);
+    assert.deepEqual(manager.weatherImageryLayers, []);
+  });
+}
+
+test('current radar adds one translucent image that destroy removes', async () => {
+  const { manager, pending, resolve, events, image } = pendingRadar();
+  resolve('fixture-tile');
+  await pending;
+  assert.deepEqual(events, ['fetch', 'tile', { url: 'fixture-tile', maximumLevel: 6 }, 'imagery', 'add']);
+  assert.equal(image.alpha, 0.5);
+  assert.equal(manager.weatherImageryLayers.length, 1);
+  assert.equal(manager.weatherImageryLayers[0], image);
+  manager.destroy();
+  assert.deepEqual(events.slice(5), ['imagery', ['remove', image, true]]);
+  assert.deepEqual(manager.weatherImageryLayers, []);
+  await manager.loadWeatherRadar();
+  assert.equal(events.length, 7, 'an unregistered layer cannot start another request');
+});
+
+test('radar without a tile URL leaves the viewer untouched', async () => {
+  const { manager, pending, resolve, events } = pendingRadar();
+  resolve('');
+  await pending;
+  assert.deepEqual(events, ['fetch', 'tile']);
+  assert.deepEqual(manager.weatherImageryLayers, []);
+  manager.destroy();
+});

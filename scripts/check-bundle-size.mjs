@@ -6,7 +6,7 @@
  *   node scripts/check-bundle-size.mjs             # default thresholds
  *
  * Thresholds (gzipped):
- *   - Application entry (src/main.ts): 460 KB
+ *   - Bootstrap (index.html) and application (src/main.ts) entries: 460 KiB each
  *   - Any single non-entry chunk: 1.2 MB
  *   - Total JS (all chunks): 6 MB
  *   - Startup path (HTML preloads + bootstrap and main imports): 2.85 MB
@@ -62,10 +62,8 @@ const LIMITS = {
   singleChunkGzipBytes: 1200 * 1024,
   totalJsGzipBytes: 6 * 1024 * 1024,
   // Startup path: HTML preloads and the static dependencies of both
-  // the bootstrap and the application it always imports. Measured at
-  // 2.73 MB on the full variant (2026-09-12); seeded at 2.85 MB for ~4%
-  // headroom. RATCHET THIS DOWN as panels move to lazyFactories — that is the
-  // point of the budget, not a formality.
+  // the bootstrap and the application it always imports. The full variant
+  // uses 2.83 MiB of the 2.85 MiB budget. Ratchet down as panels move to lazyFactories.
   eagerPreloadGzipBytes: 2.85 * 1024 * 1024,
 };
 
@@ -110,19 +108,26 @@ async function measureEagerPath(chunks) {
     gzip += chunk.gzip;
     raw += chunk.raw;
   }
-  return { count: files.size, gzip, raw, mainEntry: byFile.get(manifest['src/main.ts'].file) };
+  return {
+    count: files.size, gzip, raw,
+    mainEntry: byFile.get(manifest['src/main.ts'].file),
+    bootstrapEntry: byFile.get(manifest['index.html'].file),
+  };
 }
 
 /** Every limit in LIMITS, evaluated against one build. Returns failure lines. */
-function collectFailures({ chunks, totalGz, mainEntry, eager }) {
+function collectFailures({ chunks, totalGz, mainEntry, bootstrapEntry, eager }) {
   const failures = [];
 
   if (mainEntry.gzip > LIMITS.mainEntryGzipBytes) {
     failures.push(`Main entry ${mainEntry.name} gzipped is ${fmt(mainEntry.gzip)} > ${fmt(LIMITS.mainEntryGzipBytes)} limit`);
   }
+  if (bootstrapEntry !== mainEntry && bootstrapEntry.gzip > LIMITS.mainEntryGzipBytes) {
+    failures.push(`Bootstrap entry ${bootstrapEntry.name} gzipped is ${fmt(bootstrapEntry.gzip)} > ${fmt(LIMITS.mainEntryGzipBytes)} limit`);
+  }
 
   for (const c of chunks) {
-    if (c !== mainEntry && c.gzip > LIMITS.singleChunkGzipBytes) {
+    if (c !== mainEntry && c !== bootstrapEntry && c.gzip > LIMITS.singleChunkGzipBytes) {
       failures.push(`Chunk ${c.name} gzipped is ${fmt(c.gzip)} > ${fmt(LIMITS.singleChunkGzipBytes)} per-chunk limit`);
     }
   }
@@ -167,7 +172,7 @@ async function main() {
 
   const totalGz = chunks.reduce((s, c) => s + c.gzip, 0);
   const eager = await measureEagerPath(chunks);
-  const failures = collectFailures({ chunks, totalGz, mainEntry: eager.mainEntry, eager });
+  const failures = collectFailures({ chunks, totalGz, mainEntry: eager.mainEntry, bootstrapEntry: eager.bootstrapEntry, eager });
 
   console.log('Bundle-size report (gzipped):');
   console.log(`  chunks: ${chunks.length}`);

@@ -147,6 +147,15 @@ test('bundle CLI rejects an eager preload regression while all other size caps s
     const oversizedMain = check();
     assert.equal(oversizedMain.status, 1, oversizedMain.stdout + oversizedMain.stderr);
     assert.match(oversizedMain.stderr, /Main entry payload-4\.js .* > 460(?:\.0)? KB limit/);
+
+    writeFileSync(htmlPath, '<script type="module" src="/assets/payload-4.js"></script>');
+    manifest['src/main.ts'].file = 'assets/main-fixture.js';
+    manifest['index.html'].file = 'assets/payload-4.js';
+    manifest['payload-4'].file = 'assets/bootstrap-fixture.js';
+    writeFileSync(manifestFile, JSON.stringify(manifest));
+    const oversizedBootstrap = check();
+    assert.equal(oversizedBootstrap.status, 1, oversizedBootstrap.stdout + oversizedBootstrap.stderr);
+    assert.match(oversizedBootstrap.stderr, /Bootstrap entry payload-4\.js .* > 460\.0 KB limit/);
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
@@ -216,4 +225,12 @@ test('startup cannot silently omit an HTML-only modulepreload missing from disk'
   const absent = check();
   assert.notEqual(absent.status, 0);
   assert.match(absent.stderr, /preload\.js/);
+});
+
+test('startup rejects HTML missing its manifest launcher even when the application is present', t => {
+  const { fixture, check } = startupFixture(t);
+  writeFileSync(path.join(fixture, 'dist/index.html'), '<script type="module" src="/assets/main-fixture.js"></script>');
+  const result = check();
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /index\.html/);
 });

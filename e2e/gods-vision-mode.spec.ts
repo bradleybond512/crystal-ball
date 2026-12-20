@@ -296,6 +296,49 @@ async function mount4DTimeline(page: Page, baseURL: string, offsetMs = 0) {
   return { controller, manager, now, blocks };
 }
 
+test('Playback slider stays under a fixed drag path as time and play labels change', async ({ page, baseURL }) => {
+  const { manager, controller } = await mount4DTimeline(page, baseURL!);
+  const hud = page.locator('.time-scrubber-hud');
+  const slider = hud.getByRole('slider');
+  const play = hud.locator('.time-scrubber-hud__play');
+  for (const [width, height, fourD] of [[481, 720, false], [992, 576, true], [1280, 720, true]] as const) {
+    await page.setViewportSize({ width, height });
+    if (fourD) await manager.evaluate(mode => mode.enable());
+    for (const dir of ['ltr', 'rtl']) {
+      await page.evaluate(direction => { document.documentElement.dir = direction; }, dir);
+      for (const playing of [false, true]) {
+        if (playing) await play.click();
+        await expect(play).toHaveText(playing ? 'Pause' : 'Play');
+        const before = (await slider.boundingBox())!;
+        const x = before.x + before.width / 2;
+        const y = before.y + before.height / 2;
+        const sign = playing ? 1 : -1;
+        const step = before.width * 0.08 * sign * (dir === 'ltr' ? 1 : -1);
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        let previous = await controller.evaluate(clock => clock.getCurrentMs());
+        for (let i = 1; i <= 3; i++) {
+          await page.mouse.move(x + i * step, y);
+          const current = await controller.evaluate(clock => clock.getCurrentMs());
+          expect(sign * (current - previous), `${width}px ${dir} step ${i}`).toBeGreaterThan(0);
+          previous = current;
+          const held = (await slider.boundingBox())!;
+          for (const axis of ['x', 'y', 'width', 'height'] as const) {
+            expect(Math.abs(held[axis] - before[axis]), `${width}px ${dir} ${axis}`).toBeLessThan(1);
+          }
+        }
+        await page.mouse.up();
+        await expect(play).toHaveText('Play');
+        await expect(hud.locator('.time-scrubber-hud__zone')).toHaveText('Selected time');
+        await expect(slider).toHaveValue(String(previous));
+        await hud.getByRole('button', { name: 'Latest' }).click();
+        await expect(hud.locator('.time-scrubber-hud__zone')).toHaveText('Current records');
+      }
+    }
+    if (fourD) await manager.evaluate(mode => mode.disable());
+  }
+});
+
 test('timeline HUD preserves a held click through idle refresh and active playback', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 1200, height: 720 });
   const { controller, manager, now } = await mount4DTimeline(page, baseURL!);

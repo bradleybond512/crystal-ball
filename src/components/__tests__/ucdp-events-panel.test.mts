@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
+import type { UcdpGeoEvent } from '../../types';
 import { Window } from 'happy-dom';
 import '../../../tests/panels/register-hook.mjs';
 
@@ -57,4 +58,69 @@ test('desktop construction without a UCDP token resolves to actionable configura
     panel.destroy();
     delete (happyWindow as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
   }
+});
+
+const stateEvent: UcdpGeoEvent = {
+  id: 'a', country: 'First', type_of_violence: 'state-based', latitude: 0, longitude: -3,
+  date_start: '2026-01-01', date_end: '2026-01-01', side_a: 'A', side_b: 'B',
+  deaths_best: 2, deaths_low: 1, deaths_high: 3, source_original: 'fixture',
+};
+const nonStateEvent: UcdpGeoEvent = {
+  ...stateEvent, id: 'b', country: 'Second', type_of_violence: 'non-state', latitude: 12, longitude: 0,
+};
+
+function mountEvents(t: TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const panel = new UcdpEventsPanel();
+  const root = panel.getElement();
+  document.body.append(root);
+  t.after(() => { panel.destroy(); root.remove(); });
+  const clicks: number[][] = [];
+  panel.setEventClickHandler((lat, lon) => clicks.push([lat, lon]));
+  const render = () => t.mock.timers.tick(200);
+  const click = (selector: string) => {
+    const target = root.querySelector<HTMLElement>(selector);
+    assert.ok(target, selector);
+    target.click();
+  };
+  panel.setEvents([stateEvent, nonStateEvent]);
+  render();
+  assert.equal(root.querySelector('.ucdp-country')?.textContent, 'First');
+  return { panel, root, clicks, render, click };
+}
+
+test('the first category count click switches rows and leaves the new category interactive', (t) => {
+  const { root, clicks, render, click } = mountEvents(t);
+  click('[data-tab="non-state"] .ucdp-tab-count');
+  render();
+  assert.equal(root.querySelector('.ucdp-tab-active')?.getAttribute('data-tab'), 'non-state');
+  assert.equal(root.querySelector('.ucdp-country')?.textContent, 'Second');
+  click('.ucdp-deaths span');
+  assert.deepEqual(clicks, [[12, 0]]);
+  click('[data-tab="state-based"]');
+  render();
+  assert.equal(root.querySelector('.ucdp-country')?.textContent, 'First');
+});
+
+test('first and replaced rows send only their current coordinates to the current map handler', (t) => {
+  const { panel, clicks, render, click } = mountEvents(t);
+  click('.ucdp-country');
+  assert.deepEqual(clicks, [[0, -3]]);
+  panel.setEvents([{ ...stateEvent, latitude: -5, longitude: 40 }]);
+  render();
+  const replacement: number[][] = [];
+  panel.setEventClickHandler((lat, lon) => replacement.push([lat, lon]));
+  click('.ucdp-country');
+  assert.deepEqual(replacement, [[-5, 40]]);
+  assert.deepEqual(clicks, [[0, -3]]);
+});
+
+test('identical event refreshes still produce exactly one map action per row click', (t) => {
+  const { panel, clicks, render, click } = mountEvents(t);
+  for (let i = 0; i < 2; i++) {
+    panel.setEvents([stateEvent, nonStateEvent]);
+    render();
+  }
+  click('.ucdp-range');
+  assert.deepEqual(clicks, [[0, -3]]);
 });

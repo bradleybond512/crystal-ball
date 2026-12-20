@@ -571,7 +571,15 @@ test('flight ignores globe search movement and mode keys but honors release afte
   assert.equal(view.isActive, true);
 });
 
-async function mountActive4D(t: TestContext) {
+function wheel(target: Element, type: string, deltaY: number, { deltaX = 0, wheelDeltaX = 0, wheelDeltaY = undefined as number | undefined, ctrlKey = false, shiftKey = false } = {}) {
+  const event = Object.assign(new dom.WheelEvent(type, { bubbles: true, cancelable: true, deltaY, deltaX }), {
+    ctrlKey, shiftKey, wheelDeltaX, wheelDeltaY,
+  });
+  target.dispatchEvent(event as unknown as Event);
+  return event.defaultPrevented;
+}
+
+async function mountTimelineHost(t: TestContext) {
   const h = harness(t);
   h.controller.destroy();
   const state = hostFixture(h);
@@ -579,39 +587,123 @@ async function mountActive4D(t: TestContext) {
   t.after(() => view.destroy());
   await view.enter();
   const parent = document.querySelector<HTMLElement>('.gods-vision-container')!;
-  view.fourD = new Globe4DManager({
-    overlayContainer: state.overlay, timeMachine: state.consumer,
-    dataManager: { getEventBlocks: () => [] } as never,
-  });
-  key(document.body, 't');
-  assert.equal(view.fourD.isActive(), true);
-  return { parent, view, canvas: state.viewer!.canvas as unknown as HTMLCanvasElement };
-}
-
-test('overflowing 4D timeline owns wheel scrolling at both limits without taking over zoom', async t => {
-  const { parent, view, canvas } = await mountActive4D(t);
-  const timeline = parent.querySelector<HTMLElement>('.ge-timeline')!;
-  const lane = timeline.querySelector<HTMLElement>('.ge-swimlane > .ge-swimlane-lanes .ge-lane-track');
-  assert.ok(lane, 'the 4D manager must mount its lanes inside the host timeline');
-  const play = timeline.querySelector<HTMLButtonElement>('.time-scrubber-hud__play')!;
+  const canvas = state.viewer!.canvas as unknown as HTMLCanvasElement;
+  parent.append(canvas);
   const zoom: number[] = [];
   view.globe.camera = {
     positionCartographic: { height: 1000 },
     zoomIn: (amount: number) => zoom.push(-amount),
     zoomOut: (amount: number) => zoom.push(amount),
   };
-  parent.append(canvas);
+  return { parent, canvas, zoom, view, state };
+}
+
+test('ordinary globe leaves an overflowing scrubber scrollable at both limits', async t => {
+  const { parent, canvas, zoom } = await mountTimelineHost(t);
+  const hud = parent.querySelector<HTMLElement>('.time-scrubber-hud')!;
+  const play = hud.querySelector('button')!;
+  let height = 160;
+  Object.defineProperties(hud, { clientHeight: { value: 48 }, scrollHeight: { get: () => height } });
+  for (const type of ['wheel', 'mousewheel']) {
+    hud.scrollTop = 0;
+    assert.equal(wheel(play, type, -1), false);
+    hud.scrollTop = 112;
+    assert.equal(wheel(hud, type, 1), false);
+  }
+  assert.deepEqual(zoom, []);
+  assert.equal(wheel(play, 'wheel', -1, { ctrlKey: true }), true);
+  assert.equal(zoom[zoom.length - 1], -500);
+  assert.equal(wheel(canvas, 'wheel', 2), true);
+  assert.equal(zoom[zoom.length - 1], 1000);
+  height = 48;
+  assert.equal(wheel(play, 'wheel', -3), true);
+  assert.equal(zoom[zoom.length - 1], -1500);
+});
+
+test('globe layer bar scrolls horizontally and preserves vertical zoom with or without Shift', async t => {
+  const { parent, canvas, zoom } = await mountTimelineHost(t);
+  const bar = document.createElement('div');
+  bar.className = 'ge-layer-bar';
+  const layer = document.createElement('button');
+  const name = document.createElement('span');
+  layer.append(name);
+  bar.append(layer);
+  parent.append(bar);
+  let width = 1200;
+  Object.defineProperties(bar, { clientWidth: { value: 300 }, scrollWidth: { get: () => width } });
+  for (const type of ['wheel', 'mousewheel']) {
+    bar.scrollLeft = 0;
+    assert.equal(wheel(name, type, 0, { deltaX: -2 }), false);
+    bar.scrollLeft = 900;
+    assert.equal(wheel(bar, type, 1, { deltaX: 2 }), false);
+  }
+  assert.equal(wheel(name, 'mousewheel', 1, { wheelDeltaX: 120 }), false);
+  assert.deepEqual(zoom, []);
+  assert.equal(wheel(name, 'wheel', -1, { shiftKey: true }), true);
+  assert.equal(zoom[zoom.length - 1], -500);
+  assert.equal(wheel(name, 'wheel', 1), true);
+  assert.equal(zoom[zoom.length - 1], 500);
+  assert.equal(wheel(name, 'wheel', -2, { deltaX: 3, ctrlKey: true }), true);
+  assert.equal(zoom[zoom.length - 1], -1000);
+  assert.equal(wheel(canvas, 'wheel', 3, { shiftKey: true }), true);
+  assert.equal(zoom[zoom.length - 1], 1500);
+  width = 300;
+  assert.equal(wheel(name, 'mousewheel', -4, { deltaX: 5 }), true);
+  assert.equal(zoom[zoom.length - 1], -2000);
+});
+
+for (const type of ['wheel', 'mousewheel']) {
+  test(`overflowing globe layers use the dominant ${type} axis on diagonal gestures`, async t => {
+    const { parent, zoom } = await mountTimelineHost(t);
+    const bar = document.createElement('div');
+    bar.className = 'ge-layer-bar';
+    const layer = document.createElement('button');
+    bar.append(layer);
+    parent.append(bar);
+    Object.defineProperties(bar, { clientWidth: { value: 300 }, scrollWidth: { value: 1200 } });
+    for (const sign of [-1, 1]) {
+      const before = zoom.length;
+      assert.equal(wheel(layer, type, -sign, { deltaX: sign * 120 }), false);
+      assert.equal(wheel(layer, type, sign, { deltaX: -sign }), false, 'ties preserve horizontal scrolling');
+      assert.equal(wheel(layer, type, 0, { wheelDeltaX: sign * 120 }), false);
+      assert.equal(wheel(layer, type, sign * 120, { wheelDeltaX: 2, wheelDeltaY: -sign }), false);
+      assert.equal(wheel(layer, type, sign * 120, { wheelDeltaX: 2, wheelDeltaY: -sign * 2 }), false);
+      assert.equal(zoom.length, before, 'horizontal movement must leave the camera still');
+      assert.equal(wheel(layer, type, sign * 120, { deltaX: -sign }), true, 'horizontal noise must not suppress zoom');
+      assert.ok(zoom.length > before);
+      assert.equal(zoom.at(-1), sign * 60_000);
+      const prior = zoom.length;
+      assert.equal(wheel(layer, type, sign, { wheelDeltaX: 2, wheelDeltaY: -sign * 120 }), true, 'compare legacy axes in the same units');
+      assert.ok(zoom.length > prior);
+      assert.equal(zoom.at(-1), sign * 500);
+    }
+  });
+}
+
+async function mountActive4D(t: TestContext) {
+  const host = await mountTimelineHost(t);
+  const { view, state } = host;
+  view.fourD = new Globe4DManager({
+    overlayContainer: state.overlay, timeMachine: state.consumer,
+    dataManager: { getEventBlocks: () => [] } as never,
+  });
+  key(document.body, 't');
+  assert.equal(view.fourD.isActive(), true);
+  return host;
+}
+
+test('overflowing 4D timeline owns wheel scrolling at both limits without taking over zoom', async t => {
+  const { parent, view, canvas, zoom } = await mountActive4D(t);
+  const timeline = parent.querySelector<HTMLElement>('.ge-timeline')!;
+  const lane = timeline.querySelector<HTMLElement>('.ge-swimlane > .ge-swimlane-lanes .ge-lane-track');
+  assert.ok(lane, 'the 4D manager must mount its lanes inside the host timeline');
+  const play = timeline.querySelector<HTMLButtonElement>('.time-scrubber-hud__play')!;
   let height = 200;
   Object.defineProperties(timeline, {
     clientHeight: { value: 80 },
     scrollHeight: { get: () => height },
   });
 
-  function wheel(target: Element, type: string, deltaY: number, ctrlKey = false) {
-    const event = Object.assign(new dom.WheelEvent(type, { bubbles: true, cancelable: true, deltaY }), { ctrlKey });
-    target.dispatchEvent(event as unknown as Event);
-    return event.defaultPrevented;
-  }
   for (const type of ['wheel', 'mousewheel']) {
     timeline.scrollTop = 0;
     assert.equal(wheel(play, type, -1), false, type + ' at the top');
@@ -619,7 +711,7 @@ test('overflowing 4D timeline owns wheel scrolling at both limits without taking
     assert.equal(wheel(lane, type, 1), false, type + ' at the bottom');
   }
   assert.deepEqual(zoom, []);
-  assert.equal(wheel(lane, 'wheel', -1, true), true);
+  assert.equal(wheel(lane, 'wheel', -1, { ctrlKey: true }), true);
   assert.equal(zoom.at(-1), -500);
   const pinch = Object.assign(new dom.Event('gesturechange', { bubbles: true, cancelable: true }), { scale: 1.5 });
   play.dispatchEvent(pinch as unknown as Event);

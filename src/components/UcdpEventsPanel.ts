@@ -19,6 +19,20 @@ export class UcdpEventsPanel extends Panel {
  infoTooltip: t('components.ucdpEvents.infoTooltip'),
  });
  this.requiredFeature = 'ucdpEvents';
+ this.content.addEventListener('click', (event) => {
+ if (!(event.target instanceof Element)) return;
+ const tab = event.target.closest<HTMLButtonElement>('button.ucdp-tab')?.dataset.tab;
+ if (tab === 'state-based' || tab === 'non-state' || tab === 'one-sided') {
+ this.activeTab = tab;
+ this.renderContent();
+ return;
+ }
+ const row = event.target.closest<HTMLTableRowElement>('tr.ucdp-row');
+ if (!row) return;
+ const lat = Number(row.dataset.lat);
+ const lon = Number(row.dataset.lon);
+ if (Number.isFinite(lat) && Number.isFinite(lon)) this.onEventClick?.(lat, lon);
+ }, { signal: this.signal });
  if (isDesktopRuntime()) {
  if (isFeatureAvailable('ucdpEvents')) {
  this.showLoading(t('common.loadingUcdpEvents'));
@@ -118,20 +132,5 @@ export class UcdpEventsPanel extends Panel {
  ${moreHtml}
  </div>
  `);
-
- this.content.querySelectorAll('.ucdp-tab').forEach(btn => {
- btn.addEventListener('click', () => {
- this.activeTab = (btn as HTMLElement).dataset.tab as UcdpEventType;
- this.renderContent();
- });
- });
-
- this.content.querySelectorAll('.ucdp-row').forEach(el => {
- el.addEventListener('click', () => {
- const lat = Number((el as HTMLElement).dataset.lat);
- const lon = Number((el as HTMLElement).dataset.lon);
- if (Number.isFinite(lat) && Number.isFinite(lon)) this.onEventClick?.(lat, lon);
- });
- });
   }
 }

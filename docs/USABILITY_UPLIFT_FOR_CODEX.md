@@ -1550,6 +1550,15 @@ Evidence: [#2062](https://github.com/bradleybond512/crystal-ball/pull/2062) chec
 Exit condition: On a signed Mac build, show a simulated stale warning in both text directions. Verify the first sidebar item and warning actions remain reachable with VoiceOver and by pointer across sidebar collapse and narrow widths.
 Review after: 2026-12-28
 
+### UX-150 — Restore visible desktop Search, Theme and TV controls
+
+Offline Chromium clicks on visible Search, Theme and Happy TV buttons triggered zero actions. Hidden duplicates received every listener. Verify each visible action fires once while preserving the web header and collapsed toolbar.
+
+Status: MONITOR
+Evidence: [#2063](https://github.com/bradleybond512/crystal-ball/pull/2063) exercises Search, Theme and Happy TV through visible controls.
+Exit condition: On a signed Mac build, activate Search, Theme and Happy TV in the expanded header and check the collapsed toolbar. Confirm a single response to each activation with keyboard and pointer.
+Review after: 2026-12-28
+
 ### UX-069 — Align auto-PR messaging with the actual publication path
 
 Status: DONE
@@ -2367,6 +2376,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-165 | Keep panel actions clear of the Home header | MONITOR | [Merged #2118](https://github.com/bradleybond512/crystal-ball/pull/2118) contains the measured-header fix and a Chromium regression for both panel actions after viewport resizing. Installed macOS acceptance remains open. |
 | UX-183 | Keep Map features reachable in right-to-left layouts | MONITOR | [#2125](https://github.com/bradleybond512/crystal-ball/pull/2125) verifies pointer and focus behavior in offline Chromium; signed Mac acceptance is open. |
 | UX-149 | Keep RTL desktop navigation clickable under warnings | MONITOR | [#2062](https://github.com/bradleybond512/crystal-ball/pull/2062) checks warning placement in both directions with the sidebar expanded and collapsed. |
+| UX-150 | Restore visible desktop Search, Theme and TV controls | MONITOR | [#2063](https://github.com/bradleybond512/crystal-ball/pull/2063) exercises Search, Theme and Happy TV through visible controls. |
 | UX-069 | Auto-PR workflow warning | DONE | #1925 and [hosted acceptance](validation/UX-069-HOSTED-ACCEPTANCE.md) in #1962. Two draft pushes preserved explicit publication and protected closeout. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Merged #1903](https://github.com/bradleybond512/crystal-ball/pull/1903). [Seven scheduled jobs](https://github.com/bradleybond512/crystal-ball/actions/runs/48355993531) and [mixed selection](https://github.com/bradleybond512/crystal-ball/actions/runs/49058070654) passed at the revisions above. [December 16 full sweep](https://github.com/bradleybond512/crystal-ball/actions/runs/49782046207) passed. [Evidence update #1969](https://github.com/bradleybond512/crystal-ball/pull/1969). Broader browser scheduling remains open. |
 | UX-129 | Hide the Classic map legend when its layer is off | DONE | [#2038](https://github.com/bradleybond512/crystal-ball/pull/2038) checks the layer switch and Home suppression. |

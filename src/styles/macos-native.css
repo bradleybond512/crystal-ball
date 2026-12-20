@@ -859,14 +859,14 @@ body.is-desktop-macos.sidebar-collapsed .mac-content-toolbar {
 
 /* Notification stack (staleness / offline / "Reset cache" banners) must start
    where the sidebar ends so its banners stay scoped to the content area and
-   don't overlap the sidebar. Mirrors the .replay-scrubber treatment. The stack
-   anchors left:0 via inline styles, so !important is required to override.
+   don't overlap the sidebar in either text direction. The stack sets both
+   horizontal offsets inline, so the sidebar edge requires !important.
    When the sidebar is collapsed the content fills the window, so reset to 0. */
 body.is-desktop-macos #cb-notification-stack {
-  left: var(--mac-sidebar-width) !important;
+  inset-inline-start: var(--mac-sidebar-width) !important;
 }
 body.is-desktop-macos.sidebar-collapsed #cb-notification-stack {
-  left: 0 !important;
+  inset-inline-start: 0 !important;
 }
 
 /* Toolbar overflow controls — shown when sidebar is collapsed */

@@ -1012,6 +1012,7 @@ body.gods-vision-lock #panelsGrid {
   font-size: 13px;
   cursor: pointer;
 }
+.time-scrubber-hud__play { min-width: 5em; }
 .time-scrubber-hud__play:hover { background: var(--ge-hud-btn-bg-hover, rgba(255, 255, 255, 0.14)); }
 .time-scrubber-hud__zone {
   flex: 0 0 auto;
@@ -1019,7 +1020,7 @@ body.gods-vision-lock #panelsGrid {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   opacity: 0.85;
-  min-width: 62px;
+  min-width: 11em;
 }
 .time-scrubber-hud__zone[data-zone="selected"] { color: var(--ge-amber, #fbbf24); }
 .time-scrubber-hud__track { flex: 1 1 160px; min-width: 0; accent-color: var(--ge-blue, #60a5fa); cursor: pointer; }

@@ -1939,6 +1939,10 @@ Adjust current and pending heatmap colors locally while preserving intensity. Ig
 
 The five zoom buttons expose identical accessibility states after selection changes. Keep exactly one pressed state synchronized with the visible interval on mount, clicks and keyboard zoom. Preserve button names, native focus and timeline behavior.
 
+### UX-139 — Run globe letter shortcuts once per press
+
+Ignore repeated, composing, consumed and command-modified N, F, C and L keystrokes. Keep these shortcuts out of editors and preserve normal globe and flight controls.
+
 ### UX-096 — Retire location searches when the globe closes
 
 Cancel queued searches on teardown and keep retired inputs, result buttons and delayed replies from affecting another mount. Preserve active searches and camera behavior. Verify with simulated timers, fetch responses and camera actions.
@@ -2151,6 +2155,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-116 | Keep unsupported heatmaps from clearing the globe | DONE | [#2053](https://github.com/bradleybond512/crystal-ball/pull/2053) checks disabled choices, accessible selection and pending data. |
 | UX-115 | Apply heatmap opacity without reloading data | DONE | [#2030](https://github.com/bradleybond512/crystal-ball/pull/2030) updates active and pending cells locally and discards superseded responses. |
 | UX-095 | Announce the selected 4D zoom interval | DONE | [#2014](https://github.com/bradleybond512/crystal-ball/pull/2014) covers initial selection, clicks, keyboard zoom and retained focus. |
+| UX-139 | Run globe letter shortcuts once per press | IN PROGRESS | Check editing, modifiers and held keys. |
 | UX-096 | Retire location searches when the globe closes | DONE | [#2015](https://github.com/bradleybond512/crystal-ball/pull/2015) covers canceled timers, detached controls and late responses across teardown and remount. |
 | UX-097 | Align narrow globe timeline controls with keyboard order | DONE | [#2016](https://github.com/bradleybond512/crystal-ball/pull/2016) covers narrow and wide keyboard order, visible focus and short-screen scrolling. |
 | UX-113 | Discard radar frames after globe teardown | DONE | [#2029](https://github.com/bradleybond512/crystal-ball/pull/2029) covers late responses, replacement owners and ordinary cleanup. |

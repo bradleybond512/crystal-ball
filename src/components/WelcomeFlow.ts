@@ -146,6 +146,11 @@ export class WelcomeFlow {
       this.complete();
       return;
     }
+    if ((this.step === 1 || this.step === 2) && event.target instanceof HTMLButtonElement
+      && event.key === 'Enter' && event.repeat) {
+      event.preventDefault();
+      return;
+    }
     if (event.key !== 'Tab') return;
 
     const controls = this.focusableControls();

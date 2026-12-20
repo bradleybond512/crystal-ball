@@ -104,6 +104,68 @@ test('Open Settings completes once and opens API-key settings', async () => {
   assert.equal(settingsOpens, 1);
 });
 
+for (const reduced of [true, false]) {
+  for (const step of ['Interests', 'Sources']) {
+    test(`held Enter cannot activate ${step} buttons with ${reduced ? 'reduced' : 'normal'} motion`, async t => {
+      installDom();
+      const { WelcomeFlow } = await import('../WelcomeFlow.ts');
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      t.mock.method(window, 'matchMedia', () => ({ matches: reduced }));
+      t.after(() => { document.body.replaceChildren(); });
+      const interests: string[][] = [];
+      let completions = 0;
+      let settingsOpens = 0;
+      document.addEventListener('wm:open-settings', () => { settingsOpens++; });
+      const flow = new WelcomeFlow({
+        onInterestsSet: values => interests.push(values),
+        onComplete: () => { completions++; },
+      });
+      function keydown(key: string, repeat = false) {
+        const button = document.activeElement;
+        assert.ok(button instanceof HTMLButtonElement);
+        const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+        button.dispatchEvent(event);
+        // Happy DOM does not synthesize the native Enter click.
+        if (key === 'Enter' && !event.defaultPrevented) button.click();
+        return event.defaultPrevented;
+      }
+      flow.show();
+      const button = (text: string) => [...document.querySelectorAll('button')].find(el => el.textContent === text)!;
+      button('Skip for now').click();
+      t.mock.timers.tick(400);
+      if (step === 'Interests') {
+        assert.equal(document.activeElement?.textContent, 'Geopolitical');
+        assert.equal(keydown('Enter', true), true);
+        assert.equal(keydown(' ', true), false);
+        button('Continue').focus();
+        assert.equal(keydown('Enter', true), true);
+        assert.deepEqual(interests, []);
+      }
+      button('Continue').focus();
+      assert.equal(keydown('Enter'), false);
+      assert.deepEqual(interests, [['Geopolitical', 'Weather']]);
+      t.mock.timers.tick(400);
+      assert.equal(document.activeElement?.textContent, 'Skip for now');
+      if (step === 'Sources') {
+        assert.equal(keydown('Enter', true), true);
+        assert.equal(keydown(' ', true), false);
+        button('Open Settings').focus();
+        assert.equal(keydown('Enter', true), true);
+        assert.equal(completions, 0);
+        assert.equal(settingsOpens, 0);
+        assert.equal(WelcomeFlow.shouldShow(), true);
+        assert.equal(keydown('Tab'), true);
+        assert.equal(document.activeElement?.textContent, 'Skip for now');
+        assert.equal(keydown('Enter'), false);
+      } else {
+        assert.equal(keydown('Escape'), true);
+      }
+      assert.equal(completions, 1);
+      assert.equal(WelcomeFlow.shouldShow(), false);
+    });
+  }
+}
+
 test('first-run onboarding behaves as a keyboard modal and restores focus on Escape', async () => {
   const happyWindow = installDom();
   const { WelcomeFlow } = await import('../WelcomeFlow.ts');

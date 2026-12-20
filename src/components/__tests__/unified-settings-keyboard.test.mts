@@ -543,3 +543,51 @@ test('credential wizard gets first use of Tab and Escape above Settings', () => 
     assert.equal(overlay.classList.contains('active'), true);
   } finally { wizard.remove(); settings.close(); }
 });
+
+test('Sources counts only current names while individual and filtered bulk changes preserve retired preferences', () => {
+  const disabled = new Set(['Retired feed']);
+  const { settings, overlay } = mount({
+    getAllSourceNames: () => ['Alpha News', 'Bravo News'],
+    getDisabledSources: () => disabled,
+    toggleSource(name: string) {
+      if (disabled.has(name)) disabled.delete(name);
+      else disabled.add(name);
+    },
+    setSourcesEnabled(names: string[], enabled: boolean) {
+      assert.deepEqual(names, ['Alpha News']);
+      for (const name of names) {
+        if (enabled) disabled.delete(name);
+        else disabled.add(name);
+      }
+    },
+  });
+  settings.open('sources');
+  const count = () => overlay.querySelector('#usSourcesCounter')?.textContent;
+  assert.equal(overlay.querySelectorAll('.source-toggle-item.active').length, 2);
+  assert.equal(count(), '2/2 enabled');
+  const bravo = () => overlay.querySelector<HTMLElement>('[data-source="Bravo News"]')!;
+  bravo().click();
+  assert.equal(bravo().classList.contains('active'), false);
+  assert.equal(count(), '1/2 enabled');
+  bravo().click();
+  const filter = browser.document.querySelector<typeof browser.HTMLInputElement.prototype>('.sources-search input')!;
+  filter.value = 'alpha';
+  filter.dispatchEvent(new browser.Event('input', { bubbles: true }));
+  assert.equal(overlay.querySelectorAll('.source-toggle-item').length, 1);
+  assert.equal(count(), '2/2 enabled');
+  overlay.querySelector<HTMLButtonElement>('.sources-select-none')!.click();
+  assert.equal(count(), '1/2 enabled');
+  assert.deepEqual(disabled, new Set(['Retired feed', 'Alpha News']));
+  overlay.querySelector<HTMLButtonElement>('.sources-select-all')!.click();
+  assert.equal(count(), '2/2 enabled');
+  assert.deepEqual(disabled, new Set(['Retired feed']));
+});
+
+test('Sources stays at zero with an empty catalog and retired preferences', () => {
+  const disabled = new Set(['Retired feed']);
+  const { settings, overlay } = mount({ getDisabledSources: () => disabled });
+  settings.open('sources');
+  assert.equal(overlay.querySelectorAll('.source-toggle-item').length, 0);
+  assert.equal(overlay.querySelector('#usSourcesCounter')?.textContent, '0/0 enabled');
+  assert.deepEqual(disabled, new Set(['Retired feed']));
+});

@@ -230,6 +230,13 @@ body.gods-vision-lock #panelsGrid {
   animation-delay: 0.5s;
 }
 
+/* Override the toggle's inline right offset to clear the theater hints. */
+@media (min-width: 1080px) and (min-height: 576px) {
+  .gods-vision-container.gods-vision-active > .globe-heatmap-toggle {
+    right: 156px !important;
+  }
+}
+
 .ge-hint-row {
   display: flex;
   align-items: center;

@@ -14,6 +14,7 @@ const REFRESH_MS = 30_000;
 
 export class EntityHeatRail {
   private element: HTMLElement;
+  private entities: EntityMention[] = [];
   private timer: number | null = null;
   private unsub: (() => void) | null = null;
 
@@ -40,33 +41,36 @@ export class EntityHeatRail {
 
   private render(): void {
     const active = document.activeElement;
-    const focusedEntity = active instanceof HTMLButtonElement && this.element.contains(active)
-      ? active.dataset.entity : undefined;
-    const ents = computeEntityHeat().slice(0, MAX_CHIPS);
+    this.entities = computeEntityHeat().slice(0, MAX_CHIPS);
     const anomalies = getAnomalies().slice(0, 3);
-    this.element.textContent = '';
-    if (ents.length === 0 && anomalies.length === 0) {
-      this.element.hidden = true;
-      return;
-    }
-    this.element.hidden = false;
+    const retained = active instanceof HTMLButtonElement && active.parentElement === this.element
+      && this.entities.some(e => e.name === active.dataset.entity) && active.getClientRects().length
+      ? active : null;
+    // Detaching a focused button cancels a pending native Space activation.
+    if (retained) {
+      while (retained.previousSibling) retained.previousSibling.remove();
+      while (retained.nextSibling) retained.nextSibling.remove();
+    } else this.element.replaceChildren();
+    this.element.hidden = this.entities.length === 0 && anomalies.length === 0;
 
-    let replacement: HTMLButtonElement | undefined;
-    if (ents.length > 0) {
-      const label = document.createElement('span');
-      label.className = 'ehr-label';
-      label.textContent = 'Who';
-      this.element.append(label);
-      for (const e of ents) {
-        const chip = this.buildEntityChip(e);
-        this.element.append(chip);
-        if (e.name === focusedEntity) replacement = chip;
-      }
-    }
+    if (this.entities.length) this.renderEntities(retained);
     this.appendAnomalies(anomalies);
-    // Restore only an existing, visible control for the same entity. Let the
-    // browser scroll that chip into view if its rank changed within the rail.
-    if (replacement?.getClientRects().length) replacement.focus();
+    retained?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  private renderEntities(retained: HTMLButtonElement | null): void {
+    const label = document.createElement('span');
+    label.className = 'ehr-label';
+    label.textContent = 'Who';
+    this.element.insertBefore(label, retained);
+    let anchor = retained;
+    for (const e of this.entities) {
+      const chip = anchor?.dataset.entity === e.name ? anchor : this.buildEntityChip(e.name);
+      chip.querySelector('.ehr-count')!.textContent = String(e.count);
+      chip.title = `${e.count} mentions across ${e.alertIds.length} alerts (last 6h)`;
+      if (chip === anchor) anchor = null;
+      else this.element.insertBefore(chip, anchor);
+    }
   }
 
   private appendAnomalies(anomalies: ReturnType<typeof getAnomalies>): void {
@@ -88,18 +92,19 @@ export class EntityHeatRail {
     }
   }
 
-  private buildEntityChip(e: EntityMention): HTMLButtonElement {
+  private buildEntityChip(entity: string): HTMLButtonElement {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'ehr-chip';
-    chip.dataset.entity = e.name;
+    chip.dataset.entity = entity;
     const dot = document.createElement('span'); dot.className = 'ehr-dot';
-    const name = document.createElement('span'); name.className = 'ehr-name'; name.textContent = e.name;
-    const count = document.createElement('span'); count.className = 'ehr-count'; count.textContent = String(e.count);
+    const name = document.createElement('span'); name.className = 'ehr-name'; name.textContent = entity;
+    const count = document.createElement('span'); count.className = 'ehr-count';
     chip.append(dot, name, count);
-    chip.title = `${e.count} mentions across ${e.alertIds.length} alerts (last 6h)`;
     chip.addEventListener('click', () => {
-      document.dispatchEvent(new CustomEvent('cb:entity-filter', { detail: { entity: e.name, alertIds: e.alertIds } }));
+      if (chip.parentElement !== this.element || !chip.getClientRects().length) return;
+      const current = this.entities.find(e => e.name === entity);
+      if (current) document.dispatchEvent(new CustomEvent('cb:entity-filter', { detail: { entity, alertIds: current.alertIds } }));
     });
     return chip;
   }

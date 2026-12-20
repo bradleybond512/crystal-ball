@@ -869,7 +869,7 @@ export class GodsVisionView {
  if (ke.defaultPrevented || ke.isComposing || ke.metaKey || ke.ctrlKey || ke.altKey
  || isTypingTarget(ke.target) || (ke.target instanceof Element && ke.target.closest('[role="textbox"]'))) return;
  const camera = this.globe?.camera;
- if (!camera) return;
+ if (!camera || this.navPanel?.visible) return;
  const alt = camera.positionCartographic.height;
  if (ke.key === '=' || ke.key === '+') {
  camera.zoomIn(alt * 0.4);
@@ -899,6 +899,7 @@ export class GodsVisionView {
 
   private attachZoomHandlers(): void {
  const scrollsControls = (event: WheelEvent & { wheelDeltaX?: number; wheelDeltaY?: number }): boolean => {
+ if (this.navPanel?.visible) return true;
  const target = event.target;
  if (event.ctrlKey || !(target instanceof Element)) return false;
  const host = this.timelineHost;
@@ -955,9 +956,11 @@ export class GodsVisionView {
 
  // 4. Safari gesturechange — trackpad pinch
  addListener(this.container, 'gesturestart', (e: Event) => {
+ if (this.navPanel?.visible) return;
  e.preventDefault();
  }),
  addListener(this.container, 'gesturechange', (e: Event) => {
+ if (this.navPanel?.visible) return;
  e.preventDefault();
 
  const ge = e as Event & { scale?: number };

@@ -2271,7 +2271,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-109 | Hide globe controls that have no effect | DONE | [#2052](https://github.com/bradleybond512/crystal-ball/pull/2052) checks all 37 supported controls, empty sources, saved preferences and remount. |
 | UX-143 | Keep navigation input on the visible map | MONITOR | [#2121](https://github.com/bradleybond512/crystal-ball/pull/2121) covers simulated navigation visibility and input ownership. Installed macOS acceptance remains open. |
 | UX-102 | Stop interrupted 4D timeline drags | DONE | [#2021](https://github.com/bradleybond512/crystal-ball/pull/2021) covers release, interrupted drags, repeated starts and listener cleanup on teardown. |
-| UX-181 | Preserve Space activation while Entity Heat refreshes | IN PROGRESS | Check subscriber and timer updates, reordered entities and removal. |
+| UX-181 | Preserve Space activation while Entity Heat refreshes | DONE | [#2096](https://github.com/bradleybond512/crystal-ball/pull/2096) preserves native activation for the same visible entity using current alert IDs. |
 | UX-103 | Keep 4D controls reachable in small windows | DONE | [#2022](https://github.com/bradleybond512/crystal-ball/pull/2022) covers keyboard and wheel scrolling to weather events, globe zoom, desktop layout and teardown. |
 | UX-137 | Keep Fly Mode on one animation loop | DONE | [#2047](https://github.com/bradleybond512/crystal-ball/pull/2047) checks rapid focus changes, stale callbacks, re-entry and teardown with simulated frames. |
 | UX-108 | Announce globe layer selections | DONE | [#2027](https://github.com/bradleybond512/crystal-ball/pull/2027) covers visual and accessible selection parity on mount, clicks, keyboard shortcuts and host corrections. |

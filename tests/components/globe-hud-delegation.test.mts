@@ -148,3 +148,87 @@ test('an alert without coordinates is not clickable and the delegate ignores it'
 
   hud.destroy();
 });
+
+function assertPressed(button: HTMLButtonElement, enabled: boolean): void {
+  assert.equal(button.getAttribute('aria-pressed'), String(enabled), button.textContent);
+  assert.equal(button.classList.contains('ge-layer-active'), enabled, button.textContent);
+}
+
+test('HUD feature toggles announce the same state as clicks, shortcuts and host corrections', () => {
+  const { hud, list } = mountHud();
+  const buttons = [...list.closest('.gods-vision-hud')!.querySelectorAll<HTMLButtonElement>('#geLayerBar button')];
+  const features = [
+    ['CLUSTER', true, 'setOnClusterToggle', null],
+    ['TERMINATOR', false, 'setOnTerminatorToggle', 'setTerminatorEnabled'],
+    ['3D BLDG', false, 'setOnBuildingsToggle', 'setBuildingsEnabled'],
+    ['ARCS', false, 'setOnArcsToggle', 'setArcsEnabled'],
+    ['HEAT', false, 'setOnHeatmapToggle', 'setHeatmapEnabled'],
+    ['SAT', false, 'setOnSatellitesToggle', 'setSatellitesEnabled'],
+    ['P/S WAVES', true, 'setOnSeismicWavesToggle', 'setSeismicWavesEnabled'],
+    ['AUDIO', false, 'setOnAudioToggle', 'setAudioEnabled'],
+  ] as const;
+  for (const [name, initial, subscribe, set] of features) {
+    const button = buttons.find(el => el.textContent === name)!;
+    const calls: boolean[] = [];
+    hud[subscribe](enabled => calls.push(enabled));
+    assertPressed(button, initial);
+    button.click();
+    assertPressed(button, !initial);
+    button.click();
+    assertPressed(button, initial);
+    if (set) {
+      hud[set](!initial);
+      assertPressed(button, !initial);
+      hud[set](initial);
+      assertPressed(button, initial);
+    }
+    assert.deepEqual(calls, [!initial, initial], name);
+    if (name === 'TERMINATOR') {
+      assert.equal(hud.toggleTerminator(), true);
+      assertPressed(button, true);
+      assert.deepEqual(calls, [true, false, true]);
+    }
+  }
+  hud.destroy();
+});
+
+test('configured HUD layers expose saved selections on remount and keep them through count refreshes', async t => {
+  const { DEFAULT_GODS_VISION_LAYERS } = await import('@/config/gods-vision-layers.ts');
+  const layers = Object.entries(DEFAULT_GODS_VISION_LAYERS).filter(([, layer]) => layer.category !== 'aesthetic');
+  t.after(() => happyWindow.localStorage.removeItem('crystalball-gods-vision-layers'));
+  const { hud, list } = mountHud();
+  const root = list.closest('.gods-vision-hud')!;
+  const calls: [string, boolean][] = [];
+  hud.setOnLayerToggle((key, enabled) => calls.push([key, enabled]));
+  for (const [key, layer] of layers) {
+    const button = root.querySelector<HTMLButtonElement>(`button[data-layer="${key}"]`)!;
+    assertPressed(button, layer.enabled);
+    button.click();
+    assertPressed(button, !layer.enabled);
+  }
+  assert.deepEqual(calls, layers.map(([key, layer]) => [key, !layer.enabled]));
+  hud.destroy();
+  const restored = mountHud();
+  const next = restored.list.closest('.gods-vision-hud')!;
+  restored.hud.updateLayerCounts(new Map([['earthquakes', 13]]));
+  assert.equal(next.querySelector('[data-layer="earthquakes"] .ge-layer-count')?.textContent, '13');
+  for (const [key, layer] of layers) {
+    assertPressed(next.querySelector<HTMLButtonElement>(`button[data-layer="${key}"]`)!, !layer.enabled);
+  }
+  restored.hud.destroy();
+});
+
+test('HUD commands remain ordinary buttons without a pressed state', () => {
+  const { hud, list } = mountHud();
+  const root = list.closest('.gods-vision-hud')!;
+  const commands = [...root.querySelectorAll<HTMLButtonElement>('button')].filter(button =>
+    button.matches('.ge-autofollow-skip, .ge-exit-btn') || ['SNAP', 'NAV'].includes(button.textContent ?? ''),
+  );
+  assert.equal(commands.length, 4);
+  for (const command of commands) {
+    assert.equal(command.hasAttribute('aria-pressed'), false, command.textContent);
+    command.click();
+    assert.equal(command.hasAttribute('aria-pressed'), false, command.textContent);
+  }
+  hud.destroy();
+});

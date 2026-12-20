@@ -1623,9 +1623,6 @@ export class PanelLayoutManager implements AppModule {
  this.installNavigationShortcuts();
 
  // Bridge a couple of palette actions to existing handlers/events.
- document.addEventListener('cb:toggle-sidebar', () => {
-   document.body.classList.toggle('sidebar-collapsed');
- });
  document.addEventListener('cb:export-briefing', () => { void exportBriefingToClipboard(); });
  document.addEventListener('cb:refresh-all', () => {
    document.dispatchEvent(new CustomEvent('cb:force-refresh'));

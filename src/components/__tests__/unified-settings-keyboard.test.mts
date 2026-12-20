@@ -97,6 +97,39 @@ test('opening identifies a modal and focuses a named close button', () => {
   assert.equal(document.activeElement === close, true);
 });
 
+test('Settings opener and active Close ignore held Enter while fresh presses and unrelated controls stay native', () => {
+  const { trigger, overlay } = mount();
+  const canceled = (name = 'Enter', repeat = true) => {
+    const event = new browser.KeyboardEvent('keydown', { key: name, repeat, bubbles: true, cancelable: true });
+    browser.document.activeElement!.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  assert.equal(canceled(), true);
+  assert.equal(canceled(' '), false);
+  assert.equal(canceled('Enter', false), false);
+  trigger.click();
+  const close = overlay.querySelector<HTMLButtonElement>('.unified-settings-close')!;
+  assert.ok(document.activeElement === close);
+  assert.equal(canceled(), true);
+  assert.equal(canceled(' '), false);
+  assert.equal(overlay.classList.contains('active'), true);
+  const tab = overlay.querySelector<HTMLButtonElement>('[data-tab="places"]')!;
+  tab.focus();
+  assert.ok(document.activeElement === tab);
+  assert.equal(canceled(), false);
+  assert.ok(document.activeElement === tab);
+  close.focus();
+  assert.equal(canceled('Enter', false), false);
+  close.click();
+  assert.equal(overlay.classList.contains('active'), false);
+  assert.ok(document.activeElement === trigger);
+  assert.equal(canceled(), true);
+  assert.equal(canceled('Enter', false), false);
+  trigger.click();
+  assert.equal(overlay.classList.contains('active'), true);
+  assert.equal(canceled(), true, 'the recreated Close button retains repeat protection');
+});
+
 test('nested Debug Diagnostics entry closes Settings before handing navigation focus off', () => {
   const { settings, trigger, overlay } = mount();
   settings.open('debug');
@@ -208,6 +241,43 @@ test('native/body launch and removed invokers fall back to the visible Settings 
   settings.close();
   assert.equal(document.activeElement === trigger, true);
 });
+
+for (const [opener, toolbar, expected] of [
+  ['sidebar', 'visible', 'toolbarSettingsBtn'],
+  ['removed', 'visible', 'toolbarSettingsBtn'],
+  ['sidebar', 'disabled', 'sidebarCollapseBtn'],
+  ['outside', 'visible', 'outside'],
+  ['sidebar', 'behind Home', null],
+] as const) {
+  test(`Settings Escape after collapse with ${opener} opener and toolbar ${toolbar}`, t => {
+    const originalClass = document.body.className;
+    t.after(() => { document.body.className = originalClass; });
+    document.body.classList.add('is-desktop-macos');
+    const { settings, trigger, overlay } = mount({ isDesktopApp: true });
+    document.body.insertAdjacentHTML('beforeend', `
+      <aside class="mac-sidebar"><span id="unifiedSettingsMount"></span></aside>
+      <button id="sidebarCollapseBtn">Toggle sidebar</button>
+      <div id="toolbarSidebarOverflow" hidden><button id="toolbarSettingsBtn">Settings</button></div>
+      <button id="outside">Outside</button>`);
+    document.getElementById('unifiedSettingsMount')!.append(trigger);
+    const outside = document.getElementById('outside')!;
+    const invoker = opener === 'sidebar' ? trigger : outside;
+    invoker.focus();
+    assert.equal(document.activeElement === invoker, true);
+    settings.open();
+    assert.equal(overlay.contains(document.activeElement), true);
+    document.body.classList.add('sidebar-collapsed');
+    document.querySelector('.mac-sidebar')!.setAttribute('inert', '');
+    document.getElementById('toolbarSidebarOverflow')!.hidden = false;
+    if (opener === 'removed') outside.remove();
+    if (toolbar === 'disabled') document.querySelector<HTMLButtonElement>('#toolbarSettingsBtn')!.disabled = true;
+    if (toolbar === 'behind Home') document.body.classList.add('home-shell-active');
+    assert.equal(key('Escape').defaultPrevented, true);
+    assert.equal(overlay.classList.contains('active'), false);
+    if (expected) assert.equal(document.activeElement?.id, expected);
+    else assert.equal(document.activeElement?.matches('#toolbarSettingsBtn, #sidebarCollapseBtn'), false);
+  });
+}
 
 test('place callbacks run after Settings closes and preserve the Places tab', () => {
   const seen: boolean[] = [];

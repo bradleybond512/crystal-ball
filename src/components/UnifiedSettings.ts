@@ -153,6 +153,10 @@ export class UnifiedSettings {
  this.escapeHandler = (e: KeyboardEvent) => {
  if (!this.overlay.classList.contains('active')) return;
  if (document.querySelector('.setup-wizard-overlay')) return;
+ if (e.repeat && e.key === 'Enter' && e.target === this.overlay.querySelector('.unified-settings-close')) {
+ e.preventDefault();
+ return;
+ }
  if ((e.key === 'Escape' || e.key === 'Tab') && document.querySelector('.cmdk-v2-overlay:not([hidden])')) {
  if (e.key === 'Escape') e.preventDefault();
  return;
@@ -591,10 +595,11 @@ export class UnifiedSettings {
  localStorage.removeItem('wm-settings-open');
  window.removeEventListener('keydown', this.escapeHandler, true);
  if (wasOpen) {
- const target = this.isUsableFocusTarget(this.previousFocus)
- ? this.previousFocus
- : document.getElementById('unifiedSettingsBtn');
- if (this.isUsableFocusTarget(target)) target.focus();
+ const targets = [this.previousFocus, document.getElementById('unifiedSettingsBtn')];
+ if (document.body.matches('.sidebar-collapsed:not(.home-shell-active)')) {
+ targets.push(document.getElementById('toolbarSettingsBtn'), document.getElementById('sidebarCollapseBtn'));
+ }
+ targets.find(target => this.isUsableFocusTarget(target))?.focus();
  }
  this.previousFocus = null;
  this.focusedControl = null;
@@ -779,6 +784,9 @@ export class UnifiedSettings {
  btn.setAttribute('aria-label', t('header.settings'));
  btn.innerHTML = GEAR_SVG;
  btn.addEventListener('click', () => this.open());
+ btn.addEventListener('keydown', (event) => {
+ if (this.unsubscribeSavedPlaces && event.repeat && event.key === 'Enter') event.preventDefault();
+ });
  return btn;
   }
 

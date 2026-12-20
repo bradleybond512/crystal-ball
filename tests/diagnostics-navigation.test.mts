@@ -390,19 +390,29 @@ test('collapsed toolbar opens the current Settings once and releases retired but
   document.body.innerHTML = toolbar[0];
   const first = document.getElementById('toolbarSettingsBtn');
   assert.ok(first instanceof desktop.HTMLButtonElement);
+  const canceled = (button: InstanceType<typeof desktop.HTMLElement>, key = 'Enter', repeat = true) =>
+    !button.dispatchEvent(new desktop.KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true }));
   subject._initSidebarCollapse();
   assert.equal(document.body.classList.contains('sidebar-collapsed'), true);
   assert.equal(document.getElementById('unifiedSettingsMount'), null);
+  first.focus();
+  assert.equal(canceled(first), true);
+  assert.equal(canceled(first, ' '), false);
+  assert.equal(canceled(first, 'Enter', false), false);
+  assert.deepEqual(calls, []);
   first.click();
   assert.deepEqual(calls.splice(0), ['initial']);
 
   subject._initSidebarCollapse();
   subject.ctx.unifiedSettings = settings('current');
+  assert.equal(canceled(first), true);
   first.click();
   assert.deepEqual(calls.splice(0), ['current']);
   const replacement = first.cloneNode(true);
   first.replaceWith(replacement);
   subject._initSidebarCollapse();
+  assert.equal(canceled(first), false);
+  assert.equal(canceled(replacement), true);
   first.click();
   assert.deepEqual(calls, []);
   replacement.click();
@@ -410,15 +420,18 @@ test('collapsed toolbar opens the current Settings once and releases retired but
 
   replacement.remove();
   subject._initSidebarCollapse();
+  assert.equal(canceled(replacement), false);
   replacement.click();
   assert.deepEqual(calls, []);
   document.body.append(replacement);
   subject._initSidebarCollapse();
+  assert.equal(canceled(replacement), true);
   replacement.click();
   assert.deepEqual(calls.splice(0), ['current']);
   subject.destroy();
   subject.destroy();
   subject.ctx.unifiedSettings = settings('next workspace');
+  assert.equal(canceled(replacement), false);
   replacement.click();
   assert.deepEqual(calls, []);
 
@@ -426,6 +439,7 @@ test('collapsed toolbar opens the current Settings once and releases retired but
     ctx: { isDesktopApp: false, unifiedSettings: settings('web') },
   });
   web._initSidebarCollapse();
+  assert.equal(canceled(replacement), false);
   replacement.click();
   assert.deepEqual(calls, []);
   web.destroy();

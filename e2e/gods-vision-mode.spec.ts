@@ -557,10 +557,8 @@ test('narrow timeline HUD scrolls from playback to 4D weather by keyboard and wh
   }
 });
 
-test('timeline HUD keeps Exit and Skip reachable while auto-follow opens and closes', async ({ page, baseURL, browserName }) => {
-  const { manager } = await mount4DTimeline(page, baseURL!);
-  await manager.evaluate(fourD => fourD.enable());
-  const fixture = await page.evaluateHandle(async () => {
+async function mountAutoFollowHud(page: Page, fourDActive: boolean) {
+  return page.evaluateHandle(async active => {
     const components = '/src/components';
     const { GlobeHUD } = await import(`${components}/GlobeHUD.ts`);
     const { GlobeSearch } = await import(`${components}/gods-vision/GlobeSearch.ts`);
@@ -570,12 +568,18 @@ test('timeline HUD keeps Exit and Skip reachable while auto-follow opens and clo
     host.prepend(strip);
     new GlobeSearch({}, host).mount();
     const hud = new GlobeHUD(host);
-    hud.updateState({ fourDActive: true, tickerItems: ['Offline ticker item'] });
+    hud.updateState({ fourDActive: active, tickerItems: ['Offline ticker item'] });
     const calls = { exit: 0, skip: 0 };
     hud.setOnExit(() => calls.exit++);
     hud.setOnAutoFollowSkip(() => calls.skip++);
     return { calls, hud };
-  });
+  }, fourDActive);
+}
+
+test('timeline HUD keeps Exit and Skip reachable while auto-follow opens and closes', async ({ page, baseURL, browserName }) => {
+  const { manager } = await mount4DTimeline(page, baseURL!);
+  await manager.evaluate(fourD => fourD.enable());
+  const fixture = await mountAutoFollowHud(page, true);
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   const search = page.locator('.ge-search-input');
   const nav = page.locator('#geLayerBar button').last();
@@ -620,6 +624,76 @@ test('timeline HUD keeps Exit and Skip reachable while auto-follow opens and clo
     await page.keyboard.press(tab);
     await expect(page.locator('#after')).toBeFocused();
   }
+});
+
+test('ordinary timeline HUD leaves Auto-Follow, Skip and Exit reachable before and after activation', async ({ page, baseURL, browserName }) => {
+  await mountTimelineHud(page, baseURL!);
+  const fixture = await mountAutoFollowHud(page, false);
+  await fixture.evaluate(({ hud }) => {
+    hud.setOnLayerToggle((key: string, enabled: boolean) => {
+      if (key === 'autoFollow') hud.updateAutoFollowState(enabled ? { name: 'Offline'.padEnd(60, 'x') } : null, 1, 5);
+    });
+  });
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  const toggle = page.locator('[data-layer="autoFollow"]');
+  const skip = page.locator('.ge-autofollow-skip');
+  const exit = page.locator('#geExitBtn');
+  const clickToggle = async () => {
+    await toggle.evaluate(el => el.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' }));
+    const rect = (await toggle.boundingBox())!;
+    await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  };
+  for (const [width, height, dir, count] of [[320, 200, 'ltr', 1], [640, 300, 'rtl', 2], [1200, 720, 'ltr', 3]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(direction => { document.documentElement.dir = direction; }, dir);
+    await expect(skip).toBeHidden();
+    await clickToggle();
+    expect(await skip.isVisible()).toBe(true);
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) {
+        if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+      }
+    });
+    await page.locator('#before').focus();
+    for (const name of ['play', 'track', 'speed', 'latest']) {
+      await page.keyboard.press(tab);
+      const control = page.locator(`.time-scrubber-hud__${name}`);
+      await expect(control).toBeFocused();
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
+    await page.keyboard.press(tab);
+    await expect(page.locator('.ge-search-input')).toBeFocused();
+    await page.keyboard.press(tab);
+    await expect(exit).toBeFocused();
+    await exit.click();
+    await page.locator('#geLayerBar button').last().focus();
+    await page.keyboard.press(tab);
+    await expect(skip).toBeFocused();
+    await expect(skip).toHaveCSS('outline-style', 'solid');
+    await skip.click();
+    expect(await fixture.evaluate(({ calls }) => calls)).toEqual({ exit: count, skip: count });
+    await clickToggle();
+    expect(await skip.isVisible()).toBe(false);
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(skip).toBeVisible();
+    await page.keyboard.press('Space');
+    await expect(skip).toBeHidden();
+  }
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  const alerts = await fixture.evaluateHandle(({ hud }) => {
+    const clicked: string[] = [];
+    hud.setOnAlertClick((_lat: number, _lon: number, name: string) => clicked.push(name));
+    hud.updateState({
+      topAlerts: Array.from({ length: 5 }, (_, i) => ({ name: `Alert ${i}`, type: 'weather', severity: 9, lat: 0, lon: 1 })),
+    });
+    return clicked;
+  });
+  await clickToggle();
+  await expect(skip).toBeVisible();
+  await page.locator('.ge-hud-alert-clickable').last().click();
+  expect(await alerts.jsonValue()).toEqual(['Alert 4']);
 });
 
 test('desktop timeline HUD leaves 4D weather events clickable across collapse and reopening', async ({ page, baseURL }) => {

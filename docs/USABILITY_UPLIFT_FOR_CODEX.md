@@ -2032,6 +2032,15 @@ Return keyboard users to the empty search field after selecting a result. Preser
 
 Keep the time controls above the layer bar and allow native scrolling without moving the camera. Preserve compact Auto-Follow controls and 4D behavior.
 
+### UX-190 — Keep panel methodology disclosures in sync
+
+Opening Air Quality help and then Fires help leaves both explanations open. Close the previous explanation and expose each button’s target and expanded state to assistive technology.
+
+Status: MONITOR
+Evidence: [Candidate #2108](https://github.com/bradleybond512/crystal-ball/pull/2108) adds bounded synthetic coverage for switching disclosures, outside dismissal, and replacement of panels with the same ID. Hosted checks and native VoiceOver acceptance are unverified.
+Exit condition: In the identified installed macOS build with VoiceOver, open the Air Quality methodology disclosure, activate the Fires disclosure with Enter, and confirm that only the newer explanation is open and both buttons announce the matching expanded states. Click outside and confirm the active disclosure collapses; reopen a panel and confirm its button points to its own explanation.
+Review after: 2026-12-27
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -2197,6 +2206,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-105 | Open 4D timeline events with the keyboard | DONE | [#2024](https://github.com/bradleybond512/crystal-ball/pull/2024) covers chronological navigation, bounded Tab stops, visible focus and activation through refresh. |
 | UX-106 | Restore keyboard focus after globe searches | DONE | [#2025](https://github.com/bradleybond512/crystal-ball/pull/2025) covers returning to search after keyboard activation while preserving pointer behavior and unrelated focus. |
 | UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
+| UX-190 | Keep panel methodology disclosures in sync | MONITOR | [Candidate #2108](https://github.com/bradleybond512/crystal-ball/pull/2108) adds focused synthetic regression coverage; hosted checks and installed macOS VoiceOver acceptance remain open. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

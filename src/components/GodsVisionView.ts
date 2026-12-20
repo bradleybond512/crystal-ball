@@ -888,9 +888,19 @@ export class GodsVisionView {
   // ── Zoom handlers ────────────────────────────────────
 
   private attachZoomHandlers(): void {
- const scrollsTimeline = (event: WheelEvent): boolean => {
+ const scrollsControls = (event: WheelEvent & { wheelDeltaX?: number; wheelDeltaY?: number }): boolean => {
+ const target = event.target;
+ if (event.ctrlKey || !(target instanceof Element)) return false;
  const host = this.timelineHost;
- return !event.ctrlKey && !!host && host.contains(event.target as Node) && host.scrollHeight > host.clientHeight;
+ if (host?.contains(target) && host.scrollHeight > host.clientHeight) return true;
+ const hud = this.timeScrubber?.element;
+ if (hud?.contains(target) && hud.scrollHeight > hud.clientHeight) return true;
+ const horizontal = event.deltaX
+ ? Math.abs(event.deltaX) >= Math.abs(event.deltaY)
+ : !!event.wheelDeltaX && Math.abs(event.wheelDeltaX) >= Math.abs(event.wheelDeltaY ?? 0);
+ if (!horizontal) return false;
+ const bar = target.closest('.ge-layer-bar');
+ return !!bar && bar.scrollWidth > bar.clientWidth;
  };
 
  this.cleanupHandlers.push(
@@ -899,7 +909,7 @@ export class GodsVisionView {
  if (!this.active) return;
  const we = e as WheelEvent;
  if (!this.container.contains(we.target as Node)) return;
- if (scrollsTimeline(we)) return;
+ if (scrollsControls(we)) return;
  we.preventDefault();
 
  const camera = this.globe?.camera;
@@ -912,7 +922,7 @@ export class GodsVisionView {
  // 2. wheel on container (bubble)
  addListener(this.container, 'wheel', (e: Event) => {
  const we = e as WheelEvent;
- if (scrollsTimeline(we)) return;
+ if (scrollsControls(we)) return;
  we.preventDefault();
 
  const camera = this.globe?.camera;
@@ -923,7 +933,7 @@ export class GodsVisionView {
 
  // 3. Legacy mousewheel
  addListener(this.container, 'mousewheel', (e: Event) => {
- if (scrollsTimeline(e as WheelEvent)) return;
+ if (scrollsControls(e as WheelEvent)) return;
  e.preventDefault();
 
  const camera = this.globe?.camera;

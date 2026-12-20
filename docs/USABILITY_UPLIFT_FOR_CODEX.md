@@ -1869,6 +1869,10 @@ Typing in globe search can start navigation, activate 4D or save a waypoint. Fli
 
 The five zoom buttons expose identical accessibility states after selection changes. Keep exactly one pressed state synchronized with the visible interval on mount, clicks and keyboard zoom. Preserve button names, native focus and timeline behavior.
 
+### UX-139 — Run globe letter shortcuts once per press
+
+Ignore repeated, composing, consumed and command-modified N, F, C and L keystrokes. Keep these shortcuts out of editors and preserve normal globe and flight controls.
+
 ### UX-096 — Retire location searches when the globe closes
 
 Cancel queued searches on teardown and keep retired inputs, result buttons and delayed replies from affecting another mount. Preserve active searches and camera behavior. Verify with simulated timers, fetch responses and camera actions.
@@ -2054,6 +2058,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-093 | Restore Tab navigation in 4D mode | DONE | [#2012](https://github.com/bradleybond512/crystal-ball/pull/2012) covers both Tab directions in active 4D and a persistent collapse button with synchronized accessible state. |
 | UX-094 | Keep location search typing out of globe shortcuts | DONE | [#2013](https://github.com/bradleybond512/crystal-ball/pull/2013) isolates search typing from globe and flight commands while preserving Escape, bookmarks outside flight and movement releases. |
 | UX-095 | Announce the selected 4D zoom interval | DONE | [#2014](https://github.com/bradleybond512/crystal-ball/pull/2014) covers initial selection, clicks, keyboard zoom and retained focus. |
+| UX-139 | Run globe letter shortcuts once per press | IN PROGRESS | Check editing, modifiers and held keys. |
 | UX-096 | Retire location searches when the globe closes | DONE | [#2015](https://github.com/bradleybond512/crystal-ball/pull/2015) covers canceled timers, detached controls and late responses across teardown and remount. |
 | UX-097 | Align narrow globe timeline controls with keyboard order | DONE | [#2016](https://github.com/bradleybond512/crystal-ball/pull/2016) covers narrow and wide keyboard order, visible focus and short-screen scrolling. |
 | UX-113 | Discard radar frames after globe teardown | DONE | [#2029](https://github.com/bradleybond512/crystal-ball/pull/2029) covers late responses, replacement owners and ordinary cleanup. |

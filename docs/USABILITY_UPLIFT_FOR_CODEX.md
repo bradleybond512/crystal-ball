@@ -1980,6 +1980,11 @@ Allow only the current globe layer to attach completed radar imagery. Preserve o
 
 Settings shows health with colored dots alone. Give each row a visible localized status that follows refreshes and fits narrow views.
 
+Status: MONITOR
+Evidence: [Candidate #2091](https://github.com/bradleybond512/crystal-ball/pull/2091) adds localized visible labels and synthetic Settings refresh coverage. Earlier draft Chromium fixtures covered 320 × 480 and forced colors; that evidence is not a packaged macOS or VoiceOver check.
+Exit condition: In the identified installed macOS build, simulate feed and API rows transitioning through OK, Warning, Error and Inactive. At a narrow width, verify readable localized labels and single VoiceOver announcements, including with increased contrast; confirm refresh leaves Close focused and preserves the list scroll position. Record the exact build and distinguish the packaged check from browser-only forced-color emulation.
+Review after: 2026-12-27
+
 ### UX-098 — Keep globe results tied to the current search
 
 Clear old suggestions immediately on edits and Escape. Ignore superseded replies and errors even when the same text is entered again. Preserve keyboard behavior and the search delay.
@@ -2196,7 +2201,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-096 | Retire location searches when the globe closes | DONE | [#2015](https://github.com/bradleybond512/crystal-ball/pull/2015) covers canceled timers, detached controls and late responses across teardown and remount. |
 | UX-097 | Align narrow globe timeline controls with keyboard order | DONE | [#2016](https://github.com/bradleybond512/crystal-ball/pull/2016) covers narrow and wide keyboard order, visible focus and short-screen scrolling. |
 | UX-113 | Discard radar frames after globe teardown | DONE | [#2029](https://github.com/bradleybond512/crystal-ball/pull/2029) covers late responses, replacement owners and ordinary cleanup. |
-| UX-176 | Read feed and API health without color | DONE | [#2091](https://github.com/bradleybond512/crystal-ball/pull/2091) adds localized text beside decorative dots on initial display and refresh. |
+| UX-176 | Read feed and API health without color | MONITOR | [Candidate #2091](https://github.com/bradleybond512/crystal-ball/pull/2091) adds localized text beside decorative dots; prior forced-color evidence was from a browser fixture, and packaged macOS acceptance remains open. |
 | UX-098 | Keep globe results tied to the current search | DONE | [#2017](https://github.com/bradleybond512/crystal-ball/pull/2017) covers edits, Escape, repeated queries, stale replies and detached selections within one active search view. |
 | UX-142 | Keep desktop globe heatmaps clear of theater hints | DONE | [#2054](https://github.com/bradleybond512/crystal-ball/pull/2054) checks search and hint clearance in both text directions. |
 | UX-099 | Keep desktop 4D events clear of playback controls | DONE | [#2018](https://github.com/bradleybond512/crystal-ball/pull/2018) covers desktop weather event selection, collapse and reopening, and restoration of inactive playback layout. |

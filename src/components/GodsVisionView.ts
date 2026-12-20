@@ -898,6 +898,19 @@ export class GodsVisionView {
   // ── Zoom handlers ────────────────────────────────────
 
   private attachZoomHandlers(): void {
+ const zoom = (delta: number): void => {
+ const camera = this.globe?.camera;
+ if (!camera) return;
+ const ctrl = this.globe?.cesiumViewer?.scene?.screenSpaceCameraController;
+ if (ctrl) {
+ const height = camera.positionCartographic.height;
+ delta = delta < 0
+   ? Math.max(delta, Math.min(0, ctrl.minimumZoomDistance - height))
+   : Math.min(delta, Math.max(0, ctrl.maximumZoomDistance - height));
+ }
+ if (delta > 0) camera.zoomOut(delta);
+ else if (delta < 0) camera.zoomIn(-delta);
+ };
  const scrollsControls = (event: WheelEvent & { wheelDeltaX?: number; wheelDeltaY?: number }): boolean => {
  if (this.navPanel?.visible) return true;
  const target = event.target;
@@ -915,46 +928,37 @@ export class GodsVisionView {
  };
 
  this.cleanupHandlers.push(
- // 1. wheel on document (capture phase)
+ // Handle wheel once, before canvas listeners can stop propagation.
  addListener(document, 'wheel', (e: Event) => {
  if (!this.active) return;
  const we = e as WheelEvent;
  if (!this.container.contains(we.target as Node)) return;
  if (scrollsControls(we)) return;
+ const controller = this.globe?.cesiumViewer?.scene?.screenSpaceCameraController;
+ if (we.defaultPrevented || (controller && (!controller.enableInputs || !controller.enableZoom))) {
+ we.preventDefault();
+ // Do not let Cesium queue movement for the first frame after input resumes.
+ if (we.target === this.globe?.canvas) we.stopPropagation();
+ return;
+ }
+ // Cesium treats Meta-only wheel input as an unmodified canvas gesture.
+ if (controller && we.target === this.globe?.canvas && !we.ctrlKey && !we.shiftKey && !we.altKey) return;
  we.preventDefault();
 
- const camera = this.globe?.camera;
- if (!camera) return;
- const delta = we.deltaY * 500;
- if (delta > 0) camera.zoomOut(delta);
- else if (delta < 0) camera.zoomIn(-delta);
+ zoom(we.deltaY * 500);
  }, { passive: false, capture: true }),
 
- // 2. wheel on container (bubble)
- addListener(this.container, 'wheel', (e: Event) => {
- const we = e as WheelEvent;
- if (scrollsControls(we)) return;
- we.preventDefault();
-
- const camera = this.globe?.camera;
- if (!camera) return;
- if (we.deltaY > 0) camera.zoomOut(we.deltaY * 500);
- else if (we.deltaY < 0) camera.zoomIn(-we.deltaY * 500);
- }, { passive: false }),
-
- // 3. Legacy mousewheel
+ // Legacy mousewheel
  addListener(this.container, 'mousewheel', (e: Event) => {
- if (scrollsControls(e as WheelEvent)) return;
+ if (!this.active || e.defaultPrevented || scrollsControls(e as WheelEvent)) return;
  e.preventDefault();
+ const controller = this.globe?.cesiumViewer?.scene?.screenSpaceCameraController;
+ if (controller && (!controller.enableInputs || !controller.enableZoom)) return;
 
- const camera = this.globe?.camera;
- if (!camera) return;
- const delta = ((e as WheelEvent).deltaY ?? 0) * 500;
- if (delta > 0) camera.zoomOut(delta);
- else if (delta < 0) camera.zoomIn(-delta);
+ zoom(((e as WheelEvent).deltaY ?? 0) * 500);
  }, { passive: false }),
 
- // 4. Safari gesturechange — trackpad pinch
+ // Safari gesturechange — trackpad pinch
  addListener(this.container, 'gesturestart', (e: Event) => {
  if (this.navPanel?.visible) return;
  e.preventDefault();
@@ -972,7 +976,6 @@ export class GodsVisionView {
  else if (ge.scale < 1) camera.zoomOut(alt * (1 - ge.scale) * 3);
  }),
 
- // 5. Mouse drag / touch — mark as user interaction
  );
   }
 }

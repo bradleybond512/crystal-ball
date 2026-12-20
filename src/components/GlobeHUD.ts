@@ -71,6 +71,19 @@ const THEATER_HINTS = [
   ['ESC', 'Exit'],
 ] as const;
 
+function syncLayerToggle(button: HTMLButtonElement | null, enabled: boolean): void {
+  if (!button) return;
+  const active = button.classList.toggle('ge-layer-active', Boolean(enabled));
+  button.setAttribute('aria-pressed', String(active));
+}
+
+function createLayerToggle(enabled: boolean): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.className = 'ge-layer-btn';
+  syncLayerToggle(button, enabled);
+  return button;
+}
+
 export class GlobeHUD {
   private element: HTMLElement;
   private layers: GodsVisionLayers;
@@ -349,8 +362,7 @@ export class GlobeHUD {
   }
 
   private buildClusterButton(bar: HTMLElement): void {
- const btn = document.createElement('button');
- btn.className = `ge-layer-btn${this.clusteringEnabled ? ' ge-layer-active' : ''}`;
+ const btn = createLayerToggle(this.clusteringEnabled);
  btn.title = 'Auto-cluster dense event layers';
  const nameSpan = document.createElement('span');
  nameSpan.className = 'ge-layer-name';
@@ -358,15 +370,14 @@ export class GlobeHUD {
  btn.append(nameSpan);
  btn.addEventListener('click', () => {
  this.clusteringEnabled = !this.clusteringEnabled;
- btn.classList.toggle('ge-layer-active', this.clusteringEnabled);
+ syncLayerToggle(btn, this.clusteringEnabled);
  this.onClusterToggle?.(this.clusteringEnabled);
  });
  bar.append(btn);
   }
 
   private buildTerminatorButton(bar: HTMLElement): void {
- const btn = document.createElement('button');
- btn.className = `ge-layer-btn${this.terminatorEnabled ? ' ge-layer-active' : ''}`;
+ const btn = createLayerToggle(this.terminatorEnabled);
  btn.title = 'Toggle real-time day/night terminator (L)';
  const nameSpan = document.createElement('span');
  nameSpan.className = 'ge-layer-name';
@@ -382,7 +393,7 @@ export class GlobeHUD {
 
   setTerminatorEnabled(enabled: boolean): void {
  this.terminatorEnabled = enabled;
- this.terminatorBtn?.classList.toggle('ge-layer-active', enabled);
+ syncLayerToggle(this.terminatorBtn, enabled);
   }
 
   toggleTerminator(): boolean {
@@ -405,12 +416,11 @@ export class GlobeHUD {
 
   setBuildingsEnabled(enabled: boolean): void {
  this.buildingsEnabled = enabled;
- this.buildingsBtn?.classList.toggle('ge-layer-active', enabled);
+ syncLayerToggle(this.buildingsBtn, enabled);
   }
 
   private buildBuildingsButton(bar: HTMLElement): void {
- const btn = document.createElement('button');
- btn.className = `ge-layer-btn${this.buildingsEnabled ? ' ge-layer-active' : ''}`;
+ const btn = createLayerToggle(this.buildingsEnabled);
  btn.title = 'Toggle 3D buildings (requires GOOGLE_MAPS_API_KEY or CESIUM_ION_TOKEN)';
  const nameSpan = document.createElement('span');
  nameSpan.className = 'ge-layer-name';
@@ -430,12 +440,11 @@ export class GlobeHUD {
 
   setArcsEnabled(enabled: boolean): void {
  this.arcsEnabled = enabled;
- this.arcsBtn?.classList.toggle('ge-layer-active', enabled);
+ syncLayerToggle(this.arcsBtn, enabled);
   }
 
   private buildArcsButton(bar: HTMLElement): void {
- const btn = document.createElement('button');
- btn.className = 'ge-layer-btn';
+ const btn = createLayerToggle(this.arcsEnabled);
  btn.title = 'Toggle arc lines connecting conflicts to nearby disasters';
  const nameSpan = document.createElement('span');
  nameSpan.className = 'ge-layer-name';
@@ -455,7 +464,7 @@ export class GlobeHUD {
 
   setHeatmapEnabled(enabled: boolean): void {
  this.heatmapEnabled = enabled;
- this.heatmapBtn?.classList.toggle('ge-layer-active', enabled);
+ syncLayerToggle(this.heatmapBtn, enabled);
   }
 
   setOnSeismicWavesToggle(cb: (enabled: boolean) => void): void {
@@ -464,7 +473,7 @@ export class GlobeHUD {
 
   setSeismicWavesEnabled(enabled: boolean): void {
  this.seismicWavesEnabled = enabled;
- this.seismicWavesBtn?.classList.toggle('ge-layer-active', enabled);
+ syncLayerToggle(this.seismicWavesBtn, enabled);
   }
 
   isSeismicWavesEnabled(): boolean {
@@ -472,8 +481,7 @@ export class GlobeHUD {
   }
 
   private buildSeismicWavesButton(bar: HTMLElement): void {
- const btn = document.createElement('button');
- btn.className = `ge-layer-btn${this.seismicWavesEnabled ? ' ge-layer-active' : ''}`;
+ const btn = createLayerToggle(this.seismicWavesEnabled);
  btn.title = 'Toggle animated P/S-wave rings for fused seismic events (Layer 6)';
  const nameSpan = document.createElement('span');
  nameSpan.className = 'ge-layer-name';
@@ -488,8 +496,7 @@ export class GlobeHUD {
   }
 
   private buildHeatmapButton(bar: HTMLElement): void {
- const btn = document.createElement('button');
- btn.className = 'ge-layer-btn';
+ const btn = createLayerToggle(this.heatmapEnabled);
  btn.title = 'Toggle density heatmap overlay';
  const nameSpan = document.createElement('span');
  nameSpan.className = 'ge-layer-name';
@@ -504,8 +511,7 @@ export class GlobeHUD {
   }
 
   private buildSatellitesButton(bar: HTMLElement): void {
- const btn = document.createElement('button');
- btn.className = `ge-layer-btn${this.satellitesEnabled ? ' ge-layer-active' : ''}`;
+ const btn = createLayerToggle(this.satellitesEnabled);
  btn.title = 'Toggle ISS & station satellite positions';
  const nameSpan = document.createElement('span');
  nameSpan.className = 'ge-layer-name';
@@ -521,7 +527,7 @@ export class GlobeHUD {
 
   setSatellitesEnabled(enabled: boolean): void {
  this.satellitesEnabled = enabled;
- this.satBtn?.classList.toggle('ge-layer-active', enabled);
+ syncLayerToggle(this.satBtn, enabled);
   }
 
   setOnSatellitesToggle(cb: (enabled: boolean) => void): void {
@@ -529,8 +535,7 @@ export class GlobeHUD {
   }
 
   private buildAudioButton(bar: HTMLElement): void {
- const btn = document.createElement('button');
- btn.className = `ge-layer-btn${this.audioEnabled ? ' ge-layer-active' : ''}`;
+ const btn = createLayerToggle(this.audioEnabled);
  btn.title = 'Toggle ambient audio (threat-reactive)';
  const nameSpan = document.createElement('span');
  nameSpan.className = 'ge-layer-name';
@@ -546,7 +551,7 @@ export class GlobeHUD {
 
   setAudioEnabled(enabled: boolean): void {
  this.audioEnabled = enabled;
- this.audioBtn?.classList.toggle('ge-layer-active', enabled);
+ syncLayerToggle(this.audioBtn, enabled);
   }
 
   setOnAudioToggle(cb: (enabled: boolean) => void): void {
@@ -557,8 +562,7 @@ export class GlobeHUD {
   private buildLayerButtons(bar: HTMLElement): void {
  for (const [key, config] of Object.entries(this.layers)) {
  if (config.category === 'aesthetic') continue;
- const btn = document.createElement('button');
- btn.className = `ge-layer-btn${config.enabled ? ' ge-layer-active' : ''}`;
+ const btn = createLayerToggle(config.enabled);
  btn.dataset.layer = key;
  btn.title = config.description;
 
@@ -575,7 +579,7 @@ export class GlobeHUD {
  const layer = this.layers[key];
  if (!layer) return;
  layer.enabled = !layer.enabled;
- btn.classList.toggle('ge-layer-active', layer.enabled);
+ syncLayerToggle(btn, layer.enabled);
  saveGodsVisionLayers(this.layers);
  this.onLayerToggle?.(key, layer.enabled);
  });

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import test from 'node:test';
+import test, { after, before, describe, type TestContext } from 'node:test';
+import { Window } from 'happy-dom';
 import ts from 'typescript';
+import { initAppActivity, isAppActive } from '../../services/app-activity.ts';
+import { FlyModeController } from '../gods-vision/FlyMode/FlyModeController.ts';
 
 function classParts(file: string, className: string) {
   const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -256,4 +259,180 @@ test('radar without a tile URL leaves the viewer untouched', async () => {
   assert.deepEqual(events, ['fetch', 'tile']);
   assert.deepEqual(manager.weatherImageryLayers, []);
   manager.destroy();
+});
+
+describe('Fly Mode activity', () => {
+  const dom = new Window({ url: 'https://offline.invalid/' });
+  const events = new Map<string, () => void>();
+  const globals = ['window', 'document', 'requestAnimationFrame', 'cancelAnimationFrame'];
+  const original = new Map(globals.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  let hidden = false;
+
+  before(() => {
+    const listen = async (name: string, callback: () => void) => {
+      events.set(name, callback);
+      return () => events.delete(name);
+    };
+    Object.assign(dom, { __TAURI__: { event: { listen } } });
+    Object.assign(globalThis, { window: dom, document: dom.document });
+    Object.defineProperty(document, 'hidden', { get: () => hidden });
+    initAppActivity();
+  });
+
+  after(async () => {
+    for (const [name, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+    await dom.happyDOM.close();
+  });
+
+  function focus(active: boolean) {
+    events.get(active ? 'tauri://focus' : 'tauri://blur')!();
+  }
+
+  function visibility(visible: boolean) {
+    hidden = !visible;
+    document.dispatchEvent(new dom.Event('visibilitychange') as unknown as Event);
+  }
+
+  function mount(t: TestContext) {
+    let next = 0;
+    const pending = new Map<number, FrameRequestCallback>();
+    Object.assign(globalThis, {
+      requestAnimationFrame(fn: FrameRequestCallback) {
+        const id = next++;
+        pending.set(id, fn);
+        return id;
+      },
+      cancelAnimationFrame(id: number) { pending.delete(id); },
+    });
+    const scene = {
+      renders: 0,
+      screenSpaceCameraController: { enableZoom: true },
+      requestRender() { this.renders++; },
+    };
+    const viewer = { scene, clock: { currentTime: 0 }, camera: { positionCartographic: { height: 1000 } } };
+    const controller = new FlyModeController(viewer as never, document.createElement('canvas'), {} as never, () => []);
+    t.after(() => {
+      controller.destroy();
+      visibility(true);
+      focus(true);
+    });
+    function frame() {
+      for (const id of [...pending.keys()]) {
+        const fn = pending.get(id);
+        pending.delete(id);
+        fn?.(performance.now());
+      }
+    }
+    return { controller, scene, pending, frame };
+  }
+
+  test('three focus cycles before the first frame still render once and leave one pending frame', t => {
+    const { controller, scene, pending, frame } = mount(t);
+    controller.enter();
+    assert.deepEqual([...pending.keys()], [0]);
+    for (let i = 0; i < 3; i++) {
+      focus(false);
+      focus(true);
+    }
+    frame();
+    assert.equal(scene.renders, 1);
+    assert.equal(pending.size, 1);
+    controller.exit();
+    assert.equal(pending.size, 0);
+  });
+
+  test('hidden and blurred together must both clear before flight resumes', t => {
+    const { controller, scene, pending, frame } = mount(t);
+    controller.enter();
+    visibility(false);
+    focus(false);
+    visibility(true);
+    assert.equal(isAppActive(), false);
+    assert.equal(pending.size, 0);
+    frame();
+    assert.equal(scene.renders, 0);
+    focus(true);
+    focus(true);
+    frame();
+    assert.equal(scene.renders, 1);
+    assert.equal(pending.size, 1);
+  });
+
+  test('entering while inactive waits for visibility and exiting while paused never restarts', t => {
+    const { controller, scene, pending, frame } = mount(t);
+    visibility(false);
+    controller.enter();
+    assert.equal(pending.size, 0);
+    visibility(true);
+    frame();
+    assert.equal(scene.renders, 1);
+    focus(false);
+    controller.exit();
+    focus(true);
+    assert.equal(pending.size, 0);
+    assert.equal(scene.screenSpaceCameraController.enableZoom, true);
+  });
+
+  test('exit and destroy clear every queued frame even after rapid activity changes', t => {
+    const { controller, scene, pending, frame } = mount(t);
+    controller.enter();
+    for (let i = 0; i < 3; i++) {
+      visibility(false);
+      visibility(true);
+    }
+    const stale = [...pending.values()][0]!;
+    controller.exit();
+    assert.equal(pending.size, 0);
+    controller.enter();
+    controller.enter();
+    stale(0);
+    assert.equal(scene.renders, 0);
+    frame();
+    assert.equal(scene.renders, 1);
+    assert.equal(pending.size, 1);
+    controller.destroy();
+    focus(false);
+    focus(true);
+    frame();
+    assert.equal(scene.renders, 1);
+    assert.equal(pending.size, 0);
+  });
+
+  test('a canceled frame delivered after resume cannot overwrite the current request', t => {
+    const { controller, scene, pending, frame } = mount(t);
+    controller.enter();
+    const stale = pending.get(0)!;
+    focus(false);
+    focus(true);
+    stale(0);
+    assert.equal(scene.renders, 0);
+    assert.equal(pending.size, 1);
+    frame();
+    assert.equal(scene.renders, 1);
+    controller.exit();
+    assert.equal(pending.size, 0);
+  });
+
+  for (const reenter of [false, true]) {
+    test('exit during rendering does not reschedule an obsolete frame, reentry ' + reenter, t => {
+      const { controller, scene, pending, frame } = mount(t);
+      scene.requestRender = () => {
+        scene.renders++;
+        if (scene.renders > 1) return;
+        controller.exit();
+        if (reenter) controller.enter();
+      };
+      controller.enter();
+      frame();
+      assert.equal(scene.renders, 1);
+      assert.equal(pending.size, reenter ? 1 : 0);
+      frame();
+      assert.equal(scene.renders, reenter ? 2 : 1);
+      controller.destroy();
+      assert.equal(pending.size, 0);
+    });
+  }
 });

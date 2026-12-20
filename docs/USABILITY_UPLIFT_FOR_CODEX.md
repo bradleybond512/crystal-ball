@@ -1937,6 +1937,10 @@ Detach the status callback and release its panel before disposing of settings. K
 
 Stop saved-place notifications from updating destroyed Settings panels. Preserve live, closed and reopened Settings behavior, focus, stored places and other subscribers. Standard cleanup. Verify independent replacement and repeated teardown using synthetic places only. No storage, network or provider changes.
 
+### UX-140 — Handle each globe wheel event once
+
+Keep native canvas zoom and scrollable controls working. Limit application zoom to one bounded movement per wheel event and discard canceled or disabled input.
+
 ### UX-091 — Release desktop account refreshes on Settings teardown
 
 Stop desktop YouTube account events from retaining and refreshing destroyed Settings instances. Standard UI subscription cleanup. Preserve existing document-scoped connection flag updates even after the last UI subscriber leaves. Keep active and replacement updates, close/reopen and web behavior intact. No native commands, login behavior, cookie, permission, or provider changes. Verify via synthetic events only.
@@ -2262,6 +2266,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-118 | Count enabled sources from the current catalog | DONE | [#2032](https://github.com/bradleybond512/crystal-ball/pull/2032) covers stale preferences, empty catalogs, filtered bulk changes and individual selections. |
 | UX-089 | Release the status panel on workspace teardown | DONE | [#2007](https://github.com/bradleybond512/crystal-ball/pull/2007) verifies single disposal, stale callback isolation, partial setup, shared ticker lifetime and Settings focus. |
 | UX-090 | Stop updating saved places in destroyed Settings panels | DONE | [#2008](https://github.com/bradleybond512/crystal-ball/pull/2008) verifies detached Places stops updating, other subscribers remain live and replacement focus and open state survive repeated teardown. |
+| UX-140 | Handle each globe wheel event once | IN PROGRESS | Check canvas, controls, modifiers and limits. |
 | UX-091 | Release desktop account refreshes on Settings teardown | DONE | [#2009](https://github.com/bradleybond512/crystal-ball/pull/2009) covers live, detached and replacement Settings, independent disposal, late flag updates, storage failures and the web path. |
 | UX-117 | Release solar imagery Escape handlers on close | DONE | [#2031](https://github.com/bradleybond512/crystal-ball/pull/2031) covers keyboard, button, backdrop, replacement and panel teardown. |
 | UX-144 | Open Settings once from the active workspace | MONITOR | [#2122](https://github.com/bradleybond512/crystal-ball/pull/2122) covers fixture onboarding, desktop routing, simulated iMessage focus and teardown. Installed macOS acceptance remains open. |

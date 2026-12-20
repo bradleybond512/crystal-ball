@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "c756bebc900a611bc0e3bf067561f09056dadd82",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-20T18:14:20.669Z",
+  "evidence": "**APPROVE. Blockers: 0.**\n\nLogic: the change is minimal and correct.\n- `planned?: boolean` is optional and set on exactly the five layers named in the roadmap (terrain, aircraft3d, entityGraph, rfCoverage, timeline).\n- The HUD filters on `planned` only when building buttons. Stored flags and the layer config are untouched, so saved preferences survive.\n- Supported layers are never hidden based on count, so empty sources like `weatherRadar` keep their button.\n\nTests:\n- The new test checks the exact ordered list of 37 supported controls, which I counted and which matches the roadmap claim.\n- It covers count refreshes that include a hidden layer (`terrain`), and a click on a working control (`autoFollow`) with saved planned flags still intact.\n- It covers a remount, so the persistence path is exercised.\n- The existing configured-layers test now pins the planned set to those five keys. Adding or removing a planned layer will force a deliberate test edit.\n\nNon-blocking notes:\n- I could only see the diff. I could not confirm that nothing else enumerates `layers` without the `planned` check, for example keyboard shortcuts, an active-layer count or summary, or announcements. A saved `terrain: true` could still show up there. Your focused tests and selector passing suggest this is fine.\n- The loop's second iteration depends on `autoFollow` state persisted by the first. That is intentional and the ordering is deterministic, but it is order-coupled.\n- The roadmap entry and table row are consistent with each other and with the PR number."
+}

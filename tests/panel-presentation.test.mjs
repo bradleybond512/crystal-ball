@@ -512,3 +512,76 @@ test('foreground recovery keeps pending work isolated between two opted-in panel
   h.visibility(false);
   assert.deepEqual(calls, ['first', 'second-latest']);
 });
+
+function methodology(h, id) {
+  const panel = h.mount(h.Panel, { id, title: id, infoTooltip: '<strong>Method</strong> ' + id });
+  const root = panel.getElement();
+  const button = root.querySelector('button.panel-info-btn');
+  const tooltip = root.querySelector('.panel-info-tooltip');
+  assert.ok(button && tooltip);
+  return { panel, root, button, tooltip };
+}
+
+test('methodology activation closes the previous panel without bubbling into panel activity', t => {
+  const h = harness(t);
+  const first = methodology(h, 'air-quality');
+  const second = methodology(h, 'fires');
+  const activity = t.mock.fn();
+  first.root.addEventListener('click', activity);
+  second.root.addEventListener('click', activity);
+  first.button.click();
+  assert.ok(first.tooltip.classList.contains('visible'));
+  second.button.focus();
+  second.button.click();
+  assert.ok(!first.tooltip.classList.contains('visible'));
+  assert.ok(second.tooltip.classList.contains('visible'));
+  assert.ok(h.win.document.activeElement === second.button);
+  assert.equal(activity.mock.callCount(), 0);
+  assert.equal(first.button.getAttribute('aria-expanded'), 'false');
+  assert.equal(second.button.getAttribute('aria-expanded'), 'true');
+});
+
+test('methodology buttons expose the correct explanation on toggle and outside dismissal', t => {
+  const h = harness(t);
+  const { button, tooltip } = methodology(h, 'fires');
+  assert.ok(tooltip.id);
+  assert.equal(button.getAttribute('aria-controls'), tooltip.id);
+  assert.ok(h.win.document.getElementById(tooltip.id) === tooltip);
+  assert.equal(button.getAttribute('aria-label'), 'components.panel.showMethodologyInfo');
+  assert.equal(tooltip.querySelector('strong')?.textContent, 'Method');
+  const check = expanded => {
+    assert.equal(button.getAttribute('aria-expanded'), String(expanded));
+    assert.equal(tooltip.classList.contains('visible'), expanded);
+  };
+  check(false);
+  button.click();
+  check(true);
+  button.click();
+  check(false);
+  button.click();
+  h.win.document.body.click();
+  check(false);
+  assert.ok(!h.mount().getElement().querySelector('.panel-info-btn, .panel-info-tooltip'));
+});
+
+test('teardown retires the open explanation without disrupting a same-id replacement', t => {
+  const h = harness(t);
+  const old = methodology(h, 'fires');
+  const next = methodology(h, 'fires');
+  assert.notEqual(old.tooltip.id, next.tooltip.id);
+  assert.equal(old.button.getAttribute('aria-controls'), old.tooltip.id);
+  assert.equal(next.button.getAttribute('aria-controls'), next.tooltip.id);
+  old.button.click();
+  old.panel.destroy();
+  assert.ok(!old.tooltip.classList.contains('visible'));
+  assert.equal(old.button.getAttribute('aria-expanded'), 'false');
+  old.root.remove();
+  next.button.click();
+  old.panel.destroy();
+  old.button.click();
+  assert.ok(!old.tooltip.classList.contains('visible'));
+  assert.ok(next.tooltip.classList.contains('visible'));
+  assert.equal(next.button.getAttribute('aria-expanded'), 'true');
+  h.win.document.body.click();
+  assert.equal(next.button.getAttribute('aria-expanded'), 'false');
+});

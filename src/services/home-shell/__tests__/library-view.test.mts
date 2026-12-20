@@ -161,6 +161,30 @@ test('Library Tab steps through controls, wraps in both directions and skips una
   assert.equal(key('Tab'), false);
 });
 
+test('only an active country brief takes keyboard focus from the Library', async t => {
+  const { overlay, search, close, outside, key } = await library(t);
+  overlay.hide();
+  outside.focus();
+  const style = document.createElement('style');
+  style.textContent = '.country-brief-overlay { opacity: 0; pointer-events: none; }'
+    + '.country-brief-overlay.active { opacity: 1; pointer-events: auto; }';
+  const brief = document.createElement('div');
+  brief.className = 'country-brief-overlay';
+  document.body.append(style, brief);
+  overlay.show();
+  assert.ok(document.activeElement === search);
+  assert.equal(key('Tab'), true);
+  assert.ok(document.activeElement === close);
+  brief.classList.add('active');
+  assert.equal(key('Tab'), false);
+  assert.equal(key('Escape'), false);
+  assert.equal(overlay.isVisible(), true);
+  assert.ok(document.activeElement === close);
+  brief.classList.remove('active');
+  assert.equal(key('Tab', { shiftKey: true }), true);
+  assert.ok(document.activeElement === search);
+});
+
 test('Library defers Tab and Escape to the palette and releases keys on hide and teardown', async t => {
   const { overlay, root, search, outside, key } = await library(t);
   for (const extra of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }, { isComposing: true }]) {
@@ -192,6 +216,78 @@ test('Library defers Tab and Escape to the palette and releases keys on hide and
   document.body.append(root);
   search.focus();
   assert.equal(key('Tab'), false, 'a retained old root cannot control the remounted Library');
+  assert.ok(document.activeElement === search);
+});
+
+test('the palette Library command cannot open underneath visible Help', async t => {
+  const { overlay, outside, key, search } = await library(t);
+  overlay.hide();
+  outside.focus();
+  const { HelpOverlay } = await import('../../../components/HelpOverlay.ts');
+  const { createShortcutRegistry } = await import('../../keyboard/shortcut-registry.ts');
+  const { paletteCaptureNet } = await import('../../keyboard/shortcut-bootstrap.ts');
+  const { CommandPalettePanel } = await import('../../../components/CommandPalettePanel.ts');
+  const { createCommandRegistry } = await import('../../command-palette/command-registry.ts');
+  const { buildBuiltinCommands } = await import('../../command-palette/built-in-commands.ts');
+  const help = new HelpOverlay(createShortcutRegistry());
+  help.mount(document.body);
+  help.show();
+  const close = document.querySelector<HTMLButtonElement>('.help-close')!;
+  close.focus();
+  const registry = createCommandRegistry();
+  const command = buildBuiltinCommands({
+    panels: {}, dispatch: name => document.dispatchEvent(new CustomEvent(name)),
+  }).find(entry => entry.id === 'navigation:library')!;
+  registry.register(command);
+  const palette = new CommandPalettePanel({ registry });
+  palette.mount(document.body);
+  const togglePalette = () => palette.toggle();
+  const toggleLibrary = t.mock.fn(() => overlay.toggle());
+  window.addEventListener('keydown', paletteCaptureNet, true);
+  document.addEventListener('cb:toggle-cmdk', togglePalette);
+  document.addEventListener('cb:toggle-library', toggleLibrary);
+  t.after(() => {
+    window.removeEventListener('keydown', paletteCaptureNet, true);
+    document.removeEventListener('cb:toggle-cmdk', togglePalette);
+    document.removeEventListener('cb:toggle-library', toggleLibrary);
+    palette.unmount();
+    help.destroy();
+  });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  assert.equal(key('k', { metaKey: true }), true);
+  t.mock.timers.tick(1);
+  assert.ok(document.activeElement === palette.element().querySelector('.cmdk-v2-input'));
+  key('Enter');
+  assert.equal(toggleLibrary.mock.callCount(), 1);
+  assert.equal(palette.isVisible(), false);
+  assert.ok(document.querySelector('.help-overlay:not([hidden])'));
+  assert.equal(overlay.isVisible(), false);
+  assert.ok(document.activeElement === close);
+  const list = document.querySelector<HTMLElement>('.help-body')!;
+  list.tabIndex = 0;
+  list.focus();
+  command.action();
+  assert.ok(document.activeElement === list);
+  outside.focus();
+  command.action();
+  assert.ok(document.activeElement === outside);
+  assert.equal(key('Escape'), false);
+  outside.blur();
+  const wizard = document.createElement('div');
+  wizard.className = 'setup-wizard-overlay';
+  document.body.append(wizard);
+  command.action();
+  assert.ok(document.activeElement === document.body);
+  wizard.remove();
+  close.hidden = true;
+  command.action();
+  assert.ok(document.activeElement === document.body);
+  close.hidden = false;
+  command.action();
+  assert.ok(document.activeElement === close);
+  close.click();
+  command.action();
+  assert.equal(overlay.isVisible(), true);
   assert.ok(document.activeElement === search);
 });
 

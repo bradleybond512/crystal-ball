@@ -30,8 +30,7 @@ export class LibraryOverlay {
   private readonly onKeydown = (e: KeyboardEvent): void => {
     // cmdk (z 10005) sits above the Library but handles Escape on its input
     // in the target phase, after our capture handler — defer to it while open.
-    if (document.querySelector('.cmdk-v2-overlay:not([hidden])')) return;
-    if (e.key === 'Escape' && !e.defaultPrevented && this.visible) {
+    if (e.key === 'Escape' && !e.defaultPrevented && this.ownsFocus()) {
       // preventDefault marks the Escape as consumed so the Home Shell's own
       // document-level handler doesn't also close the layer underneath.
       e.preventDefault();
@@ -39,13 +38,16 @@ export class LibraryOverlay {
     }
   };
 
-  private ownsFocus(): boolean {
-    if (!this.visible || !this.root || !isVisible(this.root)) return false;
+  private higherOwners(): HTMLElement[] {
     const owners = document.querySelectorAll<HTMLElement>(
       '.cmdk-v2-overlay, .help-overlay, .setup-wizard-overlay, .digest-overlay, .corr-overlay, '
-      + '.country-brief-overlay, [role="dialog"][aria-labelledby="cb-welcome-title"]',
+      + '.country-brief-overlay.active, [role="dialog"][aria-labelledby="cb-welcome-title"]',
     );
-    return ![...owners].some(owner => isVisible(owner));
+    return [...owners].filter(owner => isVisible(owner));
+  }
+
+  private ownsFocus(): boolean {
+    return this.visible && !!this.root && isVisible(this.root) && this.higherOwners().length === 0;
   }
 
   private readonly onTab = (e: KeyboardEvent): void => {
@@ -106,6 +108,15 @@ export class LibraryOverlay {
 
   show(): void {
     if (!this.root || this.visible) return;
+    const owners = this.higherOwners();
+    if (owners.length) {
+      if (owners.length !== 1 || !owners[0]?.classList.contains('help-overlay')) return;
+      const active = document.activeElement;
+      if (active !== document.body && !active?.closest('.cmdk-v2-overlay[hidden]')) return;
+      const close = owners[0].querySelector<HTMLElement>('.help-close:not(:disabled)');
+      if (close && isVisible(close)) close.focus({ preventScroll: true });
+      return;
+    }
     this.visible = true;
     this.root.hidden = false;
     // Fresh filter on every open (house convention: cmdk clears its input on

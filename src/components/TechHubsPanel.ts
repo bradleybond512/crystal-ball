@@ -99,6 +99,7 @@ export class TechHubsPanel extends Panel {
 
   private render(): void {
  if (this.activities.length === 0) {
+ this.discardPendingContent();
  this.showError(t('common.noActiveTechHubs'));
  return;
  }

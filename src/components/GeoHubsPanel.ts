@@ -76,6 +76,7 @@ export class GeoHubsPanel extends Panel {
 
   private render(): void {
  if (this.activities.length === 0) {
+ this.discardPendingContent();
  this.showError(t('common.noActiveGeoHubs'));
  return;
  }

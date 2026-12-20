@@ -1913,6 +1913,10 @@ Expose the selected state of globe layer toggles to assistive technology. Preser
 
 In small 4D windows, fit Auto-Follow between the drag strip and search. Keep the clock, ticker and keyboard focus visible.
 
+### UX-138 — Release flight controls when focus changes
+
+Clear held movement and right-button drag when the window blurs, the document becomes hidden, editing starts or flight controls deactivate. Require a fresh press before movement resumes.
+
 ### UX-105 — Open 4D timeline events with the keyboard
 
 Provide one Tab stop per populated lane, chronological arrow navigation and native button activation. Retain focus across refresh without activating replaced events.
@@ -2065,6 +2069,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-103 | Keep 4D controls reachable in small windows | DONE | [#2022](https://github.com/bradleybond512/crystal-ball/pull/2022) covers keyboard and wheel scrolling to weather events, globe zoom, desktop layout and teardown. |
 | UX-108 | Announce globe layer selections | DONE | [#2027](https://github.com/bradleybond512/crystal-ball/pull/2027) covers visual and accessible selection parity on mount, clicks, keyboard shortcuts and host corrections. |
 | UX-104 | Keep Exit and Skip accessible during Auto-Follow | DONE | [#2023](https://github.com/bradleybond512/crystal-ball/pull/2023) covers keyboard focus, native clicks, clock and ticker clearance and reopening in both text directions. |
+| UX-138 | Release flight controls when focus changes | IN PROGRESS | Check held keys, drag and fresh input. |
 | UX-105 | Open 4D timeline events with the keyboard | DONE | [#2024](https://github.com/bradleybond512/crystal-ball/pull/2024) covers chronological navigation, bounded Tab stops, visible focus and activation through refresh. |
 | UX-106 | Restore keyboard focus after globe searches | DONE | [#2025](https://github.com/bradleybond512/crystal-ball/pull/2025) covers returning to search after keyboard activation while preserving pointer behavior and unrelated focus. |
 | UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |

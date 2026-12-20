@@ -19274,12 +19274,46 @@ body:has(.replay-scrubber:not([hidden])) .community-widget {
   pointer-events: none;
   max-width: 360px;
 }
-/* Resolve the toolbar offset on body so it includes the desktop override. */
-body.is-desktop-macos .just-in-rail {
-  top: calc(var(--below-eew) + var(--notification-stack-h) + 8px);
+/* Resolve the shared origin on body so it includes the desktop toolbar. */
+body.is-desktop-macos {
+  --desktop-rail-top: calc(var(--below-eew) + var(--notification-stack-h) + var(--desktop-summary-h, 0px));
+  --desktop-rail-start: 12px;
+  --desktop-rail-end: 12px;
+  --just-in-width: 360px;
 }
-body.is-desktop-macos:has(.cb-summary-strip:not([hidden])) .just-in-rail {
-  top: calc(var(--below-eew) + var(--notification-stack-h) + var(--cb-summary-strip-h) + 8px);
+body.is-desktop-macos:has(.cb-summary-strip:not([hidden])) {
+  --desktop-summary-h: var(--cb-summary-strip-h);
+}
+body.is-desktop-macos:not(.sidebar-collapsed) {
+  --desktop-rail-start: calc(var(--mac-sidebar-width) + 12px);
+}
+body.is-desktop-macos:has(.just-in-rail:not([hidden]) > .just-in-row) {
+  --desktop-rail-end: calc(12px + var(--just-in-width) + 8px);
+}
+body.is-desktop-macos .just-in-rail {
+  right: auto;
+  inset-inline-end: 12px;
+  max-width: var(--just-in-width);
+}
+body.is-desktop-macos:dir(rtl) .just-in-rail {
+  --just-in-slide-x: -20px;
+}
+body.is-desktop-macos .just-in-rail,
+body.is-desktop-macos .entity-heat-rail {
+  top: calc(var(--desktop-rail-top) + 8px);
+}
+body.is-desktop-macos .related-strip {
+  top: calc(var(--desktop-rail-top) + 4px + var(--related-entity-clearance, 0px));
+}
+body.is-desktop-macos .entity-heat-rail,
+body.is-desktop-macos .related-strip {
+  left: auto;
+  right: auto;
+  inset-inline: var(--desktop-rail-start) var(--desktop-rail-end);
+  width: max-content;
+  max-width: calc(100% - var(--desktop-rail-start) - var(--desktop-rail-end));
+  margin-inline: auto;
+  transform: none;
 }
 .just-in-row {
   pointer-events: auto;
@@ -19307,7 +19341,7 @@ body.is-desktop-macos:has(.cb-summary-strip:not([hidden])) .just-in-rail {
 .just-in-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .just-in-ago { font-size: 11px; opacity: 0.5; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 @keyframes just-in-slide {
-  0% { transform: translateX(20px); opacity: 0; }
+  0% { transform: translateX(var(--just-in-slide-x, 20px)); opacity: 0; }
   100% { transform: translateX(0); opacity: 1; }
 }
 

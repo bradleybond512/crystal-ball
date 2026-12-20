@@ -942,6 +942,13 @@ export class Panel {
  return true;
   }
 
+  protected discardPendingContent(): void {
+ if (this.contentDebounceTimer !== null) clearTimeout(this.contentDebounceTimer);
+ this.contentDebounceTimer = null;
+ this.pendingContentHtml = null;
+ this.pendingOnRendered = null;
+  }
+
   private setContentImmediate(html: string): void {
  if (this.contentDebounceTimer) {
  clearTimeout(this.contentDebounceTimer);

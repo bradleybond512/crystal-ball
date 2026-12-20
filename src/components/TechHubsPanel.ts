@@ -87,19 +87,24 @@ export class TechHubsPanel extends Panel {
   }
 
   private getFlag(country: string): string {
- return COUNTRY_FLAGS[country] || '🌐';
+ return COUNTRY_FLAGS[country] ?? '🌐';
   }
 
   private render(): void {
  if (this.activities.length === 0) {
+ this.discardPendingContent();
  this.showError(t('common.noActiveTechHubs'));
  return;
  }
 
  const html = this.activities.map((hub, index) => {
- const trendIcon = hub.trend === 'rising' ? '↑' : (hub.trend === 'falling' ? '↓' : '');
+ let trendIcon = '';
+ if (hub.trend === 'rising') trendIcon = '↑';
+ else if (hub.trend === 'falling') trendIcon = '↓';
  const breakingTag = hub.hasBreaking ? '<span class="hub-breaking">ALERT</span>' : '';
  const topStory = hub.topStories[0];
+ const storyTitle = topStory?.title ?? '';
+ const displayTitle = storyTitle.length > 80 ? storyTitle.slice(0, 77) + '...' : storyTitle;
 
  return `
  <div class="tech-hub-item ${hub.activityLevel}" data-hub-id="${escapeHtml(hub.hubId)}" data-index="${index}">
@@ -121,7 +126,7 @@ export class TechHubsPanel extends Panel {
  </div>
  ${topStory ? `
  <a class="hub-top-story" href="${sanitizeUrl(topStory.link)}" target="_blank" rel="noopener" data-hub-id="${escapeHtml(hub.hubId)}">
- ${escapeHtml(topStory.title.length > 80 ? topStory.title.slice(0, 77) + '...' : topStory.title)}
+ ${escapeHtml(displayTitle)}
  </a>
  ` : ''}
  `;

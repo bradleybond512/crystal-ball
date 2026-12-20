@@ -1853,6 +1853,10 @@ Stop saved-place notifications from updating destroyed Settings panels. Preserve
 
 Stop desktop YouTube account events from retaining and refreshing destroyed Settings instances. Standard UI subscription cleanup. Preserve existing document-scoped connection flag updates even after the last UI subscriber leaves. Keep active and replacement updates, close/reopen and web behavior intact. No native commands, login behavior, cookie, permission, or provider changes. Verify via synthetic events only.
 
+### UX-171 — Discard late webcam pins when the globe closes
+
+Closing or reopening the globe during layer setup or feed loading must leave no orphan pins or stale writes to the next globe. Verify with deferred local fixtures.
+
 ### UX-117 — Release solar imagery Escape handlers on close
 
 Remove the solar image dialog keyboard listener on every close path, including replacement and panel teardown.
@@ -2058,6 +2062,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-089 | Release the status panel on workspace teardown | DONE | [#2007](https://github.com/bradleybond512/crystal-ball/pull/2007) verifies single disposal, stale callback isolation, partial setup, shared ticker lifetime and Settings focus. |
 | UX-090 | Stop updating saved places in destroyed Settings panels | DONE | [#2008](https://github.com/bradleybond512/crystal-ball/pull/2008) verifies detached Places stops updating, other subscribers remain live and replacement focus and open state survive repeated teardown. |
 | UX-091 | Release desktop account refreshes on Settings teardown | DONE | [#2009](https://github.com/bradleybond512/crystal-ball/pull/2009) covers live, detached and replacement Settings, independent disposal, late flag updates, storage failures and the web path. |
+| UX-171 | Discard late webcam pins when the globe closes | IN PROGRESS | Check layer setup and delayed feeds across teardown and remount. |
 | UX-117 | Release solar imagery Escape handlers on close | DONE | [#2031](https://github.com/bradleybond512/crystal-ball/pull/2031) covers keyboard, button, backdrop, replacement and panel teardown. |
 | UX-092 | Release the proximity toggle on layout teardown | DONE | [#2010](https://github.com/bradleybond512/crystal-ball/pull/2010) verifies single toggles after rebinding, nested clicks, escaped names, preserved selection and independent subscribers after teardown. |
 | UX-093 | Restore Tab navigation in 4D mode | DONE | [#2012](https://github.com/bradleybond512/crystal-ball/pull/2012) covers both Tab directions in active 4D and a persistent collapse button with synchronized accessible state. |

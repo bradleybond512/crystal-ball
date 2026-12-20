@@ -85,6 +85,58 @@ test('first-run backdrop blocks the full app stack while its native controls rem
   happyWindow.document.body.replaceChildren();
 });
 
+for (const action of ['Skip for now', 'Continue']) {
+  for (const signal of ['transitionend', 'fallback']) {
+    for (const cancel of [true, false]) {
+      test(`${action} via ${signal} ${cancel ? 'cannot reclaim focus after Escape' : 'advances once'}`, async t => {
+        installDom();
+        const { WelcomeFlow } = await import('../WelcomeFlow.ts');
+        t.mock.timers.enable({ apis: ['setTimeout'] });
+        t.mock.method(window, 'matchMedia', () => ({ matches: false }));
+        t.after(() => { document.body.replaceChildren(); });
+        const opener = document.createElement('button');
+        document.body.append(opener);
+        opener.focus();
+        let completions = 0;
+        let interests = 0;
+        const flow = new WelcomeFlow({
+          onComplete: () => { completions++; },
+          onInterestsSet: () => { interests++; },
+        });
+        document.body.classList.add('animations-paused');
+        flow.show();
+        const button = (text: string) => [...document.querySelectorAll('button')].find(el => el.textContent === text)!;
+        if (action === 'Continue') button('Skip for now').click();
+        document.body.classList.remove('animations-paused');
+        const control = button(action);
+        const step = control.parentElement!;
+        const heading = () => step.querySelector('h2')?.textContent;
+        const initial = action === 'Continue' ? 'What interests you?' : 'Set Your Location';
+        const next = action === 'Continue' ? 'Connect your data sources' : 'What interests you?';
+        control.focus();
+        control.click();
+        assert.equal(heading(), initial);
+        if (cancel) {
+          document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          assert.equal(document.activeElement === opener, true);
+        }
+        if (signal === 'transitionend') {
+          step.dispatchEvent(new Event('transitionend'));
+          assert.equal(heading(), cancel ? initial : next);
+        }
+        t.mock.timers.tick(400);
+        assert.equal(heading(), cancel ? initial : next);
+        assert.equal(document.activeElement === (cancel ? opener : step.querySelector('button')), true);
+        assert.equal(interests, Number(action === 'Continue'));
+        assert.equal(completions, Number(cancel));
+        t.mock.timers.tick(100);
+        assert.equal(step.isConnected, !cancel);
+        if (cancel) assert.equal(document.activeElement === opener, true);
+      });
+    }
+  }
+}
+
 test('Open Settings completes once and opens API-key settings', async () => {
   const happyWindow = installDom();
   const { WelcomeFlow } = await import('../WelcomeFlow.ts');

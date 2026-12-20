@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "b57ac6dcb41dab03ee7c3f50533dbb77de6c5b06",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-20T22:18:31.591Z",
+  "evidence": "APPROVE\n\nThe change swaps one evidence link in the UX-165 row of `docs/USABILITY_UPLIFT_FOR_CODEX.md` from #2079, which was closed without merging, to #2118, which merged. It is accurate and in scope.\n\n- The new text says #2118 \"contains the measured-header fix and a Chromium regression for both panel actions after viewport resizing\". That is consistent with a merged PR and with the old wording.\n- The row stays MONITOR, and \"Installed macOS acceptance remains open\" is kept, so the existing exit is unchanged.\n- Only this row changes. No other rows, files or code are touched.\n\nI could not independently verify the PR facts. Bash was disabled this session and the GitHub MCP failed to connect, so #2118's merge state and the contents of its regression test rest on your stated facts. The hosted fresh check before auto-merge should confirm the parsed-evidence result."
+}

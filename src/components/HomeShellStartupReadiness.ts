@@ -77,6 +77,22 @@ export function createHomeShellStartupReadiness(
   controls.className = 'hs-readiness-actions';
   element.append(liveSlot, controls);
 
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.dataset.action = 'readiness-retry-all';
+  retry.textContent = 'Retry all data';
+  retry.addEventListener('click', actions.onRetryAll);
+
+  const settings = document.createElement('button');
+  settings.type = 'button';
+  settings.dataset.action = 'readiness-settings';
+  settings.textContent = 'Optional setup';
+  settings.addEventListener('click', actions.onOpenSettings);
+  settings.addEventListener('keydown', (event) => {
+    if (event.repeat && (event.key === ' ' || event.key === 'Enter')) event.preventDefault();
+  });
+  controls.append(settings);
+
   let signature: string | undefined;
   let liveRegion: HTMLElement;
 
@@ -88,24 +104,16 @@ export function createHomeShellStartupReadiness(
     liveRegion = createLiveRegion(view);
     liveSlot.replaceChildren(liveRegion);
 
-    const nextControls: HTMLButtonElement[] = [];
-    if (view.showRetryAll) {
-      const retry = document.createElement('button');
-      retry.type = 'button';
-      retry.dataset.action = 'readiness-retry-all';
-      retry.textContent = 'Retry all data';
-      retry.addEventListener('click', actions.onRetryAll);
-      nextControls.push(retry);
+    const removeRetry = !view.showRetryAll && retry.parentElement === controls;
+    const restoreFocus = removeRetry && document.activeElement === retry;
+    if (view.showRetryAll && retry.parentElement !== controls) {
+      settings.before(retry);
+    } else if (removeRetry) {
+      retry.remove();
     }
-    const settings = document.createElement('button');
-    settings.type = 'button';
-    settings.dataset.action = 'readiness-settings';
-    settings.textContent = 'Optional setup';
-    settings.addEventListener('click', actions.onOpenSettings);
-    nextControls.push(settings);
-    controls.replaceChildren(...nextControls);
 
     signature = nextSignature;
+    if (restoreFocus) settings.focus({ preventScroll: true });
     return true;
   };
 

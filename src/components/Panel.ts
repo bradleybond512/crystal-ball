@@ -962,6 +962,20 @@ export class Panel {
  return true;
   }
 
+  protected discardPendingContent(): void {
+ if (this.contentDebounceTimer !== null) clearTimeout(this.contentDebounceTimer);
+ this.contentDebounceTimer = null;
+ this.pendingContentHtml = null;
+ this.pendingOnRendered = null;
+  }
+
+  protected recordContentRendered(hasContent: boolean): void {
+ this.clearLoadingBudget();
+ const updatesData = this.renderUpdatesData();
+ if (updatesData) this.markFresh();
+ try { getPanelHealthRegistry().recordRender(this.panelId, { hadData: updatesData && hasContent }); } catch { /* diagnostics optional */ }
+  }
+
   private setContentImmediate(html: string): void {
  if (this.contentDebounceTimer) {
  clearTimeout(this.contentDebounceTimer);
@@ -981,11 +995,7 @@ export class Panel {
  this.content.innerHTML = html;
  restoreFocus?.();
  this.lastAppliedContentHtml = html;
- // Real content rendered — the panel resolved out of any loading state.
- this.clearLoadingBudget();
- const updatesData = this.renderUpdatesData();
- if (updatesData) this.markFresh();
- try { getPanelHealthRegistry().recordRender(this.panelId, { hadData: updatesData && html.trim().length > 0 }); } catch { /* diagnostics optional */ }
+ this.recordContentRendered(html.trim().length > 0);
  const cb = this.pendingOnRendered;
  this.pendingOnRendered = null;
  cb?.();

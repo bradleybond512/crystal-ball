@@ -1983,6 +1983,10 @@ Release drag listeners when the primary button is released, focus is lost or the
 
 Allow scrolling between the time controls and event lanes without zooming the globe. Preserve desktop and standalone controls.
 
+### UX-137 — Keep Fly Mode on one animation loop
+
+Rapid loss and recovery of focus must leave at most one pending frame. Stop rendering on observed inactivity and reject canceled callbacks after exit or re-entry.
+
 ### UX-108 — Announce globe layer selections
 
 Expose the selected state of globe layer toggles to assistive technology. Preserve the visual selection and exclude action buttons.
@@ -2158,6 +2162,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-109 | Hide globe controls that have no effect | DONE | [#2052](https://github.com/bradleybond512/crystal-ball/pull/2052) checks all 37 supported controls, empty sources, saved preferences and remount. |
 | UX-102 | Stop interrupted 4D timeline drags | DONE | [#2021](https://github.com/bradleybond512/crystal-ball/pull/2021) covers release, interrupted drags, repeated starts and listener cleanup on teardown. |
 | UX-103 | Keep 4D controls reachable in small windows | DONE | [#2022](https://github.com/bradleybond512/crystal-ball/pull/2022) covers keyboard and wheel scrolling to weather events, globe zoom, desktop layout and teardown. |
+| UX-137 | Keep Fly Mode on one animation loop | IN PROGRESS | Verify rapid focus changes and teardown. |
 | UX-108 | Announce globe layer selections | DONE | [#2027](https://github.com/bradleybond512/crystal-ball/pull/2027) covers visual and accessible selection parity on mount, clicks, keyboard shortcuts and host corrections. |
 | UX-104 | Keep Exit and Skip accessible during Auto-Follow | DONE | [#2023](https://github.com/bradleybond512/crystal-ball/pull/2023) covers keyboard focus, native clicks, clock and ticker clearance and reopening in both text directions. |
 | UX-105 | Open 4D timeline events with the keyboard | DONE | [#2024](https://github.com/bradleybond512/crystal-ball/pull/2024) covers chronological navigation, bounded Tab stops, visible focus and activation through refresh. |

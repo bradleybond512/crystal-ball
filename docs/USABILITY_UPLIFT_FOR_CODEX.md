@@ -1527,6 +1527,8 @@ Offline Chromium showed Settings covering focused wizard controls. Use the exist
 ### UX-165 — Keep panel actions clear of the Home header
 
 Status: MONITOR
+Exit condition: In the installed macOS app, open a Library panel, resize to compact and short windows, and verify the Home header does not intercept Open in classic or Close.
+Review after: 2026-12-21
 
 The Home header can cover Close and Open in classic, sending clicks to unrelated controls. Position the frame below the measured header and verify pointer access at compact sizes without changing overlay priority or Ghost Mode behavior.
 

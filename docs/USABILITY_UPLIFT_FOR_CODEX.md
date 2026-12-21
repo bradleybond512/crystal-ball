@@ -1977,6 +1977,15 @@ Evidence: [#2086](https://github.com/bradleybond512/crystal-ball/pull/2086) cove
 Exit condition: With a signed Mac build and an isolated offline globe fixture, close and reopen the globe before delayed registration or synthetic feed delivery completes. Verify that only the current layer owns pins and click routing, that a retired layer cannot report an error to the replacement, and that an active-layer error still surfaces. Do not request real camera feeds or snapshots.
 Review after: 2026-12-27
 
+### UX-173 — Keep globe startup independent of webcam failures
+
+Handle a webcam layer that fails to start without interrupting the globe. Ignore startup rejection from a layer retired by exit or reentry. Keep diagnostics free of error details.
+
+Status: MONITOR
+Evidence: [#2127](https://github.com/bradleybond512/crystal-ball/pull/2127) covers active synthetic startup rejection, one cleanup and one fixed warning, and late rejection after exit or reentry.
+Exit condition: In a signed Mac build with an offline fixture, verify continued globe and timeline use after a synthetic webcam-layer startup failure. Verify a single generic warning and no stale effect on the replacement after exit and reentry. Do not request real feeds or snapshots.
+Review after: 2026-12-27
+
 ### UX-117 — Release solar imagery Escape handlers on close
 
 Remove the solar image dialog keyboard listener on every close path, including replacement and panel teardown.
@@ -2348,6 +2357,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-140 | Handle each globe wheel event once | MONITOR | [#2050](https://github.com/bradleybond512/crystal-ball/pull/2050) checks simulated wheel ownership, scrollable controls, cancellation and zoom limits. Native Mac input verification remains open. |
 | UX-091 | Release desktop account refreshes on Settings teardown | DONE | [#2009](https://github.com/bradleybond512/crystal-ball/pull/2009) covers live, detached and replacement Settings, independent disposal, late flag updates, storage failures and the web path. |
 | UX-171 | Discard late webcam pins when the globe closes | MONITOR | [#2086](https://github.com/bradleybond512/crystal-ball/pull/2086) covers interrupted layer registration, delayed feeds and replacement pins across teardown and remount. |
+| UX-173 | Keep globe startup independent of webcam failures | MONITOR | [#2127](https://github.com/bradleybond512/crystal-ball/pull/2127) covers synthetic startup rejection and isolation after exit or reentry. Native Mac acceptance remains open. |
 | UX-117 | Release solar imagery Escape handlers on close | DONE | [#2031](https://github.com/bradleybond512/crystal-ball/pull/2031) covers keyboard, button, backdrop, replacement and panel teardown. |
 | UX-144 | Open Settings once from the active workspace | MONITOR | [#2122](https://github.com/bradleybond512/crystal-ball/pull/2122) covers fixture onboarding, desktop routing, simulated iMessage focus and teardown. Installed macOS acceptance remains open. |
 | UX-092 | Release the proximity toggle on layout teardown | DONE | [#2010](https://github.com/bradleybond512/crystal-ball/pull/2010) verifies single toggles after rebinding, nested clicks, escaped names, preserved selection and independent subscribers after teardown. |

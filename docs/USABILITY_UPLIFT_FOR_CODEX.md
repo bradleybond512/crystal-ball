@@ -1909,6 +1909,15 @@ Retain pending deadlines across early and late timer callbacks. Prioritize overd
 
 Recheck the receipt at projection time and retain pending deadlines through timer scheduling, early callbacks and late wakeups. Preserve expiry thresholds, reentrant tracking and teardown.
 
+### UX-160 — Keep keyboard focus inside the Library
+
+Keep Tab inside Library controls, recover focus after a redraw and defer to any visible overlay above Library. Preserve existing Enter routing and Escape ownership.
+
+Status: MONITOR
+Evidence: [Candidate #2130](https://github.com/bradleybond512/crystal-ball/pull/2130) has offline Chromium keyboard coverage and synthetic fixtures using the Help and palette components. It does not bundle the separate Help or palette changes.
+Exit condition: In a signed Mac build with offline fixtures, verify Tab and Shift+Tab, focus restoration after redraw, Escape ownership, and Help/palette priority before claiming packaged acceptance. Do not use live feeds.
+Review after: 2026-12-27
+
 ### UX-169 — Choose a Home panel with the keyboard
 
 Use arrows to select a result from the Home pin picker, Enter to pin the selected result once and Escape to dismiss only the results first. Leave pointer selection, saved pins and refresh behavior intact.
@@ -2354,6 +2363,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-083 | Make Markets scrollable by keyboard | DONE | [#2001](https://github.com/bradleybond512/crystal-ball/pull/2001) verified Tab entry and exit, scrolling, focus retention and the axe scroll check in Chromium and WebKit with synthetic quotes. |
 | UX-084 | Keep Lifelines evidence expiry updates on time | DONE | [#2002](https://github.com/bradleybond512/crystal-ball/pull/2002) covers early and late timers, evidence priority, replacement and private repaint. |
 | UX-085 | Refresh Emergency Readiness at expiry | DONE | [#2003](https://github.com/bradleybond512/crystal-ball/pull/2003) covers receipt expiry at projection, timer crossings, late wakes, foreground recovery, replacement and cleanup. |
+| UX-160 | Keep keyboard focus inside the Library | MONITOR | [Candidate #2130](https://github.com/bradleybond512/crystal-ball/pull/2130) tests offline traversal and redraw focus; packaged macOS and full Help/palette integration remain open. |
 | UX-169 | Choose a Home panel with the keyboard | MONITOR | [Candidate #2128](https://github.com/bradleybond512/crystal-ball/pull/2128) verifies synthetic keyboard and pointer selection, dismissal and focus behavior. Signed macOS acceptance remains open. |
 | UX-184 | Keep Home dossier navigation on the requested situation | MONITOR | [#2100](https://github.com/bradleybond512/crystal-ball/pull/2100) ignores expired targets and retains exact matches and open-active requests. |
 | UX-122 | Restore displacement tabs and country map actions | DONE | [#2033](https://github.com/bradleybond512/crystal-ball/pull/2033) covers deferred and repeated renders, keyboard actions and missing coordinates. |

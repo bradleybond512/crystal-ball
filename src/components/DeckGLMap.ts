@@ -5095,7 +5095,7 @@ export class DeckGLMap {
  };
  const title = document.createElement('span');
  title.className = 'legend-label-title';
- title.textContent = 'SIGINT clusters';
+ title.textContent = 'SIGINT events';
  sigintLegend.append(
  title,
  swatch('rgb(200, 40, 255)', 'GPS jamming'),

@@ -633,6 +633,8 @@
  "status": {
  "dataFeeds": "Flux de données",
  "apiStatus": "État des API",
+ "warning": "Avertissement",
+ "inactive": "Inactif",
  "storage": "Stockage",
  "systemStatus": "État du système",
  "updatedJustNow": "Mis à jour à l'instant",

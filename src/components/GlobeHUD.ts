@@ -561,7 +561,7 @@ export class GlobeHUD {
 
   private buildLayerButtons(bar: HTMLElement): void {
  for (const [key, config] of Object.entries(this.layers)) {
- if (config.category === 'aesthetic') continue;
+ if (config.category === 'aesthetic' || config.planned) continue;
  const btn = createLayerToggle(config.enabled);
  btn.dataset.layer = key;
  btn.title = config.description;

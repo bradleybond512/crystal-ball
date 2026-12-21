@@ -1577,7 +1577,7 @@ body.is-desktop-macos #unifiedSettingsMount {
   backdrop-filter: blur(8px) saturate(140%);
   -webkit-backdrop-filter: blur(8px) saturate(140%);
   display: flex; align-items: center; justify-content: center;
-  z-index: 9999;
+  z-index: var(--z-modal-top);
   animation: setup-wizard-fade 180ms ease-out;
 }
 @keyframes setup-wizard-fade { from { opacity: 0; } to { opacity: 1; } }

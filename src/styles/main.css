@@ -7698,6 +7698,23 @@ a.prediction-link:hover {
   padding: 8px 12px;
 }
 
+.us-status-content .status-row {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.us-status-content .status-row:has(.status-dot.disabled) {
+  opacity: 1;
+}
+
+.us-status-content .status-row > span {
+  min-inline-size: 0;
+}
+
+.us-status-content .status-name {
+  flex-basis: 10ch;
+}
+
 /* Help Tab */
 .us-help-content { padding: 4px 12px 16px; font-size: 12px; line-height: 1.6; color: var(--text-secondary); overflow-y: auto; }
 
@@ -19351,6 +19368,7 @@ body.is-desktop-macos:has(.cb-summary-strip:not([hidden])) .just-in-rail {
 }
 
 /* ── SIGINT legend chip ───────────────────────────────────────────── */
+.sigint-legend[hidden] { display: none; }
 .sigint-legend {
   position: absolute;
   bottom: 8px;

@@ -19,7 +19,7 @@ import {
   validateOrdering,
   type ThresholdConfig,
 } from '@/services/config/alert-thresholds';
-import type { StatusPanel } from './StatusPanel';
+import type { StatusLevel, StatusPanel } from './StatusPanel';
 import { feedDisplayName } from './StatusPanel';
 import { isYouTubeConnected, signInToYouTube, signOutOfYouTube, initYouTubeAccountListeners } from '@/services/youtube-account';
 import { getImessageSettings, getImessagePauseState, refreshImessageSettings, configureImessage, disableImessage, getLegacyImessageSuggestion, saveImessageThreshold, sendImessage, type ImessageResult } from '@/services/imessage-bridge';
@@ -1343,15 +1343,26 @@ export class UnifiedSettings {
 
  const feeds = sp.getFeeds();
  const apis = sp.getApis();
+ const labels: Record<StatusLevel, string> = {
+ ok: t('components.serviceStatus.ok'),
+ warning: t('components.status.warning'),
+ error: t('common.error'),
+ disabled: t('components.status.inactive'),
+ };
+ const renderLevel = (name: string, status: StatusLevel): string => {
+ const level = status === 'ok' || status === 'warning' || status === 'error' ? status : 'disabled';
+ return `<span class="status-dot ${level}" aria-hidden="true"></span>
+ <span class="status-name">${escapeHtml(name)}</span>
+ <span class="us-status-level">${escapeHtml(labels[level])}</span>`;
+ };
 
  let html = `<div class="us-status-section">
  <div class="us-status-section-title">${t('components.status.dataFeeds')}</div>`;
  for (const feed of feeds.values()) {
  html += `<div class="status-row">
- <span class="status-dot ${feed.status}"></span>
- <span class="status-name">${escapeHtml(feedDisplayName(feed.name))}</span>
- <span class="status-detail">${feed.itemCount} items</span>
- <span class="status-time">${feed.lastUpdate ? sp.formatTime(feed.lastUpdate) : 'Never'}</span>
+ ${renderLevel(feedDisplayName(feed.name), feed.status)}
+ <span class="status-detail">${escapeHtml(String(feed.itemCount))} items</span>
+ <span class="status-time">${feed.lastUpdate ? escapeHtml(sp.formatTime(feed.lastUpdate)) : 'Never'}</span>
  </div>`;
  }
  html += `</div>`;
@@ -1360,9 +1371,8 @@ export class UnifiedSettings {
  <div class="us-status-section-title">${t('components.status.apiStatus')}</div>`;
  for (const api of apis.values()) {
  html += `<div class="status-row">
- <span class="status-dot ${api.status}"></span>
- <span class="status-name">${escapeHtml(api.name)}</span>
- ${api.latency ? `<span class="status-detail">${api.latency}ms</span>` : ''}
+ ${renderLevel(api.name, api.status)}
+ ${api.latency ? `<span class="status-detail">${escapeHtml(String(api.latency))}ms</span>` : ''}
  </div>`;
  }
  html += `</div>`;
@@ -1610,7 +1620,7 @@ export class UnifiedSettings {
 
  const disabled = this.config.getDisabledSources();
  const allSources = this.config.getAllSourceNames();
- const enabledTotal = allSources.length - disabled.size;
+ const enabledTotal = allSources.filter(name => !disabled.has(name)).length;
 
  counter.textContent = t('header.sourcesEnabled', { enabled: String(enabledTotal), total: String(allSources.length) });
   }

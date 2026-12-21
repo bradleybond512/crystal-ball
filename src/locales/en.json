@@ -685,6 +685,8 @@
  "status": {
  "dataFeeds": "Data Feeds",
  "apiStatus": "API Status",
+ "warning": "Warning",
+ "inactive": "Inactive",
  "storage": "Storage",
  "systemStatus": "System Status",
  "updatedJustNow": "Updated just now",

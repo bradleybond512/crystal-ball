@@ -171,6 +171,128 @@ test('unchanged readiness retains live-node identity and a changed view replaces
   assert.equal(presenter.element.querySelector('[data-action="readiness-retry-all"]'), null);
 });
 
+test('readiness keeps focused actions and transfers focus only when focused Retry disappears', () => {
+  installDom();
+  const actions: string[] = [];
+  const presenter = createHomeShellStartupReadiness(ATTENTION, {
+    onRetryAll: () => { actions.push('retry'); },
+    onOpenSettings: () => { actions.push('setup'); },
+  });
+  const outside = document.createElement('input');
+  document.body.append(presenter.element, outside);
+  const retry = presenter.element.querySelector<HTMLButtonElement>('[data-action="readiness-retry-all"]')!;
+  const setup = presenter.element.querySelector<HTMLButtonElement>('[data-action="readiness-settings"]')!;
+  const loading = { ...ATTENTION, state: 'loading' as const, showRetryAll: false };
+  for (const button of [setup, retry]) {
+    button.focus();
+    presenter.update({ ...ATTENTION, summary: button.textContent });
+    assert.ok(button.isConnected && document.activeElement === button);
+    presenter.update(loading);
+    assert.equal(retry.isConnected, false);
+    assert.ok(document.activeElement === setup);
+    if (button === retry) {
+      for (const key of [' ', 'Enter', 'Tab']) {
+        for (const repeat of [true, false]) {
+          const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+          setup.dispatchEvent(event);
+          assert.equal(event.defaultPrevented, repeat && key !== 'Tab');
+        }
+      }
+    }
+    presenter.update(ATTENTION);
+    assert.ok(retry.nextElementSibling === setup && document.activeElement === setup);
+  }
+  outside.focus();
+  presenter.update(loading);
+  presenter.update(ATTENTION);
+  assert.ok(document.activeElement === outside);
+  assert.deepEqual(actions, []);
+  retry.click();
+  setup.click();
+  assert.deepEqual(actions, ['retry', 'setup']);
+});
+
+async function mountRefreshingDeck() {
+  installDom();
+  const { HomeShellOverlay } = await import('../HomeShellOverlay.ts');
+  const { dataFreshness } = await import('../../services/data-freshness.ts');
+  const parent = document.createElement('main');
+  document.body.append(parent);
+  const opened: string[] = [];
+  let now = Date.now();
+  let narrative = '';
+  dataFreshness.recordUnknown('usgs', 'test setup');
+  const shell = new HomeShellOverlay({
+    getPanel: id => id === 'earthquakes' ? { getNarrative: () => narrative } : undefined,
+    ensurePanel: async id => { opened.push(id); },
+    now: () => now,
+    contextualProjection: READY_CONTEXTUAL_PROJECTION,
+    contextualSnapshotSource: { get: () => null, subscribe: () => () => {}, hydrate: async () => {} },
+  });
+  shell.mount(parent);
+  shell.show();
+  return {
+    parent, opened,
+    refresh(age?: number, text = '') {
+      now += 10_000;
+      narrative = text;
+      if (age !== undefined) dataFreshness.recordUpdate('usgs', 3, now - age);
+      (shell as unknown as { refresh(): void }).refresh();
+    },
+    destroy() {
+      shell.destroy();
+      dataFreshness.recordUnknown('usgs', 'test cleanup');
+    },
+  };
+}
+
+test('the 30-second readiness deadline updates the Deck without losing the filtered pin picker', async t => {
+  const { parent, refresh, destroy } = await mountRefreshingDeck();
+  t.after(destroy);
+  const input = parent.querySelector<HTMLInputElement>('.hs-pin-input')!;
+  input.focus();
+  const label = parent.querySelector('.hs-pin-item')!.textContent;
+  input.value = label;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  const option = parent.querySelector<HTMLElement>('.hs-pin-item')!;
+  const loading = () => parent.querySelectorAll('.hs-card-readiness-loading').length;
+  refresh();
+  refresh();
+  assert.ok(loading() > 0);
+  refresh();
+  assert.equal(loading(), 0);
+  assert.match(parent.querySelector('.hs-readiness-summary')!.textContent, /· 0 loading/);
+  assert.ok(document.activeElement === input);
+  assert.equal(input.value, label);
+  assert.equal(input.getAttribute('aria-expanded'), 'true');
+  assert.ok(parent.querySelector('.hs-pin-item') === option);
+  option.click();
+  assert.ok(parent.querySelector(`.hs-card[data-panel-key="${option.dataset.panelKey}"]`));
+});
+
+test('focused Deck actions remain usable while status, tone and narrative change', async t => {
+  const { parent, opened, refresh, destroy } = await mountRefreshingDeck();
+  t.after(destroy);
+  const card = parent.querySelector<HTMLElement>('.hs-card[data-panel-key="earthquakes"]')!;
+  const open = card.querySelector<HTMLButtonElement>('.hs-card-open')!;
+  open.focus();
+  refresh(0, 'Three earthquakes');
+  assert.ok(card.matches('.hs-card-ok.hs-card-readiness-useful'));
+  assert.match(card.querySelector('.hs-card-status')!.textContent, /working now.*3 items/);
+  assert.equal(card.querySelector('.hs-card-narrative')?.textContent, 'Three earthquakes');
+  refresh(0, 'Updated report');
+  assert.equal(card.querySelector('.hs-card-narrative')?.textContent, 'Updated report');
+  refresh(1_800_000);
+  assert.ok(card.matches('.hs-card-readiness-attention'));
+  assert.doesNotMatch(card.querySelector('.hs-card-status')!.textContent, /working now/);
+  assert.equal(card.querySelector('.hs-card-narrative'), null);
+  assert.ok(document.activeElement === open);
+  assert.deepEqual(opened, []);
+  open.click();
+  await flushAsync();
+  assert.deepEqual(opened, ['earthquakes']);
+});
+
 test('an over-budget Deck card uses sibling native actions without a nested button role', async () => {
   installDom();
   const { renderDeckCard } = await import('../HomeShellOverlay.ts');

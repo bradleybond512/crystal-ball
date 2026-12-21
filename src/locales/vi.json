@@ -633,6 +633,8 @@
  "status": {
  "dataFeeds": "Nguồn Dữ liệu",
  "apiStatus": "Trạng thái API",
+ "warning": "Cảnh báo",
+ "inactive": "Không hoạt động",
  "storage": "Lưu trữ",
  "systemStatus": "Trạng thái Hệ thống",
  "updatedJustNow": "Vừa cập nhật",

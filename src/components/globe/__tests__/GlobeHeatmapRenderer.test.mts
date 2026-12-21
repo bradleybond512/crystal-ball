@@ -3,7 +3,7 @@ import test, { after, type TestContext } from 'node:test';
 import { setImmediate as settle } from 'node:timers/promises';
 import type { Color, CustomDataSource, Viewer } from 'cesium';
 import { Window, type HTMLButtonElement, type HTMLInputElement } from 'happy-dom';
-import { GlobeHeatmapToggle } from '../../gods-vision/GlobeHeatmapToggle.ts';
+import { GlobeHeatmapToggle, type GlobeHeatmapChangedEvent } from '../../gods-vision/GlobeHeatmapToggle.ts';
 
 import { GlobeHeatmapRenderer, mapToggleDomain, GLOBE_HEATMAP_CHANGED_EVENT } from '../GlobeHeatmapRenderer.ts';
 
@@ -58,18 +58,25 @@ function mount(t: TestContext) {
     fetchers: { seismic: fetcher, wildfire: fetcher, weather: fetcher, infrastructure: fetcher },
   });
   const toggle = new GlobeHeatmapToggle(document.body);
+  const events: GlobeHeatmapChangedEvent['detail'][] = [];
+  const record = (event: Event) => events.push((event as GlobeHeatmapChangedEvent).detail);
+  document.addEventListener(GLOBE_HEATMAP_CHANGED_EVENT, record);
   renderer.mount();
   toggle.mount();
   t.after(() => {
+    document.removeEventListener(GLOBE_HEATMAP_CHANGED_EVENT, record);
     toggle.destroy();
     renderer.destroy();
   });
   const slider = dom.document.querySelector<HTMLInputElement>('input[type=range]')!;
+  function button(domain: string) {
+    const control = dom.document.querySelector<HTMLButtonElement>(`button[data-domain="${domain}"]`);
+    assert.ok(control, domain);
+    return control;
+  }
   return {
-    renderer, requests, slider,
-    select(domain: string) {
-      dom.document.querySelector<HTMLButtonElement>(`[data-domain="${domain}"]`)!.click();
-    },
+    renderer, requests, slider, toggle, events, button,
+    select(domain: string) { button(domain).click(); },
     slide(percent: number) {
       slider.value = String(percent);
       slider.dispatchEvent(new dom.Event('input'));
@@ -167,3 +174,69 @@ test('event opacity stays bounded and legacy events retain the current scale', a
     checkOpacity(h.colors(), scale);
   }
 });
+
+test('Heatmap groups four named choices with only Seismic and Fire enabled', t => {
+  const { button, events } = mount(t);
+  const buttons = [...dom.document.querySelectorAll<HTMLButtonElement>('button')];
+  assert.deepEqual(buttons.map(b => b.textContent), ['Seismic', 'Fire', 'Cyber', 'Conflict']);
+  assert.deepEqual(buttons.map(b => b.disabled), [false, false, true, true]);
+  const group = button('seismic').closest('[role="group"]');
+  assert.equal(group?.getAttribute('aria-label'), 'Heatmap');
+  for (const control of buttons) {
+    assert.equal(control.type, 'button');
+    assert.equal(control.getAttribute('aria-pressed'), 'false');
+    if (control.disabled) assert.equal(control.title, 'Unavailable on the globe');
+    assert.ok(group?.contains(control));
+  }
+  assert.equal(events.length, 0);
+});
+
+test('supported heatmaps announce selection, switch layers and toggle off without losing focus', async t => {
+  const h = mount(t);
+  const seismic = h.button('seismic');
+  const fire = h.button('fire');
+  for (const [control, selected, layer] of [[seismic, 'seismic', 'seismic'], [fire, 'fire', 'wildfire'], [fire, null, null]] as const) {
+    control.focus();
+    control.click();
+    assert.equal(h.requests.length, selected === 'seismic' ? 1 : 2);
+    if (selected) h.requests[h.requests.length - 1]!.resolve(points);
+    await settle();
+    assert.ok(dom.document.activeElement === control);
+    assert.equal(seismic.getAttribute('aria-pressed'), String(selected === 'seismic'));
+    assert.equal(fire.getAttribute('aria-pressed'), String(selected === 'fire'));
+    assert.equal(h.events.length, 1);
+    const { state, configs } = h.events.shift()!;
+    assert.equal(state.selected, selected);
+    assert.deepEqual(configs.map(c => c.id), ['heatmap-seismic', 'heatmap-fire', 'heatmap-cyber', 'heatmap-conflict']);
+    assert.deepEqual(configs.filter(c => c.visible).map(c => c.id), selected ? ['heatmap-' + selected] : []);
+    assert.equal(h.renderer.getActiveDomain(), layer);
+    assert.equal(h.renderer.cellCount(), selected ? 2 : 0);
+  }
+});
+
+for (const [active, layer, unsupported] of [['seismic', 'seismic', 'cyber'], ['fire', 'wildfire', 'conflict']] as const) {
+  test(`${unsupported} cannot interrupt pending or rendered ${active} cells`, async t => {
+    const h = mount(t);
+    h.select(active);
+    function tryUnsupported() {
+      h.select(unsupported);
+      // happy-dom suppresses MouseEvent on disabled buttons. Deliver a synthetic click to catch stray listeners.
+      assert.equal(h.button(unsupported).dispatchEvent(new dom.Event('click', { bubbles: true })), true);
+      assert.equal(h.events.length, 1);
+      assert.equal(h.requests.length, 1);
+      assert.equal(h.requests[0]!.signal.aborted, false);
+      assert.equal(h.toggle.getState().selected, active);
+      assert.equal(h.renderer.getActiveDomain(), layer);
+      assert.equal(h.button(active).getAttribute('aria-pressed'), 'true');
+      assert.equal(h.button(unsupported).getAttribute('aria-pressed'), 'false');
+    }
+    tryUnsupported();
+    h.requests[0]!.resolve(points);
+    await settle();
+    const cells = h.entities();
+    assert.equal(cells.length, 2);
+    tryUnsupported();
+    assert.equal(h.renderer.cellCount(), 2);
+    for (const [i, cell] of cells.entries()) assert.ok(h.entities()[i] === cell);
+  });
+}

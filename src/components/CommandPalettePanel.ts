@@ -17,10 +17,17 @@ import {
   type PaletteCommand,
 } from '@/services/command-palette/command-registry';
 import { slog } from '@/services/structured-log';
-import { debounce } from '@/utils';
 
 const MAX_VISIBLE = 8;
 type BuiltinCatalogModule = typeof import('@/services/command-palette/built-in-commands');
+
+interface PaletteKey {
+  key: string;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+  isComposing?: boolean;
+  preventDefault?: () => void;
+}
 
 const CATEGORY_BADGE: Record<PaletteCategory, string> = {
   navigation: 'NAV',
@@ -40,6 +47,8 @@ export interface CommandPalettePanelOptions {
 
 export class CommandPalettePanel {
   private focusTimer: ReturnType<typeof setTimeout> | null = null;
+  private filterTimer: ReturnType<typeof setTimeout> | null = null;
+  private filteredQuery = '';
   private overlay: HTMLElement;
   private input: HTMLInputElement;
   private list: HTMLElement;
@@ -73,13 +82,11 @@ export class CommandPalettePanel {
     this.input.setAttribute('aria-label', 'Command palette search');
     // Debounce: 420+ commands × 5 keyword fields = ~189 k char comparisons per
     // keystroke. 50 ms coalesces fast typing without perceptible lag.
-    const refilterInput = debounce((...args: unknown[]) => {
-      const [generation] = args;
-      if (!this.mounted || generation !== this.mountGeneration) return;
-      this.cursor = 0;
-      this.refilter();
-    }, 50);
-    this.input.addEventListener('input', () => refilterInput(this.mountGeneration));
+    this.input.addEventListener('input', () => {
+      if (!this.visible) return;
+      this.cancelFilter();
+      this.filterTimer = setTimeout(() => this.refilter(), 50);
+    });
     this.input.addEventListener('keydown', e => this.onKeyDown(e));
 
     this.list = document.createElement('div');
@@ -137,6 +144,7 @@ export class CommandPalettePanel {
   }
 
   hide(): void {
+    this.cancelFilter();
     if (this.focusTimer !== null) clearTimeout(this.focusTimer);
     this.focusTimer = null;
     this.visible = false;
@@ -148,14 +156,25 @@ export class CommandPalettePanel {
    * listener glue so the document keydown can be funneled in for tests).
    * Returns true if the event was handled.
    */
-  handleKey(event: KeyboardEvent | { key: string; metaKey?: boolean; ctrlKey?: boolean; preventDefault?: () => void }): boolean {
-    if (!this.visible) return false;
-    return this.onKeyDown(event as KeyboardEvent);
+  handleKey(event: PaletteKey): boolean {
+    return this.onKeyDown(event);
+  }
+
+  private cancelFilter(): void {
+    if (this.filterTimer !== null) clearTimeout(this.filterTimer);
+    this.filterTimer = null;
+  }
+
+  private needsRefilter(): boolean {
+    return this.filterTimer !== null || this.input.value !== this.filteredQuery;
   }
 
   private refilter(): void {
+    if (this.needsRefilter()) this.cursor = 0;
+    this.cancelFilter();
     if (!this.mounted || !this.overlay.isConnected) return;
-    this.results = this.registry.search(this.input.value, this.maxVisible);
+    this.filteredQuery = this.input.value;
+    this.results = this.registry.search(this.filteredQuery, this.maxVisible);
     if (this.cursor >= this.results.length) {
       this.cursor = Math.max(0, this.results.length - 1);
     }
@@ -227,7 +246,13 @@ export class CommandPalettePanel {
     badge.textContent = CATEGORY_BADGE[cmd.category];
     btn.append(badge);
 
-    btn.addEventListener('click', () => this.runAt(idx));
+    btn.addEventListener('mousedown', event => {
+      if (this.needsRefilter()) event.preventDefault();
+    });
+    btn.addEventListener('click', () => {
+      if (!this.list.contains(btn) || this.needsRefilter()) return;
+      this.runAt(idx);
+    });
     return btn;
   }
 
@@ -322,12 +347,16 @@ export class CommandPalettePanel {
     return out;
   }
 
-  private onKeyDown(e: { key: string; metaKey?: boolean; ctrlKey?: boolean; preventDefault?: () => void }): boolean {
+  private onKeyDown(e: PaletteKey): boolean {
+    if (!this.visible || e.isComposing) return false;
     if (e.key === 'Escape') {
       e.preventDefault?.();
       this.hide();
       return true;
     }
+    const numbered = (e.metaKey === true || e.ctrlKey === true) && /^[1-9]$/.test(e.key);
+    if (!numbered && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return false;
+    if (this.needsRefilter()) this.refilter();
     if (e.key === 'ArrowDown') {
       e.preventDefault?.();
       this.cursor = Math.min(this.cursor + 1, Math.max(0, this.results.length - 1));
@@ -346,7 +375,7 @@ export class CommandPalettePanel {
       return true;
     }
     // ⌘1…⌘8 — jump straight to the Nth visible result.
-    if ((e.metaKey || e.ctrlKey) && /^[1-9]$/.test(e.key)) {
+    if (numbered) {
       const n = Number.parseInt(e.key, 10);
       if (n - 1 < this.results.length) {
         e.preventDefault?.();

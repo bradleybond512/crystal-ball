@@ -462,7 +462,7 @@ export class WelcomeFlow {
 
     let advanced = false;
     const doAdvance = () => {
-      if (advanced) return;
+      if (advanced || this.completed) return;
       advanced = true;
       this.step++;
       this.renderDots();

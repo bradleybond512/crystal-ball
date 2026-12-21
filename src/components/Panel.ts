@@ -182,6 +182,8 @@ export class Panel {
   protected narrativeEl: HTMLElement | null = null;
   private lastTickAt = 0;
   private static instances = new Set<Panel>();
+  private static nextTooltipId = 0;
+  private static closeActiveTooltip: (() => void) | null = null;
   private static tickerStarted = false;
   private static heartbeatTickerId: ReturnType<typeof setInterval> | null = null;
   private static _visibilityHandler: (() => void) | null = null;
@@ -295,20 +297,38 @@ export class Panel {
  headerLeft.append(title);
 
  if (options.infoTooltip) {
- const infoBtn = h('button', { className: 'panel-info-btn', 'aria-label': t('components.panel.showMethodologyInfo') }, '?');
+ const tooltipId = `panel-info-tooltip-${++Panel.nextTooltipId}`;
+ const infoBtn = h('button', {
+ className: 'panel-info-btn',
+ type: 'button',
+ 'aria-label': t('components.panel.showMethodologyInfo'),
+ 'aria-controls': tooltipId,
+ 'aria-expanded': 'false',
+ }, '?');
 
- const tooltip = h('div', { className: 'panel-info-tooltip' });
+ const tooltip = h('div', { className: 'panel-info-tooltip', id: tooltipId });
  tooltip.append(safeHtml(options.infoTooltip));
 
+ const setOpen = (open: boolean) => {
+ if (open) {
+ Panel.closeActiveTooltip?.();
+ Panel.closeActiveTooltip = closeTooltip;
+ document.addEventListener('click', closeTooltip);
+ } else {
+ document.removeEventListener('click', closeTooltip);
+ if (Panel.closeActiveTooltip === closeTooltip) Panel.closeActiveTooltip = null;
+ }
+ tooltip.classList.toggle('visible', open);
+ infoBtn.setAttribute('aria-expanded', String(open));
+ };
+ const closeTooltip = () => setOpen(false);
+ this.tooltipCloseHandler = closeTooltip;
  this.infoBtnHandler = (e: Event) => {
  e.stopPropagation();
- tooltip.classList.toggle('visible');
+ setOpen(Panel.closeActiveTooltip !== closeTooltip);
  };
  this.infoBtnEl = infoBtn;
  infoBtn.addEventListener('click', this.infoBtnHandler);
-
- this.tooltipCloseHandler = () => tooltip.classList.remove('visible');
- document.addEventListener('click', this.tooltipCloseHandler);
 
  const infoWrapper = document.createElement('div');
  infoWrapper.className = 'panel-info-wrapper';
@@ -942,6 +962,20 @@ export class Panel {
  return true;
   }
 
+  protected discardPendingContent(): void {
+ if (this.contentDebounceTimer !== null) clearTimeout(this.contentDebounceTimer);
+ this.contentDebounceTimer = null;
+ this.pendingContentHtml = null;
+ this.pendingOnRendered = null;
+  }
+
+  protected recordContentRendered(hasContent: boolean): void {
+ this.clearLoadingBudget();
+ const updatesData = this.renderUpdatesData();
+ if (updatesData) this.markFresh();
+ try { getPanelHealthRegistry().recordRender(this.panelId, { hadData: updatesData && hasContent }); } catch { /* diagnostics optional */ }
+  }
+
   private setContentImmediate(html: string): void {
  if (this.contentDebounceTimer) {
  clearTimeout(this.contentDebounceTimer);
@@ -961,11 +995,7 @@ export class Panel {
  this.content.innerHTML = html;
  restoreFocus?.();
  this.lastAppliedContentHtml = html;
- // Real content rendered — the panel resolved out of any loading state.
- this.clearLoadingBudget();
- const updatesData = this.renderUpdatesData();
- if (updatesData) this.markFresh();
- try { getPanelHealthRegistry().recordRender(this.panelId, { hadData: updatesData && html.trim().length > 0 }); } catch { /* diagnostics optional */ }
+ this.recordContentRendered(html.trim().length > 0);
  const cb = this.pendingOnRendered;
  this.pendingOnRendered = null;
  cb?.();
@@ -1562,7 +1592,7 @@ export class Panel {
  this.aiBtnEl = null;
  }
  if (this.tooltipCloseHandler) {
- document.removeEventListener('click', this.tooltipCloseHandler);
+ this.tooltipCloseHandler();
  this.tooltipCloseHandler = null;
  }
  this.removeRowTouchDocumentListeners();

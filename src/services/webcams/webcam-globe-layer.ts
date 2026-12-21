@@ -82,13 +82,20 @@ export class GlobeWebcamLayer {
   async mount(): Promise<void> {
     if (this.mounted) return;
     this.mounted = true;
-    this.dataSource = new CustomDataSource('webcam-pins');
-    await this.viewer.dataSources.add(this.dataSource);
+    const collection = this.viewer.dataSources;
+    const source = new CustomDataSource('webcam-pins');
+    this.dataSource = source;
+    await collection.add(source);
+    if (this.dataSource !== source) {
+      // Cesium can finish adding the source after destroy already tried to remove it.
+      if (!collection.isDestroyed()) collection.remove(source, true);
+      return;
+    }
 
     // With all categories plotted this can be thousands of pins — cluster
     // nearby ones into a counted bubble so the globe stays legible/performant.
     // Zooming in declusters down to the individually-clickable pins.
-    const clustering = this.dataSource.clustering;
+    const clustering = source.clustering;
     clustering.enabled = true;
     clustering.pixelRange = 42;
     clustering.minimumClusterSize = 4;
@@ -126,12 +133,20 @@ export class GlobeWebcamLayer {
   }
 
   async refresh(): Promise<void> {
-    if (!this.dataSource) return;
-    const allFeeds = await this.fetchFeeds();
+    const source = this.dataSource;
+    if (!source) return;
+    let allFeeds: WebcamFeed[];
+    try {
+      allFeeds = await this.fetchFeeds();
+    } catch (error) {
+      if (this.dataSource !== source) return;
+      throw error;
+    }
+    if (this.dataSource !== source) return;
     const feeds = this.salientOnly
       ? allFeeds.filter((f) => HIGH_SALIENCE_CATEGORIES.includes(f.category as typeof HIGH_SALIENCE_CATEGORIES[number]))
       : allFeeds;
-    this.dataSource.entities.removeAll();
+    source.entities.removeAll();
     this.entities.clear();
     this.feedById.clear();
     for (const feed of feeds) {
@@ -161,7 +176,7 @@ export class GlobeWebcamLayer {
         },
         description: this.buildDescription(feed),
       });
-      this.dataSource.entities.add(entity);
+      source.entities.add(entity);
       this.entities.set(feed.id, entity);
       // FAA feeds carry a /api/ resolver URL (JSON, not an image) — resolve it
       // and swap the real https image into the info box once available.

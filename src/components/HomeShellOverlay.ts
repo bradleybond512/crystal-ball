@@ -499,7 +499,11 @@ export class HomeShellOverlay {
     // setPins still render unconditionally, which releases the guard.
     const cards = this.buildDeckView(now);
     this.renderReadiness(cards);
-    if (!this.deckEl?.contains(document.activeElement)) this.renderDeck(cards);
+    if (this.deckEl?.contains(document.activeElement)) {
+      refreshFocusedDeck(this.deckEl, cards);
+    } else {
+      this.renderDeck(cards);
+    }
     this.renderCurrentContextualView(now);
     this.renderRibbon(now);
     this.syncSituationCommand(getActiveSituation());
@@ -999,8 +1003,29 @@ function renderBand(b: BriefingBandView): HTMLElement {
   return band;
 }
 
+function deckCardClass(c: DeckCardView): string {
+  return `hs-card hs-card-${c.tone} hs-card-readiness-${c.readiness}`;
+}
+
+function refreshFocusedDeck(deck: HTMLElement, cards: readonly DeckCardView[]): void {
+  const byId = new Map(cards.map((card) => [card.panelId, card]));
+  for (const node of deck.querySelectorAll<HTMLElement>('.hs-card')) {
+    const card = byId.get(node.dataset.panelKey ?? '');
+    const status = node.querySelector('.hs-card-status');
+    if (!card || !status) continue;
+
+    const className = deckCardClass(card);
+    if (node.className !== className) node.className = className;
+    if (status.textContent !== card.statusLabel) status.textContent = card.statusLabel;
+    const narrative = node.querySelector('.hs-card-narrative');
+    if (!card.narrative) narrative?.remove();
+    else if (!narrative) status.before(el('div', 'hs-card-narrative', card.narrative));
+    else if (narrative.textContent !== card.narrative) narrative.textContent = card.narrative;
+  }
+}
+
 export function renderDeckCard(c: DeckCardView): HTMLElement {
-  const card = el('article', `hs-card hs-card-${c.tone} hs-card-readiness-${c.readiness}`);
+  const card = el('article', deckCardClass(c));
   card.dataset.panelKey = c.panelId;
   card.append(el('div', 'hs-card-title', c.title));
   if (c.narrative) card.append(el('div', 'hs-card-narrative', c.narrative));

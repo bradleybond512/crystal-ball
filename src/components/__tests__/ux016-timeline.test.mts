@@ -379,11 +379,31 @@ async function loadHost() {
   for (const match of source.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)) {
     names.set(match[2], match[1].split(',').map(value => value.trim()).filter(value => value && !value.startsWith('type ')).map(value => value.split(/\s+as\s+/)[0]));
   }
-  const real = new Set(['@/components/GlobeTimeMachine', '@/components/TimeScrubberHud',
+  const real = new Set(['@/services/keyboard/shortcut-registry', '@/components/GlobeTimeMachine', '@/components/TimeScrubberHud',
     '@/components/gods-vision/GlobeTimelineSync', '@/components/gods-vision/GlobeSearch']);
   const result = await build({
     entryPoints: [hostPath], bundle: true, write: false, format: 'esm', platform: 'node',
     plugins: [{ name: 'ux016-peripheral-fixtures', setup(builder) {
+      builder.onResolve({ filter: /^@\/components\/NavigationPanel$/ }, () => ({
+        path: path.resolve('src/components/NavigationPanel.ts'),
+      }));
+      builder.onResolve({ filter: /^(maplibre-gl|\.\/maplibre-worker|@\/services\/runtime-config)$/ }, args => {
+        if (args.importer.endsWith('/NavigationPanel.ts')) return { path: args.path, namespace: 'ux016-map' };
+      });
+      builder.onLoad({ filter: /.*/, namespace: 'ux016-map' }, () => ({ contents: `
+        export function configureMapLibreWorker() {}
+        export function getRuntimeConfigSnapshot() { return { secrets: {} }; }
+        export class Map {
+          constructor({ container }) {
+            const canvas = document.createElement('canvas');
+            canvas.className = 'maplibregl-canvas';
+            container.append(canvas);
+          }
+          addControl() {} remove() {}
+        }
+        export class NavigationControl {}
+        export class ScaleControl {}
+      ` }));
       builder.onResolve({ filter: /.*/ }, args => {
         if (args.importer !== hostPath) return;
         if (real.has(args.path)) return { path: pathToFileURL(path.resolve('src', args.path.slice(2) + '.ts')).href, external: true };
@@ -571,6 +591,257 @@ test('flight ignores globe search movement and mode keys but honors release afte
   assert.equal(view.isActive, true);
 });
 
+function flight(t: TestContext) {
+  const h = harness(t);
+  h.controller.destroy();
+  const canvas = document.createElement('canvas');
+  canvas.tabIndex = 0;
+  document.body.append(canvas);
+  canvas.focus();
+  const calls: string[] = [];
+  const movement = (name: string) => (amount: number) => calls.push(name + ' ' + amount);
+  const camera = {
+    positionCartographic: { height: 1000 },
+    moveForward: movement('forward'), moveBackward: movement('backward'),
+    moveLeft: movement('left'), moveRight: movement('right'),
+    moveDown: movement('down'), moveUp: movement('up'),
+    lookRight: movement('yaw'), lookDown: movement('pitch'),
+  };
+  const controller = new FreeFlyCamera({ camera } as never, canvas);
+  controller.activate();
+  t.after(() => controller.deactivate());
+  function key(code: string, target: Element = canvas, type = 'keydown', extras = {}) {
+    const event = new dom.KeyboardEvent(type, { code, bubbles: true, cancelable: true, ...extras });
+    target.dispatchEvent(event as unknown as Event);
+    return event.defaultPrevented;
+  }
+  function mouse(type: string, target: Element = canvas) {
+    const event = new dom.MouseEvent(type, {
+      button: 2, buttons: type === 'mouseup' ? 0 : 2, movementX: 10, movementY: -5, bubbles: true, cancelable: true,
+    });
+    target.dispatchEvent(event as unknown as Event);
+    return event.defaultPrevented;
+  }
+  function tick() {
+    controller.update(0.1);
+    return calls.splice(0);
+  }
+  function visibility(hidden: boolean) { h.visible(!hidden); }
+  function hold() {
+    key('ShiftLeft');
+    assert.equal(key('KeyW', canvas, 'keydown', { shiftKey: true }), true);
+    mouse('mousedown');
+    mouse('mousemove');
+    assert.deepEqual(tick(), ['yaw 0.01', 'pitch -0.005', 'forward 100']);
+  }
+  return { canvas, key, mouse, tick, visibility, hold, controller };
+}
+
+for (const reason of ['window blur', 'hidden tab']) {
+  test(reason + ' releases movement, speed modifiers and mouse look until fresh input', t => {
+    const { canvas, hold, visibility, mouse, tick, key } = flight(t);
+    hold();
+    if (reason === 'window blur') window.dispatchEvent(new dom.Event('blur') as unknown as Event);
+    else visibility(true);
+    mouse('mousemove');
+    assert.deepEqual(tick(), []);
+    if (reason === 'hidden tab') visibility(false);
+    else window.dispatchEvent(new dom.Event('focus') as unknown as Event);
+    mouse('mousemove');
+    assert.deepEqual(tick(), []);
+    key('KeyW');
+    assert.deepEqual(tick(), ['forward 10']);
+    key('ControlRight');
+    assert.deepEqual(tick(), ['forward 1']);
+    key('ControlRight', canvas, 'keyup');
+    key('ShiftRight');
+    assert.deepEqual(tick(), ['forward 100']);
+    mouse('mousedown');
+    mouse('mousemove');
+    assert.deepEqual(tick(), ['yaw 0.01', 'pitch -0.005', 'forward 100']);
+  });
+}
+
+for (const html of [
+  '<input class="ge-search-input">', '<input type="range">', '<select><option>1x</option></select>',
+  '<textarea></textarea>', '<div contenteditable="true"><span tabindex="0">text</span></div>',
+  '<div role="textbox"><span tabindex="0">text</span></div>',
+]) {
+  test('focusing ' + html + ' stops flight and leaves typing alone', t => {
+    const { canvas, hold, tick, key, mouse } = flight(t);
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    document.body.append(root);
+    const field = root.querySelector<HTMLElement>('span') ?? root.firstElementChild as HTMLElement;
+    hold();
+    field.focus();
+    assert.ok(document.activeElement === field);
+    mouse('mousemove');
+    assert.deepEqual(tick(), []);
+    for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ControlLeft', 'ShiftRight']) {
+      assert.equal(key(code, field), false, code);
+    }
+    assert.deepEqual(tick(), []);
+    canvas.focus();
+    key('KeyW');
+    assert.deepEqual(tick(), ['forward 10']);
+    key('KeyW', field, 'keyup');
+    assert.deepEqual(tick(), []);
+  });
+}
+
+test('visible updates leave flight active, teardown releases all inputs and reactivation works once', t => {
+  const { canvas, hold, controller, tick, key, mouse, visibility } = flight(t);
+  hold();
+  visibility(false);
+  assert.deepEqual(tick(), ['forward 100']);
+  assert.equal(mouse('contextmenu'), true);
+  controller.deactivate();
+  assert.equal(key('KeyW'), false);
+  assert.equal(mouse('contextmenu'), false);
+  mouse('mousedown');
+  mouse('mousemove');
+  assert.deepEqual(tick(), []);
+  controller.activate();
+  assert.deepEqual(tick(), []);
+  key('ControlLeft');
+  key('KeyS', canvas, 'keydown', { ctrlKey: true });
+  mouse('mousedown');
+  mouse('mousemove');
+  assert.deepEqual(tick(), ['yaw 0.01', 'pitch -0.005', 'backward 1']);
+  mouse('mouseup');
+  mouse('mousemove');
+  key('KeyS', canvas, 'keyup');
+  assert.deepEqual(tick(), []);
+});
+
+test('hidden input cannot queue movement or right drag on return', t => {
+  const { canvas, visibility, key, mouse, tick } = flight(t);
+  visibility(true);
+  key('ControlRight');
+  key('KeyD');
+  mouse('mousedown');
+  visibility(false);
+  mouse('mousemove');
+  assert.deepEqual(tick(), []);
+  key('KeyA', canvas);
+  assert.deepEqual(tick(), ['left 10']);
+});
+
+test('canceled and composing movement keys stay local and editing right clicks do not start a drag', t => {
+  const { canvas, key, mouse, tick } = flight(t);
+  canvas.addEventListener('keydown', event => event.preventDefault(), { once: true });
+  assert.equal(key('KeyQ'), true);
+  assert.equal(key('KeyE', canvas, 'keydown', { isComposing: true }), false);
+  assert.deepEqual(tick(), []);
+  const field = document.createElement('textarea');
+  document.body.append(field);
+  field.focus();
+  mouse('mousedown', field);
+  mouse('mousemove', field);
+  assert.deepEqual(tick(), []);
+});
+
+test('a repeated Ctrl+W after blur stays consumed without starting flight again', t => {
+  const { canvas, key, tick } = flight(t);
+  key('ControlLeft');
+  assert.equal(key('KeyW', canvas, 'keydown', { ctrlKey: true }), true);
+  assert.deepEqual(tick(), ['forward 1']);
+  window.dispatchEvent(new dom.Event('blur') as unknown as Event);
+  window.dispatchEvent(new dom.Event('focus') as unknown as Event);
+  key('ControlLeft', canvas, 'keydown', { repeat: true });
+  assert.equal(key('KeyW', canvas, 'keydown', { ctrlKey: true, repeat: true }), true);
+  assert.deepEqual(tick(), []);
+  key('KeyW', canvas, 'keyup');
+  key('ControlLeft', canvas, 'keyup');
+  key('KeyW');
+  assert.deepEqual(tick(), ['forward 10']);
+});
+
+test('repeated movement and speed keys cannot restore held input after the window loses focus', t => {
+  const { canvas, key, tick } = flight(t);
+  const directions = {
+    KeyW: 'forward', KeyS: 'backward', KeyA: 'left', KeyD: 'right', KeyQ: 'up', KeyE: 'down',
+  };
+  for (const [code, direction] of Object.entries(directions)) {
+    key(code);
+    key(code, canvas, 'keydown', { repeat: true });
+    assert.deepEqual(tick(), [direction + ' 10']);
+    window.dispatchEvent(new dom.Event('blur') as unknown as Event);
+    window.dispatchEvent(new dom.Event('focus') as unknown as Event);
+    assert.equal(key(code, canvas, 'keydown', { repeat: true }), true);
+    assert.deepEqual(tick(), [], code);
+    key(code, canvas, 'keyup');
+  }
+  for (const code of ['ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight']) {
+    key(code, canvas, 'keydown', { repeat: true });
+    key('KeyW');
+    assert.deepEqual(tick(), ['forward 10'], code);
+    key('KeyW', canvas, 'keyup');
+    key(code, canvas, 'keyup');
+  }
+});
+
+test('Command shortcuts never arm flight when the movement key release is lost', t => {
+  const { canvas, key, tick } = flight(t);
+  key('MetaLeft', canvas, 'keydown', { metaKey: true });
+  assert.equal(key('KeyW', canvas, 'keydown', { metaKey: true }), false);
+  key('MetaLeft', canvas, 'keyup');
+  assert.deepEqual(tick(), []);
+  key('KeyD');
+  assert.deepEqual(tick(), ['right 10']);
+});
+
+for (const code of ['MetaLeft', 'MetaRight']) {
+  for (const type of ['keydown', 'keyup']) {
+    test(code + ' ' + type + ' releases held flight keys without ending mouse look', t => {
+      const { canvas, key, mouse, hold, tick } = flight(t);
+      hold();
+      assert.equal(key(code, canvas, type), false);
+      mouse('mousemove');
+      assert.deepEqual(tick(), ['yaw 0.01', 'pitch -0.005']);
+      if (type === 'keydown') assert.equal(key(code, canvas, 'keyup'), false);
+      key('KeyD');
+      assert.deepEqual(tick(), ['right 10']);
+    });
+  }
+}
+
+test('a canceled Command shortcut still releases movement when Command down was missed', t => {
+  const { canvas, key, tick } = flight(t);
+  key('ControlLeft');
+  key('KeyW');
+  assert.deepEqual(tick(), ['forward 1']);
+  canvas.addEventListener('keydown', event => event.preventDefault(), { once: true });
+  assert.equal(key('KeyD', canvas, 'keydown', { metaKey: true }), true);
+  assert.deepEqual(tick(), []);
+  key('KeyA');
+  assert.deepEqual(tick(), ['left 10']);
+  assert.equal(key('KeyA', canvas, 'keyup', { metaKey: true }), false);
+  assert.deepEqual(tick(), []);
+});
+
+test('deactivation unregisters the flight reset listeners', t => {
+  const { controller } = flight(t);
+  controller.deactivate();
+  const windowAdded = t.mock.method(window, 'addEventListener');
+  const windowRemoved = t.mock.method(window, 'removeEventListener');
+  const documentAdded = t.mock.method(document, 'addEventListener');
+  const documentRemoved = t.mock.method(document, 'removeEventListener');
+  controller.activate();
+  controller.deactivate();
+  for (const [event, added, removed] of [
+    ['blur', windowAdded, windowRemoved],
+    ['visibilitychange', documentAdded, documentRemoved],
+    ['focusin', documentAdded, documentRemoved],
+  ] as const) {
+    const registrations = added.mock.calls.filter(call => call.arguments[0] === event);
+    assert.equal(registrations.length, 1, event);
+    const callback = registrations[0]!.arguments[1];
+    assert.ok(removed.mock.calls.some(call => call.arguments[0] === event && call.arguments[1] === callback), event);
+  }
+});
+
 function wheel(target: Element, type: string, deltaY: number, { deltaX = 0, wheelDeltaX = 0, wheelDeltaY = undefined as number | undefined, ctrlKey = false, shiftKey = false } = {}) {
   const event = Object.assign(new dom.WheelEvent(type, { bubbles: true, cancelable: true, deltaY, deltaX }), {
     ctrlKey, shiftKey, wheelDeltaX, wheelDeltaY,
@@ -597,6 +868,66 @@ async function mountTimelineHost(t: TestContext) {
   };
   return { parent, canvas, zoom, view, state };
 }
+
+test('globe zoom shortcuts leave typing and nested editable targets alone', async t => {
+  const { parent, zoom } = await mountTimelineHost(t);
+  for (const html of [
+    '<input type="text">', '<input type="number">', '<input type="range">', '<textarea></textarea>', '<select><option>x</option></select>',
+    '<div contenteditable="true"><span>text</span></div>', '<div contenteditable=""><span>text</span></div>',
+    '<div contenteditable="plaintext-only"><span>text</span></div>', '<div role="textbox"><span>text</span></div>',
+  ]) {
+    const field = document.createElement('div');
+    field.innerHTML = html;
+    parent.append(field);
+    const target = field.querySelector('span') ?? field.firstElementChild!;
+    for (const symbol of ['+', '=', '-', '_']) {
+      assert.equal(key(target, symbol).defaultPrevented, false, html);
+      assert.deepEqual(zoom, [], html);
+    }
+    field.remove();
+  }
+});
+
+for (const modifier of ['isComposing', 'ctrlKey', 'metaKey', 'altKey']) {
+  test(`globe zoom leaves ${modifier} key events alone`, async t => {
+    const { canvas, zoom } = await mountTimelineHost(t);
+    for (const symbol of ['+', '=', '-', '_']) {
+      const event = key(canvas, symbol, { [modifier]: true, shiftKey: symbol === '+' || symbol === '_' });
+      assert.equal(event.defaultPrevented, false);
+    }
+    assert.deepEqual(zoom, []);
+  });
+}
+
+test('a child can cancel zoom before the document handles the shortcut', async t => {
+  const { canvas, zoom } = await mountTimelineHost(t);
+  canvas.addEventListener('keydown', event => event.preventDefault(), { once: true });
+  assert.equal(key(canvas, '+').defaultPrevented, true);
+  assert.deepEqual(zoom, []);
+  key(canvas, '+');
+  assert.deepEqual(zoom, [-400]);
+});
+
+test('globe zoom still handles plain and shifted aliases', async t => {
+  const { canvas, zoom } = await mountTimelineHost(t);
+  key(canvas, '=');
+  key(canvas, '+', { shiftKey: true });
+  key(canvas, '-');
+  key(canvas, '_', { shiftKey: true });
+  assert.deepEqual(zoom, [-400, -400, 400, 400]);
+});
+
+test('non-editable content still allows repeated globe zoom keys', async t => {
+  const { parent, zoom } = await mountTimelineHost(t);
+  const editor = document.createElement('div');
+  editor.setAttribute('contenteditable', 'true');
+  editor.innerHTML = '<div contenteditable="false"><span>non-editable</span></div>';
+  parent.append(editor);
+  const target = editor.querySelector('span')!;
+  key(target, '-');
+  key(target, '-', { repeat: true });
+  assert.deepEqual(zoom, [400, 400]);
+});
 
 test('ordinary globe leaves an overflowing scrubber scrollable at both limits', async t => {
   const { parent, canvas, zoom } = await mountTimelineHost(t);
@@ -680,6 +1011,167 @@ for (const type of ['wheel', 'mousewheel']) {
   });
 }
 
+for (const type of ['wheel', 'mousewheel']) {
+  test(`globe applies one zoom per ${type} and releases the canvas on exit`, async t => {
+    const { view, parent, canvas, zoom } = await mountTimelineHost(t);
+    assert.equal(wheel(document.body, type, 1), false);
+    assert.deepEqual(zoom, []);
+    assert.equal(wheel(canvas, type, 2), true);
+    assert.equal(wheel(canvas, type, -3), true);
+    assert.deepEqual(zoom, [1000, -1500]);
+
+    const camera = view.globe.camera;
+    view.exit();
+    assert.equal(wheel(parent, type, 1), false);
+    assert.deepEqual(zoom, [1000, -1500]);
+    await view.enter();
+    view.globe.camera = camera;
+    parent.append(canvas);
+    assert.equal(wheel(canvas, type, 4), true);
+    assert.deepEqual(zoom, [1000, -1500, 2000]);
+  });
+
+  test(`scrollable controls keep native ${type} but Ctrl zooms exactly once`, async t => {
+    const { parent, zoom } = await mountTimelineHost(t);
+    const hud = parent.querySelector<HTMLElement>('.time-scrubber-hud')!;
+    const play = hud.querySelector('button')!;
+    Object.defineProperties(hud, { clientHeight: { value: 48 }, scrollHeight: { value: 160 } });
+    const bar = document.createElement('div');
+    bar.className = 'ge-layer-bar';
+    const layer = document.createElement('button');
+    bar.append(layer);
+    parent.append(bar);
+    Object.defineProperties(bar, { clientWidth: { value: 300 }, scrollWidth: { value: 1200 } });
+    assert.equal(wheel(play, type, -1), false);
+    assert.equal(wheel(layer, type, 1, { deltaX: 4 }), false);
+    assert.deepEqual(zoom, []);
+    assert.equal(wheel(play, type, -2, { ctrlKey: true }), true);
+    assert.equal(wheel(layer, type, 3, { deltaX: 4, ctrlKey: true }), true);
+    assert.deepEqual(zoom, [-1000, 1500]);
+  });
+}
+
+test('globe captures wheel zoom even when the canvas stops propagation', async t => {
+  const { canvas, zoom } = await mountTimelineHost(t);
+  canvas.addEventListener('wheel', event => event.stopPropagation(), { once: true });
+  assert.equal(wheel(canvas, 'wheel', -2), true);
+  assert.deepEqual(zoom, [-1000]);
+});
+
+for (const type of ['wheel', 'mousewheel']) {
+  test(`globe respects prior cancellation of ${type} and handles non-cancelable events once`, async t => {
+    const { canvas, zoom } = await mountTimelineHost(t);
+    const canceled = new dom.WheelEvent(type, { bubbles: true, cancelable: true, deltaY: 2 });
+    canceled.preventDefault();
+    canvas.dispatchEvent(canceled as unknown as Event);
+    assert.deepEqual(zoom, []);
+
+    const next = new dom.WheelEvent(type, { bubbles: true, cancelable: false, deltaY: -1 });
+    canvas.dispatchEvent(next as unknown as Event);
+    assert.equal(next.defaultPrevented, false);
+    assert.deepEqual(zoom, [-500]);
+  });
+}
+
+async function mountControlledGlobe(t: TestContext) {
+  const host = await mountTimelineHost(t);
+  const controller = {
+    enableInputs: true, enableZoom: true,
+    minimumZoomDistance: 1500, maximumZoomDistance: 5e7,
+  };
+  Object.assign(host.view.globe.camera.positionCartographic, { height: 1e6 });
+  Object.assign(host.state.viewer!, { scene: { screenSpaceCameraController: controller } });
+  return { ...host, controller };
+}
+
+for (const metaKey of [false, true]) {
+  test(`Cesium owns ${metaKey ? 'Meta' : 'ordinary'} wheel only on its own canvas`, async t => {
+    const { canvas, parent, zoom } = await mountControlledGlobe(t);
+    const delivered: boolean[] = [];
+    canvas.addEventListener('wheel', event => delivered.push(event.defaultPrevented));
+    for (const deltaY of [-2, 3]) {
+      const event = Object.assign(new dom.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY }), { metaKey });
+      canvas.dispatchEvent(event as unknown as Event);
+    }
+    assert.deepEqual(delivered, [false, false]);
+    assert.deepEqual(zoom, []);
+    const overlay = document.createElement('canvas');
+    parent.append(overlay);
+    assert.equal(wheel(overlay, 'wheel', 2), true);
+    assert.deepEqual(zoom, [1000]);
+  });
+}
+
+test('modified canvas wheel and legacy input get a single host zoom', async t => {
+  const { canvas, zoom } = await mountControlledGlobe(t);
+  for (const modifiers of [{ ctrlKey: true }, { shiftKey: true }, { altKey: true }, { ctrlKey: true, metaKey: true }]) {
+    const event = Object.assign(new dom.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -2 }), modifiers);
+    canvas.dispatchEvent(event as unknown as Event);
+    assert.equal(event.defaultPrevented, true);
+  }
+  assert.equal(wheel(canvas, 'mousewheel', 3), true);
+  assert.deepEqual(zoom, [-1000, -1000, -1000, -1000, 1500]);
+});
+
+for (const permission of ['enableInputs', 'enableZoom'] as const) {
+  test(`disabling ${permission} blocks host zoom but leaves native HUD scroll available`, async t => {
+    const { canvas, parent, controller, zoom } = await mountControlledGlobe(t);
+    const hud = parent.querySelector<HTMLElement>('.time-scrubber-hud')!;
+    const play = hud.querySelector('button')!;
+    Object.defineProperties(hud, { clientHeight: { value: 48 }, scrollHeight: { value: 160 } });
+    let canvasEvents = 0;
+    let controlEvents = 0;
+    canvas.addEventListener('wheel', () => { canvasEvents++; });
+    play.addEventListener('wheel', () => { controlEvents++; });
+    controller[permission] = false;
+    for (const type of ['wheel', 'mousewheel']) {
+      assert.equal(wheel(play, type, -1), false);
+      assert.equal(wheel(canvas, type, -2), true);
+      assert.equal(wheel(canvas, type, 2, { ctrlKey: true }), true);
+      assert.equal(wheel(play, type, -3, { ctrlKey: true }), true);
+      assert.equal(wheel(parent, type, 3), true);
+    }
+    assert.deepEqual(zoom, []);
+    assert.equal(canvasEvents, 0, 'no movement may be queued on the canvas while disabled');
+    assert.equal(controlEvents, 2, 'HUD propagation is unaffected');
+    const canceled = new dom.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -3 });
+    canceled.preventDefault();
+    canvas.dispatchEvent(canceled as unknown as Event);
+    assert.equal(canvasEvents, 0, 'a pre-canceled wheel must not queue movement either');
+    controller[permission] = true;
+    assert.equal(wheel(canvas, 'wheel', -1), false);
+    assert.equal(canvasEvents, 1);
+    assert.equal(wheel(play, 'wheel', 1), false);
+    assert.equal(wheel(play, 'wheel', 1, { ctrlKey: true }), true);
+    assert.deepEqual(zoom, [500]);
+  });
+}
+
+test('a canceled canvas wheel never queues movement on resume', async t => {
+  const { canvas, controller, zoom } = await mountControlledGlobe(t);
+  let delivered = 0;
+  canvas.addEventListener('wheel', () => { delivered++; });
+  for (const enabled of [false, true]) {
+    controller.enableInputs = enabled;
+    const event = new dom.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 1 });
+    event.preventDefault();
+    canvas.dispatchEvent(event as unknown as Event);
+  }
+  assert.equal(delivered, 0);
+  assert.deepEqual(zoom, []);
+});
+
+for (const type of ['wheel', 'mousewheel']) {
+  test(type + ' host zoom respects current limits', async t => {
+    const { canvas, view, zoom } = await mountControlledGlobe(t);
+    for (const [height, deltaY] of [[1500, -1], [2500, -10], [50_000_000, 1], [49_999_999, 3]] as const) {
+      view.globe.camera.positionCartographic.height = height;
+      assert.equal(wheel(canvas, type, deltaY, { ctrlKey: true }), true);
+    }
+    assert.deepEqual(zoom, [-1000, 1]);
+  });
+}
+
 async function mountActive4D(t: TestContext) {
   const host = await mountTimelineHost(t);
   const { view, state } = host;
@@ -726,6 +1218,80 @@ test('overflowing 4D timeline owns wheel scrolling at both limits without taking
   assert.equal(timeline.isConnected, false);
   assert.equal(wheel(parent, 'wheel', 1), false);
   assert.equal(wheel(parent, 'mousewheel', 1), false);
+});
+
+async function mountNavigation(t: TestContext) {
+  const host = await mountTimelineHost(t);
+  const panel = host.view.navPanel;
+  host.view.navigationActive = true;
+  panel.show();
+  const map = host.parent.querySelector<HTMLCanvasElement>('.maplibregl-canvas')!;
+  const directions = map.parentElement!.nextElementSibling!;
+  assert.equal(window.getComputedStyle(directions).overflowY, 'auto');
+  return { ...host, panel, map, directions };
+}
+
+for (const type of ['wheel', 'mousewheel']) {
+  test(`visible navigation keeps map and directions ${type} away from the globe`, async t => {
+    const { map, directions, panel, parent, zoom } = await mountNavigation(t);
+    for (const target of [map, directions]) {
+      let received = 0;
+      target.addEventListener(type, () => { received++; });
+      assert.equal(wheel(target, type, 1), false);
+      assert.equal(wheel(target, type, -1, { ctrlKey: true }), false);
+      assert.equal(received, 2);
+    }
+    assert.deepEqual(zoom, []);
+    panel.hide();
+    assert.equal(wheel(parent, type, 2), true);
+    assert.ok(zoom.length > 0);
+    assert.equal(zoom[zoom.length - 1], 1000);
+    const before = zoom.length;
+    panel.show();
+    assert.equal(wheel(map, type, -2), false);
+    assert.equal(zoom.length, before);
+  });
+}
+
+test('visible navigation preserves pinch defaults and releases them when hidden', async t => {
+  const { map, directions, panel, parent, zoom } = await mountNavigation(t);
+  function gesture(target: Element, scale?: number) {
+    const type = scale === undefined ? 'gesturestart' : 'gesturechange';
+    const event = Object.assign(new dom.Event(type, { bubbles: true, cancelable: true }), { scale });
+    target.dispatchEvent(event as unknown as Event);
+    return event.defaultPrevented;
+  }
+  assert.equal(gesture(map), false);
+  assert.equal(gesture(map, 1.25), false);
+  assert.equal(gesture(directions, 0.75), false);
+  assert.deepEqual(zoom, []);
+  panel.hide();
+  assert.equal(gesture(parent), true);
+  assert.equal(gesture(parent, 0.75), true);
+  assert.deepEqual(zoom, [750]);
+  panel.show();
+  assert.equal(gesture(map), false);
+  assert.equal(gesture(map, 0.75), false);
+  assert.deepEqual(zoom, [750]);
+});
+
+test('navigation protects globe zoom keys only while its map is visible', async t => {
+  const { map, directions, panel, zoom } = await mountNavigation(t);
+  for (const symbol of ['+', '=', '-', '_']) {
+    assert.equal(key(map, symbol).defaultPrevented, false);
+    assert.equal(key(directions, symbol).defaultPrevented, false);
+  }
+  assert.deepEqual(zoom, []);
+  panel.hide();
+  key(document.body, '+');
+  assert.deepEqual(zoom, [-400]);
+  panel.show();
+  key(document.body, '-');
+  assert.deepEqual(zoom, [-400]);
+  key(map, 'n');
+  assert.equal(panel.visible, false);
+  key(document.body, '-');
+  assert.deepEqual(zoom, [-400, 400]);
 });
 
 function eventLane(t: TestContext) {
@@ -1013,4 +1579,77 @@ test('host without a viewer mounts no disconnected timeline control', async t =>
   assert.equal(state.consumer, null);
   key(dom.document.body);
   assert.equal([...h.pending.values()].filter(task => task.kind !== 'interval').length, 0);
+});
+
+async function mountLetterShortcuts(t: TestContext, flying = false) {
+  const { view, parent, canvas, state } = await mountTimelineHost(t);
+  const actions: string[] = [];
+  view.toggleNavigation = () => actions.push('navigation');
+  view.hud = { toggleTerminator: () => actions.push('terminator'), updateFlyMode() {}, destroy() {} };
+  view.flyMode = {
+    isActive: flying,
+    enter(mode: number) { this.isActive = true; actions.push('fly ' + mode); },
+    exit() { this.isActive = false; actions.push('exit'); },
+    switchSubMode: (mode: number) => actions.push('mode ' + mode),
+    toggleCockpit: () => actions.push('cockpit'),
+    destroy() {},
+  };
+  return { view, parent, canvas, actions, state };
+}
+
+for (const [letter, flying] of [['n', false], ['l', false], ['f', false], ['f', true], ['c', true]] as const) {
+  const context = (flying ? 'flight ' : 'globe ') + letter;
+  test(context + ' leaves timeline editing controls and text entry alone', async t => {
+    const { parent, actions } = await mountLetterShortcuts(t, flying);
+    const speed = parent.querySelector<HTMLSelectElement>('select.time-scrubber-hud__speed')!;
+    const track = parent.querySelector<HTMLInputElement>('input.time-scrubber-hud__track')!;
+    const field = document.createElement('div');
+    field.innerHTML = '<div role="textbox"><span tabindex="0">name</span></div><div contenteditable="true"><b tabindex="0">notes</b></div>';
+    parent.append(field);
+    for (const target of [speed, track, field.querySelector('span')!, field.querySelector('b')!]) {
+      target.focus();
+      assert.equal(key(target, letter).defaultPrevented, false);
+      assert.equal(key(target, letter.toUpperCase(), { shiftKey: true }).defaultPrevented, false);
+      assert.deepEqual(actions, [], target.outerHTML);
+      assert.ok(document.activeElement === target);
+    }
+  });
+
+  test(context + ' respects browser modifiers, composition, repeat and cancellation', async t => {
+    const { canvas, actions } = await mountLetterShortcuts(t, flying);
+    for (const flag of ['metaKey', 'ctrlKey', 'altKey', 'isComposing', 'repeat']) {
+      assert.equal(key(canvas, letter, { [flag]: true }).defaultPrevented, false, flag);
+      assert.deepEqual(actions, [], flag);
+    }
+    canvas.addEventListener('keydown', event => event.preventDefault(), { once: true });
+    assert.equal(key(canvas, letter).defaultPrevented, true);
+    assert.deepEqual(actions, []);
+  });
+}
+
+test('globe toggles work from the canvas and a focused timeline button without starting playback', async t => {
+  const { canvas, parent, actions, state } = await mountLetterShortcuts(t);
+  const play = parent.querySelector<HTMLButtonElement>('.time-scrubber-hud__play')!;
+  for (const letter of ['n', 'l', 'c']) key(canvas, letter);
+  play.focus();
+  for (const letter of ['N', 'L', 'F', 'C']) key(play, letter, { shiftKey: true });
+  assert.deepEqual(actions, ['navigation', 'terminator', 'navigation', 'terminator', 'fly 1', 'cockpit']);
+  assert.equal(state.consumer!.isPlaying(), false);
+  assert.ok(document.activeElement === play);
+});
+
+test('holding F across entry and exit never reverses the flight transition', async t => {
+  const { canvas, view, actions } = await mountLetterShortcuts(t);
+  key(canvas, 'f');
+  key(canvas, 'f', { repeat: true });
+  assert.deepEqual(actions, ['fly 1']);
+  for (const letter of ['n', 'l', '2', 'c']) key(canvas, letter);
+  key(canvas, 'c', { repeat: true });
+  key(canvas, 'F', { shiftKey: true });
+  key(canvas, 'F', { shiftKey: true, repeat: true });
+  assert.deepEqual(actions, ['fly 1', 'mode 2', 'cockpit', 'exit']);
+  key(canvas, 'f');
+  key(canvas, 'Escape');
+  assert.deepEqual(actions.slice(4), ['fly 1', 'exit']);
+  assert.equal(view.isActive, true);
 });

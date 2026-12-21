@@ -638,6 +638,8 @@
  "status": {
  "dataFeeds": "Fontes de Dados",
  "apiStatus": "Status da API",
+ "warning": "Aviso",
+ "inactive": "Inativo",
  "storage": "Armazenamento",
  "systemStatus": "Status do sistema",
  "updatedJustNow": "Atualizado agora há pouco",

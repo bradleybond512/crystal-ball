@@ -679,6 +679,8 @@
  "status": {
  "dataFeeds": "데이터 피드",
  "apiStatus": "API 상태",
+ "warning": "경고",
+ "inactive": "비활성",
  "storage": "저장소",
  "systemStatus": "시스템 상태",
  "updatedJustNow": "방금 업데이트됨",

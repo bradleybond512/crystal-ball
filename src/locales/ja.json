@@ -633,6 +633,8 @@
  "status": {
  "dataFeeds": "データフィード",
  "apiStatus": "APIステータス",
+ "warning": "警告",
+ "inactive": "非アクティブ",
  "storage": "ストレージ",
  "systemStatus": "システム状態",
  "updatedJustNow": "たった今更新",

@@ -132,3 +132,69 @@ test('removal and a hidden rail do not relocate focus to a different or invisibl
   assert.notEqual(await active(page), 'USA');
   assert.deepEqual(await filterEvents(page), []);
 });
+
+for (const via of ['subscriber', 'timer']) {
+  test(`held Space survives a ${via} reorder and filters once with current alert IDs`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 480 });
+    const usa = page.locator('[data-entity="USA"]');
+    await usa.focus();
+    await page.evaluate(() => {
+      window.pressed = document.activeElement;
+      window.clicks = [];
+      window.pressed.addEventListener('click', event => window.clicks.push(event.isTrusted));
+    });
+    const others = ['Japan', 'China', 'Russia', 'Ukraine', 'France', 'Germany', 'Brazil'];
+    const rest = others.map(name => [name, name]);
+    const expected = [];
+    for (const [rows, ids, rank] of [
+      [[...rest, ['us-2', 'USA']], ['us-2'], 7],
+      [[['us-3', 'USA'], ['us-4', 'USA'], ...rest], ['us-3', 'us-4'], 0],
+    ]) {
+      await page.keyboard.down('Space');
+      await update(page, rows, via === 'subscriber');
+      if (via === 'timer') await page.clock.fastForward(30_000);
+      assert.deepEqual(await filterEvents(page), expected, 'no activation before release');
+      await page.keyboard.up('Space');
+      expected.push({ entity: 'USA', alertIds: ids });
+      assert.deepEqual(await filterEvents(page), expected);
+      assert.equal(await page.locator('[data-entity]').nth(rank).getAttribute('data-entity'), 'USA');
+      assert.equal(await usa.locator('.ehr-count').textContent(), String(ids.length));
+      assert.equal(await usa.getAttribute('title'), `${ids.length} mentions across ${ids.length} alerts (last 6h)`);
+      assert.equal(await usa.evaluate(button => {
+        const rail = button.parentElement;
+        const bounds = rail.getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        return button === window.pressed && button === document.activeElement && rail.scrollWidth > rail.clientWidth
+          && box.left >= bounds.left - 1 && box.right <= bounds.right + 1;
+      }), true, 'the pressed button remains focused and in view on the overflowing rail');
+    }
+    assert.deepEqual(await page.evaluate(() => window.clicks), [true, true]);
+  });
+}
+
+for (const state of ['removed', 'hidden']) {
+  test(`a ${state} entity cannot fire on Space release or accept a stale click`, async ({ page }) => {
+    const usa = page.locator('[data-entity="USA"]');
+    await usa.focus();
+    await page.evaluate(() => { window.pressed = document.activeElement; });
+    await page.keyboard.down('Space');
+    if (state === 'removed') {
+      await update(page, [['jp-2', 'Japan']]);
+      assert.equal(await usa.count(), 0);
+      await update(page, [['us-new', 'USA']]);
+    } else {
+      await page.evaluate(() => document.body.classList.add('has-triage-bar'));
+      await update(page, [['us-new', 'USA']]);
+      assert.equal(await usa.isVisible(), false);
+      await usa.evaluate(button => button.click());
+    }
+    await page.keyboard.up('Space');
+    assert.deepEqual(await filterEvents(page), []);
+    await page.evaluate(() => window.pressed.click());
+    assert.deepEqual(await filterEvents(page), []);
+    await page.evaluate(() => document.body.classList.remove('has-triage-bar'));
+    await usa.focus();
+    await page.keyboard.press('Space');
+    assert.deepEqual(await filterEvents(page), [{ entity: 'USA', alertIds: ['us-new'] }]);
+  });
+}

@@ -1206,10 +1206,7 @@ export class DataLoaderManager implements AppModule {
  if (enabledFeeds.length === 0) {
  delete this.ctx.newsByCategory[category];
  if (panel) panel.showError(t('common.allSourcesDisabled'));
- this.ctx.statusPanel?.updateFeed(category.charAt(0).toUpperCase() + category.slice(1), {
- status: 'ok',
- itemCount: 0,
- });
+ this.ctx.statusPanel?.setFeedDisabled(category.charAt(0).toUpperCase() + category.slice(1));
  return { items: [], dataState: null };
  }
 
@@ -1423,7 +1420,7 @@ export class DataLoaderManager implements AppModule {
  if (enabledIntelSources.length === 0) {
  delete this.ctx.newsByCategory.intel;
  if (intelPanel) intelPanel.showError(t('common.allIntelSourcesDisabled'));
- this.ctx.statusPanel?.updateFeed('Intel', { status: 'ok', itemCount: 0 });
+ this.ctx.statusPanel?.setFeedDisabled('Intel');
  } else if (digestResult.digest?.categories && 'intel' in digestResult.digest.categories) {
  // Digest branch for intel
  const enabledNames = new Set(enabledIntelSources.map(f => f.name));

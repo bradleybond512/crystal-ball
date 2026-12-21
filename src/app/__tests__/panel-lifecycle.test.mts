@@ -11,13 +11,15 @@ const { StatusPanel } = await import('../../components/StatusPanel.ts');
 const { getPanelHealthRegistry } = await import('../../services/diagnostics/diagnostics-state.ts');
 after(() => happyWindow.close());
 
-function statusFixture(t: TestContext) {
+function statusFixture(t: TestContext, isDesktopApp = false) {
   const refresh = t.mock.fn();
   const stop = t.mock.method(Panel, 'stopHeartbeatTicker');
   const health = getPanelHealthRegistry();
-  const ctx = { statusPanel: null, unifiedSettings: null } as unknown as import('../app-context.ts').AppContext;
+  const ctx = { isDesktopApp, statusPanel: null, unifiedSettings: null } as unknown as import('../app-context.ts').AppContext;
   const disposed: boolean[] = [];
+  const opens: unknown[][] = [];
   class UnifiedSettings {
+    open(...args: unknown[]) { opens.push(args); }
     refreshStatusTab = refresh;
     destroy() {
       disposed.push(ctx.statusPanel === null && health.get('status')?.mounted === false);
@@ -43,7 +45,51 @@ function statusFixture(t: TestContext) {
     assert.equal(health.get('status')?.mounted, true);
     return { owner, status };
   }
-  return { start, ctx, refresh, stop, disposed, health };
+  return { start, ctx, refresh, stop, disposed, health, opens };
+}
+
+for (const desktop of [false, true]) {
+  test(`${desktop ? 'desktop' : 'web'} onboarding and settings requests reach only the current owner`, async t => {
+    const { WelcomeFlow } = await import('../../components/WelcomeFlow.ts');
+    const { start, opens } = statusFixture(t, desktop);
+    const { owner } = start();
+    const request = (detail?: unknown) => document.dispatchEvent(new CustomEvent('wm:open-settings', { detail }));
+    owner.setupUnifiedSettings();
+    document.body.classList.add('animations-paused');
+    t.after(() => {
+      document.body.classList.remove('animations-paused');
+      localStorage.removeItem('cb:onboarding-complete');
+      document.querySelector('.cb-backdrop')?.remove();
+    });
+    new WelcomeFlow().show();
+    for (const label of ['Skip for now', 'Continue', 'Open Settings']) {
+      const button = [...document.querySelectorAll<HTMLButtonElement>('.cb-backdrop button')]
+        .find(control => control.textContent === label);
+      assert.ok(button, label);
+      button.click();
+    }
+    assert.equal(WelcomeFlow.shouldShow(), false);
+    assert.deepEqual(opens.splice(0), [[]]);
+    request();
+    request({ focus: 'other' });
+    request({ focus: 'imessage' });
+    const focused = desktop ? ['general', 'imessage'] : [];
+    assert.deepEqual(opens.splice(0), [[], [], focused]);
+    owner.destroy();
+    owner.destroy();
+    request();
+    request({ focus: 'imessage' });
+    assert.deepEqual(opens, []);
+
+    const next = start();
+    next.owner.setupUnifiedSettings();
+    request();
+    request({ focus: 'imessage' });
+    assert.deepEqual(opens.splice(0), [[], focused]);
+    next.owner.destroy();
+    request();
+    assert.deepEqual(opens, []);
+  });
 }
 
 test('status teardown detaches updates before settings disposal and isolates a replacement workspace', t => {

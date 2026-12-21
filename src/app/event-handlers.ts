@@ -77,6 +77,12 @@ export class EventHandlerManager implements AppModule {
   private boundKeydownHandler: ((e: KeyboardEvent) => void) | null = null;
   private boundModeChangedHandler: (() => void) | null = null;
   private boundFocusSituationHandler: ((e: Event) => void) | null = null;
+  private readonly boundOpenSettingsHandler = (event: Event): void => {
+    // The paused-iMessage notice asks for General → iMessage (R4-BUG-001).
+    const detail = (event as CustomEvent<{ focus?: unknown } | null>).detail;
+    if (this.ctx.isDesktopApp && detail?.focus === 'imessage') this.ctx.unifiedSettings?.open('general', 'imessage');
+    else this.ctx.unifiedSettings?.open();
+  };
   private _mapResizeMouseMove: ((e: MouseEvent) => void) | null = null;
   private _mapResizeMouseUp: (() => void) | null = null;
   private _panelViewObserver: IntersectionObserver | null = null;
@@ -144,6 +150,7 @@ export class EventHandlerManager implements AppModule {
   }
 
   destroy(): void {
+ document.removeEventListener('wm:open-settings', this.boundOpenSettingsHandler);
  if (this.boundFullscreenHandler) {
  document.removeEventListener('fullscreenchange', this.boundFullscreenHandler);
  this.boundFullscreenHandler = null;
@@ -827,6 +834,7 @@ export class EventHandlerManager implements AppModule {
  isDesktopApp: this.ctx.isDesktopApp,
  statusPanel: this.ctx.statusPanel,
  });
+ document.addEventListener('wm:open-settings', this.boundOpenSettingsHandler);
 
  if (this.ctx.statusPanel) {
  this.ctx.statusPanel.onUpdate = () => this.ctx.unifiedSettings?.refreshStatusTab();

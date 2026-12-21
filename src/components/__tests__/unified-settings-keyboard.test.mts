@@ -379,6 +379,41 @@ test('web Settings keep the browser session control across desktop YouTube event
   }
 });
 
+for (const kind of ['feed', 'API']) {
+  test(`Settings shows the ${kind} status in text on open and after each refresh`, () => {
+    const name = `Fixture <b>${kind}</b> & more`;
+    let status = 'ok';
+    const { settings, overlay } = mount({ statusPanel: {
+      getFeeds: () => kind === 'feed' ? new Map([[name, {
+        name, status, itemCount: status === 'disabled' ? 0 : 3, lastUpdate: status === 'disabled' ? null : new Date(),
+      }]]) : new Map(),
+      getApis: () => kind === 'API' ? new Map([[name, { name, status, latency: 32 }]]) : new Map(),
+      formatTime: () => 'just now',
+    } });
+    settings.open('status');
+    const close = overlay.querySelector('.unified-settings-close')!;
+    function check(label: string) {
+      const row = overlay.querySelector('#usStatusContent .status-row')!;
+      assert.equal(row.querySelector('.status-name')?.textContent, name);
+      assert.equal(row.querySelector(`.status-dot.${status}`)?.getAttribute('aria-hidden'), 'true');
+      assert.deepEqual([...row.querySelectorAll('.us-status-level')].map(el => el.textContent), [label]);
+      const level = row.querySelector('.us-status-level')!;
+      assert.equal(level.closest('[hidden], [aria-hidden="true"]'), null);
+      const count = status === 'disabled' ? '0 items' : '3 items';
+      assert.equal(row.querySelector('.status-detail')?.textContent, kind === 'feed' ? count : '32ms');
+      if (kind === 'feed') assert.equal(row.querySelector('.status-time')?.textContent, status === 'disabled' ? 'Never' : 'just now');
+      assert.equal(overlay.querySelector('#usStorageInfo .us-status-level'), null);
+      assert.equal(document.activeElement === close, true);
+    }
+    check('OK');
+    for (const [next, label] of [['warning', 'Warning'], ['error', 'Error'], ['disabled', 'Inactive'], ['ok', 'OK']] as const) {
+      status = next;
+      settings.refreshStatusTab();
+      check(label);
+    }
+  });
+}
+
 test('destroy releases borrowed status data without changing the caller’s configuration', () => {
   let reads = 0;
   const statusPanel = {

@@ -633,6 +633,8 @@
  "status": {
  "dataFeeds": "Потоки данных",
  "apiStatus": "Статус API",
+ "warning": "Предупреждение",
+ "inactive": "Неактивно",
  "storage": "Хранилище",
  "systemStatus": "Состояние системы",
  "updatedJustNow": "Обновлено только что",

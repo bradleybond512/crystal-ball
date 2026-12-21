@@ -411,6 +411,7 @@ async function loadHost() {
       });
       builder.onLoad({ filter: /.*/, namespace: 'ux016-peripheral' }, args => ({ contents: (names.get(args.path) ?? []).map(name => {
         if (name === 'CesiumGlobe') return `export class CesiumGlobe { constructor(){this.cesiumViewer=globalThis.__ux016Host.viewer;this.canvas=this.cesiumViewer?.canvas;} async initialize(){} getPerformanceSnapshot(){return {updates:0,renders:0,updateMaxMs:0,renderMaxMs:0,cycleMaxMs:0,betweenMaxMs:0};} destroy(){} }`;
+        if (name === 'GlobeWebcamLayer') return 'export class GlobeWebcamLayer { async mount() {} destroy() {} }';
         if (name === 'GlobeDataManager') return `export class GlobeDataManager { initialize(){} destroy(){} applyTimeFilter(ms){globalThis.__ux016Host.filters.push(ms);} }`;
         if (name === 'Globe4DManager') return `export class Globe4DManager {constructor(opts){globalThis.__ux016Host.consumer=opts.timeMachine;globalThis.__ux016Host.overlay=opts.overlayContainer;}onChange(){}destroy(){}hasActiveTier2(){return false;}isActive(){return false;} }`;
         if (name === 'logToDesktop') return 'export function logToDesktop(){}';

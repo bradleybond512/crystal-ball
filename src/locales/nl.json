@@ -638,6 +638,8 @@
  "status": {
  "dataFeeds": "Gegevensfeeds",
  "apiStatus": "API-status",
+ "warning": "Waarschuwing",
+ "inactive": "Inactief",
  "storage": "Opslag",
  "systemStatus": "Systeemstatus",
  "updatedJustNow": "Zojuist bijgewerkt",

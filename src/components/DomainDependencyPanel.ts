@@ -55,6 +55,16 @@ export class DomainDependencyPanel extends Panel {
         'Phase 4 cascade map. Walks the static dependency graph (26 built-in edges across 11 domains) to show every domain reachable from the selected source, with hop count, strength, and propagation time. Active risks section recomputes whenever an active Situation surfaces.',
     });
     this.state = { selectedDomain: getDomainDependencyGraph().getAllDomains()[0] ?? 'earthquake' };
+    this.content.addEventListener('change', (event) => {
+      const select = this.content.querySelector<HTMLSelectElement>('#domainDependencySelect');
+      if (!select || event.target !== select) return;
+      if (select.selectedIndex < 0) {
+        select.value = this.state.selectedDomain;
+        return;
+      }
+      this.state.selectedDomain = select.value;
+      this.render();
+    }, { signal: this.signal });
     this.start();
   }
 
@@ -112,7 +122,6 @@ export class DomainDependencyPanel extends Panel {
       ${renderPaths(selected, paths)}
     </div>`;
     this.setContent(html);
-    this.wireSelect();
   }
 
   private renderSelector(domains: readonly string[]): string {
@@ -125,14 +134,10 @@ export class DomainDependencyPanel extends Panel {
     </label>`;
   }
 
-  private wireSelect(): void {
-    setTimeout(() => {
-      const sel = this.content.querySelector<HTMLSelectElement>('#domainDependencySelect');
-      sel?.addEventListener('change', () => {
-        this.state.selectedDomain = sel.value;
-        this.render();
-      });
-    }, 0);
+  protected override captureContentFocus(): (() => void) | undefined {
+    const select = this.content.querySelector<HTMLSelectElement>('#domainDependencySelect');
+    if (!select || document.activeElement !== select) return;
+    return () => this.content.querySelector<HTMLSelectElement>('#domainDependencySelect')?.focus({ preventScroll: true });
   }
 }
 

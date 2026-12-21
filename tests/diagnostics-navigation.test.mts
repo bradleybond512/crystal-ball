@@ -118,7 +118,7 @@ test('actual navigation owner reinstall/destroy leaves one Diagnostics listener 
   } finally { subject.destroyNavigationShortcuts(); }
 });
 
-test('desktop proximity rebinds once and releases delegated clicks and filter paints on layout teardown', (t) => {
+test('desktop rebinding and teardown release proximity controls and never own Settings requests', (t) => {
   const desktop = new Window();
   t.after(() => desktop.happyDOM.abort());
   const places = createSavedPlacesStore(null);
@@ -139,8 +139,10 @@ test('desktop proximity rebinds once and releases delegated clicks and filter pa
     getPrimarySavedPlace: () => hasPrimary ? home : null,
     getMode: () => null, tryInvokeTauri: async () => {}, initModeTransitionCards() {}, initPanelCorrelation() {},
   });
+  let opens = 0;
+  const requestSettings = () => desktop.document.dispatchEvent(new desktop.CustomEvent('wm:open-settings'));
   const subject = Object.assign(Object.create(prototype), {
-    ctx: { isDesktopApp: true, panels: {}, newsPanels: {} },
+    ctx: { isDesktopApp: true, panels: {}, newsPanels: {}, unifiedSettings: { open: () => opens++ } },
     panelDragCleanupHandlers: [], lazyFactories: new Map(), _applyModePanelOrder() {},
   });
   const button = desktop.document.createElement('button');
@@ -148,6 +150,8 @@ test('desktop proximity rebinds once and releases delegated clicks and filter pa
   desktop.document.body.append(button);
   subject._initModeSelector();
   subject._initModeSelector();
+  requestSettings();
+  assert.equal(opens, 0, 'the active settings owner alone handles desktop requests');
   assert.equal(button.textContent.trim(), 'Proximity: OFF');
   button.click();
   assert.deepEqual(changes, [home.id]);
@@ -165,11 +169,80 @@ test('desktop proximity rebinds once and releases delegated clicks and filter pa
   assert.equal(replacement.textContent.trim(), first.name);
   subject.destroy();
   subject.destroy();
+  requestSettings();
+  assert.equal(opens, 0, 'a retired layout cannot reopen Settings');
   replacement.click();
   assert.equal(filter.getContext().activePlaceId, first.id);
   filter.deactivate();
   assert.deepEqual(changes, [home.id, null, first.id, null]);
   assert.equal(replacement.textContent.trim(), first.name, 'the released layout must not repaint');
+});
+
+test('successful panel creation defers onboarding until Settings is ready, once per live workspace', async () => {
+  const file = 'src/app/panel-layout.ts';
+  const parsed = ts.createSourceFile(file, source(file), ts.ScriptTarget.Latest, true);
+  const layout = parsed.statements.find(entry => ts.isClassDeclaration(entry) && entry.name?.text === 'PanelLayoutManager') as ts.ClassDeclaration;
+  const method = (name: string) => layout.members.find(entry => entry.name?.getText(parsed) === name) as ts.MethodDeclaration;
+  const statements = method('createPanels').body!.statements;
+  const tracker = statements.findIndex(entry => entry.getText(parsed) === 'this.startLastViewedTracker();');
+  assert.ok(tracker >= 0);
+  const finish = statements.slice(tracker + 1).map(entry => entry.getText(parsed)).join('\n');
+  const members = ['wirePlaceCallbacks', 'maybeShowOnboarding', 'destroy', 'destroyNavigationShortcuts'];
+  const compiled = ts.transpileModule(`class Subject {
+    finish() { ${finish} }
+    ${members.map(name => method(name).getText(parsed)).join('\n')}
+  }; Subject;`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+  let loads = 0;
+  let shown = 0;
+  const errors: unknown[] = [];
+  class WelcomeFlow {
+    static shouldShow() { return true; }
+    show() { shown++; }
+  }
+  const Subject = vm.runInNewContext(compiled, {
+    document, destroyUniquePanels, console: { error: (...args) => errors.push(args) },
+    require(id: string) { assert.equal(id, '@/components/WelcomeFlow'); loads++; return { WelcomeFlow }; },
+  });
+  const workspace = () => Object.assign(new Subject(), {
+    ctx: { panels: {}, newsPanels: {} }, panelDragCleanupHandlers: [], lazyFactories: new Map(),
+  });
+  const settle = () => new Promise<void>(resolve => setImmediate(resolve));
+  const isolated = workspace();
+  const create = () => {};
+  const edit = () => {};
+  const places: unknown[][] = [];
+  isolated._savedPlaceOpenCreate = create;
+  isolated._savedPlaceOpenEdit = edit;
+  isolated.ctx.unifiedSettings = { setPlaceCallbacks: (...args) => places.push(args) };
+  isolated.wirePlaceCallbacks();
+  assert.deepEqual(places, [[create, edit]]);
+  const live = workspace();
+  live.finish();
+  live.wirePlaceCallbacks();
+  await settle();
+  assert.equal(loads, 0, 'onboarding requires successful panel creation and live Settings');
+  live.ctx.unifiedSettings = {};
+  live.wirePlaceCallbacks();
+  live.wirePlaceCallbacks();
+  await settle();
+  assert.equal(shown, 1, 'missing saved-place callbacks must not block or duplicate onboarding');
+  live.destroy();
+
+  const retired = workspace();
+  retired.finish();
+  retired.destroy();
+  retired.ctx.unifiedSettings = {};
+  retired.wirePlaceCallbacks();
+  await settle();
+  assert.equal(loads, 1, 'retired layouts cannot start an import');
+  const loading = workspace();
+  loading.finish();
+  loading.ctx.unifiedSettings = {};
+  loading.wirePlaceCallbacks();
+  loading.destroy();
+  await settle();
+  assert.deepEqual(errors, []);
+  assert.equal(shown, 1, 'a retired workspace cannot show onboarding even if the import was pending');
 });
 
 test('isolated panel boot installs the real globe shortcut and releases its owned listener', () => {
@@ -296,6 +369,66 @@ test('actual Library projection keeps specialists in More/search and their direc
   assert.equal(JSON.stringify(DEFAULT_PANELS), before, 'projection and commands preserve enable state');
   const pins = ['self-test', 'feed-health', 'algorithm-diagnostic'];
   assert.deepEqual(parseDeckPins(JSON.stringify(pins), new Set(Object.keys(DEFAULT_PANELS))), pins, 'existing specialist pins survive');
+});
+
+test('collapsed toolbar opens the current Settings once and releases retired buttons', t => {
+  const desktop = new Window();
+  t.after(() => desktop.happyDOM.abort());
+  const { document, localStorage } = desktop;
+  localStorage.setItem('crystalball-sidebar-collapsed', '1');
+  document.body.classList.add('is-desktop-macos');
+  const prototype = methods('src/app/event-handlers.ts', 'EventHandlerManager', [
+    '_initSidebarCollapse', 'destroy',
+  ], { document, localStorage });
+  const calls: string[] = [];
+  const settings = (name: string) => ({ open: () => calls.push(name), destroy() {} });
+  const subject = Object.assign(Object.create(prototype), {
+    ctx: { isDesktopApp: true, unifiedSettings: settings('initial') },
+  });
+  const toolbar = source('src/app/layout/html.ts').match(/<button [^>]*id="toolbarSettingsBtn"[^>]*>[^<]*<\/button>/);
+  assert.ok(toolbar);
+  document.body.innerHTML = toolbar[0];
+  const first = document.getElementById('toolbarSettingsBtn');
+  assert.ok(first instanceof desktop.HTMLButtonElement);
+  subject._initSidebarCollapse();
+  assert.equal(document.body.classList.contains('sidebar-collapsed'), true);
+  assert.equal(document.getElementById('unifiedSettingsMount'), null);
+  first.click();
+  assert.deepEqual(calls.splice(0), ['initial']);
+
+  subject._initSidebarCollapse();
+  subject.ctx.unifiedSettings = settings('current');
+  first.click();
+  assert.deepEqual(calls.splice(0), ['current']);
+  const replacement = first.cloneNode(true);
+  first.replaceWith(replacement);
+  subject._initSidebarCollapse();
+  first.click();
+  assert.deepEqual(calls, []);
+  replacement.click();
+  assert.deepEqual(calls.splice(0), ['current']);
+
+  replacement.remove();
+  subject._initSidebarCollapse();
+  replacement.click();
+  assert.deepEqual(calls, []);
+  document.body.append(replacement);
+  subject._initSidebarCollapse();
+  replacement.click();
+  assert.deepEqual(calls.splice(0), ['current']);
+  subject.destroy();
+  subject.destroy();
+  subject.ctx.unifiedSettings = settings('next workspace');
+  replacement.click();
+  assert.deepEqual(calls, []);
+
+  const web = Object.assign(Object.create(prototype), {
+    ctx: { isDesktopApp: false, unifiedSettings: settings('web') },
+  });
+  web._initSidebarCollapse();
+  replacement.click();
+  assert.deepEqual(calls, []);
+  web.destroy();
 });
 
 test('navigation listener, shortcut handles and Help have explicit teardown owners and old key owners are absent', () => {

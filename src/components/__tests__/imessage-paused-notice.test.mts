@@ -128,5 +128,5 @@ test('wired into the Home Shell, the classic stack and the Settings deep link', 
   assert.match(read('../HomeShellOverlay.ts'), /this\.unmountImessageNotice = mountImessagePausedNotice\(viewport\);/);
   assert.match(read('../HomeShellOverlay.ts'), /destroy\(\): void \{\n\s+this\.hide\(\);\n\s+this\.unmountImessageNotice\?\.\(\);/);
   assert.match(read('../../main.ts'), /mountImessagePausedNotice\(notificationStack\.element\);/);
-  assert.match(read('../../app/panel-layout.ts'), /detail\?\.focus === 'imessage'\) this\.ctx\.unifiedSettings\?\.open\('general', 'imessage'\);/);
+  assert.match(read('../../app/event-handlers.ts'), /this\.ctx\.isDesktopApp && detail\?\.focus === 'imessage'\) this\.ctx\.unifiedSettings\?\.open\('general', 'imessage'\);/);
 });

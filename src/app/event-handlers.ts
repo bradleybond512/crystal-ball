@@ -77,6 +77,12 @@ export class EventHandlerManager implements AppModule {
   private boundKeydownHandler: ((e: KeyboardEvent) => void) | null = null;
   private boundModeChangedHandler: (() => void) | null = null;
   private boundFocusSituationHandler: ((e: Event) => void) | null = null;
+  private readonly boundOpenSettingsHandler = (event: Event): void => {
+    // The paused-iMessage notice asks for General → iMessage (R4-BUG-001).
+    const detail = (event as CustomEvent<{ focus?: unknown } | null>).detail;
+    if (this.ctx.isDesktopApp && detail?.focus === 'imessage') this.ctx.unifiedSettings?.open('general', 'imessage');
+    else this.ctx.unifiedSettings?.open();
+  };
   private _mapResizeMouseMove: ((e: MouseEvent) => void) | null = null;
   private _mapResizeMouseUp: (() => void) | null = null;
   private _panelViewObserver: IntersectionObserver | null = null;
@@ -84,6 +90,7 @@ export class EventHandlerManager implements AppModule {
   private snapshotIntervalId: ReturnType<typeof setInterval> | null = null;
   private clockIntervalId: ReturnType<typeof setInterval> | null = null;
   private _unsubActivity: (() => void) | null = null;
+  private _unbindToolbarSettings: (() => void) | null = null;
   private readonly IDLE_PAUSE_MS = 2 * 60 * 1000;
   private debouncedUrlSync = debounce(() => {
  const shareUrl = this.getShareUrl();
@@ -144,6 +151,7 @@ export class EventHandlerManager implements AppModule {
   }
 
   destroy(): void {
+ document.removeEventListener('wm:open-settings', this.boundOpenSettingsHandler);
  if (this.boundFullscreenHandler) {
  document.removeEventListener('fullscreenchange', this.boundFullscreenHandler);
  this.boundFullscreenHandler = null;
@@ -188,6 +196,8 @@ export class EventHandlerManager implements AppModule {
  }
  this._unsubActivity?.();
  this._unsubActivity = null;
+ this._unbindToolbarSettings?.();
+ this._unbindToolbarSettings = null;
  if (this._panelViewObserver) {
  this._panelViewObserver.disconnect();
  this._panelViewObserver = null;
@@ -449,9 +459,14 @@ export class EventHandlerManager implements AppModule {
  document.getElementById('sidebarExpandTab')?.addEventListener('click', () => this._toggleSidebar());
 
  // Toolbar overflow — Settings button
- document.getElementById('toolbarSettingsBtn')?.addEventListener('click', () => {
- (document.querySelector('#unifiedSettingsMount .mac-sidebar-footer-btn') as HTMLElement)?.click();
- });
+ this._unbindToolbarSettings?.();
+ this._unbindToolbarSettings = null;
+ const toolbarSettings = document.getElementById('toolbarSettingsBtn');
+ if (this.ctx.isDesktopApp && toolbarSettings) {
+ const openSettings = () => this.ctx.unifiedSettings?.open();
+ toolbarSettings.addEventListener('click', openSettings);
+ this._unbindToolbarSettings = () => toolbarSettings.removeEventListener('click', openSettings);
+ }
 
  // Toolbar overflow — Theme button
  document.getElementById('toolbarThemeBtn')?.addEventListener('click', () => {
@@ -827,6 +842,7 @@ export class EventHandlerManager implements AppModule {
  isDesktopApp: this.ctx.isDesktopApp,
  statusPanel: this.ctx.statusPanel,
  });
+ document.addEventListener('wm:open-settings', this.boundOpenSettingsHandler);
 
  if (this.ctx.statusPanel) {
  this.ctx.statusPanel.onUpdate = () => this.ctx.unifiedSettings?.refreshStatusTab();

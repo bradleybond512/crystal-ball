@@ -296,6 +296,49 @@ async function mount4DTimeline(page: Page, baseURL: string, offsetMs = 0) {
   return { controller, manager, now, blocks };
 }
 
+test('Playback slider stays under a fixed drag path as time and play labels change', async ({ page, baseURL }) => {
+  const { manager, controller } = await mount4DTimeline(page, baseURL!);
+  const hud = page.locator('.time-scrubber-hud');
+  const slider = hud.getByRole('slider');
+  const play = hud.locator('.time-scrubber-hud__play');
+  for (const [width, height, fourD] of [[481, 720, false], [992, 576, true], [1280, 720, true]] as const) {
+    await page.setViewportSize({ width, height });
+    if (fourD) await manager.evaluate(mode => mode.enable());
+    for (const dir of ['ltr', 'rtl']) {
+      await page.evaluate(direction => { document.documentElement.dir = direction; }, dir);
+      for (const playing of [false, true]) {
+        if (playing) await play.click();
+        await expect(play).toHaveText(playing ? 'Pause' : 'Play');
+        const before = (await slider.boundingBox())!;
+        const x = before.x + before.width / 2;
+        const y = before.y + before.height / 2;
+        const sign = playing ? 1 : -1;
+        const step = before.width * 0.08 * sign * (dir === 'ltr' ? 1 : -1);
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        let previous = await controller.evaluate(clock => clock.getCurrentMs());
+        for (let i = 1; i <= 3; i++) {
+          await page.mouse.move(x + i * step, y);
+          const current = await controller.evaluate(clock => clock.getCurrentMs());
+          expect(sign * (current - previous), `${width}px ${dir} step ${i}`).toBeGreaterThan(0);
+          previous = current;
+          const held = (await slider.boundingBox())!;
+          for (const axis of ['x', 'y', 'width', 'height'] as const) {
+            expect(Math.abs(held[axis] - before[axis]), `${width}px ${dir} ${axis}`).toBeLessThan(1);
+          }
+        }
+        await page.mouse.up();
+        await expect(play).toHaveText('Play');
+        await expect(hud.locator('.time-scrubber-hud__zone')).toHaveText('Selected time');
+        await expect(slider).toHaveValue(String(previous));
+        await hud.getByRole('button', { name: 'Latest' }).click();
+        await expect(hud.locator('.time-scrubber-hud__zone')).toHaveText('Current records');
+      }
+    }
+    if (fourD) await manager.evaluate(mode => mode.disable());
+  }
+});
+
 test('timeline HUD preserves a held click through idle refresh and active playback', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 1200, height: 720 });
   const { controller, manager, now } = await mount4DTimeline(page, baseURL!);
@@ -575,6 +618,55 @@ async function mountAutoFollowHud(page: Page, fourDActive: boolean) {
     return { calls, hud };
   }, fourDActive);
 }
+
+test('desktop heatmap stays clear of theater hints and expanded search in both directions', async ({ page, baseURL }) => {
+  await mountTimelineHud(page, baseURL!);
+  const toggle = await page.evaluateHandle(async () => {
+    const modulePath = '/src/components/gods-vision/GlobeHeatmapToggle.ts';
+    const { GlobeHeatmapToggle } = await import(modulePath);
+    const heatmap = new GlobeHeatmapToggle(document.querySelector('.gods-vision-container'));
+    heatmap.mount();
+    return heatmap;
+  });
+  await mountAutoFollowHud(page, false);
+  await page.locator('.ge-search-results').evaluate(results => {
+    for (let i = 0; i < 4; i++) {
+      const item = document.createElement('button');
+      item.className = 'ge-search-result-item';
+      item.textContent = 'Offline result ' + i;
+      results.append(item);
+    }
+  });
+  const heatmap = page.locator('.globe-heatmap-toggle');
+  const fire = heatmap.getByRole('button', { name: 'Fire' });
+  const slider = heatmap.getByRole('slider');
+  for (const [width, height] of [[1080, 576], [1280, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const dir of ['ltr', 'rtl']) {
+      await page.evaluate(direction => {
+        document.documentElement.dir = direction;
+        for (const animation of document.getAnimations()) {
+          if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+        }
+      }, dir);
+      await expect(heatmap).toBeInViewport({ ratio: 1 });
+      const search = (await page.locator('.ge-search-root').boundingBox())!;
+      const hints = (await page.locator('.ge-hud-hints').boundingBox())!;
+      const panel = (await heatmap.boundingBox())!;
+      expect(search.x + search.width).toBeLessThanOrEqual(panel.x);
+      expect(panel.x + panel.width).toBeLessThanOrEqual(hints.x);
+      await fire.click();
+      expect(await toggle.evaluate(control => control.getState().selected)).toBe('fire');
+      const range = (await slider.boundingBox())!;
+      await slider.click({ position: { x: range.width / 4, y: range.height / 2 } });
+      const opacity = await toggle.evaluate(control => control.getState().opacity);
+      if (dir === 'ltr') expect(opacity).toBeLessThan(0.5);
+      else expect(opacity).toBeGreaterThan(0.5);
+      await fire.click();
+      expect(await toggle.evaluate(control => control.getState().selected)).toBeNull();
+    }
+  }
+});
 
 test('timeline HUD keeps Exit and Skip reachable while auto-follow opens and closes', async ({ page, baseURL, browserName }) => {
   const { manager } = await mount4DTimeline(page, baseURL!);

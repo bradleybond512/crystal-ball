@@ -262,6 +262,56 @@ test.describe('Map clarity with actual DeckGL renderer', () => {
     expect((await snapshot(page)).sourceInputsUnchanged).toBe(true);
   });
 
+  async function checkFeatureEntry(page: Page, side: 'left' | 'right'): Promise<void> {
+    const entry = page.getByRole('button', { name: 'Map features', exact: true });
+    const position = await entry.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const target = document.elementFromPoint(x, rect.top + rect.height / 2);
+      return { hit: button.contains(target), side: x < innerWidth / 2 ? 'left' : 'right' };
+    });
+    expect(position).toEqual({ hit: true, side });
+    await entry.click();
+    const panel = page.getByRole('region', { name: 'Map features', exact: true });
+    await expect(panel.getByRole('searchbox', { name: 'Search map features' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(entry).toBeFocused();
+  }
+
+  test('Classic Map features clears the layer controls in RTL and keeps its compact placement', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await prepare(page, false);
+    // The screenshot fixture hides the layer controls that intercept this button.
+    await page.evaluate(() => document.body.classList.remove('e2e-deterministic'));
+    await checkFeatureEntry(page, 'right');
+    await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
+    const layers = page.locator('.deckgl-layer-toggles .toggle-list');
+    const toggle = page.locator('.deckgl-layer-toggles .toggle-collapse');
+    for (const width of [1280, 769]) {
+      await page.setViewportSize({ width, height: 720 });
+      await expect(layers).toBeVisible();
+      await checkFeatureEntry(page, 'right');
+      await toggle.click();
+      await expect(layers).toBeHidden();
+      await checkFeatureEntry(page, 'right');
+      await toggle.click();
+    }
+    await page.setViewportSize({ width: 768, height: 720 });
+    await checkFeatureEntry(page, 'left');
+  });
+
+  test('Home Map features stays on the left in desktop RTL', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await prepare(page);
+    await page.evaluate(() => {
+      document.body.classList.remove('e2e-deterministic');
+      document.documentElement.dir = 'rtl';
+    });
+    await expect(page.locator('.home-shell-map .deckgl-layer-toggles')).toBeHidden();
+    await checkFeatureEntry(page, 'left');
+  });
+
   test('Home entry, keyboard selection and refresh retain focus, scroll and explicit map navigation', async ({ page }) => {
     await prepare(page);
     const entry = page.getByRole('button', { name: 'Map features', exact: true });

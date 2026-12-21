@@ -244,6 +244,28 @@ test('destroyed maps cannot be repopulated by pending geometry completion', asyn
   assert.equal(map.countryGeoJsonLoaded, false);
 });
 
+test('SIGINT legend names event types and matches their point colors', t => {
+  const { map, container } = harness();
+  t.after(() => container.remove());
+  map.createLegend();
+  const legend = container.querySelector('#sigintLegend');
+  assert.ok(legend);
+  const events = [
+    { type: 'gps_jamming', label: 'GPS jamming' },
+    { type: 'bgp_anomaly', label: 'BGP anomaly' },
+    { type: 'cable_outage', label: 'Cable outage' },
+  ];
+  const layer = map.createSigintPointsLayer(events);
+  const items = [...legend.querySelectorAll('.legend-item')];
+  assert.deepEqual(items.map(item => item.querySelector('.legend-label')?.textContent), events.map(event => event.label));
+  for (const [i, event] of events.entries()) {
+    const swatch = items[i]?.querySelector<HTMLElement>('.sigint-swatch');
+    const rgb = layer.props.getFillColor(event).slice(0, 3);
+    assert.equal(swatch?.style.backgroundColor, `rgb(${rgb.join(', ')})`, event.label);
+  }
+  assert.equal(legend.querySelector('.legend-label-title')?.textContent, 'SIGINT events');
+});
+
 test('convergence context stays subdued while source geography and the existing urgent core remain intact', () => {
   const map = Object.create(DeckGLMap.prototype);
   const alerts = [

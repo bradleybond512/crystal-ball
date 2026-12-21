@@ -4,7 +4,7 @@
  * Toggle row + opacity slider for the per-domain heatmap layers built
  * by `services/globe/heatmap-layers.ts` (PR #336).
  *
- * Mounts a 4-button radio row (Seismic / Fire / Cyber / Conflict) plus
+ * Mounts a 4-button toggle row (Seismic / Fire / Cyber / Conflict) plus
  * an opacity slider into the GodsVisionView container. Selection state
  * is local; on change, dispatches `wm:globe-heatmap-changed` so the
  * deck.gl-on-Cesium overlay (follow-up) can pick up the active config
@@ -22,6 +22,7 @@ import {
   type HeatmapLayerConfig,
   type HeatmapPoint,
 } from '@/services/globe/heatmap-layers';
+import { mapToggleDomain } from '../globe/heatmap-grid';
 
 export interface HeatmapState {
   selected: HeatmapDomain | null;
@@ -78,6 +79,8 @@ export class GlobeHeatmapToggle {
     root.append(header);
 
     const row = document.createElement('div');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', header.textContent);
     row.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;';
     for (const palette of listPalettes()) {
       const btn = document.createElement('button');
@@ -93,7 +96,16 @@ export class GlobeHeatmapToggle {
         'cursor:pointer',
         'font-size:10px',
       ].join(';');
-      btn.addEventListener('click', () => this.toggle(palette.domain));
+      const supported = mapToggleDomain(palette.domain) !== null;
+      if (supported) {
+        btn.addEventListener('click', () => this.toggle(palette.domain));
+      } else {
+        btn.disabled = true;
+        btn.title = 'Unavailable on the globe';
+        btn.style.cursor = 'not-allowed';
+        btn.style.opacity = '0.55';
+        btn.style.borderStyle = 'dashed';
+      }
       this.buttons.set(palette.domain, btn);
       row.append(btn);
     }
@@ -149,6 +161,7 @@ export class GlobeHeatmapToggle {
   private repaintButtons(): void {
     for (const [domain, btn] of this.buttons) {
       const active = this.state.selected === domain;
+      btn.setAttribute('aria-pressed', String(active));
       btn.style.background = active ? 'rgba(59,130,246,0.35)' : 'transparent';
       btn.style.borderColor = active ? '#3b82f6' : 'rgba(255,255,255,0.15)';
       btn.style.fontWeight = active ? '600' : '400';

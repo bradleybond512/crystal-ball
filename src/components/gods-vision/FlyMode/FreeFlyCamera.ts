@@ -1,10 +1,15 @@
 import type { Viewer } from 'cesium';
+import { isTypingTarget } from '@/services/keyboard/shortcut-registry';
 import { FLY_SENSITIVITY } from './flyModeKeybinds';
 
 // Minimum altitude to prevent clipping through the globe (meters above ellipsoid)
 const MIN_ALT_M = 100;
 // Maximum speed cap regardless of altitude (m/s)
 const MAX_SPEED_MS = 50_000;
+
+function isEditor(target: EventTarget | null): boolean {
+  return isTypingTarget(target) || (target instanceof Element && !!target.closest('[role="textbox"]'));
+}
 
 interface KeyState {
   w: boolean; s: boolean; a: boolean; d: boolean;
@@ -23,7 +28,9 @@ export class FreeFlyCamera {
   private readonly boundKeyDown = (e: KeyboardEvent) => { this.onKeyDown(e); };
   private readonly boundKeyUp = (e: KeyboardEvent) => { this.onKeyUp(e); };
   private readonly boundMouseMove = (e: MouseEvent) => { this.onMouseMove(e); };
-  private readonly boundMouseDown = (e: MouseEvent) => { if (e.button === 2) this.rightMouseDown = true; };
+  private readonly boundMouseDown = (e: MouseEvent) => {
+    if (e.button === 2 && !document.hidden && !isEditor(e.target)) this.rightMouseDown = true;
+  };
   private readonly boundMouseUp = (e: MouseEvent) => { if (e.button === 2) this.rightMouseDown = false; };
   private readonly boundContextMenu = (e: Event) => { e.preventDefault(); };
 
@@ -38,6 +45,9 @@ export class FreeFlyCamera {
  document.addEventListener('mousemove', this.boundMouseMove);
  document.addEventListener('mousedown', this.boundMouseDown);
  document.addEventListener('mouseup', this.boundMouseUp);
+ window.addEventListener('blur', this.resetInput);
+ document.addEventListener('visibilitychange', this.boundVisibilityChange);
+ document.addEventListener('focusin', this.boundFocusIn);
  this.canvas.addEventListener('contextmenu', this.boundContextMenu);
 
  this.cleanupFns = [
@@ -46,6 +56,9 @@ export class FreeFlyCamera {
  () => { document.removeEventListener('mousemove', this.boundMouseMove); },
  () => { document.removeEventListener('mousedown', this.boundMouseDown); },
  () => { document.removeEventListener('mouseup', this.boundMouseUp); },
+ () => { window.removeEventListener('blur', this.resetInput); },
+ () => { document.removeEventListener('visibilitychange', this.boundVisibilityChange); },
+ () => { document.removeEventListener('focusin', this.boundFocusIn); },
  () => { this.canvas.removeEventListener('contextmenu', this.boundContextMenu); },
  ];
   }
@@ -53,9 +66,25 @@ export class FreeFlyCamera {
   deactivate(): void {
  for (const fn of this.cleanupFns) fn();
  this.cleanupFns = [];
+ this.resetInput();
+  }
+
+  private readonly resetInput = () => {
  this.rightMouseDown = false;
+ this.resetKeys();
+  };
+
+  private resetKeys(): void {
  this.keys = { w:false, s:false, a:false, d:false, q:false, e:false, shift:false, ctrl:false };
   }
+
+  private readonly boundVisibilityChange = () => {
+    if (document.hidden) this.resetInput();
+  };
+
+  private readonly boundFocusIn = (e: FocusEvent) => {
+    if (isEditor(e.target)) this.resetInput();
+  };
 
   update(dt: number): void {
  const camera = this.viewer.camera;
@@ -85,29 +114,30 @@ export class FreeFlyCamera {
   }
 
   private onKeyDown(e: KeyboardEvent): void {
- if (e.target instanceof Element && e.target.matches('input.ge-search-input')) return;
+ if (e.metaKey || e.code === 'MetaLeft' || e.code === 'MetaRight') {
+ this.resetKeys();
+ return;
+ }
+ if (document.hidden || isEditor(e.target) || e.defaultPrevented || e.isComposing) return;
+ let key: keyof KeyState;
  switch (e.code) {
- case 'KeyW': { this.keys.w = true; e.preventDefault(); break;
+ case 'KeyW': { key = 'w'; break; }
+ case 'KeyS': { key = 's'; break; }
+ case 'KeyA': { key = 'a'; break; }
+ case 'KeyD': { key = 'd'; break; }
+ case 'KeyQ': { key = 'q'; break; }
+ case 'KeyE': { key = 'e'; break; }
+ case 'ShiftLeft': case 'ShiftRight': { key = 'shift'; break; }
+ case 'ControlLeft': case 'ControlRight': { key = 'ctrl'; break; }
+ default: { return; }
  }
- case 'KeyS': { this.keys.s = true; e.preventDefault(); break;
- }
- case 'KeyA': { this.keys.a = true; e.preventDefault(); break;
- }
- case 'KeyD': { this.keys.d = true; e.preventDefault(); break;
- }
- case 'KeyQ': { this.keys.q = true; e.preventDefault(); break;
- }
- case 'KeyE': { this.keys.e = true; e.preventDefault(); break;
- }
- case 'ShiftLeft': case 'ShiftRight': { this.keys.shift = true; break;
- }
- case 'ControlLeft': case 'ControlRight': { this.keys.ctrl = true; break;
- }
- }
+ if (!e.repeat) this.keys[key] = true;
+ if (key !== 'shift' && key !== 'ctrl') e.preventDefault();
   }
 
   private onKeyUp(e: KeyboardEvent): void {
  switch (e.code) {
+ case 'MetaLeft': case 'MetaRight': { this.resetKeys(); break; }
  case 'KeyW': { this.keys.w = false; break;
  }
  case 'KeyS': { this.keys.s = false; break;

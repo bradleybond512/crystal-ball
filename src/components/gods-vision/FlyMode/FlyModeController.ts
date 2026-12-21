@@ -121,22 +121,31 @@ export class FlyModeController {
   // ── Private ──────────────────────────────────────────
 
   private startLoop(): void {
- const tick = () => {
+ const schedule = () => {
+ if (!this._active || !isAppActive() || this.rafId !== null) return;
+ const id = requestAnimationFrame(() => {
+ if (this.rafId !== id) return;
+ this.rafId = null;
  if (!this._active || !isAppActive()) return;
  this.onFrame();
- this.rafId = requestAnimationFrame(tick);
+ schedule();
+ });
+ this.rafId = id;
  };
  this.unsubActivity = onActivityChange((active) => {
- if (active && this._active) {
- this.rafId = requestAnimationFrame(tick);
- }
+ if (active) schedule();
+ else this.cancelFrame();
  });
- this.rafId = requestAnimationFrame(tick);
+ schedule();
   }
 
   private stopLoop(): void {
  this.unsubActivity?.();
  this.unsubActivity = null;
+ this.cancelFrame();
+  }
+
+  private cancelFrame(): void {
  if (this.rafId !== null) {
  cancelAnimationFrame(this.rafId);
  this.rafId = null;

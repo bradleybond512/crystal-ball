@@ -633,6 +633,8 @@
  "status": {
  "dataFeeds": "Veri Akislari",
  "apiStatus": "API Durumu",
+ "warning": "Uyarı",
+ "inactive": "Etkin değil",
  "storage": "Depolama",
  "systemStatus": "Sistem Durumu",
  "updatedJustNow": "Az once guncellendi",

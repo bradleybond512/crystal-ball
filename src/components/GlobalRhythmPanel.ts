@@ -55,6 +55,16 @@ export class GlobalRhythmPanel extends Panel {
       infoTooltip:
         'Phase 4 baseline rhythms. Tracks expected severity per hour-of-day, day-of-week, and month per domain using Welford\'s online stats. Eight seeded domains start with sensible defaults so anomalies are detectable from the first observation. Anomaly bands on |z|: 1–2 mild, 2–3 moderate, ≥3 strong.',
     });
+    this.content.addEventListener('change', (event) => {
+      const select = this.content.querySelector<HTMLSelectElement>('#globalRhythmDomain');
+      if (!select || event.target !== select) return;
+      if (select.selectedIndex < 0) {
+        select.value = this.state.selectedDomain;
+        return;
+      }
+      this.state.selectedDomain = select.value;
+      this.render();
+    }, { signal: this.signal });
     this.start();
   }
 
@@ -118,17 +128,12 @@ export class GlobalRhythmPanel extends Panel {
       ${renderAnomalyList(anomalies)}
     </div>`;
     this.setContent(html);
-    this.wireDomainSelect();
   }
 
-  private wireDomainSelect(): void {
-    setTimeout(() => {
-      const sel = this.content.querySelector<HTMLSelectElement>('#globalRhythmDomain');
-      sel?.addEventListener('change', () => {
-        this.state.selectedDomain = sel.value;
-        this.render();
-      });
-    }, 0);
+  protected override captureContentFocus(): (() => void) | undefined {
+    const select = this.content.querySelector<HTMLSelectElement>('#globalRhythmDomain');
+    if (!select || document.activeElement !== select) return;
+    return () => this.content.querySelector<HTMLSelectElement>('#globalRhythmDomain')?.focus({ preventScroll: true });
   }
 }
 

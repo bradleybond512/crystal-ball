@@ -4709,3 +4709,60 @@ test('validation rejects machine-local bearer before any provider request',async
  assert.equal(response.status,401);assert.deepEqual(await response.json(),{error:'Unauthorized'});assert.equal(count,0);
  });}finally{restoreHttps();}
 });
+
+async function runOllamaStreamAgainstFakeBackend({ isOllama }) {
+  let chatBody = null;
+  const backend = createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      if (req.url === '/api/version' && isOllama) {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ version: '0.12.0' }));
+        return;
+      }
+      if (req.url === '/v1/chat/completions' && req.method === 'POST') {
+        chatBody = JSON.parse(Buffer.concat(chunks).toString());
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.end('data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n');
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+  });
+  const backendPort = await listen(backend);
+  const saved = { url: process.env.OLLAMA_API_URL, model: process.env.OLLAMA_MODEL };
+  process.env.OLLAMA_API_URL = `http://127.0.0.1:${backendPort}`;
+  process.env.OLLAMA_MODEL = 'gemma4:12b';
+  const app = await createLocalApiServer({ port: 0, logger: { log() {}, warn() {}, error() {} } });
+  const { port } = await app.start();
+  try {
+    const response = await authFetch(`http://127.0.0.1:${port}/api/ollama-stream`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ headlines: ['Test headline'] }),
+    });
+    assert.match(await response.text(), /"token":"ok"/);
+    return chatBody;
+  } finally {
+    await app.close();
+    await new Promise((resolve) => backend.close(resolve));
+    for (const [k, v] of [['OLLAMA_API_URL', saved.url], ['OLLAMA_MODEL', saved.model]]) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  }
+}
+
+test('ollama-stream disables thinking only when the backend is Ollama', async () => {
+  const body = await runOllamaStreamAgainstFakeBackend({ isOllama: true });
+  assert.equal(body.reasoning_effort, 'none');
+  assert.equal(body.model, 'gemma4:12b');
+  assert.equal(body.stream, true);
+});
+
+test('ollama-stream sends no reasoning_effort to non-Ollama backends', async () => {
+  const body = await runOllamaStreamAgainstFakeBackend({ isOllama: false });
+  assert.equal('reasoning_effort' in body, false);
+  assert.equal(body.model, 'gemma4:12b');
+});

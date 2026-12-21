@@ -150,6 +150,25 @@ export interface ProviderCredentials {
   extraBody?: Record<string, unknown>;
 }
 
+// Ollama-only endpoint; LM Studio and other OpenAI-compatible servers 404 it.
+// Gates `reasoning_effort` so non-Ollama backends get an unchanged request body.
+const ollamaBackendCache = new Map<string, boolean>();
+export async function isOllamaBackend(apiUrl: string): Promise<boolean> {
+  let key: string;
+  try { key = new URL(apiUrl).origin; } catch { return false; }
+  const cached = ollamaBackendCache.get(key);
+  if (cached !== undefined) return cached;
+  try {
+    const r = await fetch(new URL('/api/version', key).toString(), { signal: AbortSignal.timeout(2000) });
+    const j = r.ok ? await r.json().catch(() => null) as { version?: unknown } | null : null;
+    const isOllama = typeof j?.version === 'string';
+    ollamaBackendCache.set(key, isOllama);
+    return isOllama;
+  } catch {
+    return false;
+  }
+}
+
 export function getProviderCredentials(provider: string): ProviderCredentials | null {
   if (provider === 'ollama') {
  const baseUrl = process.env.OLLAMA_API_URL;
@@ -165,7 +184,7 @@ export function getProviderCredentials(provider: string): ProviderCredentials | 
  apiUrl: new URL('/v1/chat/completions', baseUrl).toString(),
  model: process.env.OLLAMA_MODEL || 'llama3.1:8b',
  headers,
- extraBody: { think: false, reasoning_effort: 'none', max_tokens: ollamaMaxTokens },
+ extraBody: { think: false, max_tokens: ollamaMaxTokens },
  };
   }
 

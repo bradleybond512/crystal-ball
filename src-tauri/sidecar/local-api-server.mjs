@@ -6253,6 +6253,7 @@ async function handleOllamaStream(requestUrl, req, res, context) {
  ],
  temperature: 0.3,
  max_tokens: 150,
+ reasoning_effort: 'none',
  stream: true,
   });
 
@@ -6364,10 +6365,10 @@ let groqBudgetDay = '';
 // Generic non-streaming intel generation. Accepts { prompt, system?, maxTokens?,
 // temperature? } and returns { response, model } from OLLAMA_API_URL (any
 // OpenAI-compatible local endpoint, e.g. LM Studio at http://localhost:1234).
-async function callChatCompletion(apiUrl, model, messages, maxTokens, temperature, authHeader, timeoutMs) {
+async function callChatCompletion(apiUrl, model, messages, maxTokens, temperature, authHeader, timeoutMs, extraBody = {}) {
   const u = new URL(apiUrl);
   const mod = u.protocol === 'https:' ? https : http;
-  const requestBody = JSON.stringify({ model, messages, temperature, max_tokens: maxTokens, stream: false });
+  const requestBody = JSON.stringify({ model, messages, temperature, max_tokens: maxTokens, stream: false, ...extraBody });
   const reqHeaders = { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(requestBody) };
   if (authHeader) reqHeaders['Authorization'] = authHeader;
   const reqOptions = {
@@ -6450,7 +6451,7 @@ async function handleIntelGenerate(req, res, context) {
     try { localUrl = new URL('/v1/chat/completions', base).toString(); } catch { continue; }
     try {
       const m = await resolveLocalModel(base);
-      response = await callChatCompletion(localUrl, m, messages, maxTokens, temperature, null, 60_000);
+      response = await callChatCompletion(localUrl, m, messages, maxTokens, temperature, null, 60_000, { reasoning_effort: 'none' });
       model = m;
       break;
     } catch (localError) {
@@ -11094,7 +11095,7 @@ function legacyNewsItems(items) {
  {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ model: ollamaModel, prompt, images: [imageB64], stream: false }),
+ body: JSON.stringify({ model: ollamaModel, prompt, images: [imageB64], think: false, stream: false }),
  },
  25000,
  );
@@ -11167,7 +11168,7 @@ function legacyNewsItems(items) {
  {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ model: ollamaModel, prompt, stream: false }),
+ body: JSON.stringify({ model: ollamaModel, prompt, think: false, stream: false }),
  },
  25000,
  );

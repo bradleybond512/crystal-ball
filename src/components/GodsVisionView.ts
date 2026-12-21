@@ -207,7 +207,13 @@ export class GodsVisionView {
  },
  salientOnly: false,
  });
- void this.webcamLayer.mount();
+ const webcamLayer = this.webcamLayer;
+ void webcamLayer.mount().catch(() => {
+ if (!this.active || this.webcamLayer !== webcamLayer) return;
+ this.webcamLayer = null;
+ webcamLayer.destroy();
+ logToDesktop('WARN', '[GodsVisionView] Webcam layer unavailable');
+ });
  this.cleanupHandlers.push(() => { this.webcamLayer?.destroy(); this.webcamLayer = null; });
  // The Webcams panel isn't visible over the fullscreen globe, so clicking a
  // cam here must surface its viewer IN this view — otherwise the click only

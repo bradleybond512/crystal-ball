@@ -410,3 +410,189 @@ test('the default lazy loader imports the existing builtin factory while custom 
   assert.deepEqual(new Set(fixture.panel.currentResults().map((entry) => entry.command.id)), new Set(['a', 'b', 'c']));
   fixture.panel.unmount();
 });
+
+function staleQueryFixture(t: import('node:test').TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const registry = createCommandRegistry();
+  const calls: string[] = [];
+  for (const [id, title, category] of [
+    ['ghost', 'Toggle Ghost Mode', 'action'],
+    ['library', 'Open Library', 'navigation'],
+    ['markets', 'Open Markets', 'panel'],
+  ] as const) {
+    registry.register({ id, title, category, keywords: [], action: () => { calls.push(id); } });
+  }
+  const panel = new CommandPalettePanel({ registry });
+  panel.mount(document.body);
+  t.after(() => panel.unmount());
+  const input = panel.element().querySelector<HTMLInputElement>('input')!;
+  const selected = () => panel.element().querySelector<HTMLElement>('.cmdk-v2-row.is-active')?.dataset.commandId;
+  function type(value: string) {
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function press(key: string, options: KeyboardEventInit = {}) {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options });
+    input.dispatchEvent(event);
+    return event;
+  }
+  panel.show();
+  type('Ghost Mode');
+  t.mock.timers.tick(50);
+  assert.equal(selected(), 'ghost');
+  const stale = panel.element().querySelector<HTMLElement>('.cmdk-v2-row .cmdk-v2-title')!;
+  return { panel, calls, type, press, selected, stale };
+}
+
+for (const [label, key, modifiers, expected] of [
+  ['Enter', 'Enter', {}, 'library'],
+  ['Cmd+2', '2', { metaKey: true }, 'markets'],
+  ['Ctrl+1', '1', { ctrlKey: true }, 'library'],
+] as const) {
+  test(`${label} executes the latest query in visible order before debounce`, t => {
+    const h = staleQueryFixture(t);
+    h.type('Open');
+    assert.equal(h.press(key, modifiers).defaultPrevented, true);
+    t.mock.timers.tick(100);
+    assert.deepEqual(h.calls, [expected]);
+    assert.equal(h.panel.isVisible(), false);
+  });
+}
+
+test('immediate arrows navigate the new query without a delayed cursor reset', t => {
+  const h = staleQueryFixture(t);
+  h.type('Open');
+  h.press('ArrowDown');
+  assert.equal(h.selected(), 'markets');
+  t.mock.timers.tick(100);
+  assert.equal(h.selected(), 'markets');
+  h.type('Open Library');
+  h.press('ArrowUp');
+  assert.equal(h.selected(), 'library');
+  h.press('Enter');
+  assert.deepEqual(h.calls, ['library']);
+});
+
+test('changing the query after ArrowDown resets selection even when both commands still match', t => {
+  const h = staleQueryFixture(t);
+  h.type('Open');
+  h.press('ArrowDown');
+  assert.equal(h.selected(), 'markets');
+  h.type('Ope');
+  h.press('Enter');
+  assert.deepEqual(h.calls, ['library']);
+});
+
+test('stale rows prevent mousedown from taking focus, current rows retain native behavior', t => {
+  const h = staleQueryFixture(t);
+  const down = () => new Event('mousedown', { bubbles: true, cancelable: true });
+  assert.equal(h.stale.dispatchEvent(down()), true);
+  h.type('Open Library');
+  assert.equal(h.stale.dispatchEvent(down()), false);
+  t.mock.timers.tick(50);
+  assert.equal(h.panel.element().querySelector<HTMLElement>('.cmdk-v2-title')!.dispatchEvent(down()), true);
+  assert.deepEqual(h.calls, []);
+});
+
+for (const delay of [0, 50]) {
+  test(`a retained pointer target cannot run its old action or a replacement at the same index after ${delay} ms`, t => {
+    const h = staleQueryFixture(t);
+    h.type('Open Library');
+    t.mock.timers.tick(delay);
+    h.stale.click();
+    assert.deepEqual(h.calls, []);
+    assert.equal(h.panel.isVisible(), true);
+    t.mock.timers.tick(50);
+    assert.equal(h.selected(), 'library');
+    h.panel.element().querySelector<HTMLElement>('.cmdk-v2-title')!.click();
+    assert.deepEqual(h.calls, ['library']);
+  });
+}
+
+test('Escape cancels the queued search before a hidden palette can render it', t => {
+  const h = staleQueryFixture(t);
+  h.type('Open Library');
+  h.press('Escape');
+  assert.equal(h.panel.isVisible(), false);
+  const results = h.panel.currentResults();
+  t.mock.timers.tick(100);
+  assert.ok(h.panel.currentResults() === results);
+  assert.deepEqual(h.calls, []);
+});
+
+test('a pending search cannot reset the selection after Escape and immediate reopen', t => {
+  const h = staleQueryFixture(t);
+  h.type('Open Markets');
+  h.press('Escape');
+  assert.equal(h.panel.isVisible(), false);
+  h.panel.show();
+  h.press('ArrowDown');
+  assert.equal(h.selected(), 'markets');
+  t.mock.timers.tick(100);
+  assert.equal(h.selected(), 'markets');
+  h.press('Enter');
+  assert.deepEqual(h.calls, ['markets']);
+});
+
+test('no-match edits cannot execute the previous result with Enter or number shortcuts', t => {
+  const h = staleQueryFixture(t);
+  h.type('zzzzzz');
+  h.press('Enter');
+  h.press('1', { metaKey: true });
+  h.press('1', { ctrlKey: true });
+  assert.deepEqual(h.calls, []);
+  assert.equal(h.panel.isVisible(), true);
+  assert.equal(h.selected(), undefined);
+  assert.ok(h.panel.element().querySelector('.cmdk-v2-empty'));
+});
+
+test('composition keys leave the palette open and let the input method commit text', t => {
+  const h = staleQueryFixture(t);
+  h.type('Open');
+  for (const key of ['ArrowDown', 'Enter', '1']) {
+    assert.equal(h.press(key, { isComposing: true, ctrlKey: key === '1' }).defaultPrevented, false);
+  }
+  assert.equal(h.panel.isVisible(), true);
+  assert.deepEqual(h.calls, []);
+  h.press('Enter');
+  assert.deepEqual(h.calls, ['library']);
+});
+
+function editBackToOriginalQuery(t: import('node:test').TestContext) {
+  const h = staleQueryFixture(t);
+  h.type('Open');
+  t.mock.timers.tick(50);
+  h.press('ArrowDown');
+  assert.equal(h.selected(), 'markets');
+  const previous = h.panel.element().querySelector<HTMLElement>('.is-active .cmdk-v2-title')!;
+  h.type('Ghost Mode');
+  t.mock.timers.tick(10);
+  h.type('Open');
+  return { ...h, previous };
+}
+
+for (const delay of [0, 50]) {
+  test(`editing back to the same text resets the command for Enter after ${delay} ms`, t => {
+    const h = editBackToOriginalQuery(t);
+    t.mock.timers.tick(delay);
+    if (delay) assert.equal(h.selected(), 'library');
+    h.press('Enter');
+    assert.deepEqual(h.calls, ['library']);
+    assert.equal(h.panel.isVisible(), false);
+  });
+}
+
+test('editing back to the same text blocks clicks on rows from the previous search', t => {
+  const h = editBackToOriginalQuery(t);
+  const down = new Event('mousedown', { bubbles: true, cancelable: true });
+  h.previous.dispatchEvent(down);
+  h.previous.click();
+  assert.deepEqual(h.calls, []);
+  assert.equal(down.defaultPrevented, true);
+  assert.equal(h.panel.isVisible(), true);
+  t.mock.timers.tick(50);
+  h.previous.click();
+  assert.deepEqual(h.calls, []);
+  h.panel.element().querySelector<HTMLElement>('.is-active .cmdk-v2-title')!.click();
+  assert.deepEqual(h.calls, ['library']);
+});

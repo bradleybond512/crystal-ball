@@ -855,12 +855,18 @@ export class PanelLayoutManager implements AppModule {
   private spaceWeatherStatusBarPoller: ReturnType<typeof startSpaceWeatherStatusBarPoller> | null = null;
   private _savedPlaceOpenCreate: (() => void) | null = null;
   private _savedPlaceOpenEdit: ((id: string) => void) | null = null;
+  private onboardingPending = false;
 
   /** Called by App.ts after setupUnifiedSettings() — unifiedSettings does not
    * exist yet when createPanels() runs during init(), so the wiring is deferred. */
   public wirePlaceCallbacks(): void {
+    if (this.destroyed || !this.ctx.unifiedSettings) return;
     if (this._savedPlaceOpenCreate && this._savedPlaceOpenEdit) {
-      this.ctx.unifiedSettings?.setPlaceCallbacks(this._savedPlaceOpenCreate, this._savedPlaceOpenEdit);
+      this.ctx.unifiedSettings.setPlaceCallbacks(this._savedPlaceOpenCreate, this._savedPlaceOpenEdit);
+    }
+    if (this.onboardingPending) {
+      this.onboardingPending = false;
+      this.maybeShowOnboarding();
     }
   }
 
@@ -2992,7 +2998,7 @@ export class PanelLayoutManager implements AppModule {
  this.applyInitialUrlState();
  this.restoreLastViewedPanel();
  this.startLastViewedTracker();
- this.maybeShowOnboarding();
+ this.onboardingPending = true;
   }
 
   private bindSidebarNavigation(): void {
@@ -3009,7 +3015,7 @@ export class PanelLayoutManager implements AppModule {
   /** Mount the WelcomeFlow on first run and seed operator-model from the user's choices. */
   private maybeShowOnboarding(): void {
  void import('@/components/WelcomeFlow').then(({ WelcomeFlow }) => {
- if (!WelcomeFlow.shouldShow()) return;
+ if (this.destroyed || !this.ctx.unifiedSettings || !WelcomeFlow.shouldShow()) return;
  const flow = new WelcomeFlow({
  onLocationSet: (lat, lng) => {
  void import('@/services/saved-places').then(({ addSavedPlace }) => {
@@ -3267,12 +3273,6 @@ export class PanelLayoutManager implements AppModule {
  syncFilterBtn();
  document.addEventListener('wm:toggle-ghost-mode', () => {
  toggleGhostMode();
- });
- document.addEventListener('wm:open-settings', (event) => {
- // The paused-iMessage notice asks for General → iMessage (R4-BUG-001).
- const detail = (event as CustomEvent<{ focus?: unknown } | null>).detail;
- if (detail?.focus === 'imessage') this.ctx.unifiedSettings?.open('general', 'imessage');
- else this.ctx.unifiedSettings?.open();
  });
 
  // React to mode changes: update body class + ghost button state

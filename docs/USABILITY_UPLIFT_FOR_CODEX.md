@@ -1984,6 +1984,11 @@ Both Tab directions cancel focus movement and toggle the swimlane in 4D mode. Re
 
 Keep valid globe markers and both ends of displacement routes on the equator and prime meridian. Preserve population thresholds and skip missing or invalid positions.
 
+Status: MONITOR
+Evidence: [#2089](https://github.com/bradleybond512/crystal-ball/pull/2089) covers synthetic zero coordinates at either end, inclusive boundaries, invalid input, population thresholds and the existing route limit.
+Exit condition: In the identified signed Mac build, use an offline displacement fixture with an equator marker, a prime-meridian marker, and routes at these boundaries. Verify the expected shapes and tooltips, unchanged threshold behavior and no invalid positions.
+Review after: 2026-12-27
+
 ### UX-094 — Keep location search typing out of globe shortcuts
 
 Typing in globe search can start navigation, activate 4D or save a waypoint. Flight controls can consume letters too. Preserve native editing, browser traversal, Escape, explicit bookmark commands outside flight and movement key releases. Test with fake dependencies and no live location or search requests.
@@ -2300,7 +2305,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-092 | Release the proximity toggle on layout teardown | DONE | [#2010](https://github.com/bradleybond512/crystal-ball/pull/2010) verifies single toggles after rebinding, nested clicks, escaped names, preserved selection and independent subscribers after teardown. |
 | UX-148 | Open Settings from the collapsed sidebar toolbar | MONITOR | [#2060](https://github.com/bradleybond512/crystal-ball/pull/2060) checks synthetic click, rebinding and teardown. Native Mac keyboard and focus verification remains open. |
 | UX-093 | Restore Tab navigation in 4D mode | DONE | [#2012](https://github.com/bradleybond512/crystal-ball/pull/2012) covers both Tab directions in active 4D and a persistent collapse button with synchronized accessible state. |
-| UX-174 | Show displacement markers and routes on zero coordinates | DONE | [#2089](https://github.com/bradleybond512/crystal-ball/pull/2089) covers zero coordinates, invalid positions, population thresholds and the route limit. |
+| UX-174 | Show displacement markers and routes on zero coordinates | MONITOR | [#2089](https://github.com/bradleybond512/crystal-ball/pull/2089) covers synthetic coordinates, thresholds and route limits. Packaged Mac verification remains open. |
 | UX-094 | Keep location search typing out of globe shortcuts | DONE | [#2013](https://github.com/bradleybond512/crystal-ball/pull/2013) isolates search typing from globe and flight commands while preserving Escape, bookmarks outside flight and movement releases. |
 | UX-116 | Keep unsupported heatmaps from clearing the globe | DONE | [#2053](https://github.com/bradleybond512/crystal-ball/pull/2053) checks disabled choices, accessible selection and pending data. |
 | UX-115 | Apply heatmap opacity without reloading data | DONE | [#2030](https://github.com/bradleybond512/crystal-ball/pull/2030) updates active and pending cells locally and discards superseded responses. |

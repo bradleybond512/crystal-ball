@@ -464,7 +464,7 @@ body.is-desktop-macos .hs-tone-clear { background: linear-gradient(180deg, rgba(
   top: calc(100% + 4px);
   z-index: 10;
   min-width: 220px;
-  max-height: 320px;
+  max-height: min(320px, calc(100dvh - var(--hs-topbar-h, 48px) - 36px));
   overflow-y: auto;
   margin: 0;
   padding: 4px;
@@ -483,6 +483,12 @@ body.is-desktop-macos .hs-tone-clear { background: linear-gradient(180deg, rgba(
   white-space: nowrap;
 }
 .hs-pin-item:hover { background: var(--mat-thin); color: var(--hs-fg); }
+.hs-pin-item[aria-selected="true"] {
+  background: var(--accent-selection);
+  color: var(--hs-fg);
+  outline: 2px solid var(--hs-accent, #1f6feb);
+  outline-offset: -2px;
+}
 
 .hs-deck-grid {
   display: grid;

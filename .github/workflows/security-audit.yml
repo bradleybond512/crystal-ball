@@ -81,7 +81,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7
         with:
           toolchain: stable
-      - uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266
+      - uses: swatinem/rust-cache@df37377b3192c40600c03a34012e0a8131f55926
         with:
           workspaces: src-tauri
       - name: Install cargo-audit
@@ -100,7 +100,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7
         with:
           toolchain: stable
-      - uses: swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266
+      - uses: swatinem/rust-cache@df37377b3192c40600c03a34012e0a8131f55926
         with:
           workspaces: src-tauri
       - name: Install cargo-deny

@@ -2089,9 +2089,8 @@ Review after: 2026-12-27
 
 Retire pending hub results when the latest activity list is empty. Keep the empty message, zero count and panel health consistent when the panel becomes visible again.
 
-Status: IN REVIEW
-
-The [original draft](https://github.com/bradleybond512/crystal-ball/pull/2111) remains historical context, not landed evidence. Offline fixtures cover pending stories, empty states and recovery. Preserve the [landed hub map actions](https://github.com/bradleybond512/crystal-ball/pull/2040) and [shared render helper](https://github.com/bradleybond512/crystal-ball/pull/2106). Hosted checks and packaged acceptance remain open.
+Status: MONITOR
+Evidence: [#2123](https://github.com/bradleybond512/crystal-ball/pull/2123) covers pending stories, empty states and recovery with synthetic fixtures. Packaged macOS acceptance remains open.
 Exit condition: In the identified installed macOS build, populate each hub panel from synthetic data while hidden, clear the list, then reveal the panel and wait through the update timer. Verify the empty message, zero count, matching panel diagnostics and no old links. Restore the identical list and confirm a map action fires exactly once.
 Review after: 2026-12-27
 
@@ -2217,7 +2216,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-075 | Remove unsupported lightning tooltip measurement | DONE | #1887; late claim after implementation `95d5f64167fb`. At the pre-merge source checkpoint, final exact-tip validation, independent review and hosted gates remain required before merge. No browser/native acceptance claimed. |
 | UX-076 | Preserve failed iMessage setup drafts | MONITOR | [Merged #1900](https://github.com/bradleybond512/crystal-ball/pull/1900); [bounded design](plans/2026-11-10-ux076-imessage-draft-recovery.md). Source merged November 14; separately scoped packaged acceptance remains open. |
 | UX-125 | Show extreme climate anomalies first | DONE | [#2036](https://github.com/bradleybond512/crystal-ball/pull/2036) verifies stable severity order, refresh and preservation of source order. |
-| UX-193 | Keep empty hub lists free of stale stories | IN REVIEW | Synthetic regression coverage added; replacement review, hosted checks and packaged macOS acceptance remain open. |
+| UX-193 | Keep empty hub lists free of stale stories | MONITOR | [#2123](https://github.com/bradleybond512/crystal-ball/pull/2123) covers stale content retirement and recovery with synthetic fixtures. Packaged macOS acceptance remains open. |
 | UX-077 | Reopen the globe with one activation after exit | DONE | [Draft #1932](https://github.com/bradleybond512/crystal-ball/pull/1932); [bounded design](plans/2026-11-29-ux077-globe-reentry.md). Claimed before implementation; [qualification evidence](validation/UX-077-GLOBE-REENTRY.md): Repair12 117/0, complete globe browser 10/0 twice, detecting mutation 5/0 → 4/1, integrated typechecks/build/bundle passed. Independent Sol review found no blockers. Source/browser scope complete; exact-tip Sonnet verdict and protected closeout required before merge. Native acceptance not claimed. |
 | UX-078 | Apply globe display scaling once | MONITOR | [Draft #1941](https://github.com/bradleybond512/crystal-ball/pull/1941) fixes the Home/globe handoff and review shelf. [Stage A validation](validation/UX-078-GLOBE-HANDOFF.md) records ten native entries, 3–253 ms pixel reads, and 5.3–7.4 s timer gaps overlapping UI automation; quiet 60-second Home and globe controls had zero gaps. Earlier scaling and diagnostics work is merged. First-visible-imagery latency, native resize and VoiceOver acceptance remain open. |
 | UX-079 | Make Entity Heat filters keyboard operable | MONITOR | Candidate #1950; [browser and mutation validation](validation/UX-079-ENTITY-HEAT-KEYBOARD.md). Installed acceptance is open. |

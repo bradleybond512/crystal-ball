@@ -2104,6 +2104,11 @@ In small 4D windows, fit Auto-Follow between the drag strip and search. Keep the
 
 Clear held movement and right-button drag when the window blurs, the document becomes hidden, editing starts or flight controls deactivate. Require a fresh press before movement resumes.
 
+Status: MONITOR
+Evidence: [#2048](https://github.com/bradleybond512/crystal-ball/pull/2048) covers simulated focus loss, hidden views, editing, drag and fresh input in Fly Mode.
+Exit condition: In the identified signed Mac build with offline data, hold a movement key or drag, switch focus or hide the view, and return. Verify movement stops and does not resume without fresh input; check text input, right-button drag, and exit and re-entry.
+Review after: 2026-12-27
+
 ### UX-105 — Open 4D timeline events with the keyboard
 
 Provide one Tab stop per populated lane, chronological arrow navigation and native button activation. Retain focus across refresh without activating replaced events.
@@ -2315,7 +2320,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-137 | Keep Fly Mode on one animation loop | DONE | [#2047](https://github.com/bradleybond512/crystal-ball/pull/2047) checks rapid focus changes, stale callbacks, re-entry and teardown with simulated frames. |
 | UX-108 | Announce globe layer selections | DONE | [#2027](https://github.com/bradleybond512/crystal-ball/pull/2027) covers visual and accessible selection parity on mount, clicks, keyboard shortcuts and host corrections. |
 | UX-104 | Keep Exit and Skip accessible during Auto-Follow | DONE | [#2023](https://github.com/bradleybond512/crystal-ball/pull/2023) covers keyboard focus, native clicks, clock and ticker clearance and reopening in both text directions. |
-| UX-138 | Release flight controls when focus changes | DONE | [#2048](https://github.com/bradleybond512/crystal-ball/pull/2048) checks focus loss, hidden pages, editing, drag and fresh input. |
+| UX-138 | Release flight controls when focus changes | MONITOR | [#2048](https://github.com/bradleybond512/crystal-ball/pull/2048) checks simulated focus loss, editing, drag and fresh input. Native Mac verification remains open. |
 | UX-105 | Open 4D timeline events with the keyboard | DONE | [#2024](https://github.com/bradleybond512/crystal-ball/pull/2024) covers chronological navigation, bounded Tab stops, visible focus and activation through refresh. |
 | UX-106 | Restore keyboard focus after globe searches | DONE | [#2025](https://github.com/bradleybond512/crystal-ball/pull/2025) covers returning to search after keyboard activation while preserving pointer behavior and unrelated focus. |
 | UX-199 | Identify the SIGINT legend as an event key | MONITOR | [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) checks the event heading and swatch-to-point color matches with offline fixtures. Packaged Mac legend and large-text verification remain open. |

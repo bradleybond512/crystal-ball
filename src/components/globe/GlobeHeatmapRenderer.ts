@@ -45,37 +45,17 @@ import {
 import { getApiBaseUrl } from '@/services/runtime';
 import {
   buildColoredCells,
+  mapToggleDomain,
   type ColoredHeatmapCell,
   type HeatmapDomain,
   type HeatmapPoint,
   type RgbaColor,
 } from './heatmap-grid';
 
+export { mapToggleDomain } from './heatmap-grid';
+
 const DATA_SOURCE_NAME = 'globe-heatmap';
 const CHANGED_EVENT = 'wm:globe-heatmap-changed';
-
-/**
- * The toggle UI uses a wider/older domain set (`fire`, `cyber`,
- * `conflict`) inherited from the deck.gl config builder; this renderer
- * uses the spec-defined set (`seismic` / `wildfire` / `weather` /
- * `infrastructure`). Map between them so existing toggle dispatches
- * land cleanly without coordinating a second UI change.
- *
- * Anything not in this map → `null` (no render, clear). When the
- * toggle is later extended to dispatch `weather` + `infrastructure`
- * directly, those pass through unchanged.
- */
-export function mapToggleDomain(raw: string | null | undefined): HeatmapDomain | null {
-  if (!raw) return null;
-  switch (raw) {
-    case 'seismic':         { return 'seismic'; }
-    case 'fire':
-    case 'wildfire':        { return 'wildfire'; }
-    case 'weather':         { return 'weather'; }
-    case 'infrastructure':  { return 'infrastructure'; }
-    default:                { return null; }
-  }
-}
 
 /** Adapter shape the renderer accepts from each sidecar endpoint.
  *  Each domain has its own raw shape; the per-domain extractor
@@ -156,6 +136,8 @@ export class GlobeHeatmapRenderer {
   private baseUrlFn: () => string;
   private activeDomain: HeatmapDomain | null = null;
   private activeAbort: AbortController | null = null;
+  private opacity = 1;
+  private readonly rampColors = new Map<RgbaColor, ConstantProperty>();
   private boundHandler: ((event: Event) => void) | null = null;
 
   constructor(viewer: Viewer, options: GlobeHeatmapRendererOptions = {}) {
@@ -181,7 +163,8 @@ export class GlobeHeatmapRenderer {
     }
     this.activeAbort?.abort();
     this.activeAbort = null;
-    this.dataSource.entities.removeAll();
+    this.activeDomain = null;
+    this.clear();
     this.viewer.dataSources.remove(this.dataSource, true);
   }
 
@@ -199,6 +182,7 @@ export class GlobeHeatmapRenderer {
   /** Public for tests. Clears the data source. */
   clear(): void {
     this.dataSource.entities.removeAll();
+    this.rampColors.clear();
   }
 
   /** Public for tests. Returns the count of currently-rendered cells. */
@@ -214,10 +198,18 @@ export class GlobeHeatmapRenderer {
   // ── Internal ──────────────────────────────────────────────────────
 
   private handleChanged(event: Event): void {
-    const detail = (event as CustomEvent<{ state?: { selected?: string | null } }>).detail;
-    const raw = detail?.state?.selected ?? null;
-    const mapped = mapToggleDomain(raw);
-    void this.setDomain(mapped);
+    const state = (event as CustomEvent<{ state?: { selected?: string | null; opacity?: number } }>).detail?.state;
+    const domain = mapToggleDomain(state?.selected);
+    const opacity = state?.opacity ?? this.opacity;
+    const previous = this.opacity;
+    this.opacity = Number.isFinite(opacity) ? Math.max(0, Math.min(1, opacity)) : 0;
+    if (domain !== this.activeDomain) {
+      void this.setDomain(domain);
+    } else if (this.opacity !== previous) {
+      for (const [rgba, color] of this.rampColors) {
+        color.setValue(rgbaToCesium(rgba, this.opacity));
+      }
+    }
   }
 
   private async fetchAndRender(domain: HeatmapDomain): Promise<void> {
@@ -233,19 +225,22 @@ export class GlobeHeatmapRenderer {
       console.warn(`[GlobeHeatmapRenderer] fetch failed for ${domain}:`, error);
       return;
     }
-    // Race guard — if a newer domain change came in while we were
-    // awaiting, drop this result on the floor.
-    if (this.activeDomain !== domain) return;
+    if (controller.signal.aborted) return;
     this.renderCells(buildColoredCells(domain, points));
   }
 
   private renderCells(cells: readonly ColoredHeatmapCell[]): void {
-    this.dataSource.entities.removeAll();
+    this.clear();
     for (const cell of cells) {
+      let color = this.rampColors.get(cell.color);
+      if (!color) {
+        color = new ConstantProperty(rgbaToCesium(cell.color, this.opacity));
+        this.rampColors.set(cell.color, color);
+      }
       this.dataSource.entities.add({
         rectangle: {
           coordinates: Rectangle.fromDegrees(cell.west, cell.south, cell.east, cell.north),
-          material: new ColorMaterialProperty(rgbaToCesium(cell.color)),
+          material: new ColorMaterialProperty(color),
           height: new ConstantProperty(0),
           outline: false,
         },
@@ -254,8 +249,8 @@ export class GlobeHeatmapRenderer {
   }
 }
 
-function rgbaToCesium(rgba: RgbaColor): Color {
-  return Color.fromBytes(rgba.r, rgba.g, rgba.b, Math.round(rgba.a * 255));
+function rgbaToCesium(rgba: RgbaColor, opacity: number): Color {
+  return Color.fromBytes(rgba.r, rgba.g, rgba.b, Math.round(rgba.a * opacity * 255));
 }
 
 export const GLOBE_HEATMAP_CHANGED_EVENT = CHANGED_EVENT;

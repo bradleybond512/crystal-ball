@@ -661,6 +661,8 @@
  "status": {
  "dataFeeds": "Ροές Δεδομένων",
  "apiStatus": "Κατάσταση API",
+ "warning": "Προειδοποίηση",
+ "inactive": "Ανενεργό",
  "storage": "Αποθήκευση",
  "systemStatus": "Κατάσταση Συστήματος",
  "updatedJustNow": "Ενημερώθηκε μόλις τώρα",

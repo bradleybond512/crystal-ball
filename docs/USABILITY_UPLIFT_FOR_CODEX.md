@@ -2076,6 +2076,11 @@ Return keyboard users to the empty search field after selecting a result. Preser
 
 Label the three map swatches as event types so readers can distinguish them from the separate cluster score colors. Verify the rendered key offline. Keep map placement, visibility, sources and scoring unchanged.
 
+Status: MONITOR
+Evidence: [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) checks the event caption and matching swatch-to-point colors with offline fixtures.
+Exit condition: In the identified signed Mac build, verify that the Classic map legend shows the event caption and the three matching swatches using offline fixtures. Repeat with increased text size and check that the caption and swatches remain readable without overlap.
+Review after: 2026-12-27
+
 ### UX-107 — Keep globe layers and Auto-Follow reachable outside 4D
 
 Keep the time controls above the layer bar and allow native scrolling without moving the camera. Preserve compact Auto-Follow controls and 4D behavior.
@@ -2268,7 +2273,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-104 | Keep Exit and Skip accessible during Auto-Follow | DONE | [#2023](https://github.com/bradleybond512/crystal-ball/pull/2023) covers keyboard focus, native clicks, clock and ticker clearance and reopening in both text directions. |
 | UX-105 | Open 4D timeline events with the keyboard | DONE | [#2024](https://github.com/bradleybond512/crystal-ball/pull/2024) covers chronological navigation, bounded Tab stops, visible focus and activation through refresh. |
 | UX-106 | Restore keyboard focus after globe searches | DONE | [#2025](https://github.com/bradleybond512/crystal-ball/pull/2025) covers returning to search after keyboard activation while preserving pointer behavior and unrelated focus. |
-| UX-199 | Identify the SIGINT legend as an event key | DONE | [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) checks the event heading and matches each swatch to its point color. |
+| UX-199 | Identify the SIGINT legend as an event key | MONITOR | [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) checks the event heading and swatch-to-point color matches with offline fixtures. Packaged Mac legend and large-text verification remain open. |
 | UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 | UX-190 | Keep panel methodology disclosures in sync | MONITOR | [Candidate #2108](https://github.com/bradleybond512/crystal-ball/pull/2108) adds focused synthetic regression coverage; hosted checks and installed macOS VoiceOver acceptance remain open. |
 

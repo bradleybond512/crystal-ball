@@ -2077,6 +2077,15 @@ Keep Fire and the opacity slider reachable beside the hint card and expanded sea
 
 Separate the active 4D event lanes from playback controls at 1200 × 720 and above. Preserve the globe canvas and inactive layout. Smaller windows need separate scrolling work.
 
+### UX-180 — Require a fresh Enter press on the next Welcome step
+
+Ignore Enter autorepeat on Interests and Sources so a held key cannot carry into another step. Keep fresh presses and normal Space, Tab and Escape behavior.
+
+Status: MONITOR
+Evidence: [#2126](https://github.com/bradleybond512/crystal-ball/pull/2126) covers synthetic held-key events on both steps and the unchanged Escape transition behavior.
+Exit condition: In an identified signed Mac build with isolated first-run state, hold Enter into Interests and Sources with normal and reduced motion. Confirm the focused button waits for a fresh press, then check Space, Tab and Escape. Do not reset actual onboarding state.
+Review after: 2026-12-28
+
 ### UX-178 — Keep focus outside a closing Welcome dialog
 
 When Escape closes Welcome during a step transition, discard the delayed advance so the next step cannot take focus from the opener.
@@ -2358,6 +2367,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-098 | Keep globe results tied to the current search | DONE | [#2017](https://github.com/bradleybond512/crystal-ball/pull/2017) covers edits, Escape, repeated queries, stale replies and detached selections within one active search view. |
 | UX-142 | Keep desktop globe heatmaps clear of theater hints | DONE | [#2054](https://github.com/bradleybond512/crystal-ball/pull/2054) checks search and hint clearance in both text directions. |
 | UX-099 | Keep desktop 4D events clear of playback controls | DONE | [#2018](https://github.com/bradleybond512/crystal-ball/pull/2018) covers desktop weather event selection, collapse and reopening, and restoration of inactive playback layout. |
+| UX-180 | Require a fresh Enter press on the next Welcome step | MONITOR | [#2126](https://github.com/bradleybond512/crystal-ball/pull/2126) covers synthetic autorepeat and ordinary keyboard input; signed Mac acceptance is open. |
 | UX-178 | Keep focus outside a closing Welcome dialog | MONITOR | [#2093](https://github.com/bradleybond512/crystal-ball/pull/2093) discards delayed step changes after completion. |
 | UX-100 | Align the NOW marker with the 4D time scale | DONE | [#2019](https://github.com/bradleybond512/crystal-ball/pull/2019) covers marker alignment, drag mapping and adjacent targets in both text directions. |
 | UX-147 | Stabilize the playback slider during dragging | MONITOR | [#2059](https://github.com/bradleybond512/crystal-ball/pull/2059) checks fixed pointer drags from latest and playing states in an offline Chromium fixture; packaged Mac verification remains open. |

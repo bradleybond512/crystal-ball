@@ -2031,6 +2031,11 @@ Center NOW on the same track coordinate used for events and dragging in both tex
 
 Keep the time slider under the pointer as playback stops and its labels change. Verify the same physical drag in both directions, including narrow screens. Preserve the time scale, playback controls and wrapping dates. Use offline fixtures only.
 
+Status: MONITOR
+Evidence: [#2059](https://github.com/bradleybond512/crystal-ball/pull/2059) covers fixed pointer drags from latest and playing states using an offline Chromium fixture.
+Exit condition: In the identified signed Mac build using the offline timeline fixture, drag the slider from latest and from playing at compact and standard widths in both text directions. Check that it stays under the pointer through label changes, including with enlarged text, and that the selected time progresses in the drag direction. Verify supported WebKit behavior separately.
+Review after: 2026-12-27
+
 ### UX-101 — Keep 4D events clickable during refresh
 
 Keep unchanged events under the pointer during timeline updates. Refresh their details and retire removed events without transferring clicks to replacements.
@@ -2276,7 +2281,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-142 | Keep desktop globe heatmaps clear of theater hints | DONE | [#2054](https://github.com/bradleybond512/crystal-ball/pull/2054) checks search and hint clearance in both text directions. |
 | UX-099 | Keep desktop 4D events clear of playback controls | DONE | [#2018](https://github.com/bradleybond512/crystal-ball/pull/2018) covers desktop weather event selection, collapse and reopening, and restoration of inactive playback layout. |
 | UX-100 | Align the NOW marker with the 4D time scale | DONE | [#2019](https://github.com/bradleybond512/crystal-ball/pull/2019) covers marker alignment, drag mapping and adjacent targets in both text directions. |
-| UX-147 | Stabilize the playback slider during dragging | DONE | [#2059](https://github.com/bradleybond512/crystal-ball/pull/2059) checks fixed pointer drags from latest and playing states. |
+| UX-147 | Stabilize the playback slider during dragging | MONITOR | [#2059](https://github.com/bradleybond512/crystal-ball/pull/2059) checks fixed pointer drags from latest and playing states in an offline Chromium fixture; packaged Mac verification remains open. |
 | UX-101 | Keep 4D events clickable during refresh | DONE | [#2020](https://github.com/bradleybond512/crystal-ball/pull/2020) covers held clicks during playback and refresh, updated tooltips and retiring replaced events. |
 | UX-109 | Hide globe controls that have no effect | DONE | [#2052](https://github.com/bradleybond512/crystal-ball/pull/2052) checks all 37 supported controls, empty sources, saved preferences and remount. |
 | UX-143 | Keep navigation input on the visible map | MONITOR | [#2121](https://github.com/bradleybond512/crystal-ball/pull/2121) covers simulated navigation visibility and input ownership. Installed macOS acceptance remains open. |

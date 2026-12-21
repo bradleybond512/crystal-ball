@@ -19,6 +19,14 @@
   cursor: pointer;
 }
 
+/* Classic map layer controls stay on the physical left in RTL. */
+@media (width > 768px) {
+  .map-feature-list-entry:dir(rtl):not(.home-shell-map *) {
+    inset-inline-end: auto;
+    inset-inline-start: 14px;
+  }
+}
+
 .map-feature-list-panel {
   position: fixed;
   z-index: var(--z-modal-raised, 10001);

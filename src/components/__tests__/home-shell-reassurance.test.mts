@@ -233,3 +233,110 @@ test('removing a saved place invalidates its previous personal match while prese
   assert.equal(current[2]!.querySelector('button')?.dataset.situationId, 'nearby-storm');
   assertNotes(h.parent, true);
 });
+
+const alpha = { id: 'a', title: 'Synthetic Alpha', severityScore: 95, category: 'severe_weather', confidence: 'high' } as const;
+const bravo = { ...alpha, id: 'b', title: 'Synthetic Bravo' };
+const recentAlpha = {
+  eventId: 'a', description: 'Recent Alpha', domain: 'weather', severity: 95, at: NOW,
+  location: { latitude: 0, longitude: 12 },
+};
+const recentBravo = {
+  ...recentAlpha, eventId: 'b', description: 'Recent Bravo', location: { latitude: 22, longitude: 44 },
+};
+
+async function mountDossier(t: test.TestContext) {
+  const h = await mountShell(t);
+  const locations: unknown[] = [];
+  document.addEventListener('cb:map-focus', (event) => locations.push((event as CustomEvent).detail));
+  h.insights.setActiveSituation(alpha);
+  h.insights.setRecentEvents([recentAlpha]);
+  h.shell.show();
+  return {
+    ...h, locations,
+    title: () => h.parent.querySelector('.hs-dossier--open .hs-dossier-title')?.textContent,
+    open: (detail: { situationId?: string }) => document.dispatchEvent(new CustomEvent('cb:open-dossier', { detail })),
+  };
+}
+
+for (const active of [bravo, undefined]) {
+  test(`expired briefing row cannot open a substitute dossier with ${active ? 'a different' : 'no'} active situation`, async (t) => {
+    const h = await mountDossier(t);
+    const row = h.parent.querySelector('.hs-band-link[data-situation-id="a"]');
+    assert.ok(row instanceof HTMLButtonElement);
+    h.insights.setActiveSituation(active);
+    h.insights.setRecentEvents([recentBravo]);
+    assert.ok(row.isConnected);
+    row.click();
+    assert.ok(h.parent.querySelector('.hs-dossier--open') === null);
+    assert.deepEqual(h.locations, []);
+    assert.equal(h.shell.isVisible(), true);
+  });
+}
+
+for (const situationId of ['a', '', '   ']) {
+  test(`explicit dossier ID ${JSON.stringify(situationId)} cannot reveal hidden Home or move the map on a miss`, async (t) => {
+    const h = await mountDossier(t);
+    h.insights.setActiveSituation(bravo);
+    h.insights.setRecentEvents([recentBravo]);
+    h.shell.hide();
+    h.open({ situationId });
+    assert.equal(h.shell.isVisible(), false);
+    assert.ok(h.parent.querySelector('.hs-dossier--open') === null);
+    assert.deepEqual(h.locations, []);
+  });
+}
+
+test('an omitted dossier ID defaults to the active situation and exact recent and current IDs keep their own destinations', async (t) => {
+  const h = await mountDossier(t);
+  h.insights.setActiveSituation(bravo);
+  h.insights.setRecentEvents([recentAlpha, recentBravo]);
+  h.shell.hide();
+  h.open({});
+  assert.equal(h.shell.isVisible(), true);
+  assert.equal(h.title(), bravo.title);
+  assert.deepEqual(h.locations.splice(0), [{ lat: 22, lon: 44 }]);
+  h.open({ situationId: 'a' });
+  assert.equal(h.title(), recentAlpha.description);
+  assert.deepEqual(h.locations.splice(0), [{ lat: 0, lon: 12 }]);
+  h.open({ situationId: 'expired' });
+  assert.equal(h.title(), recentAlpha.description);
+  assert.deepEqual(h.locations, []);
+  h.open({ situationId: 'b' });
+  assert.equal(h.title(), bravo.title);
+  assert.deepEqual(h.locations, [{ lat: 22, lon: 44 }]);
+});
+
+test('a retained palette action cannot dispatch a stale dossier request to capture listeners', async (t) => {
+  const { getCommandRegistry } = await import('../../services/command-palette/command-registry.ts');
+  const h = await mountDossier(t);
+  const requests: unknown[] = [];
+  document.addEventListener('cb:open-dossier', (event) => requests.push((event as CustomEvent).detail), true);
+  const command = getCommandRegistry().getAll().find((entry) => entry.id === 'situation:active');
+  assert.ok(command);
+  assert.equal(command.title, 'Dossier: Synthetic Alpha');
+  h.insights.setActiveSituation(bravo);
+  h.insights.setRecentEvents([recentBravo]);
+  command.action();
+  assert.deepEqual(requests, []);
+  assert.ok(h.parent.querySelector('.hs-dossier--open') === null);
+  assert.deepEqual(h.locations, []);
+  h.refresh();
+  const current = getCommandRegistry().getAll().find((entry) => entry.id === 'situation:active');
+  assert.ok(current);
+  assert.equal(current.title, 'Dossier: Synthetic Bravo');
+  current.action();
+  assert.deepEqual(requests, [{ situationId: 'b' }]);
+  assert.equal(h.title(), bravo.title);
+  assert.deepEqual(h.locations, [{ lat: 22, lon: 44 }]);
+});
+
+test('a briefing link still opens its exact recent subject after the active situation changes', async (t) => {
+  const h = await mountDossier(t);
+  const row = h.parent.querySelector('.hs-band-link[data-situation-id="a"]');
+  assert.ok(row instanceof HTMLButtonElement);
+  h.insights.setActiveSituation(bravo);
+  h.insights.setRecentEvents([recentBravo, recentAlpha]);
+  row.click();
+  assert.equal(h.title(), recentAlpha.description);
+  assert.deepEqual(h.locations, [{ lat: 0, lon: 12 }]);
+});

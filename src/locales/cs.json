@@ -689,6 +689,8 @@
  "status": {
  "dataFeeds": "Datové zdroje",
  "apiStatus": "Stav API",
+ "warning": "Varování",
+ "inactive": "Neaktivní",
  "storage": "Úložiště",
  "systemStatus": "Stav systému",
  "updatedJustNow": "Aktualizováno právě teď",

@@ -192,9 +192,43 @@ test('HUD feature toggles announce the same state as clicks, shortcuts and host 
   hud.destroy();
 });
 
+const supportedGlobeLayers = [
+  'earthquakes', 'gdacs', 'conflicts', 'airstrikes', 'flights', 'vessels', 'maritimeVessels', 'darkVessels',
+  'cyber', 'nuclear', 'fires', 'airQuality', 'volcanoes', 'cyclones', 'protests', 'gpsJamming', 'disease',
+  'displacement', 'satChange', 'spaceWeather', 'warRiskZones', 'infrastructure', 'powerInfrastructure',
+  'bases', 'cables', 'waterways', 'hotspots', 'autoFollow', 'spaceports', 'minerals', 'satellites',
+  'weatherRadar', 'weatherSatellite', 'smokeForecast', 'lightningStrikes', 'redFlagWarnings', 'floodAlerts',
+];
+
+test('HUD omits planned layers without discarding their saved flags or hiding empty sources', t => {
+  const key = 'crystalball-gods-vision-layers';
+  const saved = { terrain: true, aircraft3d: false, entityGraph: true, rfCoverage: false, timeline: true };
+  happyWindow.localStorage.setItem(key, JSON.stringify(saved));
+  t.after(() => happyWindow.localStorage.removeItem(key));
+  for (const remounted of [false, true]) {
+    const { hud, list } = mountHud();
+    const root = list.closest('.gods-vision-hud')!;
+    const keys = () => [...root.querySelectorAll<HTMLButtonElement>('button[data-layer]')].map(btn => btn.dataset.layer);
+    assert.deepEqual(keys(), supportedGlobeLayers);
+    hud.updateLayerCounts(new Map([['weatherRadar', 0], ['terrain', 5]]));
+    assert.deepEqual(keys(), supportedGlobeLayers);
+    assert.equal(root.querySelector('[data-layer="weatherRadar"] .ge-layer-count')?.textContent, '');
+    const autoFollow = root.querySelector<HTMLButtonElement>('[data-layer="autoFollow"]')!;
+    assertPressed(autoFollow, remounted);
+    autoFollow.click();
+    assertPressed(autoFollow, !remounted);
+    const stored = JSON.parse(happyWindow.localStorage.getItem(key)!);
+    for (const [name, value] of Object.entries(saved)) assert.equal(stored[name], value, name);
+    hud.destroy();
+  }
+});
+
 test('configured HUD layers expose saved selections on remount and keep them through count refreshes', async t => {
   const { DEFAULT_GODS_VISION_LAYERS } = await import('@/config/gods-vision-layers.ts');
-  const layers = Object.entries(DEFAULT_GODS_VISION_LAYERS).filter(([, layer]) => layer.category !== 'aesthetic');
+  const configured = Object.entries(DEFAULT_GODS_VISION_LAYERS);
+  assert.deepEqual(configured.filter(([, layer]) => layer.planned === true).map(([key]) => key),
+    ['terrain', 'aircraft3d', 'entityGraph', 'rfCoverage', 'timeline']);
+  const layers = configured.filter(([, layer]) => layer.category !== 'aesthetic' && !layer.planned);
   t.after(() => happyWindow.localStorage.removeItem('crystalball-gods-vision-layers'));
   const { hud, list } = mountHud();
   const root = list.closest('.gods-vision-hud')!;

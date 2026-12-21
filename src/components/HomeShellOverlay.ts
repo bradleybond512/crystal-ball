@@ -347,12 +347,18 @@ export class HomeShellOverlay {
     this.root = root;
   }
 
-  private resolveSituation(id?: string): SituationDescriptor | undefined {
+  private openBriefingDossier(situationId: string): void {
+    const subject = this.resolveSituation(situationId);
+    if (subject) this.dossier?.open(subject);
+  }
+
+  private resolveSituation(id: unknown): SituationDescriptor | undefined {
     const active = getActiveSituation();
-    if (!id) return active;
+    if (id === undefined) return active;
+    if (typeof id !== 'string' || !id.trim()) return undefined;
     if (active?.id === id) return active;
     const event = getRecentEvents().find((e) => e.eventId === id);
-    if (!event) return active;
+    if (!event) return undefined;
     return {
       id: event.eventId,
       title: event.description,
@@ -493,7 +499,11 @@ export class HomeShellOverlay {
     // setPins still render unconditionally, which releases the guard.
     const cards = this.buildDeckView(now);
     this.renderReadiness(cards);
-    if (!this.deckEl?.contains(document.activeElement)) this.renderDeck(cards);
+    if (this.deckEl?.contains(document.activeElement)) {
+      refreshFocusedDeck(this.deckEl, cards);
+    } else {
+      this.renderDeck(cards);
+    }
     this.renderCurrentContextualView(now);
     this.renderRibbon(now);
     this.syncSituationCommand(getActiveSituation());
@@ -515,7 +525,10 @@ export class HomeShellOverlay {
       category: 'navigation',
       icon: '🗂️',
       weight: 1,
-      action: () => document.dispatchEvent(new CustomEvent('cb:open-dossier', { detail: { situationId: active.id } })),
+      action: () => {
+        if (!this.resolveSituation(active.id)) return;
+        document.dispatchEvent(new CustomEvent('cb:open-dossier', { detail: { situationId: active.id } }));
+      },
     });
     this.lastSituationCommandId = id;
   }
@@ -856,11 +869,8 @@ export class HomeShellOverlay {
       return;
     }
     const situationId = target.closest<HTMLElement>('[data-situation-id]')?.dataset.situationId;
-    if (situationId) {
-      this.dossier?.open(
-        this.resolveSituation(situationId) ??
-          { id: situationId, title: situationId, category: 'severe_weather', severityScore: 50, confidence: 'low' },
-      );
+    if (situationId !== undefined) {
+      this.openBriefingDossier(situationId);
       return;
     }
     const key = target.closest<HTMLElement>('[data-panel-key]')?.dataset.panelKey;
@@ -993,8 +1003,29 @@ function renderBand(b: BriefingBandView): HTMLElement {
   return band;
 }
 
+function deckCardClass(c: DeckCardView): string {
+  return `hs-card hs-card-${c.tone} hs-card-readiness-${c.readiness}`;
+}
+
+function refreshFocusedDeck(deck: HTMLElement, cards: readonly DeckCardView[]): void {
+  const byId = new Map(cards.map((card) => [card.panelId, card]));
+  for (const node of deck.querySelectorAll<HTMLElement>('.hs-card')) {
+    const card = byId.get(node.dataset.panelKey ?? '');
+    const status = node.querySelector('.hs-card-status');
+    if (!card || !status) continue;
+
+    const className = deckCardClass(card);
+    if (node.className !== className) node.className = className;
+    if (status.textContent !== card.statusLabel) status.textContent = card.statusLabel;
+    const narrative = node.querySelector('.hs-card-narrative');
+    if (!card.narrative) narrative?.remove();
+    else if (!narrative) status.before(el('div', 'hs-card-narrative', card.narrative));
+    else if (narrative.textContent !== card.narrative) narrative.textContent = card.narrative;
+  }
+}
+
 export function renderDeckCard(c: DeckCardView): HTMLElement {
-  const card = el('article', `hs-card hs-card-${c.tone} hs-card-readiness-${c.readiness}`);
+  const card = el('article', deckCardClass(c));
   card.dataset.panelKey = c.panelId;
   card.append(el('div', 'hs-card-title', c.title));
   if (c.narrative) card.append(el('div', 'hs-card-narrative', c.narrative));

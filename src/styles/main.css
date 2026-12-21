@@ -1800,6 +1800,23 @@ body.panel-resize-active iframe {
   border-bottom-color: var(--border-subtle);
 }
 
+:is(.panels-grid, .hs-focus-body) > .panel:is([data-panel="air-quality"], [data-panel="satellite-fires"]) .panel-info-wrapper {
+  position: static;
+}
+
+:is(.panels-grid, .hs-focus-body) > .panel:is([data-panel="air-quality"], [data-panel="satellite-fires"]) .panel-info-tooltip {
+  top: calc(100% + 4px);
+  width: min(300px, 100% - 24px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+}
+
+:is(.panels-grid, .hs-focus-body) > .panel:is([data-panel="air-quality"], [data-panel="satellite-fires"]) .panel-info-tooltip::before,
+:is(.panels-grid, .hs-focus-body) > .panel:is([data-panel="air-quality"], [data-panel="satellite-fires"]) .panel-info-tooltip::after {
+  display: none;
+}
+
 .panel-info-tooltip strong {
   color: var(--accent);
   display: block;
@@ -7679,6 +7696,23 @@ a.prediction-link:hover {
 
 .us-status-section {
   padding: 8px 12px;
+}
+
+.us-status-content .status-row {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.us-status-content .status-row:has(.status-dot.disabled) {
+  opacity: 1;
+}
+
+.us-status-content .status-row > span {
+  min-inline-size: 0;
+}
+
+.us-status-content .status-name {
+  flex-basis: 10ch;
 }
 
 /* Help Tab */
@@ -19368,6 +19402,7 @@ body.is-desktop-macos .related-strip {
 }
 
 /* ── SIGINT legend chip ───────────────────────────────────────────── */
+.sigint-legend[hidden] { display: none; }
 .sigint-legend {
   position: absolute;
   bottom: 8px;

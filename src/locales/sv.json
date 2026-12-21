@@ -638,6 +638,8 @@
  "status": {
  "dataFeeds": "Dataflöden",
  "apiStatus": "API-status",
+ "warning": "Varning",
+ "inactive": "Inaktiv",
  "storage": "Lagring",
  "systemStatus": "Systemstatus",
  "updatedJustNow": "Uppdaterade nyss",

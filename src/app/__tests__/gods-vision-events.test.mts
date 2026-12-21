@@ -404,7 +404,7 @@ test('globe diagnostics release all scene listeners and reset aggregates on actu
 
 type DiagnosticLog = { level: string; label: string; context: Record<string, number> };
 
-function viewDiagnostics(failInitialize = false) {
+function viewDiagnostics(failInitialize = false, mountWebcams = () => Promise.resolve()) {
   let now = 100;
   const logs: DiagnosticLog[] = [];
   const order: string[] = [];
@@ -416,6 +416,11 @@ function viewDiagnostics(failInitialize = false) {
   }
   const callbacks = ['setOnExit', 'setOnLayerToggle', 'setOnAutoFollowSkip', 'setOnClusterToggle', 'setOnTerminatorToggle', 'setOnBuildingsToggle', 'setOnAlertClick', 'setOnScreenshot', 'setOnArcsToggle', 'setOnHeatmapToggle', 'setOnSeismicWavesToggle', 'setSeismicWavesEnabled', 'setOnNavigationToggle', 'setOnClose', 'setOnSatellitesToggle', 'setOnAudioToggle', 'setOnTargetChange', 'setOnStatusChange'];
   for (const name of callbacks) Object.defineProperty(Resource.prototype, name, { value() {} });
+  class WebcamLayer {
+    destroys = 0;
+    mount() { return mountWebcams(); }
+    destroy() { this.destroys++; }
+  }
   class Globe {
     cesiumViewer = {};
     canvas = {};
@@ -423,8 +428,9 @@ function viewDiagnostics(failInitialize = false) {
     destroy() { order.push('viewer'); now += 13; }
     getPerformanceSnapshot() { order.push('snapshot'); return { updates: 3, renders: 2, updateMaxMs: 5, renderMaxMs: 5, cycleMaxMs: 14, betweenMaxMs: 11 }; }
   }
-  const resourceNames = ['GlobeDataManager', 'GlobePulse', 'GlobeArcs', 'GlobeHeatmap', 'GlobeAlertClusters', 'GlobeReactorBeacons', 'GlobeSeismicWaves', 'GlobeWebcamLayer', 'AutoFollowEngine', 'BuildingTileManager', 'FlyModeController', 'GlobeTimeMachine', 'TimeScrubberHud', 'GlobeTimelineSync', 'GlobeHeatmapToggle', 'GlobeSearch', 'GlobeHUD', 'Globe4DManager', 'NavigationHUD', 'NavigationPanel', 'StreetTileManager', 'GpsTracker', 'GlobeSatellites', 'GlobeMiniMap', 'GlobeAudio'];
-  const Subject = diagnosticSubject('GodsVisionView', ['enter', 'exit'], {
+  const resourceNames = ['GlobeDataManager', 'GlobePulse', 'GlobeArcs', 'GlobeHeatmap', 'GlobeAlertClusters', 'GlobeReactorBeacons', 'GlobeSeismicWaves', 'AutoFollowEngine', 'BuildingTileManager', 'FlyModeController', 'GlobeTimeMachine', 'TimeScrubberHud', 'GlobeTimelineSync', 'GlobeHeatmapToggle', 'GlobeSearch', 'GlobeHUD', 'Globe4DManager', 'NavigationHUD', 'NavigationPanel', 'StreetTileManager', 'GpsTracker', 'GlobeSatellites', 'GlobeMiniMap', 'GlobeAudio'];
+  const Subject = diagnosticSubject('GodsVisionView', ['enter', 'exit', 'closeWebcamViewer'], {
+    GlobeWebcamLayer: WebcamLayer,
     ...Object.fromEntries(resourceNames.map(name => [name, Resource])), CesiumGlobe: Globe,
     performance: { now: () => now }, document: window.document,
     window: { setInterval() { intervals += 1; return 1; }, addEventListener() {}, removeEventListener() {} },
@@ -502,3 +508,53 @@ test('failed initialization and thrown cleanup keep existing failure behavior wi
   assert.throws(() => cleanup.subject.exit(), /cleanup fixture failure/);
   assert.deepEqual(cleanup.logs, []);
 });
+
+test('webcam startup failure retires only that layer and logs one fixed warning', async () => {
+  const pending = Promise.withResolvers<void>();
+  const { subject, logs, intervals } = viewDiagnostics(false, () => pending.promise);
+  await subject.enter();
+  const layer = subject.webcamLayer;
+  assert.ok(layer && subject.hud && subject.timeScrubber);
+  assert.equal(intervals(), 1);
+  const hud = subject.hud;
+  pending.reject(new Error('private fixture detail'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(subject.active, true);
+  assert.equal(subject.hud, hud);
+  assert.equal(subject.webcamLayer, null);
+  assert.equal(layer.destroys, 1);
+  subject.exit();
+  assert.equal(layer.destroys, 1);
+  assert.deepEqual(logs.filter(log => log.level !== 'INFO'), [
+    { level: 'WARN', label: '[GodsVisionView] Webcam layer unavailable', context: undefined },
+  ]);
+  assert.doesNotMatch(JSON.stringify(logs), /private fixture detail/);
+});
+
+for (const reopen of [false, true]) {
+  test(`webcam rejection after ${reopen ? 'reentry' : 'exit'} leaves the current globe untouched`, async () => {
+    const pending = Promise.withResolvers<void>();
+    let starts = 0;
+    const { subject, logs } = viewDiagnostics(false, () => ++starts === 1 ? pending.promise : Promise.resolve());
+    await subject.enter();
+    const retired = subject.webcamLayer;
+    subject.exit();
+    assert.equal(retired.destroys, 1);
+    assert.equal(subject.webcamLayer, null);
+    if (reopen) await subject.enter();
+    const replacement = subject.webcamLayer;
+    pending.reject(new Error('retired'));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(subject.active, reopen);
+    assert.equal(subject.webcamLayer, replacement);
+    assert.equal(retired.destroys, 1);
+    assert.equal(starts, reopen ? 2 : 1);
+    if (reopen) {
+      assert.notEqual(replacement, retired);
+      assert.equal(replacement.destroys, 0);
+      subject.exit();
+      assert.equal(replacement.destroys, 1);
+    }
+    assert.deepEqual(logs.filter(log => log.level !== 'INFO'), []);
+  });
+}

@@ -28,13 +28,15 @@ export function exitCodeFor(response) {
 function messageFor(response, key) {
   switch (response.code) {
     case 'not_running':
-    case 'unavailable':
       return "Crystal Ball isn't running.";
+    case 'unavailable':
+      return 'Crystal Ball is starting up and is not ready yet. Try again shortly.';
     case 'unsupported':
       return 'Settings control is not supported on this platform.';
     case 'unauthorized':
       return 'Token mismatch — restart Crystal Ball.';
     case 'loading':
+      return 'Settings are still loading from the Keychain. Try again shortly.';
     case 'saves_gated':
     case 'refused':
       return 'Saves are paused. Open Settings and click Reload from Keychain.';
@@ -63,6 +65,10 @@ async function obtainValue(key, positional, io) {
   if (io.stdinIsTTY) {
     const answer = await io.prompt(`Value for ${key} (hidden): `);
     if (answer.cancelled) return { exit: 130 };
+    if (answer.aborted) {
+      io.stderr('Input ended before a value was entered; nothing changed.\n');
+      return { exit: 1 };
+    }
     if (!answer.value) return { error: 'No value entered; nothing changed.' };
     if (Buffer.byteLength(answer.value) > MAX_VALUE) return { error: 'Value is longer than 4096 bytes.' };
     return { value: answer.value };
@@ -119,32 +125,41 @@ export async function runConfig(argv, io) {
   return 0;
 }
 
-function hiddenPrompt(label) {
+export function hiddenPrompt(label, env = {}) {
+  const { stdin = process.stdin, stderr = process.stderr, proc = process } = env;
   return new Promise((resolve) => {
-    const stdin = process.stdin;
     let value = '';
+    let finished = false;
     function finish(result) {
-      stdin.setRawMode(false);
+      if (finished) return;
+      finished = true;
+      try { stdin.setRawMode(false); } catch { /* terminal already closed */ }
       stdin.pause();
       stdin.off('data', onData);
-      process.off('SIGTERM', onSignal);
-      process.stderr.write('\n');
+      stdin.off('end', onEnd);
+      stdin.off('error', onEnd);
+      proc.off('SIGTERM', onSignal);
+      stderr.write('\n');
       resolve(result);
     }
     function onSignal() { finish({ cancelled: true }); }
+    function onEnd() { finish({ aborted: true }); }
     function onData(chunk) {
       for (const ch of chunk.toString('utf8')) {
         if (ch === '\u0003') return finish({ cancelled: true });
-        if (ch === '\u0004' || ch === '\r' || ch === '\n') return finish({ value });
+        if (ch === '\u0004') return finish({ aborted: true });
+        if (ch === '\r' || ch === '\n') return finish({ value });
         if (ch === '\u007f') value = value.slice(0, -1);
         else value += ch;
       }
     }
-    process.stderr.write(label);
-    process.once('SIGTERM', onSignal);
+    stderr.write(label);
+    proc.once('SIGTERM', onSignal);
     stdin.setRawMode(true);
     stdin.resume();
     stdin.on('data', onData);
+    stdin.on('end', onEnd);
+    stdin.on('error', onEnd);
   });
 }
 

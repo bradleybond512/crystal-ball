@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import net from 'node:net';
 import { join } from 'node:path';
 import test from 'node:test';
-import { exitCodeFor, runConfig } from '../config-command.mjs';
+import { EventEmitter } from 'node:events';
+import { exitCodeFor, hiddenPrompt, runConfig } from '../config-command.mjs';
 
 const SENTINEL = 'sk-SENTINEL-0123456789abcdef';
 const cli = new URL('../cli.mjs', import.meta.url).pathname;
@@ -176,4 +177,62 @@ test('a multibyte value over 4096 bytes is rejected even if under 4096 character
   h.io.readStdin = async () => 'é'.repeat(3000);
   assert.equal(await runConfig(['set', 'GROQ_API_KEY'], h.io), 1);
   assert.equal(h.requests.length, 0);
+});
+
+function fakeTty() {
+  const stdin = new EventEmitter();
+  stdin.raw = null;
+  stdin.setRawMode = (v) => { stdin.raw = v; };
+  stdin.resume = () => {};
+  stdin.pause = () => {};
+  const proc = new EventEmitter();
+  const written = [];
+  return { stdin, proc, stderr: { write: (s) => written.push(s) }, written };
+}
+
+test('hidden prompt: Enter submits, Ctrl-C cancels, Ctrl-D aborts without a value', async () => {
+  let t = fakeTty();
+  let p = hiddenPrompt('v: ', t);
+  t.stdin.emit('data', Buffer.from(SENTINEL + '\r'));
+  assert.equal((await p).value, SENTINEL);
+  assert.equal(t.stdin.raw, false);
+  t = fakeTty();
+  p = hiddenPrompt('v: ', t);
+  t.stdin.emit('data', Buffer.from('abc\u0003'));
+  assert.deepEqual(await p, { cancelled: true });
+  t = fakeTty();
+  p = hiddenPrompt('v: ', t);
+  t.stdin.emit('data', Buffer.from(SENTINEL + '\u0004'));
+  const r = await p;
+  assert.deepEqual(r, { aborted: true });
+  assert.equal(t.stdin.raw, false);
+  assert.ok(!t.written.join('').includes(SENTINEL));
+});
+
+test('hidden prompt: a closed or errored stdin aborts instead of hanging', async () => {
+  for (const ev of ['end', 'error']) {
+    const t = fakeTty();
+    const p = hiddenPrompt('v: ', t);
+    t.stdin.emit(ev, ...(ev === 'error' ? [new Error('closed')] : []));
+    assert.deepEqual(await p, { aborted: true });
+  }
+});
+
+test('an aborted prompt exits 1 with no request', async () => {
+  const h = harness();
+  h.io.stdinIsTTY = true;
+  h.io.prompt = async () => ({ aborted: true });
+  assert.equal(await runConfig(['set', 'GROQ_API_KEY'], h.io), 1);
+  assert.equal(h.requests.length, 0);
+});
+
+test('unavailable and loading messages say starting up / still loading, with unchanged exit codes', async () => {
+  let h = harness({ reply: () => ({ ok: false, code: 'unavailable' }) });
+  assert.equal(await runConfig(['list'], h.io), 2);
+  assert.match(h.err.join(''), /starting up/);
+  assert.doesNotMatch(h.err.join(''), /isn't running/);
+  h = harness({ reply: () => ({ ok: false, code: 'loading' }) });
+  assert.equal(await runConfig(['list'], h.io), 1);
+  assert.match(h.err.join(''), /still loading from the Keychain/);
+  assert.doesNotMatch(h.err.join(''), /Reload/);
 });

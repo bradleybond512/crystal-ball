@@ -41,9 +41,10 @@ export function controlRequest(request, options = {}) {
 
   return new Promise((resolve) => {
     let settled = false;
+    let connected = false;
     let buf = '';
     const socket = net.createConnection(socketPath);
-    const timer = setTimeout(() => done(unknown), timeoutMs);
+    const timer = setTimeout(() => done(connected ? unknown : local('failed', 'Could not connect to Crystal Ball.')), timeoutMs);
     function done(value) {
       if (settled) return;
       settled = true;
@@ -52,7 +53,10 @@ export function controlRequest(request, options = {}) {
       resolve(value);
     }
     socket.setEncoding('utf8');
-    socket.on('connect', () => socket.write(JSON.stringify({ token, ...request }) + '\n'));
+    socket.on('connect', () => {
+      connected = true;
+      socket.write(JSON.stringify({ token, ...request }) + '\n');
+    });
     socket.on('data', (chunk) => {
       buf += chunk;
       if (buf.length > MAX_RESPONSE) return done(local('failed', 'Response too large.'));
@@ -67,7 +71,7 @@ export function controlRequest(request, options = {}) {
     socket.on('end', () => done(unknown));
     socket.on('error', (err) => {
       if (err.code === 'ENOENT' || err.code === 'ECONNREFUSED') return done(local('not_running', "Crystal Ball isn't running."));
-      done(unknown);
+      done(connected ? unknown : local('failed', 'Could not connect to Crystal Ball.'));
     });
   });
 }

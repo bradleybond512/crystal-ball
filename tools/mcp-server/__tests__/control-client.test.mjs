@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -76,4 +76,29 @@ test('a client timeout on a write is pending and never retried', async () => {
 test('non-unix platforms are unsupported', async () => {
   const out = await controlRequest({ op: 'list' }, { ...fakeRoot(), platform: 'win32' });
   assert.equal(out.code, 'unsupported');
+});
+
+test('a connect-time error other than ENOENT/ECONNREFUSED is failed, never pending', async () => {
+  const paths = fakeRoot();
+  // A regular file is not a socket: connect fails with ENOTSOCK/ECONNREFUSED-class errors before any write.
+  const notSocket = join(paths.logsDir, 'plain');
+  writeFileSync(notSocket, '');
+  const out = await controlRequest({ op: 'set', key: 'K', value: SENTINEL }, { ...paths, socketPath: notSocket });
+  assert.notEqual(out.code, 'pending');
+  assert.ok(['failed', 'not_running'].includes(out.code));
+  assert.ok(!JSON.stringify(out).includes(SENTINEL));
+});
+
+test('a permission error before connect is failed', async () => {
+  const dir = mkdtempSync('/tmp/cbcc-');
+  writeFileSync(join(dir, 'sidecar.token'), 'tok\n');
+  const sock = join(dir, 's.sock');
+  const srv = net.createServer();
+  await new Promise((r) => srv.listen(sock, r));
+  chmodSync(sock, 0o000);
+  try {
+    const out = await controlRequest({ op: 'set', key: 'K', value: SENTINEL }, { logsDir: dir, socketPath: sock });
+    if (process.getuid?.() === 0) return;
+    assert.equal(out.code, 'failed');
+  } finally { await new Promise((r) => srv.close(r)); }
 });

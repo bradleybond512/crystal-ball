@@ -339,6 +339,8 @@
     "test:pwa-deployment": "node --test --import tsx tests/deployment-base.test.mts tests/pwa-output.test.mts tests/deploy-config.test.mjs",
     "pwa:check-output": "node --import tsx scripts/check-pwa-output.mjs",
     "test:local-basemap": "node --import tsx --test src/components/__tests__/deckgl-local-basemap.test.mts tests/countries-geojson.test.mjs",
+    "test:control-socket": "node --test tests/control-socket-native.test.mjs",
+    "test:mcp-settings": "node --test tools/mcp-server/__tests__/config-command.test.mjs tools/mcp-server/__tests__/control-client.test.mjs tools/mcp-server/__tests__/settings-tools.test.mjs",
     "test:secret-boundary": "node --test tests/secret-boundary.test.mjs tests/sidecar-secret-routing-boundary.test.mjs tests/ucdp-local-boundary.test.mjs src-tauri/sidecar/secret-sync.test.mjs && tsx --test src/services/__tests__/secret-boundary.test.mts src/services/__tests__/keychain.test.mts src/components/__tests__/key-dashboard-secret-boundary.test.mts",
     "test:mcp-companion": "node --test tests/mcp-companion-suite.test.mjs tests/mcp-suite-entry.test.mjs",
     "test:mcp-install-smoke": "node --test tests/mcp-install-smoke-suite.test.mjs",

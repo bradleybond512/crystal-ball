@@ -9,7 +9,7 @@
 
 import { generateText, type LlmResult } from '@/services/llm-adapter';
 import { getApiBaseUrl } from '@/services/runtime';
-import { getSecretState } from '@/services/runtime-config';
+import { getRuntimeConfigSnapshot, getSecretState } from '@/services/runtime-config';
 
 export const AI_BRIEF_TTL_MS = 30 * 60 * 1000;
 
@@ -228,8 +228,14 @@ export interface GenerateAiBriefOptions {
   generator?: typeof generateText;
   /** Test seam — defaults to runtime-config secret state probe. */
   isApiKeyConfigured?: () => boolean;
+  /** Test seam — the configured CLAUDE_MODEL override; part of the cache key. */
+  resolveModel?: () => string;
   /** Test seam — defaults to Date.now. */
   now?: () => number;
+}
+
+function defaultResolveModel(): string {
+  return getRuntimeConfigSnapshot().secrets.CLAUDE_MODEL?.value?.trim() ?? '';
 }
 
 function defaultIsApiKeyConfigured(): boolean {
@@ -243,7 +249,8 @@ export async function generateAiBrief(opts: GenerateAiBriefOptions = {}): Promis
   const now = (opts.now ?? Date.now)();
 
   const snapshot = await snapshotProvider();
-  const fingerprint = snapshotFingerprint(snapshot);
+  // A model change must not serve a brief generated (and labelled) by the old model.
+  const fingerprint = `${(opts.resolveModel ?? defaultResolveModel)()}|${snapshotFingerprint(snapshot)}`;
 
   if (!opts.force && _cache && !shouldRegenerate(_cache, fingerprint, now)) {
     return {

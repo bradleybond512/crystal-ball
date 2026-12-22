@@ -228,7 +228,7 @@ fn read_response(backend: &dyn ControlBackend, only: Option<&str>) -> Value {
     let settings: Vec<Value> = view
         .values
         .iter()
-        .filter(|(k, _)| only.map_or(true, |o| o == k))
+        .filter(|(k, _)| only.is_none_or(|o| o == k))
         .map(|(k, v)| json!({ "key": k, "value": mask_setting(k, v.as_deref()) }))
         .collect();
     json!({

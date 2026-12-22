@@ -326,6 +326,13 @@ for (const cat of KEY_CATEGORIES) {
   for (const key of cat.keys) KEY_TO_CATEGORY.set(key, cat);
 }
 
+/** Optional keys shown in a category but not counted toward the essential-tier setup progress. */
+const NON_ESSENTIAL_KEYS: ReadonlySet<RuntimeSecretKey> = new Set<RuntimeSecretKey>(['CLAUDE_MODEL']);
+
+export function essentialKeysOf(cat: KeyCategory): RuntimeSecretKey[] {
+  return cat.keys.filter((k) => !NON_ESSENTIAL_KEYS.has(k));
+}
+
 export function categoryFor(key: RuntimeSecretKey): KeyCategory | undefined {
   return KEY_TO_CATEGORY.get(key);
 }

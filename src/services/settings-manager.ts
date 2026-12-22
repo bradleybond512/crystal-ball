@@ -21,6 +21,8 @@ export class SettingsManager {
   private validatedKeys = new Map<RuntimeSecretKey, boolean>();
   private validationMessages = new Map<RuntimeSecretKey, string>();
 
+  /** Drafts whose save threw (e.g. pending on the Keychain). In-memory only; never read from native. */
+  private unconfirmedSubmissions = new Map<RuntimeSecretKey, string>();
   private revision = 0;
   private approvedRevision = -1;
 
@@ -119,7 +121,13 @@ export class SettingsManager {
   private async writeDrafts(revision: number): Promise<void> {
     const drafts = new Map(this.pendingSecrets);
     for (const [key, value] of drafts) {
-      await setSecretValue(key, value);
+      try {
+        await setSecretValue(key, value);
+      } catch (error) {
+        this.unconfirmedSubmissions.set(key, value);
+        throw error;
+      }
+      this.unconfirmedSubmissions.delete(key);
       if (this.revision !== revision) return;
       this.pendingSecrets.delete(key);
       this.validatedKeys.delete(key);
@@ -137,6 +145,21 @@ export class SettingsManager {
 
   getPending(key: RuntimeSecretKey): string | undefined {
  return this.pendingSecrets.get(key);
+  }
+
+  /**
+   * A commit notice for a key whose draft is exactly what this window already
+   * submitted is the user's own late save: drop the draft and return true.
+   */
+  settleOwnSubmission(key: RuntimeSecretKey): boolean {
+    const submitted = this.unconfirmedSubmissions.get(key);
+    if (submitted === undefined) return false;
+    this.unconfirmedSubmissions.delete(key);
+    if (this.pendingSecrets.get(key) !== submitted) return false;
+    this.pendingSecrets.delete(key);
+    this.validatedKeys.delete(key);
+    this.validationMessages.delete(key);
+    return true;
   }
 
   hasPending(key: RuntimeSecretKey): boolean {

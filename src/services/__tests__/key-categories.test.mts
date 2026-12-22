@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { KEY_CATEGORIES, categoryFor } from '../settings-constants.ts';
+import { KEY_CATEGORIES, categoryFor, essentialKeysOf } from '../settings-constants.ts';
 
 test('every category has a unique id and tier', () => {
   const ids = KEY_CATEGORIES.map((c) => c.id);
@@ -29,4 +29,11 @@ test('categoryFor returns the right tier for a known key', () => {
 test('categoryFor returns undefined for uncategorized keys', () => {
   assert.equal(categoryFor('CRYSTALBALL_API_KEY'), undefined);
   assert.equal(categoryFor('WS_RELAY_URL'), undefined);
+});
+
+test('CLAUDE_MODEL is listed in Core LLMs but not counted as an essential key', () => {
+  const llm = KEY_CATEGORIES.find((c) => c.id === 'llm')!;
+  assert.ok(llm.keys.includes('CLAUDE_MODEL'));
+  assert.ok(!essentialKeysOf(llm).includes('CLAUDE_MODEL'));
+  assert.ok(essentialKeysOf(llm).includes('ANTHROPIC_API_KEY'));
 });

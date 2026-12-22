@@ -72,7 +72,10 @@ export class RuntimeConfigPanel extends Panel {
  this.featureFilter = options.featureFilter;
  this.unsubscribe = subscribeRuntimeConfig(() => this.render());
  this.unsubscribeSettingsChanged = subscribeSettingsChanged((keys) => {
- for (const key of keys) if (this.drafts.hasPending(key)) this.changedElsewhere.add(key);
+ for (const key of keys) {
+ if (this.drafts.settleOwnSubmission(key)) continue;
+ if (this.drafts.hasPending(key)) this.changedElsewhere.add(key);
+ }
  this.render();
  });
  if (!isDesktopRuntime()) {

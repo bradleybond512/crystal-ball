@@ -22,7 +22,7 @@ const deps: Record<string, any> = {
   },
   '../services/settings-constants': {
     KEY_CATEGORIES: [{ id: 'llm', label: 'Core LLMs', tier: 1, keys: ['GROQ_API_KEY', 'OLLAMA_API_URL', 'ANTHROPIC_API_KEY'] }],
-    HUMAN_LABELS: {}, KEY_DESCRIPTIONS: {}, SIGNUP_URLS: {}, KEY_SETUP_STEPS: {},
+    essentialKeysOf: (c: { keys: string[] }) => c.keys, HUMAN_LABELS: {}, KEY_DESCRIPTIONS: {}, SIGNUP_URLS: {}, KEY_SETUP_STEPS: {},
     PLAINTEXT_KEYS: new Set(['OLLAMA_API_URL']),
   },
   '../services/wizard-state': { getKeyStatus: () => undefined, setKeyStatus: () => {} },

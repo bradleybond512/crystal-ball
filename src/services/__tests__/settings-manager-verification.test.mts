@@ -72,3 +72,19 @@ test('an edit during a vault write survives and unchecked later keys are never w
   assert.equal(manager.getPending('GROQ_API_KEY'), 'sample-b');
   assert.deepEqual(writes, ['GROQ_API_KEY']);
 });
+
+test('a draft whose save threw is dropped when its own commit notice arrives, but a changed draft is kept', async () => {
+  let fail = true;
+  const { manager } = fixture(undefined, async () => { if (fail) throw new Error('pending'); });
+  manager.setPending('GROQ_API_KEY', 'sample-a');
+  await assert.rejects(manager.commitPendingSecrets());
+  assert.equal(manager.settleOwnSubmission('GROQ_API_KEY'), true);
+  assert.equal(manager.hasPending('GROQ_API_KEY'), false);
+  manager.setPending('GROQ_API_KEY', 'sample-a');
+  await assert.rejects(manager.commitPendingSecrets());
+  manager.setPending('GROQ_API_KEY', 'sample-b');
+  assert.equal(manager.settleOwnSubmission('GROQ_API_KEY'), false);
+  assert.equal(manager.hasPending('GROQ_API_KEY'), true);
+  assert.equal(manager.settleOwnSubmission('ANTHROPIC_API_KEY'), false);
+  fail = false;
+});

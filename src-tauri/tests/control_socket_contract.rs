@@ -13,8 +13,11 @@ mod vault_coordinator;
 
 use control_socket::*;
 use serde_json::Value;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
-use vault_coordinator::{LoadPhase, MutateOutcome};
+use vault_coordinator::{
+    LateOutcome, LoadPhase, MutateOutcome, ReadResult, VaultCoordinator, VaultState, VaultStore,
+};
 
 const SENTINEL: &str = "sk-SENTINEL-0123456789abcdef";
 const TOKEN: &str = "fake-token-abc"; // secret-scan: allow (test fixture)
@@ -497,4 +500,200 @@ fn a_fifth_concurrent_connection_gets_busy() {
         true,
         "slots are released"
     );
+}
+
+#[derive(Default)]
+struct MemStore {
+    events: Mutex<Vec<String>>,
+    holds: Mutex<VecDeque<mpsc::Receiver<Result<(), String>>>>,
+}
+impl MemStore {
+    fn hold_next_write(&self) -> mpsc::Sender<Result<(), String>> {
+        let (tx, rx) = mpsc::channel();
+        self.holds.lock().unwrap().push_back(rx);
+        tx
+    }
+    fn events(&self) -> Vec<String> {
+        self.events.lock().unwrap().clone()
+    }
+    fn wait_for(&self, needle: &str) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !self.events().iter().any(|e| e == needle) {
+            assert!(
+                Instant::now() < deadline,
+                "timed out waiting for {needle}: {:?}",
+                self.events()
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
+impl VaultStore for MemStore {
+    fn write_vault(&self, _s: &HashMap<String, String>) -> Result<(), String> {
+        let hold = self.holds.lock().unwrap().pop_front();
+        match hold {
+            Some(rx) => rx.recv().unwrap_or(Err("dropped".into())),
+            None => Ok(()),
+        }
+    }
+    fn write_shadow(&self, _s: &HashMap<String, String>) {}
+    fn push_key(&self, key: &str, _v: Option<&str>) {
+        self.events.lock().unwrap().push(format!("push:{key}"));
+    }
+    fn push_all(&self, _s: &HashMap<String, String>) {}
+    fn push_launch_keys(&self, _g: u64, _k: Vec<String>) {}
+    fn finish_migration(&self, _k: &[String]) {}
+    fn late_outcome(&self, _o: &LateOutcome) {}
+    fn committed(&self, key: &str) {
+        self.events.lock().unwrap().push(format!("committed:{key}"));
+    }
+}
+
+const KEYS: [&str; 2] = ["OLLAMA_MODEL", "GROQ_API_KEY"];
+
+struct CoordBackend {
+    state: Arc<VaultState>,
+    writer: VaultCoordinator,
+    wait: Duration,
+}
+impl ControlBackend for CoordBackend {
+    fn token(&self) -> Option<String> {
+        Some(TOKEN.into())
+    }
+    fn phase(&self) -> LoadPhase {
+        self.state.phase()
+    }
+    fn is_supported(&self, key: &str) -> bool {
+        KEYS.contains(&key)
+    }
+    fn read(&self) -> ReadView {
+        let snap = self.state.snapshot();
+        let ws = self.writer.write_state();
+        ReadView {
+            values: KEYS
+                .iter()
+                .map(|k| (k.to_string(), snap.get(*k).cloned()))
+                .collect(),
+            source: self.state.source().as_str(),
+            revision: ws.revision,
+            pending_writes: ws.pending,
+        }
+    }
+    fn mutate(&self, key: &str, value: Option<String>) -> MutateOutcome {
+        self.writer.mutate(key, value, self.wait)
+    }
+}
+
+fn coord(load: ReadResult, wait: Duration) -> (Arc<CoordBackend>, Arc<MemStore>) {
+    let state = Arc::new(VaultState::new());
+    let store = Arc::new(MemStore::default());
+    let (writer, _t) = VaultCoordinator::start(state.clone(), store.clone()).unwrap();
+    writer.load(load, state.generation(), Duration::from_secs(5));
+    (
+        Arc::new(CoordBackend {
+            state,
+            writer,
+            wait,
+        }),
+        store,
+    )
+}
+
+fn vault(pairs: &[(&str, &str)]) -> ReadResult {
+    ReadResult::Vault(
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+    )
+}
+
+#[test]
+fn socket_writes_commit_through_the_real_coordinator_and_fire_the_hook() {
+    let (backend, store) = coord(vault(&[]), Duration::from_secs(5));
+    let root = temp_root();
+    let server = start_with(&root, backend.clone(), fast()).unwrap();
+    let out = call(
+        server.path(),
+        r#"{"token":"fake-token-abc","op":"set","key":"OLLAMA_MODEL","value":"gemma4:12b"}"#,
+    );
+    assert_eq!(out["code"], "saved");
+    assert_eq!(out["sidecarSync"], "queued");
+    store.wait_for("committed:OLLAMA_MODEL");
+    let read = call(
+        server.path(),
+        r#"{"token":"fake-token-abc","op":"get","key":"OLLAMA_MODEL"}"#,
+    );
+    assert_eq!(read["settings"][0]["value"], "gemma4:12b");
+    assert_eq!(read["source"], "vault");
+}
+
+#[test]
+fn gui_and_socket_writes_to_one_key_commit_in_order() {
+    let (backend, store) = coord(vault(&[]), Duration::from_secs(5));
+    let root = temp_root();
+    let server = start_with(&root, backend.clone(), fast()).unwrap();
+    let hold = store.hold_next_write();
+    let gui = {
+        let b = backend.clone();
+        std::thread::spawn(move || {
+            b.writer
+                .mutate("OLLAMA_MODEL", Some("gui".into()), Duration::from_secs(5))
+        })
+    };
+    std::thread::sleep(Duration::from_millis(50));
+    let path = server.path().to_path_buf();
+    let cli = std::thread::spawn(move || {
+        call(
+            &path,
+            r#"{"token":"fake-token-abc","op":"set","key":"OLLAMA_MODEL","value":"cli"}"#,
+        )
+    });
+    std::thread::sleep(Duration::from_millis(50));
+    hold.send(Ok(())).unwrap();
+    assert_eq!(gui.join().unwrap(), MutateOutcome::Saved);
+    assert_eq!(cli.join().unwrap()["code"], "saved");
+    assert_eq!(
+        backend
+            .state
+            .snapshot()
+            .get("OLLAMA_MODEL")
+            .map(String::as_str),
+        Some("cli")
+    );
+}
+
+#[test]
+fn a_shadow_load_gates_socket_saves_and_reports_provenance() {
+    let (backend, _store) = coord(ReadResult::Shadow(HashMap::new()), Duration::from_secs(5));
+    let root = temp_root();
+    let server = start_with(&root, backend, fast()).unwrap();
+    let out = call(
+        server.path(),
+        r#"{"token":"fake-token-abc","op":"set","key":"OLLAMA_MODEL","value":"x"}"#,
+    );
+    assert_eq!(out["code"], "saves_gated");
+    assert_eq!(
+        call(server.path(), r#"{"token":"fake-token-abc","op":"list"}"#)["source"],
+        "shadow"
+    );
+}
+
+#[test]
+fn a_slow_store_reports_pending_then_commits_and_fires_the_hook() {
+    let (backend, store) = coord(vault(&[]), Duration::from_millis(60));
+    let root = temp_root();
+    let server = start_with(&root, backend.clone(), fast()).unwrap();
+    let hold = store.hold_next_write();
+    let out = call(
+        server.path(),
+        r#"{"token":"fake-token-abc","op":"set","key":"OLLAMA_MODEL","value":"slow"}"#,
+    );
+    assert_eq!(out["code"], "pending");
+    assert_eq!(
+        call(server.path(), r#"{"token":"fake-token-abc","op":"list"}"#)["pendingWrites"],
+        1
+    );
+    hold.send(Ok(())).unwrap();
+    store.wait_for("committed:OLLAMA_MODEL");
 }

@@ -96,3 +96,39 @@ test('claude-agent.js: sends CLAUDE_MODEL to Anthropic per request and falls bac
   assert.equal(models[0], 'claude-sonnet-4-5');
   assert.equal(models.at(-1), 'claude-haiku-4-5');
 });
+
+test('claude-agent.js: one run keeps one model even when CLAUDE_MODEL changes between turns', async () => {
+  const saved = { model: process.env.CLAUDE_MODEL, key: process.env.ANTHROPIC_API_KEY };
+  const originalFetch = globalThis.fetch;
+  const models = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('api.anthropic.com')) {
+      models.push(JSON.parse(init.body).model);
+      const first = models.length === 1;
+      // The setting changes while the first turn is in flight.
+      if (first) process.env.CLAUDE_MODEL = 'claude-opus-4-5';
+      const content = first
+        ? [{ type: 'tool_use', id: 't1', name: 'get_cyber_threats', input: {} }]
+        : [{ type: 'text', text: 'done' }];
+      return new Response(
+        JSON.stringify({ stop_reason: first ? 'tool_use' : 'end_turn', content }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  process.env.ANTHROPIC_API_KEY = 'sk-test-placeholder';
+  process.env.CLAUDE_MODEL = 'claude-sonnet-4-5';
+  let res;
+  try {
+    ({ res } = await invokeHandler(handler, { method: 'POST', body: { query: 'status' } }));
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [k, v] of [['CLAUDE_MODEL', saved.model], ['ANTHROPIC_API_KEY', saved.key]]) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  }
+  assert.deepEqual(models, ['claude-sonnet-4-5', 'claude-sonnet-4-5']);
+  assert.equal(res.body.model, 'claude-sonnet-4-5');
+  assert.equal(res.body.turns, 2);
+});

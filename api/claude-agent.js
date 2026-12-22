@@ -312,6 +312,8 @@ async function toolGetCyberThreats(baseUrl) {
 
 // eslint-disable-next-line sonarjs/cognitive-complexity -- multi-turn tool-use state machine
 async function runAgentLoop(apiKey, userQuery, baseUrl) {
+  // Resolved once: a CLAUDE_MODEL change mid-run must not mix models in one run.
+  const model = resolveAgentModel();
   const dateStr = new Date().toISOString().split('T')[0];
   const systemPrompt =
  `You are a senior intelligence analyst for Crystal Ball, a real-time OSINT dashboard. ` +
@@ -330,7 +332,7 @@ async function runAgentLoop(apiKey, userQuery, baseUrl) {
 
   for (let turn = 0; turn < MAX_TURNS; turn++) {
  const body = JSON.stringify({
- model: resolveAgentModel(),
+ model,
  system: systemPrompt,
  messages,
  tools: TOOLS,
@@ -368,7 +370,7 @@ async function runAgentLoop(apiKey, userQuery, baseUrl) {
  return {
  response: textBlock?.text?.trim() || '',
  toolCalls: toolCallLog,
- model: resolveAgentModel(),
+ model,
  turns: turn + 1,
  };
  }
@@ -406,7 +408,7 @@ async function runAgentLoop(apiKey, userQuery, baseUrl) {
   return {
  response: textBlock?.text?.trim() || 'Analysis incomplete — maximum tool call depth reached.',
  toolCalls: toolCallLog,
- model: resolveAgentModel(),
+ model,
  turns: MAX_TURNS,
   };
 }

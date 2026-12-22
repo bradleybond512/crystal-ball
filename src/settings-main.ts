@@ -348,8 +348,12 @@ function applySettingsChanged(keys: RuntimeSecretKey[]): void {
     const model = key === 'OLLAMA_MODEL' ? area?.querySelector<HTMLInputElement>('input[data-model-manual]') : null;
     const el = field ?? model;
     // Text typed but not yet blurred is still a draft; it must not be overwritten.
-    if (el && PLAINTEXT_KEYS.has(key) && !settingsManager.hasPending(key) && el.value !== el.defaultValue) {
-      settingsManager.setPending(key, el.value.trim());
+    // Checked before settling, so a newer edit typed while an earlier save is pending survives.
+    if (el && PLAINTEXT_KEYS.has(key)) {
+      const dirty = settingsManager.hasPending(key)
+        ? el.value.trim() !== settingsManager.getPending(key)
+        : el.value !== el.defaultValue;
+      if (dirty) settingsManager.setPending(key, el.value.trim());
     }
     if (settingsManager.settleOwnSubmission(key)) changedElsewhere.delete(key);
     else if (settingsManager.hasPending(key)) changedElsewhere.add(key);
@@ -367,8 +371,8 @@ function applySettingsChanged(keys: RuntimeSecretKey[]): void {
     el.defaultValue = value;
     if (key === 'OLLAMA_MODEL') {
       const select = row?.querySelector<HTMLSelectElement>('select[data-model-select]');
-      if (select && value) {
-        if (![...select.options].some((o) => o.value === value)) select.add(new Option(value, value));
+      if (select) {
+        if (![...select.options].some((o) => o.value === value)) select.add(new Option(value || 'No model selected', value));
         select.value = value;
       }
     }

@@ -13,13 +13,19 @@ function load() {
   const source = readFileSync(new URL('../../settings-main.ts', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } });
   const drafts = new Map<string, string>();
-  const settled = new Set<string>();
+  const settled = new Map<string, string>();
   const manager = {
     hasPending: (key: string) => drafts.has(key),
     getPending: (key: string) => drafts.get(key),
     setPending: (key: string, value: string) => drafts.set(key, value),
     getValidationState: () => ({}),
-    settleOwnSubmission: (key: string) => { if (!settled.has(key)) return false; drafts.delete(key); return true; },
+    settleOwnSubmission: (key: string) => {
+      const submitted = settled.get(key);
+      settled.delete(key);
+      if (submitted === undefined || drafts.get(key) !== submitted || snapshot[key]?.value !== submitted) return false;
+      drafts.delete(key);
+      return true;
+    },
   };
   const snapshot: Record<string, { value: string }> = { OLLAMA_API_URL: { value: 'http://old' }, WS_RELAY_URL: { value: 'ws://old' } };
   let listener: ((keys: string[]) => void) | undefined;
@@ -31,12 +37,12 @@ function load() {
       subscribeSettingsChanged: (l: (keys: string[]) => void) => { listener = l; return () => { unsubscribed++; }; },
     },
     '@/services/credential-evidence': { getCredentialEvidenceDisplay: () => ({ state: 'verified', text: 'verified', title: '' }) },
-    '@/services/settings-constants': { HUMAN_LABELS: {}, SIGNUP_URLS: {}, PLAINTEXT_KEYS: new Set(['OLLAMA_API_URL', 'WS_RELAY_URL']), MASKED_SENTINEL: '••••' },
+    '@/services/settings-constants': { HUMAN_LABELS: {}, SIGNUP_URLS: {}, PLAINTEXT_KEYS: new Set(['OLLAMA_API_URL', 'WS_RELAY_URL', 'OLLAMA_MODEL']), MASKED_SENTINEL: '••••' },
     '@/utils/sanitize': { escapeHtml: (value: string) => value },
   };
   const script = compiled.outputText.slice(0, compiled.outputText.lastIndexOf("localStorage.setItem('wm-settings-open'"))
     + '\nsettingsManager = manager; return { renderSecretInput, startSettingsChangedSync };';
-  const api = vm.compileFunction(script, ['require', 'exports', 'document', 'window', 'manager'])((id: string) => modules[id] || {}, {}, document, win, manager);
+  const api = vm.compileFunction(script, ['require', 'exports', 'document', 'window', 'manager', 'Option'])((id: string) => modules[id] || {}, {}, document, win, manager, function Option(text: string, value: string) { const o = document.createElement('option'); o.text = text; o.value = value; return o; });
   const area = document.createElement('section');
   area.id = 'contentArea';
   document.body.append(area);
@@ -86,12 +92,40 @@ test('the window\'s own late save settles its draft without a hint', () => {
   const t = load();
   t.api.startSettingsChangedSync();
   t.drafts.set('OLLAMA_API_URL', 'http://mine');
-  t.settled.add('OLLAMA_API_URL');
+  t.settled.set('OLLAMA_API_URL', 'http://mine');
+  t.render();
   t.snapshot.OLLAMA_API_URL = { value: 'http://mine' };
   t.fire(['OLLAMA_API_URL']);
   assert.equal(t.drafts.has('OLLAMA_API_URL'), false);
   assert.equal(input(t.area, 'OLLAMA_API_URL').value, 'http://mine');
   assert.equal(t.area.querySelector('[data-changed-elsewhere]'), null);
+});
+
+test('a newer edit typed while an earlier save is pending survives that save landing', () => {
+  const t = load();
+  t.api.startSettingsChangedSync();
+  t.drafts.set('OLLAMA_API_URL', 'http://first');
+  t.settled.set('OLLAMA_API_URL', 'http://first');
+  t.render();
+  input(t.area, 'OLLAMA_API_URL').value = 'http://second';
+  t.snapshot.OLLAMA_API_URL = { value: 'http://first' };
+  t.fire(['OLLAMA_API_URL']);
+  assert.equal(input(t.area, 'OLLAMA_API_URL').value, 'http://second');
+  assert.equal(t.drafts.get('OLLAMA_API_URL'), 'http://second');
+  assert.ok(t.area.querySelector('[data-changed-elsewhere]'));
+});
+
+test('unsetting the Ollama model clears both the manual field and the dropdown selection', () => {
+  const t = load();
+  t.api.startSettingsChangedSync();
+  t.snapshot.OLLAMA_MODEL = { value: 'llama3' };
+  t.area.innerHTML = t.api.renderSecretInput('OLLAMA_MODEL', 'x');
+  const select = t.area.querySelector<HTMLSelectElement>('select[data-model-select]')!;
+  assert.equal(select.value, 'llama3');
+  delete t.snapshot.OLLAMA_MODEL;
+  t.fire(['OLLAMA_MODEL']);
+  assert.equal(t.area.querySelector<HTMLInputElement>('input[data-model-manual]')!.value, '');
+  assert.equal(select.value, '');
 });
 
 test('the returned function unsubscribes', () => {

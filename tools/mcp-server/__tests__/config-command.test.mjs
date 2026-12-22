@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -149,23 +149,6 @@ test('no-leak: the sentinel never reaches output or the app log dir', async () =
   } finally { server.close(); }
 });
 
-test('the hidden prompt restores terminal echo after Ctrl-C', { skip: process.platform !== 'darwin' || !existsSync('/usr/bin/script') }, async () => {
-  const home = mkdtempSync('/tmp/cbhome-');
-  const logs = join(home, 'Library/Logs', APP);
-  mkdirSync(logs, { recursive: true });
-  writeFileSync(join(logs, 'sidecar.token'), 'tok');
-  const inner = `"${process.execPath}" "${cli}" config set GROQ_API_KEY; echo "EXIT=$?"; stty -a`;
-  // script(1) needs a real pipe or tty on stdin (a Node socketpair fails tcgetattr), so feed Ctrl-C from a shell pipe.
-  const feeder = `(sleep 1.5; printf '\\003'; sleep 2) | /usr/bin/script -q /dev/null /bin/sh -c '${inner.replaceAll("'", "'\\''")}'`;
-  const child = spawn('/bin/sh', ['-c', feeder], { env: { ...process.env, HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] });
-  let output = '';
-  child.stdout.on('data', (d) => { output += d; });
-  await new Promise((r) => child.on('close', r));
-  assert.match(output, /EXIT=130/);
-  assert.match(output, /(^|\s)echo(\s|$)/m, `echo not restored: ${output}`);
-  assert.doesNotMatch(output, /(^|\s)-echo(\s|$)/m);
-});
-
 test('an oversized positional value is rejected locally without echoing it', async () => {
   const h = harness();
   assert.equal(await runConfig(['set', 'GROQ_API_KEY', SENTINEL + 'a'.repeat(5000)], h.io), 1);
@@ -219,6 +202,52 @@ test('hidden prompt: a closed or errored stdin aborts instead of hanging', async
     assert.deepEqual(await p, { aborted: true });
   }
 });
+
+const rawLog = (t) => {
+  const log = [];
+  const set = t.stdin.setRawMode;
+  t.stdin.setRawMode = (v) => { log.push(v); set(v); };
+  return log;
+};
+
+for (const [name, bytes, exit] of [['Ctrl-C', '\u0003', 130], ['Ctrl-D', '\u0004', 1]]) {
+  test(`the real hidden prompt restores terminal echo and sends nothing after ${name}`, async () => {
+    const h = harness();
+    const t = fakeTty();
+    const raw = rawLog(t);
+    t.stdin.isTTY = true;
+    h.io.stdinIsTTY = true;
+    h.io.prompt = (label) => hiddenPrompt(label, t);
+    const run = runConfig(['set', 'GROQ_API_KEY'], h.io);
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(raw, [true]);
+    t.stdin.emit('data', Buffer.from(SENTINEL.slice(0, 8)));
+    t.stdin.emit('data', Buffer.from(bytes));
+    assert.equal(await run, exit);
+    assert.deepEqual(raw, [true, false]);
+    assert.equal(h.requests.length, 0);
+    assert.ok(!t.written.join('').includes(SENTINEL.slice(0, 8)), 'typed characters were echoed');
+    assert.ok(!h.all().includes(SENTINEL.slice(0, 8)));
+  });
+}
+
+for (const ev of ['end', 'error']) {
+  test(`the real hidden prompt restores terminal echo when stdin emits ${ev}`, async () => {
+    const h = harness();
+    const t = fakeTty();
+    const raw = rawLog(t);
+    h.io.stdinIsTTY = true;
+    h.io.prompt = (label) => hiddenPrompt(label, t);
+    const run = runConfig(['set', 'GROQ_API_KEY'], h.io);
+    await new Promise((r) => setImmediate(r));
+    t.stdin.emit('data', Buffer.from('partial'));
+    t.stdin.emit(ev, ...(ev === 'error' ? [new Error('closed')] : []));
+    assert.equal(await run, 1);
+    assert.deepEqual(raw, [true, false]);
+    assert.equal(h.requests.length, 0);
+    assert.ok(!t.written.join('').includes('partial'));
+  });
+}
 
 test('an aborted prompt exits 1 with no request', async () => {
   const h = harness();

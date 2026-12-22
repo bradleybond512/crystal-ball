@@ -6,11 +6,13 @@ import ts from 'typescript';
 const source = readFileSync(new URL('../settings-manager.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } });
 const outage = { outcome: 'unavailable', canSave: true, message: 'Could not verify' };
-function fixture(verify = async (..._args: any[]) => outage, write = async (..._args: any[]) => {}) {
+const PENDING = 'Waiting for the Keychain to confirm this change. If a Keychain prompt is showing, approve it.';
+function fixture(verify = async (..._args: any[]) => outage, write = async (..._args: any[]) => {}, snapshot: Record<string, { value: string }> = {}) {
   const writes: string[] = [];
   const api: Record<string, any> = {};
   const config = {
     validateSecret: () => ({ valid: true }),
+    getRuntimeConfigSnapshot: () => ({ secrets: snapshot }),
     verifySecretWithApi: verify,
     setSecretValue: async (key: string, value: string) => { await write(key, value); writes.push(key); },
   };
@@ -73,18 +75,50 @@ test('an edit during a vault write survives and unchecked later keys are never w
   assert.deepEqual(writes, ['GROQ_API_KEY']);
 });
 
-test('a draft whose save threw is dropped when its own commit notice arrives, but a changed draft is kept', async () => {
-  let fail = true;
-  const { manager } = fixture(undefined, async () => { if (fail) throw new Error('pending'); });
-  manager.setPending('GROQ_API_KEY', 'sample-a');
+test('a plaintext draft whose save is pending is dropped when the committed value equals it, but a changed draft is kept', async () => {
+  const snapshot: Record<string, { value: string }> = {};
+  const { manager } = fixture(undefined, async () => { throw new Error(PENDING); }, snapshot);
+  manager.setPending('OLLAMA_MODEL', 'llama-a');
   await assert.rejects(manager.commitPendingSecrets());
-  assert.equal(manager.settleOwnSubmission('GROQ_API_KEY'), true);
-  assert.equal(manager.hasPending('GROQ_API_KEY'), false);
-  manager.setPending('GROQ_API_KEY', 'sample-a');
+  snapshot.OLLAMA_MODEL = { value: 'llama-a' };
+  assert.equal(manager.settleOwnSubmission('OLLAMA_MODEL'), true);
+  assert.equal(manager.hasPending('OLLAMA_MODEL'), false);
+  manager.setPending('OLLAMA_MODEL', 'llama-a');
   await assert.rejects(manager.commitPendingSecrets());
-  manager.setPending('GROQ_API_KEY', 'sample-b');
-  assert.equal(manager.settleOwnSubmission('GROQ_API_KEY'), false);
-  assert.equal(manager.hasPending('GROQ_API_KEY'), true);
+  manager.setPending('OLLAMA_MODEL', 'llama-b');
+  assert.equal(manager.settleOwnSubmission('OLLAMA_MODEL'), false);
+  assert.equal(manager.hasPending('OLLAMA_MODEL'), true);
   assert.equal(manager.settleOwnSubmission('ANTHROPIC_API_KEY'), false);
-  fail = false;
+});
+
+test('a pending plaintext save is not settled by an external commit of a different value', async () => {
+  const snapshot: Record<string, { value: string }> = {};
+  const { manager } = fixture(undefined, async () => { throw new Error(PENDING); }, snapshot);
+  manager.setPending('OLLAMA_MODEL', 'llama-a');
+  await assert.rejects(manager.commitPendingSecrets());
+  snapshot.OLLAMA_MODEL = { value: 'llama-cli' };
+  assert.equal(manager.settleOwnSubmission('OLLAMA_MODEL'), false);
+  assert.equal(manager.getPending('OLLAMA_MODEL'), 'llama-a');
+});
+
+test('a secret key draft is never settled because its committed value cannot be compared', async () => {
+  const { manager } = fixture(undefined, async () => { throw new Error(PENDING); });
+  manager.setPending('GROQ_API_KEY', 'sample-a');
+  await assert.rejects(manager.commitPendingSecrets());
+  assert.equal(manager.settleOwnSubmission('GROQ_API_KEY'), false);
+  assert.equal(manager.getPending('GROQ_API_KEY'), 'sample-a');
+});
+
+test('regression: a failed save then an external commit of the same key keeps the draft', async () => {
+  const snapshot: Record<string, { value: string }> = {};
+  const { manager } = fixture(undefined, async () => { throw new Error('Keychain access denied'); }, snapshot);
+  manager.setPending('OLLAMA_MODEL', 'llama-a');
+  await assert.rejects(manager.commitPendingSecrets());
+  snapshot.OLLAMA_MODEL = { value: 'llama-a' };
+  assert.equal(manager.settleOwnSubmission('OLLAMA_MODEL'), false);
+  assert.equal(manager.getPending('OLLAMA_MODEL'), 'llama-a');
+  manager.setPending('GROQ_API_KEY', 'sample-a');
+  await assert.rejects(manager.commitPendingSecrets());
+  assert.equal(manager.settleOwnSubmission('GROQ_API_KEY'), false);
+  assert.equal(manager.getPending('GROQ_API_KEY'), 'sample-a');
 });

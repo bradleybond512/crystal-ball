@@ -240,6 +240,11 @@ crystalball config unset KEY
   The Settings window and `RuntimeConfigPanel` then refresh each row's
   presence and value. A row whose input holds an unsaved draft keeps the
   draft and shows a "changed elsewhere" notice instead of overwriting it.
+- **Own late save.** Losing a draft is worse than a spurious hint, so a draft is
+  dropped on a notice only when this window's own save ended "pending" (outcome
+  unknown) and the refreshed renderer-readable value equals the submission. A
+  definitely failed save is never remembered, and secret keys cannot be
+  compared, so their draft is always kept with the hint.
 - **New plaintext key `CLAUDE_MODEL`.** Add it to:
   - Rust: `SUPPORTED_SECRET_KEYS`, `RENDERER_READABLE_KEYS`, `CLI_READABLE_KEYS`
   - TS: `PLAINTEXT_KEYS`, the supported and readable key sets in

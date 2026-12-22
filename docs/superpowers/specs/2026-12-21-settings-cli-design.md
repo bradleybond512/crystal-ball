@@ -51,8 +51,16 @@ three share the single native vault writer.
 - **App relaunch:** a new launch rebinds the socket using the stale-file rules
   above. The CLI reads the token fresh on every request, so a token that
   changed at relaunch needs no client action.
-- **Missing token:** if the sidecar token is not yet generated, the server
-  responds `unavailable`.
+- **Missing token:** if the sidecar token is not yet generated, or is empty or
+  whitespace-only, the server responds `unavailable`.
+- **Simultaneous launch:** two instances started at the same moment can race
+  for the socket path, because there is no single-instance plugin. The inode
+  check keeps exit cleanup safe: an instance only unlinks the socket it bound.
+  This race is accepted.
+- **Ownership check:** `libc` is not a direct dependency of `src-tauri`, and
+  none is added. The `control/` directory owner is therefore compared against
+  the owner of the app data directory (the current user's), not against
+  `geteuid()`.
 - **Non-Unix builds:** the module is compiled out. The CLI reports
   "settings control is not supported on this platform" (exit 2).
   Windows builds are unaffected.
@@ -63,8 +71,10 @@ three share the single native vault writer.
 - The request is a single line of JSON. The server reads at most 64 KiB and
   rejects anything longer with `too_large`, without buffering the rest.
 - The response is a single line of JSON, at most 256 KiB.
-- Socket I/O (read and write) has a total deadline of 5 s per connection.
-  Request handling is bounded separately:
+- Socket I/O has a single total deadline of 5 s per connection, shared across
+  read and write. The write budget is the deadline minus the time the read
+  took (with a 500 ms floor). Request handling time is excluded. It is
+  bounded separately:
   - reads (`list`, `get`) return immediately from the cache
   - writes wait at most the coordinator's `SECRET_SAVE_WAIT` (15 s), then
     return `pending` or `busy`
@@ -105,7 +115,8 @@ Every response has `ok` and `code`. The write codes mirror the coordinator's
 - **Validation:**
   - `key` must be in `SUPPORTED_SECRET_KEYS`.
   - `set` requires a value that is non-empty after trimming, at most 4096
-    bytes, and free of control characters. An empty `set` is
+    bytes, and free of control characters and of bidi/format characters (U+061C,
+    U+200B..U+200F, U+2028..U+202E, U+2060..U+2069, U+FEFF). An empty `set` is
     `invalid_value`. Deleting a key requires `unset`.
 
 ### Notifying the GUI
@@ -134,7 +145,9 @@ Every response has `ok` and `code`. The write codes mirror the coordinator's
 - URL values in that list are shown as `scheme://host[:port]` only. Userinfo,
   path, query, and fragment are all dropped, because a path can carry a
   credential.
-  - If the URL fails to parse, the value is masked as a credential.
+  - If a `*_URL` value fails to parse and contains `://`, it is masked to plain
+    `set` (never a tail, since it may embed credentials). Otherwise it is
+    masked as a credential.
   - The renderer still receives the full value through its own boundary.
 - **Read provenance:** every `list` and `get` response includes
   `"source": "vault"|"absent"|"shadow"|"pending"` (from `VaultSource`),

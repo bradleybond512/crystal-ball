@@ -143,6 +143,34 @@ fn value_validation() {
     assert!(validate_value(Some(&"a".repeat(4097))).is_err());
     assert!(validate_value(Some(&"a".repeat(4096))).is_ok());
     assert!(validate_value(Some("a\u{7}b")).is_err());
+    for c in [
+        '\u{061C}', '\u{200B}', '\u{200F}', '\u{2028}', '\u{202E}', '\u{2060}', '\u{2069}',
+        '\u{FEFF}',
+    ] {
+        assert!(validate_value(Some(&format!("a{c}b"))).is_err(), "{c:?}");
+    }
+    assert!(validate_value(Some("caf\u{e9} \u{4e2d}")).is_ok());
+}
+
+#[test]
+fn bidi_values_are_rejected_without_echo() {
+    let b = FakeBackend::new();
+    let line = format!(
+        r#"{{"token":"fake-token-abc","op":"set","key":"GROQ_API_KEY","value":"{SENTINEL}\u202Edef"}}"#
+    );
+    let out = req(&b, &line);
+    assert_eq!(code(&out), "invalid_value");
+    assert!(!out.to_string().contains("def"));
+    assert!(b.calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn an_empty_expected_token_is_unavailable() {
+    for t in ["", "  "] {
+        let mut b = FakeBackend::new();
+        b.token = Some(t.to_string());
+        assert_eq!(code(&req(&b, r#"{"token":"","op":"list"}"#)), "unavailable");
+    }
 }
 
 #[test]
@@ -434,6 +462,31 @@ fn a_silent_client_is_dropped_at_the_io_deadline() {
         "deadline not enforced"
     );
     assert!(out.is_empty());
+}
+
+#[test]
+fn a_trickling_client_hits_the_total_deadline() {
+    let root = temp_root();
+    let server = start_with(&root, Arc::new(FakeBackend::new()), fast()).unwrap();
+    let mut s = UnixStream::connect(server.path()).unwrap();
+    let started = Instant::now();
+    let mut closed = false;
+    for _ in 0..20 {
+        if s.write_all(b"a").is_err() {
+            closed = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        if started.elapsed() > Duration::from_millis(800) {
+            break;
+        }
+    }
+    let mut out = Vec::new();
+    let _ = s.read_to_end(&mut out);
+    assert!(
+        started.elapsed() < Duration::from_millis(1200),
+        "deadline is per-read, not total (closed early: {closed})"
+    );
 }
 
 struct BlockingBackend {

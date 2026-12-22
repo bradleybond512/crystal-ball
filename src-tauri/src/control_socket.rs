@@ -34,7 +34,7 @@ pub const MAX_VALUE: usize = 4096;
 const PENDING_HINT: &str = "Save not yet confirmed. Don't retry.";
 const BUSY_HINT: &str = "Busy; the save did not start.";
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Request {
     pub token: String,
@@ -43,6 +43,17 @@ pub struct Request {
     pub key: Option<String>,
     #[serde(default)]
     pub value: Option<String>,
+}
+
+impl std::fmt::Debug for Request {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Request")
+            .field("token", &"<redacted>")
+            .field("op", &self.op)
+            .field("key", &self.key)
+            .field("value", &self.value.as_ref().map(|_| "<redacted>"))
+            .finish()
+    }
 }
 
 #[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq)]
@@ -144,6 +155,17 @@ pub fn mask_setting(key: &str, value: Option<&str>) -> String {
     value.to_string()
 }
 
+fn is_bidi_or_format(c: char) -> bool {
+    matches!(
+        c,
+        '\u{061C}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{2028}'..='\u{202E}'
+            | '\u{2060}'..='\u{2069}'
+            | '\u{FEFF}'
+    )
+}
+
 pub fn validate_value(value: Option<&str>) -> Result<String, &'static str> {
     let trimmed = value.map(str::trim).unwrap_or("");
     if trimmed.is_empty() {
@@ -152,7 +174,10 @@ pub fn validate_value(value: Option<&str>) -> Result<String, &'static str> {
     if trimmed.len() > MAX_VALUE {
         return Err("value is longer than 4096 bytes");
     }
-    if trimmed.chars().any(char::is_control) {
+    if trimmed
+        .chars()
+        .any(|c| c.is_control() || is_bidi_or_format(c))
+    {
         return Err("value contains control characters");
     }
     Ok(trimmed.to_string())
@@ -205,7 +230,7 @@ pub fn handle_request(backend: &dyn ControlBackend, line: &str) -> Value {
     let Ok(request) = serde_json::from_str::<Request>(line) else {
         return reject("bad_request", "Malformed request.");
     };
-    let Some(expected) = backend.token() else {
+    let Some(expected) = backend.token().filter(|t| !t.trim().is_empty()) else {
         return reject("unavailable", "Crystal Ball is still starting.");
     };
     if !tokens_match(&request.token, &expected) {
@@ -280,9 +305,10 @@ impl ControlServer {
 
     /// Remove the socket file only if it is still the inode this process bound.
     pub fn unlink_if_ours(&self) {
-        if let Ok(meta) = fs::symlink_metadata(&self.path) {
+        let path = self.path();
+        if let Ok(meta) = fs::symlink_metadata(path) {
             if meta.dev() == self.dev && meta.ino() == self.ino {
-                let _ = fs::remove_file(&self.path);
+                let _ = fs::remove_file(path);
             }
         }
     }
@@ -396,7 +422,11 @@ impl Drop for Slot {
 fn serve(listener: UnixListener, backend: Arc<dyn ControlBackend>, limits: Limits) {
     let active = Arc::new(AtomicUsize::new(0));
     for stream in listener.incoming() {
-        let Ok(stream) = stream else { continue };
+        let Ok(stream) = stream else {
+            // e.g. EMFILE: back off so a persistent error cannot spin a core.
+            std::thread::sleep(Duration::from_millis(50));
+            continue;
+        };
         let previous = active.fetch_add(1, Ordering::SeqCst);
         let slot = Slot(active.clone());
         if previous >= limits.max_connections {
@@ -463,12 +493,15 @@ fn send(mut stream: &UnixStream, response: &Value, budget: Duration) {
     let _ = stream.shutdown(std::net::Shutdown::Both);
 }
 
-/// Reading the request and writing the response share one I/O deadline.
-/// Request handling (bounded by the coordinator's save wait) is not counted
-/// against it, and the write always gets at least MIN_WRITE_BUDGET.
+/// The I/O deadline covers reading the request plus writing the response.
+/// Request handling (bounded by the coordinator's save wait) is not counted:
+/// only the time spent in `read_request` is subtracted from the write budget,
+/// and the write always gets at least MIN_WRITE_BUDGET.
 fn serve_one(stream: &UnixStream, backend: &dyn ControlBackend, io_deadline: Duration) {
     let started = Instant::now();
-    let response = match read_request(stream, io_deadline) {
+    let read_result = read_request(stream, io_deadline);
+    let read_time = started.elapsed().min(io_deadline);
+    let response = match read_result {
         Ok(bytes) => match String::from_utf8(bytes) {
             Ok(line) => handle_request(backend, &line),
             Err(_) => reject("bad_request", "Malformed request."),
@@ -479,7 +512,6 @@ fn serve_one(stream: &UnixStream, backend: &dyn ControlBackend, io_deadline: Dur
             return;
         }
     };
-    let read_time = started.elapsed().min(io_deadline);
     send(
         stream,
         &response,

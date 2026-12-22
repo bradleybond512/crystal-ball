@@ -41,6 +41,7 @@ const RUNTIME_SECRET_KEYS = [
   'PURPLEAIR_API_KEY',
   'OLLAMA_API_URL',
   'OLLAMA_MODEL',
+  'CLAUDE_MODEL',
   'WTO_API_KEY',
   'AVIATIONSTACK_API',
   'ICAO_API_KEY',
@@ -198,6 +199,7 @@ export interface RuntimeSecretState {
 export const RENDERER_READABLE_KEYS: ReadonlySet<RuntimeSecretKey> = new Set<RuntimeSecretKey>([
   'OLLAMA_API_URL',
   'OLLAMA_MODEL',
+  'CLAUDE_MODEL',
   'WS_RELAY_URL',
   'VITE_WS_RELAY_URL',
   'VITE_OPENSKY_RELAY_URL',

@@ -23,6 +23,8 @@ use tauri::menu::{AboutMetadata, Menu, MenuItemKind, MenuItem, PredefinedMenuIte
 use tauri::{AppHandle, Manager, RunEvent, Webview, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 #[cfg(target_os = "macos")]
 use tauri::TitleBarStyle;
+#[cfg(unix)]
+mod control_socket;
 mod corelocation;
 mod current_location;
 mod current_location_native;
@@ -62,7 +64,7 @@ const MENU_VIEW_MODE_ID: &str = "view.mode_status";
 #[cfg(feature = "devtools")]
 const MENU_HELP_DEVTOOLS_ID: &str = "help.devtools";
 const TRUSTED_WINDOWS: [&str; 3] = ["main", "settings", "live-channels"];
-const SUPPORTED_SECRET_KEYS: [&str; 77] = [
+const SUPPORTED_SECRET_KEYS: [&str; 78] = [
  "CRYSTALBALL_API_KEY",
  "ANTHROPIC_API_KEY",
  "GROQ_API_KEY",
@@ -89,6 +91,7 @@ const SUPPORTED_SECRET_KEYS: [&str; 77] = [
  "PURPLEAIR_API_KEY",
  "OLLAMA_API_URL",
  "OLLAMA_MODEL",
+ "CLAUDE_MODEL",
  "WTO_API_KEY",
  "AVIATIONSTACK_API",
  "ICAO_API_KEY",
@@ -527,6 +530,14 @@ impl VaultStore for TauriVaultStore {
             }
         }
         mark_migration_done(&self.app);
+    }
+
+    fn committed(&self, key: &str) {
+        use tauri::Emitter;
+        let payload = serde_json::json!({ "keys": [key] });
+        for label in TRUSTED_WINDOWS {
+            let _ = self.app.emit_to(label, "settings-changed", payload.clone());
+        }
     }
 
     fn late_outcome(&self, outcome: &LateOutcome) {
@@ -1062,9 +1073,10 @@ fn secrets_ready(webview: Webview, cache: tauri::State<'_, SecretsCache>) -> Res
 /// crystalball.app). Every other secret is write-only from a webview; the
 /// sidecar receives it from native. Must equal TS
 /// `PLAINTEXT_KEYS ∪ RENDERER_VALUE_KEYS` (tests/secret-boundary.test.mjs).
-const RENDERER_READABLE_KEYS: [&str; 17] = [
+const RENDERER_READABLE_KEYS: [&str; 18] = [
     "OLLAMA_API_URL",
     "OLLAMA_MODEL",
+    "CLAUDE_MODEL",
     "WS_RELAY_URL",
     "VITE_WS_RELAY_URL",
     "VITE_OPENSKY_RELAY_URL",
@@ -1151,6 +1163,54 @@ fn save_secret_change(app: &AppHandle, key: &str, value: Option<String>) -> Resu
     }
     cache.writer()?.mutate(key, value, SECRET_SAVE_WAIT).into_result()
 }
+
+#[cfg(unix)]
+struct AppControlBackend {
+    app: AppHandle,
+}
+
+#[cfg(unix)]
+impl control_socket::ControlBackend for AppControlBackend {
+    fn token(&self) -> Option<String> {
+        self.app.state::<LocalApiState>().token.lock().ok()?.clone()
+    }
+
+    fn phase(&self) -> LoadPhase {
+        self.app.state::<SecretsCache>().state.phase()
+    }
+
+    fn is_supported(&self, key: &str) -> bool {
+        SUPPORTED_SECRET_KEYS.contains(&key)
+    }
+
+    fn read(&self) -> control_socket::ReadView {
+        let cache = self.app.state::<SecretsCache>();
+        let snapshot = cache.state.snapshot();
+        let (revision, pending_writes) = cache
+            .writer()
+            .map(|w| {
+                let s = w.write_state();
+                (s.revision, s.pending)
+            })
+            .unwrap_or((0, 0));
+        control_socket::ReadView {
+            values: SUPPORTED_SECRET_KEYS.iter().map(|k| (k.to_string(), snapshot.get(*k).cloned())).collect(),
+            source: cache.state.source().as_str(),
+            revision,
+            pending_writes,
+        }
+    }
+
+    fn mutate(&self, key: &str, value: Option<String>) -> vault_coordinator::MutateOutcome {
+        match self.app.state::<SecretsCache>().writer() {
+            Ok(writer) => writer.mutate(key, value, SECRET_SAVE_WAIT),
+            Err(err) => vault_coordinator::MutateOutcome::Failed(err),
+        }
+    }
+}
+
+#[cfg(unix)]
+static CONTROL_SERVER: std::sync::OnceLock<control_socket::ControlServer> = std::sync::OnceLock::new();
 
 #[tauri::command]
 async fn set_secret(
@@ -5415,6 +5475,21 @@ fn main() {
      }
  }
 
+ // Settings control socket (CLI/MCP)
+ #[cfg(unix)]
+ {
+     let backend = Arc::new(AppControlBackend { app: app.handle().clone() });
+     match app.path().app_data_dir() {
+         Ok(dir) => match control_socket::start(&dir, backend) {
+             Ok(server) => {
+                 let _ = CONTROL_SERVER.set(server);
+             }
+             Err(reason) => append_desktop_log(app.handle(), "WARN", &format!("settings control socket disabled: {reason}")),
+         },
+         Err(_) => append_desktop_log(app.handle(), "WARN", "settings control socket disabled: no app data dir"),
+     }
+ }
+
  // ── Async boot: sidecar FIRST, keychain SECOND ───────────────────
  //
  // Nothing on the Tauri builder's main UI thread may block on the
@@ -5617,6 +5692,10 @@ fn main() {
  if let Some(cache) = app.try_state::<PersistentCache>() {
  let _ = cache.flush(&path, true);
  }
+ }
+ #[cfg(unix)]
+ if let Some(server) = CONTROL_SERVER.get() {
+     server.unlink_if_ours();
  }
  stop_local_api(app);
  }
@@ -5825,6 +5904,15 @@ mod secret_boundary_tests {
         blank.insert("MAPBOX_API_KEY".to_string(), " ".to_string());
         assert!(!renderer_config_from(&blank).contains_key("MAPBOX_API_KEY"));
         assert!(renderer_config_from(&HashMap::new()).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cli_readable_keys_are_supported_and_renderer_readable() {
+        for key in crate::control_socket::CLI_READABLE_KEYS {
+            assert!(SUPPORTED_SECRET_KEYS.contains(&key), "{key} not supported");
+            assert!(RENDERER_READABLE_KEYS.contains(&key), "{key} not renderer-readable");
+        }
     }
 
     #[test]

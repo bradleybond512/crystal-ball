@@ -158,3 +158,19 @@ test('revision receiver is bundled and wraps every existing credential and cache
     assert.ok(transaction.includes(effect), effect);
   }
 });
+
+test('CLI-readable keys are a subset of plaintext, renderer-readable, supported keys', () => {
+  const control = read('src-tauri/src/control_socket.rs');
+  const m = control.match(/const CLI_READABLE_KEYS: \[&str; (\d+)\] = \[([\s\S]*?)\];/);
+  assert.ok(m, 'CLI_READABLE_KEYS not found');
+  const cli = quoted(m[2]);
+  assert.equal(cli.length, Number(m[1]));
+  const supported = rustList('SUPPORTED_SECRET_KEYS');
+  const renderer = rustList('RENDERER_READABLE_KEYS');
+  const plaintext = tsSet(read('src/services/settings-constants.ts'), 'PLAINTEXT_KEYS');
+  for (const key of cli) {
+    assert.ok(supported.includes(key), `${key} unsupported`);
+    assert.ok(renderer.includes(key), `${key} not renderer-readable`);
+    assert.ok(plaintext.includes(key), `${key} not plaintext`);
+  }
+});

@@ -4,9 +4,9 @@ Crystal Ball desktop uses a runtime configuration schema with per-feature toggle
 
 ## Supported Secret Keys
 
-The desktop vault schema is defined by Rust `SUPPORTED_SECRET_KEYS` in `src-tauri/src/main.rs`. It currently supports 77 keys. For a complete list with signup URLs and free/paid status, see [API_KEYS.md](API_KEYS.md).
+The desktop vault schema is defined by Rust `SUPPORTED_SECRET_KEYS` in `src-tauri/src/main.rs`. It currently supports 78 keys. For a complete list with signup URLs and free/paid status, see [API_KEYS.md](API_KEYS.md).
 
-**AI & Cloud:** `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `OLLAMA_API_URL`, `OLLAMA_MODEL`, `CRYSTALBALL_API_KEY`
+**AI & Cloud:** `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `OLLAMA_API_URL`, `OLLAMA_MODEL`, `CLAUDE_MODEL`, `CRYSTALBALL_API_KEY`
 
 **Intelligence & Tracking:** `ACLED_ACCESS_TOKEN`, `ACLED_EMAIL`, `ACLED_REFRESH_TOKEN`, `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET`, `VITE_OPENSKY_RELAY_URL`, `AISSTREAM_API_KEY`, `WINGBITS_API_KEY`, `NASA_FIRMS_API_KEY`, `AVIATIONSTACK_API`, `ICAO_API_KEY`, `WS_RELAY_URL`, `VITE_WS_RELAY_URL`
 

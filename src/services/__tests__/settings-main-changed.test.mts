@@ -1,0 +1,102 @@
+// The standalone Settings window refreshes plaintext rows on settings-changed
+// and keeps unsaved drafts, flagging them "Changed elsewhere".
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+import { Window } from 'happy-dom';
+import ts from 'typescript';
+
+function load() {
+  const win = new Window();
+  const { document } = win;
+  const source = readFileSync(new URL('../../settings-main.ts', import.meta.url), 'utf8');
+  const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } });
+  const drafts = new Map<string, string>();
+  const settled = new Set<string>();
+  const manager = {
+    hasPending: (key: string) => drafts.has(key),
+    getPending: (key: string) => drafts.get(key),
+    setPending: (key: string, value: string) => drafts.set(key, value),
+    getValidationState: () => ({}),
+    settleOwnSubmission: (key: string) => { if (!settled.has(key)) return false; drafts.delete(key); return true; },
+  };
+  const snapshot: Record<string, { value: string }> = { OLLAMA_API_URL: { value: 'http://old' }, WS_RELAY_URL: { value: 'ws://old' } };
+  let listener: ((keys: string[]) => void) | undefined;
+  let unsubscribed = 0;
+  const modules: Record<string, unknown> = {
+    '@/services/runtime-config': {
+      getSecretState: () => ({ present: true, valid: true }),
+      getRuntimeConfigSnapshot: () => ({ secrets: snapshot, featureToggles: {} }),
+      subscribeSettingsChanged: (l: (keys: string[]) => void) => { listener = l; return () => { unsubscribed++; }; },
+    },
+    '@/services/credential-evidence': { getCredentialEvidenceDisplay: () => ({ state: 'verified', text: 'verified', title: '' }) },
+    '@/services/settings-constants': { HUMAN_LABELS: {}, SIGNUP_URLS: {}, PLAINTEXT_KEYS: new Set(['OLLAMA_API_URL', 'WS_RELAY_URL']), MASKED_SENTINEL: '••••' },
+    '@/utils/sanitize': { escapeHtml: (value: string) => value },
+  };
+  const script = compiled.outputText.slice(0, compiled.outputText.lastIndexOf("localStorage.setItem('wm-settings-open'"))
+    + '\nsettingsManager = manager; return { renderSecretInput, startSettingsChangedSync };';
+  const api = vm.compileFunction(script, ['require', 'exports', 'document', 'window', 'manager'])((id: string) => modules[id] || {}, {}, document, win, manager);
+  const area = document.createElement('section');
+  area.id = 'contentArea';
+  document.body.append(area);
+  const render = () => { area.innerHTML = api.renderSecretInput('OLLAMA_API_URL', 'x') + api.renderSecretInput('WS_RELAY_URL', 'x'); };
+  render();
+  return { win, area, drafts, settled, snapshot, api, render, fire: (keys: string[]) => listener?.(keys), unsubscribed: () => unsubscribed };
+}
+
+const input = (area: Element, key: string) => area.querySelector<HTMLInputElement>(`input[data-secret="${key}"]`)!;
+
+test('a row without a draft shows the new plaintext value and no hint', () => {
+  const t = load();
+  t.api.startSettingsChangedSync();
+  assert.equal(input(t.area, 'OLLAMA_API_URL').value, 'http://old');
+  t.snapshot.OLLAMA_API_URL = { value: 'http://new' };
+  t.fire(['OLLAMA_API_URL']);
+  assert.equal(input(t.area, 'OLLAMA_API_URL').value, 'http://new');
+  assert.equal(t.area.querySelector('[data-changed-elsewhere]'), null);
+  assert.equal(input(t.area, 'WS_RELAY_URL').value, 'ws://old', 'other rows are untouched');
+});
+
+test('a row with a draft keeps the draft and shows Changed elsewhere', () => {
+  const t = load();
+  t.api.startSettingsChangedSync();
+  t.drafts.set('OLLAMA_API_URL', 'http://my-draft');
+  t.render();
+  t.snapshot.OLLAMA_API_URL = { value: 'http://new' };
+  t.fire(['OLLAMA_API_URL']);
+  assert.equal(input(t.area, 'OLLAMA_API_URL').value, 'http://my-draft');
+  assert.match(t.area.querySelector('[data-changed-elsewhere]')?.textContent ?? '', /Changed elsewhere/);
+  t.render();
+  assert.ok(t.area.querySelector('[data-changed-elsewhere]'), 'the hint survives a re-render');
+});
+
+test('typed but not yet blurred text counts as a draft', () => {
+  const t = load();
+  t.api.startSettingsChangedSync();
+  input(t.area, 'OLLAMA_API_URL').value = 'http://typing';
+  t.snapshot.OLLAMA_API_URL = { value: 'http://new' };
+  t.fire(['OLLAMA_API_URL']);
+  assert.equal(input(t.area, 'OLLAMA_API_URL').value, 'http://typing');
+  assert.equal(t.drafts.get('OLLAMA_API_URL'), 'http://typing');
+  assert.ok(t.area.querySelector('[data-changed-elsewhere]'));
+});
+
+test('the window\'s own late save settles its draft without a hint', () => {
+  const t = load();
+  t.api.startSettingsChangedSync();
+  t.drafts.set('OLLAMA_API_URL', 'http://mine');
+  t.settled.add('OLLAMA_API_URL');
+  t.snapshot.OLLAMA_API_URL = { value: 'http://mine' };
+  t.fire(['OLLAMA_API_URL']);
+  assert.equal(t.drafts.has('OLLAMA_API_URL'), false);
+  assert.equal(input(t.area, 'OLLAMA_API_URL').value, 'http://mine');
+  assert.equal(t.area.querySelector('[data-changed-elsewhere]'), null);
+});
+
+test('the returned function unsubscribes', () => {
+  const t = load();
+  const stop = t.api.startSettingsChangedSync();
+  stop();
+  assert.equal(t.unsubscribed(), 1);
+});

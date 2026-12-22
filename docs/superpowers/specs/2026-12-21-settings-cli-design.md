@@ -262,7 +262,8 @@ crystalball config unset KEY
   path. Each consumer resolves `CLAUDE_MODEL` per request, with its current
   model ID as the fallback:
   - `api/claude-agent.js`: replace the module-level `AGENT_MODEL` use at its
-    three call sites with a per-request resolver. The AI brief already
+    three call sites with a resolver that runs once per agent run, so a
+    `CLAUDE_MODEL` change between turns never mixes models inside one run. The AI brief already
     reaches Anthropic through `llm-adapter` → `runClaudeAgent` →
     `/api/claude-agent`, so this covers it.
   - The sidecar's two direct Anthropic calls (around lines 11122 and 11194)
@@ -270,6 +271,10 @@ crystalball config unset KEY
   - The unused `AI_BRIEF_MODEL` export in `ai-brief-generator.ts` is removed.
   - Ollama, Groq, and OpenRouter request builders are not touched.
   - Any response cache on these paths includes the resolved model in its key.
+    The AI brief cache fingerprint is prefixed with the configured
+    `CLAUDE_MODEL`, so changing it regenerates instead of serving a brief
+    labelled with the old model. Each sidecar call site resolves the model
+    once per request.
     The implementation plan audits each path and lists the caches found.
 
 ## 6. Error handling (CLI human output)

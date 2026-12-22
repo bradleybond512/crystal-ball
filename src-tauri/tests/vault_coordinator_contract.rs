@@ -115,6 +115,10 @@ impl VaultStore for FakeStore {
     fn late_outcome(&self, outcome: &LateOutcome) {
         self.late.lock().unwrap().push(outcome.clone());
     }
+
+    fn committed(&self, key: &str) {
+        self.record(format!("committed:{key}"));
+    }
 }
 
 fn start() -> (VaultCoordinator, Arc<FakeStore>) {
@@ -221,9 +225,9 @@ fn set_and_delete_keep_their_order_through_vault_shadow_and_sidecar() {
     assert_eq!(
         store.events(),
         vec![
-            "vault:A=1", "shadow:A=1", "push:A=1",
-            "vault:", "shadow:", "push:A=<unset>",
-            "vault:A=2", "shadow:A=2", "push:A=2",
+            "vault:A=1", "shadow:A=1", "push:A=1", "committed:A",
+            "vault:", "shadow:", "push:A=<unset>", "committed:A",
+            "vault:A=2", "shadow:A=2", "push:A=2", "committed:A",
         ],
     );
 }
@@ -392,7 +396,7 @@ fn a_full_push_runs_in_order_with_the_cache_as_of_its_turn() {
     while !store.events().iter().any(|e| e.starts_with("pushall:")) && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(5));
     }
-    assert_eq!(store.events(), vec!["vault:A=2", "shadow:A=2", "push:A=2", "pushall:A=2"]);
+    assert_eq!(store.events(), vec!["vault:A=2", "shadow:A=2", "push:A=2", "committed:A", "pushall:A=2"]);
 }
 
 #[test]
@@ -757,6 +761,35 @@ fn launch_key_selections_are_normalized_and_follow_the_inflight_write() {
     release.send(Ok(())).unwrap();
     assert_eq!(save.join().unwrap(), MutateOutcome::Saved);
     flush(&writer);
-    assert_eq!(store.events(), vec!["vault:A=new", "shadow:A=new", "push:A=new", "launch:7:A,B"],
+    assert_eq!(store.events(), vec!["vault:A=new", "shadow:A=new", "push:A=new", "committed:A", "launch:7:A,B"],
         "one normalized selection callback follows the committed write");
+}
+
+#[test]
+fn a_commit_fires_the_committed_hook_after_the_sidecar_push() {
+    let (writer, store) = start_loaded(&[]);
+    assert_eq!(set(&writer, "GROQ_API_KEY", "v1"), MutateOutcome::Saved);
+    let events = store.events();
+    let push = events.iter().position(|e| e == "push:GROQ_API_KEY=v1").expect("push");
+    let committed = events.iter().position(|e| e == "committed:GROQ_API_KEY").expect("committed");
+    assert!(push < committed, "{events:?}");
+}
+
+#[test]
+fn a_pending_write_fires_the_committed_hook_when_it_lands() {
+    let (writer, store) = start_loaded(&[]);
+    let release = store.hold_next_write();
+    assert_eq!(writer.mutate("GROQ_API_KEY", Some("late".to_string()), SHORT), MutateOutcome::Pending);
+    assert!(!store.events().iter().any(|e| e.starts_with("committed:")));
+    release.send(Ok(())).unwrap();
+    store.wait_for_late(1);
+    assert!(store.events().iter().any(|e| e == "committed:GROQ_API_KEY"));
+}
+
+#[test]
+fn a_failed_write_never_fires_the_committed_hook() {
+    let (writer, store) = start_loaded(&[]);
+    store.fail_writes.store(true, Ordering::SeqCst);
+    assert!(matches!(set(&writer, "GROQ_API_KEY", "v1"), MutateOutcome::Failed(_)));
+    assert!(!store.events().iter().any(|e| e.starts_with("committed:")));
 }

@@ -12,7 +12,6 @@ import { getApiBaseUrl } from '@/services/runtime';
 import { getSecretState } from '@/services/runtime-config';
 
 export const AI_BRIEF_TTL_MS = 30 * 60 * 1000;
-export const AI_BRIEF_MODEL = 'claude-haiku-4-5-20251001';
 
 export const AI_BRIEF_SYSTEM_PROMPT = [
   'You are an intelligence analyst.',

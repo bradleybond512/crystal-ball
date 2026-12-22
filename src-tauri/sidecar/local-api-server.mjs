@@ -5511,6 +5511,11 @@ function warnIfSecretInQuery(u) {
 }
 
 // Charge synchronously before the existing transport can open a socket.
+const DEFAULT_CLAUDE_MODEL = 'claude-haiku-4-5-20251001';
+function resolveClaudeModel() {
+  return process.env.CLAUDE_MODEL?.trim() || DEFAULT_CLAUDE_MODEL;
+}
+
 async function fetchWithTimeout(url, options = {}, timeoutMs = 12_000) {
   const ticket = _quotaGovernor.admit(url, { priority: _quotaPriority.getStore() ?? 'background' });
   if (!ticket.allowed) throw new QuotaExhaustedError(ticket);
@@ -11119,7 +11124,7 @@ function legacyNewsItems(items) {
  'content-type': 'application/json',
  },
  body: JSON.stringify({
- model: 'claude-haiku-4-5-20251001',
+ model: resolveClaudeModel(),
  max_tokens: 150,
  messages: [{
  role: 'user',
@@ -11191,7 +11196,7 @@ function legacyNewsItems(items) {
  'content-type': 'application/json',
  },
  body: JSON.stringify({
- model: 'claude-haiku-4-5-20251001',
+ model: resolveClaudeModel(),
  max_tokens: 120,
  messages: [{ role: 'user', content: prompt }],
  }),

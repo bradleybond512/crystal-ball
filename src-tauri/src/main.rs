@@ -535,9 +535,11 @@ impl VaultStore for TauriVaultStore {
     fn committed(&self, key: &str) {
         use tauri::Emitter;
         let payload = serde_json::json!({ "keys": [key] });
-        for label in TRUSTED_WINDOWS {
-            let _ = self.app.emit_to(label, "settings-changed", payload.clone());
-        }
+        // One broadcast: JS listeners register with target Any, which matches
+        // every emit_to/emit_filter call regardless of its filter (tauri
+        // event/listener.rs match_any_or_filter), so per-label emits would
+        // deliver once per label. Only trusted windows hold event permission.
+        let _ = self.app.emit("settings-changed", payload);
     }
 
     fn late_outcome(&self, outcome: &LateOutcome) {

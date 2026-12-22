@@ -1,5 +1,5 @@
 import { isDesktopRuntime, resolveConfirmedLocalApiBase } from './runtime';
-import { invokeTauri } from './tauri-bridge';
+import { invokeTauri, listenTauri } from './tauri-bridge';
 import { keychainService } from './keychain';
 import { createCredentialScheduler, probeBrowser, probeResult, readProbeBody, sidecarProbeResult, type SecretVerificationResult } from './credential-probe';
 import { beginStoredCredentialCheck, completeStoredCredentialCheck, invalidateCredentialEvidence } from './credential-evidence';
@@ -1114,6 +1114,32 @@ export function subscribeRuntimeConfig(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+const settingsChangedListeners = new Set<(keys: RuntimeSecretKey[]) => void>();
+let settingsChangedListening = false;
+
+export function subscribeSettingsChanged(listener: (keys: RuntimeSecretKey[]) => void): () => void {
+  settingsChangedListeners.add(listener);
+  return () => { settingsChangedListeners.delete(listener); };
+}
+
+/** A setting changed outside this window (CLI, MCP, or another window). */
+async function applyExternalSecretChange(keys: RuntimeSecretKey[]): Promise<void> {
+  for (const key of keys) invalidateCheck(key, false);
+  keychainService.invalidateAll();
+  await loadDesktopSecrets();
+  for (const listener of settingsChangedListeners) listener(keys);
+}
+
+function startSettingsChangedListener(): void {
+  if (settingsChangedListening) return;
+  settingsChangedListening = true;
+  listenTauri<{ keys?: unknown }>('settings-changed', (payload) => {
+    const raw = Array.isArray(payload?.keys) ? payload.keys : [];
+    const keys = raw.filter((k): k is RuntimeSecretKey => typeof k === 'string' && knownSecretKeys.has(k));
+    if (keys.length) void applyExternalSecretChange(keys);
+  }).catch(() => { settingsChangedListening = false; });
+}
+
 export function getRuntimeConfigSnapshot(): RuntimeConfig {
   return {
  featureToggles: { ...runtimeConfig.featureToggles },
@@ -1423,6 +1449,7 @@ export async function loadDesktopSecrets(): Promise<void> {
  */
 export async function loadDesktopSecretsWhenReady(): Promise<void> {
   if (isDesktopRuntime()) {
+ startSettingsChangedListener();
  await keychainService.waitUntilLoaded();
  keychainService.invalidateAll();
   }

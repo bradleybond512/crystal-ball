@@ -13,6 +13,7 @@ import {
   setFeatureToggle,
   setSecretValue,
   subscribeRuntimeConfig,
+  subscribeSettingsChanged,
   validateSecret,
   type RuntimeFeatureDefinition,
   type RuntimeFeatureId,
@@ -57,6 +58,8 @@ export class RuntimeConfigPanel extends Panel {
   private readonly buffered: boolean;
   private readonly featureFilter?: RuntimeFeatureId[];
   private drafts = new SettingsManager();
+  private changedElsewhere = new Set<RuntimeSecretKey>();
+  private unsubscribeSettingsChanged: (() => void) | null = null;
   private dashboard?: KeyDashboard;
   private retired = false;
   private webVaultState: WebVaultLockState = isWebVaultUnlocked() ? 'unlocked' : 'missing';
@@ -68,6 +71,10 @@ export class RuntimeConfigPanel extends Panel {
  this.buffered = options.buffered ?? false;
  this.featureFilter = options.featureFilter;
  this.unsubscribe = subscribeRuntimeConfig(() => this.render());
+ this.unsubscribeSettingsChanged = subscribeSettingsChanged((keys) => {
+ for (const key of keys) if (this.drafts.hasPending(key)) this.changedElsewhere.add(key);
+ this.render();
+ });
  if (!isDesktopRuntime()) {
  this.unsubscribeVault = onWebVaultChange(() => {
  if (isWebVaultUnlocked()) {
@@ -132,6 +139,8 @@ export class RuntimeConfigPanel extends Panel {
   public destroy(): void {
  this.unsubscribe?.();
  this.unsubscribe = null;
+ this.unsubscribeSettingsChanged?.();
+ this.unsubscribeSettingsChanged = null;
  this.unsubscribeVault?.();
  this.unsubscribeVault = null;
  this.retired = true;
@@ -216,6 +225,20 @@ export class RuntimeConfigPanel extends Panel {
  this.attachListeners();
  this.attachProfileListeners();
  if (!desktop) this.attachWebVaultListeners();
+ this.renderChangedElsewhere();
+  }
+
+  private renderChangedElsewhere(): void {
+ for (const key of this.changedElsewhere) {
+ if (!this.drafts.hasPending(key)) { this.changedElsewhere.delete(key); continue; }
+ const row = this.content.querySelector(`input[data-secret="${key}"]`)?.closest('.runtime-secret-row');
+ if (!row || row.querySelector('[data-changed-elsewhere]')) continue;
+ const hint = document.createElement('span');
+ hint.className = 'runtime-secret-hint';
+ hint.dataset.changedElsewhere = '';
+ hint.textContent = 'Changed elsewhere \u2014 your unsaved edit is kept.';
+ row.append(hint);
+ }
   }
 
   private mountDashboard(container: HTMLElement): void {

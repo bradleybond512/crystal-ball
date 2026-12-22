@@ -219,6 +219,7 @@ test('in-app save preserves focus, expanded tier and a different draft across th
     ...runtime,
     isSecretSet: (key: string) => saved.has(key), RUNTIME_FEATURES: [],
     getRuntimeConfigSnapshot: () => ({ secrets: {} }), subscribeRuntimeConfig: (cb: () => void) => { listener = cb; return () => {}; },
+    subscribeSettingsChanged: () => () => {},
   };
   const panelDeps: Record<string, any> = {
     './Panel': { Panel: class { content = document.createElement('div'); destroy() {} } },

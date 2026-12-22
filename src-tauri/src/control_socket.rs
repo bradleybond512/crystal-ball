@@ -5,6 +5,14 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::fs;
+use std::io::{self, Read, Write};
+use std::os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, PermissionsExt};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use crate::vault_coordinator::{LoadPhase, MutateOutcome};
 
@@ -237,4 +245,244 @@ pub fn handle_request(backend: &dyn ControlBackend, line: &str) -> Value {
         }
         Op::List => unreachable!(),
     }
+}
+
+pub const MAX_REQUEST: usize = 64 * 1024;
+pub const MAX_RESPONSE: usize = 256 * 1024;
+/// macOS sun_path is 104 bytes including the terminating NUL.
+const SUN_PATH_MAX: usize = 104;
+/// Minimum write budget for a response produced after a slow save.
+const MIN_WRITE_BUDGET: Duration = Duration::from_millis(500);
+
+#[derive(Clone, Copy)]
+pub struct Limits {
+    pub io_deadline: Duration,
+    pub max_connections: usize,
+}
+
+impl Limits {
+    pub const DEFAULT: Limits = Limits {
+        io_deadline: Duration::from_secs(5),
+        max_connections: 4,
+    };
+}
+
+pub struct ControlServer {
+    path: PathBuf,
+    dev: u64,
+    ino: u64,
+}
+
+impl ControlServer {
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Remove the socket file only if it is still the inode this process bound.
+    pub fn unlink_if_ours(&self) {
+        if let Ok(meta) = fs::symlink_metadata(&self.path) {
+            if meta.dev() == self.dev && meta.ino() == self.ino {
+                let _ = fs::remove_file(&self.path);
+            }
+        }
+    }
+}
+
+pub fn socket_path(app_data_dir: &Path) -> PathBuf {
+    app_data_dir.join("control").join("control.sock")
+}
+
+pub fn check_path_len(path: &Path) -> Result<(), String> {
+    let len = path.as_os_str().len();
+    if len >= SUN_PATH_MAX {
+        return Err(format!(
+            "control socket path is {len} bytes; the limit is {} bytes",
+            SUN_PATH_MAX - 1
+        ));
+    }
+    Ok(())
+}
+
+fn prepare_dir(dir: &Path, uid: u32) -> Result<(), String> {
+    match fs::symlink_metadata(dir) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            fs::DirBuilder::new()
+                .mode(0o700)
+                .create(dir)
+                .map_err(|e| format!("cannot create control directory: {:?}", e.kind()))?;
+            fs::set_permissions(dir, fs::Permissions::from_mode(0o700))
+                .map_err(|e| format!("cannot set control directory mode: {:?}", e.kind()))?;
+        }
+        Err(e) => return Err(format!("cannot inspect control directory: {:?}", e.kind())),
+        Ok(_) => {}
+    }
+    let meta = fs::symlink_metadata(dir)
+        .map_err(|e| format!("cannot inspect control directory: {:?}", e.kind()))?;
+    if meta.file_type().is_symlink() || !meta.is_dir() {
+        return Err("control directory is not a real directory".to_string());
+    }
+    if meta.uid() != uid {
+        return Err("control directory is owned by another user".to_string());
+    }
+    if meta.mode() & 0o777 != 0o700 {
+        return Err("control directory mode is not 0700".to_string());
+    }
+    Ok(())
+}
+
+fn claim_socket_path(path: &Path) -> Result<(), String> {
+    let meta = match fs::symlink_metadata(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(format!("cannot inspect control socket: {:?}", e.kind())),
+        Ok(meta) => meta,
+    };
+    if meta.file_type().is_symlink() || !meta.file_type().is_socket() {
+        return Err("control.sock exists and is not a socket".to_string());
+    }
+    match UnixStream::connect(path) {
+        Ok(_) => Err("another Crystal Ball instance owns the control socket".to_string()),
+        Err(e) if e.kind() == io::ErrorKind::ConnectionRefused => fs::remove_file(path)
+            .map_err(|e| format!("cannot remove stale control socket: {:?}", e.kind())),
+        Err(e) => Err(format!("cannot probe control socket: {:?}", e.kind())),
+    }
+}
+
+pub fn start(
+    app_data_dir: &Path,
+    backend: Arc<dyn ControlBackend>,
+) -> Result<ControlServer, String> {
+    start_with(app_data_dir, backend, Limits::DEFAULT)
+}
+
+pub fn start_with(
+    app_data_dir: &Path,
+    backend: Arc<dyn ControlBackend>,
+    limits: Limits,
+) -> Result<ControlServer, String> {
+    let uid = fs::symlink_metadata(app_data_dir)
+        .map_err(|e| format!("cannot inspect app data directory: {:?}", e.kind()))?
+        .uid();
+    let path = socket_path(app_data_dir);
+    check_path_len(&path)?;
+    prepare_dir(path.parent().expect("socket has a parent"), uid)?;
+    claim_socket_path(&path)?;
+    // The 0700 directory already blocks other users between bind and chmod.
+    let listener = UnixListener::bind(&path)
+        .map_err(|e| format!("cannot bind control socket: {:?}", e.kind()))?;
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600))
+        .map_err(|e| format!("cannot set control socket mode: {:?}", e.kind()))?;
+    let meta = fs::symlink_metadata(&path)
+        .map_err(|e| format!("cannot inspect control socket: {:?}", e.kind()))?;
+    let server = ControlServer {
+        path,
+        dev: meta.dev(),
+        ino: meta.ino(),
+    };
+    std::thread::Builder::new()
+        .name("control-socket".into())
+        .spawn(move || serve(listener, backend, limits))
+        .map_err(|e| format!("cannot start control socket thread: {:?}", e.kind()))?;
+    Ok(server)
+}
+
+struct Slot(Arc<AtomicUsize>);
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+fn serve(listener: UnixListener, backend: Arc<dyn ControlBackend>, limits: Limits) {
+    let active = Arc::new(AtomicUsize::new(0));
+    for stream in listener.incoming() {
+        let Ok(stream) = stream else { continue };
+        let previous = active.fetch_add(1, Ordering::SeqCst);
+        let slot = Slot(active.clone());
+        if previous >= limits.max_connections {
+            send(&stream, &reject("busy", BUSY_HINT), MIN_WRITE_BUDGET);
+            drop(slot);
+            continue;
+        }
+        let backend = backend.clone();
+        // If the spawn fails the closure (and its Slot) is dropped, freeing the slot.
+        let _ = std::thread::Builder::new()
+            .name("control-conn".into())
+            .spawn(move || {
+                let _slot = slot;
+                serve_one(&stream, &*backend, limits.io_deadline);
+            });
+    }
+}
+
+enum ReadError {
+    Io,
+    TooLarge,
+}
+
+fn read_request(mut stream: &UnixStream, budget: Duration) -> Result<Vec<u8>, ReadError> {
+    let started = Instant::now();
+    let mut buf = Vec::with_capacity(1024);
+    let mut chunk = [0u8; 4096];
+    loop {
+        let remaining = budget.saturating_sub(started.elapsed());
+        if remaining.is_zero() {
+            return Err(ReadError::Io);
+        }
+        stream
+            .set_read_timeout(Some(remaining))
+            .map_err(|_| ReadError::Io)?;
+        let room = (MAX_REQUEST + 1 - buf.len()).min(chunk.len());
+        let n = stream.read(&mut chunk[..room]).map_err(|_| ReadError::Io)?;
+        if n == 0 {
+            break;
+        }
+        buf.extend_from_slice(&chunk[..n]);
+        if let Some(pos) = buf.iter().position(|b| *b == b'\n') {
+            buf.truncate(pos);
+            break;
+        }
+        if buf.len() > MAX_REQUEST {
+            return Err(ReadError::TooLarge);
+        }
+    }
+    Ok(buf)
+}
+
+fn send(mut stream: &UnixStream, response: &Value, budget: Duration) {
+    let mut bytes = response.to_string().into_bytes();
+    if bytes.len() > MAX_RESPONSE {
+        bytes = reject("failed", "Response too large.")
+            .to_string()
+            .into_bytes();
+    }
+    bytes.push(b'\n');
+    if stream.set_write_timeout(Some(budget)).is_ok() {
+        let _ = stream.write_all(&bytes);
+    }
+    let _ = stream.shutdown(std::net::Shutdown::Both);
+}
+
+/// Reading the request and writing the response share one I/O deadline.
+/// Request handling (bounded by the coordinator's save wait) is not counted
+/// against it, and the write always gets at least MIN_WRITE_BUDGET.
+fn serve_one(stream: &UnixStream, backend: &dyn ControlBackend, io_deadline: Duration) {
+    let started = Instant::now();
+    let response = match read_request(stream, io_deadline) {
+        Ok(bytes) => match String::from_utf8(bytes) {
+            Ok(line) => handle_request(backend, &line),
+            Err(_) => reject("bad_request", "Malformed request."),
+        },
+        Err(ReadError::TooLarge) => reject("too_large", "Request is larger than 64 KiB."),
+        Err(ReadError::Io) => {
+            let _ = stream.shutdown(std::net::Shutdown::Both);
+            return;
+        }
+    };
+    let read_time = started.elapsed().min(io_deadline);
+    send(
+        stream,
+        &response,
+        io_deadline.saturating_sub(read_time).max(MIN_WRITE_BUDGET),
+    );
 }

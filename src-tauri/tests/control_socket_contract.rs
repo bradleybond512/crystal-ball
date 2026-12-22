@@ -280,3 +280,221 @@ fn writes_map_every_coordinator_outcome() {
         "GROQ_API_KEY:false"
     ); // secret-scan: allow (test fixture)
 }
+
+use std::io::{Read, Write};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{mpsc, Arc};
+use std::time::{Duration, Instant};
+
+fn temp_root() -> PathBuf {
+    static N: AtomicUsize = AtomicUsize::new(0);
+    // Short base: macOS temp_dir() is ~49 bytes, and the socket path must stay under 104.
+    let dir = PathBuf::from("/tmp").join(format!(
+        "cbctl-{}-{}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::SeqCst)
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn fast() -> Limits {
+    Limits {
+        io_deadline: Duration::from_millis(300),
+        max_connections: 4,
+    }
+}
+
+fn call(path: &Path, line: &str) -> Value {
+    let mut s = UnixStream::connect(path).unwrap();
+    s.write_all(line.as_bytes()).unwrap();
+    s.write_all(b"\n").unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).unwrap();
+    serde_json::from_str(out.trim()).unwrap()
+}
+
+#[test]
+fn path_length_limit() {
+    assert!(check_path_len(Path::new(&format!("/{}", "a".repeat(102)))).is_ok());
+    assert!(check_path_len(Path::new(&format!("/{}", "a".repeat(103)))).is_err());
+    let real = socket_path(Path::new(
+        "/Users/bradleybond/Library/Application Support/com.bradleybond.crystalball",
+    ));
+    assert!(real.ends_with("control/control.sock"));
+    assert!(check_path_len(&real).is_ok());
+}
+
+#[test]
+fn start_creates_a_private_dir_and_socket_and_serves() {
+    let root = temp_root();
+    let server = start_with(&root, Arc::new(FakeBackend::new()), fast()).unwrap();
+    let dir = std::fs::symlink_metadata(root.join("control")).unwrap();
+    assert_eq!(dir.mode() & 0o777, 0o700);
+    let sock = std::fs::symlink_metadata(server.path()).unwrap();
+    assert_eq!(sock.mode() & 0o777, 0o600);
+    let out = call(
+        server.path(),
+        r#"{"token":"fake-token-abc","op":"get","key":"OLLAMA_MODEL"}"#,
+    );
+    assert_eq!(out["settings"][0]["value"], "gemma4:12b");
+}
+
+#[test]
+fn a_loose_or_symlinked_control_dir_disables_the_socket() {
+    let root = temp_root();
+    std::fs::create_dir(root.join("control")).unwrap();
+    std::fs::set_permissions(root.join("control"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(start_with(&root, Arc::new(FakeBackend::new()), fast()).is_err());
+
+    let root = temp_root();
+    let elsewhere = temp_root();
+    std::fs::set_permissions(&elsewhere, std::fs::Permissions::from_mode(0o700)).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, root.join("control")).unwrap();
+    assert!(start_with(&root, Arc::new(FakeBackend::new()), fast()).is_err());
+}
+
+#[test]
+fn a_symlink_or_regular_file_at_the_socket_path_is_refused() {
+    let root = temp_root();
+    std::fs::create_dir(root.join("control")).unwrap();
+    std::fs::set_permissions(root.join("control"), std::fs::Permissions::from_mode(0o700)).unwrap();
+    std::fs::write(root.join("control/control.sock"), b"x").unwrap();
+    assert!(start_with(&root, Arc::new(FakeBackend::new()), fast()).is_err());
+    std::fs::remove_file(root.join("control/control.sock")).unwrap();
+    std::os::unix::fs::symlink("/tmp", root.join("control/control.sock")).unwrap();
+    assert!(start_with(&root, Arc::new(FakeBackend::new()), fast()).is_err());
+}
+
+#[test]
+fn a_live_instance_is_left_alone_and_a_stale_socket_is_replaced() {
+    let root = temp_root();
+    let _first = start_with(&root, Arc::new(FakeBackend::new()), fast()).unwrap();
+    assert!(
+        start_with(&root, Arc::new(FakeBackend::new()), fast()).is_err(),
+        "live socket must not be stolen"
+    );
+
+    let root = temp_root();
+    std::fs::create_dir(root.join("control")).unwrap();
+    std::fs::set_permissions(root.join("control"), std::fs::Permissions::from_mode(0o700)).unwrap();
+    drop(UnixListener::bind(root.join("control/control.sock")).unwrap());
+    let server = start_with(&root, Arc::new(FakeBackend::new()), fast()).unwrap();
+    assert_eq!(
+        call(server.path(), r#"{"token":"fake-token-abc","op":"list"}"#)["ok"],
+        true
+    );
+}
+
+#[test]
+fn unlink_only_removes_the_socket_this_process_bound() {
+    let root = temp_root();
+    let server = start_with(&root, Arc::new(FakeBackend::new()), fast()).unwrap();
+    std::fs::remove_file(server.path()).unwrap();
+    let replacement = UnixListener::bind(server.path()).unwrap();
+    server.unlink_if_ours();
+    assert!(server.path().exists(), "a different inode must survive");
+    drop(replacement);
+    std::fs::remove_file(server.path()).unwrap();
+
+    let root = temp_root();
+    let server = start_with(&root, Arc::new(FakeBackend::new()), fast()).unwrap();
+    server.unlink_if_ours();
+    assert!(!server.path().exists());
+}
+
+#[test]
+fn oversized_requests_are_rejected_without_reading_the_rest() {
+    let root = temp_root();
+    let server = start_with(&root, Arc::new(FakeBackend::new()), fast()).unwrap();
+    let mut s = UnixStream::connect(server.path()).unwrap();
+    let _ = s.write_all(&vec![b'a'; 64 * 1024 + 10]);
+    let mut out = String::new();
+    let _ = s.read_to_string(&mut out);
+    let v: Value = serde_json::from_str(out.trim()).unwrap();
+    assert_eq!(v["code"], "too_large");
+}
+
+#[test]
+fn a_silent_client_is_dropped_at_the_io_deadline() {
+    let root = temp_root();
+    let server = start_with(&root, Arc::new(FakeBackend::new()), fast()).unwrap();
+    let mut s = UnixStream::connect(server.path()).unwrap();
+    let started = Instant::now();
+    let mut out = Vec::new();
+    s.read_to_end(&mut out).unwrap();
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "deadline not enforced"
+    );
+    assert!(out.is_empty());
+}
+
+struct BlockingBackend {
+    inner: FakeBackend,
+    entered: Mutex<mpsc::Sender<()>>,
+    release: Mutex<mpsc::Receiver<()>>,
+}
+impl ControlBackend for BlockingBackend {
+    fn token(&self) -> Option<String> {
+        self.inner.token()
+    }
+    fn phase(&self) -> LoadPhase {
+        self.inner.phase()
+    }
+    fn is_supported(&self, key: &str) -> bool {
+        self.inner.is_supported(key)
+    }
+    fn read(&self) -> ReadView {
+        self.inner.read()
+    }
+    fn mutate(&self, _key: &str, _value: Option<String>) -> MutateOutcome {
+        self.entered.lock().unwrap().send(()).unwrap();
+        self.release.lock().unwrap().recv().unwrap();
+        MutateOutcome::Saved
+    }
+}
+
+#[test]
+fn a_fifth_concurrent_connection_gets_busy() {
+    let (entered_tx, entered_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel();
+    let backend = Arc::new(BlockingBackend {
+        inner: FakeBackend::new(),
+        entered: Mutex::new(entered_tx),
+        release: Mutex::new(release_rx),
+    });
+    let root = temp_root();
+    let server = start_with(&root, backend, fast()).unwrap();
+    let set = r#"{"token":"fake-token-abc","op":"set","key":"OLLAMA_MODEL","value":"x"}"#;
+    let mut held = Vec::new();
+    // The first connection blocks in mutate holding the release lock; the other
+    // three block on that lock. All four hold slots.
+    let mut first = UnixStream::connect(server.path()).unwrap();
+    first.write_all(format!("{set}\n").as_bytes()).unwrap();
+    entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+    held.push(first);
+    for _ in 0..3 {
+        let mut s = UnixStream::connect(server.path()).unwrap();
+        s.write_all(format!("{set}\n").as_bytes()).unwrap();
+        held.push(s);
+    }
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(call(server.path(), set)["code"], "busy");
+    for _ in 0..4 {
+        release_tx.send(()).unwrap();
+    }
+    for mut s in held {
+        let mut out = String::new();
+        s.read_to_string(&mut out).unwrap();
+        assert!(out.contains("\"saved\""), "{out}");
+    }
+    assert_eq!(
+        call(server.path(), r#"{"token":"fake-token-abc","op":"list"}"#)["ok"],
+        true,
+        "slots are released"
+    );
+}

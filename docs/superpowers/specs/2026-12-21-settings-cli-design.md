@@ -37,10 +37,18 @@ three share the single native vault writer.
     instance owns it, so it is left in place and this instance's socket is
     disabled. If the connect is refused, the file is stale and is unlinked.
   - Bind, then `chmod 0600`.
-- **Shutdown:** the socket file is unlinked on app exit (`RunEvent::Exit`) and
-  in the sidecar-restart cleanup path, but only if its inode is still the one
-  this process bound.
-- **Restart:** a new launch rebinds the socket using the stale-file rules
+- **Path length:** macOS `sun_path` holds at most 104 bytes. The path is
+  checked before binding. On this Mac it is 95 bytes. If a home directory
+  makes it longer, the socket is disabled and the log names the cause. The
+  CLI reports the same limit.
+- **Shutdown:** the socket is owned by the native process, not the sidecar.
+  Node sidecar restarts never touch it. The file is unlinked only on native app
+  exit (`RunEvent::Exit`), and only if its inode is still the one this process
+  bound.
+- **Sidecar restart:** the socket keeps serving. A write during a restart
+  still persists to the vault. The coordinator's existing launch push delivers
+  the value to the new sidecar.
+- **App relaunch:** a new launch rebinds the socket using the stale-file rules
   above. The CLI reads the token fresh on every request, so a token that
   changed at relaunch needs no client action.
 - **Missing token:** if the sidecar token is not yet generated, the server
@@ -68,8 +76,10 @@ three share the single native vault writer.
   `{"token": string, "op": "list"|"get"|"set"|"unset", "key"?: string, "value"?: string}`.
   Unknown fields are rejected.
 - **Auth:** the server takes the SHA-256 of both the presented token and the
-  real token, then compares the 32-byte digests with
-  `subtle::ConstantTimeEq`. A mismatch returns `unauthorized`. Tokens never
+  real token with the existing `sha2` crate. It compares the two 32-byte
+  digests with a fixed-length XOR accumulate that never exits early. It uses
+  `std::hint::black_box`, so no new dependency enters the approval-gated
+  `Cargo.toml`/`Cargo.lock`. A mismatch returns `unauthorized`. Tokens never
   appear in responses or logs.
 
 ### Outcomes
@@ -121,7 +131,18 @@ Every response has `ok` and `code`. The write codes mirror the coordinator's
   - `VITE_OPENSKY_RELAY_URL`
   - `S2U_TAK_URL`
   - `S2U_TLS_INSECURE_OPT_IN`
-- URL values in that list are shown with userinfo, query, and fragment removed.
+- URL values in that list are shown as `scheme://host[:port]` only. Userinfo,
+  path, query, and fragment are all dropped, because a path can carry a
+  credential.
+  - If the URL fails to parse, the value is masked as a credential.
+  - The renderer still receives the full value through its own boundary.
+- **Read provenance:** every `list` and `get` response includes
+  `"source": "vault"|"absent"|"shadow"|"pending"` (from `VaultSource`),
+  `"revision": <committed revision>` and `"pendingWrites": <n>` (from
+  `WriteState`).
+  - Human CLI output prints a warning line when the source is not `vault` or
+    `absent`, or when `pendingWrites > 0`. In those cases the values may not
+    be the current settings.
 - Every other key is a credential or identifier:
   - `"unset"` when absent or empty.
   - `"set"` when shorter than 20 characters.
@@ -258,6 +279,18 @@ crystalball config unset KEY
   - stale-socket cleanup
   - unlink only when the inode matches
 - Concurrency limit and total-deadline tests.
+- Path-length tests: a path of exactly 104 bytes or longer is refused, and
+  the real default path fits.
+- `mask_setting` URL cases:
+  - path-embedded token
+  - userinfo
+  - query and fragment
+  - malformed URL masked as a credential
+- Sidecar restart: kill and relaunch the sidecar child while the socket is
+  bound. The socket stays connectable, a `set` during the restart persists,
+  and the new sidecar receives the value.
+- Read provenance: `source`, `revision` and `pendingWrites` reflect shadow
+  fallback and a pending write.
 - Coordinator tests using the real `VaultCoordinator` with fake storage:
   - concurrent GUI and socket writes to the same key commit in order
   - gated saves return `saves_gated`

@@ -7,6 +7,7 @@ import {
   formatDoctorReport,
   readLocalMonitorStatus,
 } from './doctor.mjs';
+import { nodeConfigIo, runConfig } from './config-command.mjs';
 import { buildEvidencePacket, writeEvidencePacket } from './evidence-packet.mjs';
 import { createStorage } from './storage.mjs';
 import { makeEvaluationReportTools, parseEvaluationWeek } from './tools/evaluation-report.mjs';
@@ -25,6 +26,8 @@ Commands:
   evaluation-report [--json] [--week YYYY-MM-DD] [--generate]
                                    Read or finalize completed UTC weekly evaluations
   safeguard-demo [--json]         Run a synthetic read-only boundary demonstration
+  config list|get KEY|set KEY [VALUE]|unset KEY [--json]
+                                   Read (masked) or change app settings
   evidence --input FILE --output FILE [--json]
                                    Export a redacted Evidence Packet v1
   help                             Show this help
@@ -34,7 +37,9 @@ const [command = 'help', ...args] = process.argv.slice(2);
 const json = args.includes('--json');
 
 try {
-  if (command === 'help' || command === '--help' || command === '-h') {
+  if (command === 'config') {
+    process.exitCode = await runConfig(args, nodeConfigIo());
+  } else if (command === 'help' || command === '--help' || command === '-h') {
     process.stdout.write(HELP);
   } else if (command === 'doctor') {
     const report = await buildAgentDoctorReport();

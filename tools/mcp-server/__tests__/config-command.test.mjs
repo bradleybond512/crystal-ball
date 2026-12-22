@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { EventEmitter } from 'node:events';
+import { resolveControlPaths } from '../control-client.mjs';
 import { exitCodeFor, hiddenPrompt, runConfig } from '../config-command.mjs';
 
 const SENTINEL = 'sk-SENTINEL-0123456789abcdef';
@@ -125,15 +126,16 @@ test('cli.mjs routes config and exits 2 when the app is not running', () => {
 
 test('no-leak: the sentinel never reaches output or the app log dir', async () => {
   const home = mkdtempSync('/tmp/cbhome-');
-  const logs = join(home, 'Library/Logs', APP);
-  const sockDir = join(home, 'Library/Application Support', APP, 'control');
+  const paths = resolveControlPaths({ home, env: {} });
+  const logs = paths.logsDir;
+  const sockDir = dirname(paths.socketPath);
   mkdirSync(logs, { recursive: true });
   mkdirSync(sockDir, { recursive: true });
   writeFileSync(join(logs, 'sidecar.token'), 'tok');
   const server = net.createServer((s) => s.on('data', () => s.end(JSON.stringify({ ok: false, code: 'failed', message: 'Keychain error' }) + '\n')));
   await new Promise((r) => server.listen(join(sockDir, 'control.sock'), r));
   try {
-    const child = spawn(process.execPath, [cli, 'config', 'set', 'GROQ_API_KEY'], { env: { ...process.env, HOME: home } });
+    const child = spawn(process.execPath, [cli, 'config', 'set', 'GROQ_API_KEY'], { env: { ...process.env, HOME: home, XDG_DATA_HOME: '' } });
     let output = '';
     child.stdout.on('data', (d) => { output += d; });
     child.stderr.on('data', (d) => { output += d; });

@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import test from 'node:test';
-import { controlRequest } from '../control-client.mjs';
+import { controlRequest, resolveControlPaths } from '../control-client.mjs';
 
 const SENTINEL = 'sk-SENTINEL-0123456789abcdef';
 
@@ -101,4 +101,37 @@ test('a permission error before connect is failed', async () => {
     if (process.getuid?.() === 0) return;
     assert.equal(out.code, 'failed');
   } finally { await new Promise((r) => srv.close(r)); }
+});
+
+const APP_ID = 'com.bradleybond.crystalball';
+
+test('darwin paths use Application Support and Library/Logs', () => {
+  const p = resolveControlPaths({ platform: 'darwin', home: '/h', env: { XDG_DATA_HOME: '/ignored' } });
+  assert.equal(p.socketPath, `/h/Library/Application Support/${APP_ID}/control/control.sock`);
+  assert.equal(p.logsDir, `/h/Library/Logs/${APP_ID}`);
+});
+
+test('linux paths honor XDG_DATA_HOME', () => {
+  const p = resolveControlPaths({ platform: 'linux', home: '/h', env: { XDG_DATA_HOME: '/xdg' } });
+  assert.equal(p.socketPath, `/xdg/${APP_ID}/control/control.sock`);
+  assert.equal(p.logsDir, `/xdg/${APP_ID}/logs`);
+});
+
+test('linux paths fall back to ~/.local/share without XDG_DATA_HOME', () => {
+  for (const env of [{}, { XDG_DATA_HOME: '' }, { XDG_DATA_HOME: 'relative/dir' }]) {
+    const p = resolveControlPaths({ platform: 'linux', home: '/h', env });
+    assert.equal(p.socketPath, `/h/.local/share/${APP_ID}/control/control.sock`);
+    assert.equal(p.logsDir, `/h/.local/share/${APP_ID}/logs`);
+  }
+});
+
+test('win32 has no paths and stays unsupported', async () => {
+  assert.equal(resolveControlPaths({ platform: 'win32', home: '/h', env: {} }), null);
+  const out = await controlRequest({ op: 'list' }, { platform: 'win32' });
+  assert.equal(out.code, 'unsupported');
+});
+
+test('controlRequest resolves linux paths from injected env and home', async () => {
+  const out = await controlRequest({ op: 'list' }, { platform: 'linux', home: '/nonexistent-h', env: {} });
+  assert.equal(out.code, 'not_running');
 });

@@ -1,11 +1,26 @@
 import { readFileSync } from 'node:fs';
 import net from 'node:net';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 
 const APP_ID = 'com.bradleybond.crystalball';
-export const DEFAULT_SOCKET_PATH = join(homedir(), 'Library', 'Application Support', APP_ID, 'control', 'control.sock');
-export const DEFAULT_LOGS_DIR = join(homedir(), 'Library', 'Logs', APP_ID);
+
+// Mirrors Tauri 2 app_data_dir()/app_log_dir() (tauri path/desktop.rs, dirs crate).
+export function resolveControlPaths({ platform = process.platform, home = homedir(), env = process.env } = {}) {
+  if (platform === 'darwin') {
+    return {
+      socketPath: join(home, 'Library', 'Application Support', APP_ID, 'control', 'control.sock'),
+      logsDir: join(home, 'Library', 'Logs', APP_ID),
+    };
+  }
+  if (platform === 'linux') {
+    const xdg = env.XDG_DATA_HOME;
+    const dataHome = xdg && isAbsolute(xdg) ? xdg : join(home, '.local', 'share');
+    return { socketPath: join(dataHome, APP_ID, 'control', 'control.sock'), logsDir: join(dataHome, APP_ID, 'logs') };
+  }
+  return null;
+}
+
 const CLIENT_TIMEOUT_MS = 25_000;
 export const MAX_VALUE_BYTES = 4096;
 const MAX_RESPONSE = 256 * 1024;
@@ -27,12 +42,12 @@ function readToken(logsDir) {
  */
 export function controlRequest(request, options = {}) {
   const {
-    socketPath = DEFAULT_SOCKET_PATH,
-    logsDir = DEFAULT_LOGS_DIR,
     timeoutMs = CLIENT_TIMEOUT_MS,
     platform = process.platform,
   } = options;
-  if (platform === 'win32') return Promise.resolve(local('unsupported', 'Settings control is not supported on this platform.'));
+  const defaults = resolveControlPaths({ platform, home: options.home, env: options.env });
+  if (!defaults) return Promise.resolve(local('unsupported', 'Settings control is not supported on this platform.'));
+  const { socketPath = defaults.socketPath, logsDir = defaults.logsDir } = options;
   const token = readToken(logsDir);
   if (!token) return Promise.resolve(local('not_running', "Crystal Ball isn't running."));
   const unknown = isWrite(request.op)

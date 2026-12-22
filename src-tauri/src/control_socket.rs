@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::vault_coordinator::{LoadPhase, MutateOutcome};
+use crate::vault_coordinator::{LoadPhase, MutateOutcome, VaultState, WriteState};
 
 /// Non-sensitive keys shown in full (URLs reduced to scheme://host[:port]).
 /// Kept separate from RENDERER_READABLE_KEYS, which holds real credentials.
@@ -71,6 +71,27 @@ pub struct ReadView {
     pub source: &'static str,
     pub revision: u64,
     pub pending_writes: u64,
+}
+
+/// Values, source and revision come from one lock acquisition, so a commit
+/// that lands mid-read can never pair old values with its newer revision.
+/// Without a writer the pending-write count is unknown, so the read is
+/// reported as `unavailable` rather than as authoritative.
+pub fn build_read_view(state: &VaultState, keys: &[&str], writer: Option<WriteState>) -> ReadView {
+    let (map, source, revision) = state.consistent_view();
+    let (source, pending_writes) = match writer {
+        Some(w) => (source.as_str(), w.pending),
+        None => ("unavailable", 0),
+    };
+    ReadView {
+        values: keys
+            .iter()
+            .map(|k| (k.to_string(), map.get(*k).cloned()))
+            .collect(),
+        source,
+        revision,
+        pending_writes,
+    }
 }
 
 pub trait ControlBackend: Send + Sync + 'static {

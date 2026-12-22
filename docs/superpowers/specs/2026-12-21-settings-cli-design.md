@@ -150,12 +150,17 @@ Every response has `ok` and `code`. The write codes mirror the coordinator's
     credentials).
   - The renderer still receives the full value through its own boundary.
 - **Read provenance:** every `list` and `get` response includes
-  `"source": "vault"|"absent"|"shadow"|"pending"` (from `VaultSource`),
+  `"source": "vault"|"absent"|"shadow"|"pending"|"unavailable"` (from
+  `VaultSource`; `unavailable` is also reported when the vault writer is gone,
+  because the pending count is then unknown),
   `"revision": <committed revision>` and `"pendingWrites": <n>` (from
   `WriteState`).
   - Human CLI output prints a warning line when the source is not `vault` or
     `absent`, or when `pendingWrites > 0`. In those cases the values may not
     be the current settings.
+  - Values, source and revision are read from the cache under one lock
+    (`VaultState::consistent_view`), so a concurrent commit can never pair
+    old values with its newer revision.
 - Every other key is a credential or identifier:
   - `"unset"` when absent or empty.
   - `"set"` when shorter than 20 characters.

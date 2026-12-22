@@ -635,17 +635,7 @@ impl ControlBackend for CoordBackend {
         KEYS.contains(&key)
     }
     fn read(&self) -> ReadView {
-        let snap = self.state.snapshot();
-        let ws = self.writer.write_state();
-        ReadView {
-            values: KEYS
-                .iter()
-                .map(|k| (k.to_string(), snap.get(*k).cloned()))
-                .collect(),
-            source: self.state.source().as_str(),
-            revision: ws.revision,
-            pending_writes: ws.pending,
-        }
+        build_read_view(&self.state, &KEYS, Some(self.writer.write_state()))
     }
     fn mutate(&self, key: &str, value: Option<String>) -> MutateOutcome {
         self.writer.mutate(key, value, self.wait)
@@ -764,4 +754,47 @@ fn a_slow_store_reports_pending_then_commits_and_fires_the_hook() {
     );
     hold.send(Ok(())).unwrap();
     store.wait_for("committed:OLLAMA_MODEL");
+}
+
+#[test]
+fn a_read_never_pairs_old_values_with_a_newer_revision() {
+    let (backend, _store) = coord(vault(&[]), Duration::from_secs(5));
+    let start = backend.state.generation();
+    let writer = backend.clone();
+    let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = done.clone();
+    let t = std::thread::spawn(move || {
+        for n in 1..=300u64 {
+            // Each commit bumps the revision by one, and its value names the revision it creates.
+            let out = writer.mutate("OLLAMA_MODEL", Some((start + n).to_string()));
+            assert!(matches!(out, MutateOutcome::Saved));
+        }
+        flag.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+    let mut reads = 0;
+    while !done.load(std::sync::atomic::Ordering::SeqCst) {
+        let view = backend.read();
+        let value = view.values[0].1.clone();
+        if view.revision > start {
+            assert_eq!(
+                value,
+                Some(view.revision.to_string()),
+                "value and revision came from different commits"
+            );
+        }
+        reads += 1;
+    }
+    t.join().unwrap();
+    assert!(reads > 0);
+}
+
+#[test]
+fn a_missing_writer_is_reported_as_non_authoritative() {
+    let (backend, _store) = coord(vault(&[("OLLAMA_MODEL", "x")]), Duration::from_secs(5));
+    let live = build_read_view(&backend.state, &KEYS, Some(backend.writer.write_state()));
+    assert_eq!(live.source, "vault");
+    let orphan = build_read_view(&backend.state, &KEYS, None);
+    assert_eq!(orphan.source, "unavailable");
+    assert_eq!(orphan.values[0].1.as_deref(), Some("x"));
+    assert_eq!(orphan.revision, backend.state.generation());
 }

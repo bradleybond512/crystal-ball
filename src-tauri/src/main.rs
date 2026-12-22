@@ -1187,20 +1187,11 @@ impl control_socket::ControlBackend for AppControlBackend {
 
     fn read(&self) -> control_socket::ReadView {
         let cache = self.app.state::<SecretsCache>();
-        let snapshot = cache.state.snapshot();
-        let (revision, pending_writes) = cache
-            .writer()
-            .map(|w| {
-                let s = w.write_state();
-                (s.revision, s.pending)
-            })
-            .unwrap_or((0, 0));
-        control_socket::ReadView {
-            values: SUPPORTED_SECRET_KEYS.iter().map(|k| (k.to_string(), snapshot.get(*k).cloned())).collect(),
-            source: cache.state.source().as_str(),
-            revision,
-            pending_writes,
-        }
+        control_socket::build_read_view(
+            &cache.state,
+            &SUPPORTED_SECRET_KEYS,
+            cache.writer().ok().map(|w| w.write_state()),
+        )
     }
 
     fn mutate(&self, key: &str, value: Option<String>) -> vault_coordinator::MutateOutcome {

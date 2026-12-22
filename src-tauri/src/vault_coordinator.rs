@@ -213,6 +213,12 @@ impl VaultState {
         self.lock().source
     }
 
+    /// The cache, its source and its generation, read under one lock.
+    pub fn consistent_view(&self) -> (HashMap<String, String>, VaultSource, u64) {
+        let inner = self.lock();
+        (inner.map.clone(), inner.source, inner.generation)
+    }
+
     pub fn generation(&self) -> u64 {
         self.lock().generation
     }

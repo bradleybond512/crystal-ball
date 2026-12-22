@@ -1,11 +1,10 @@
-import { controlRequest } from './control-client.mjs';
+import { MAX_VALUE_BYTES as MAX_VALUE, controlRequest } from './control-client.mjs';
 
 // Mirrors CLI_READABLE_KEYS in src-tauri/src/control_socket.rs.
 export const CLI_READABLE_KEYS = new Set([
   'OLLAMA_API_URL', 'OLLAMA_MODEL', 'CLAUDE_MODEL', 'WS_RELAY_URL',
   'VITE_WS_RELAY_URL', 'VITE_OPENSKY_RELAY_URL', 'S2U_TAK_URL', 'S2U_TLS_INSECURE_OPT_IN',
 ]);
-const MAX_VALUE = 4096;
 const USAGE = 'Usage: crystalball config list|get KEY|set KEY [VALUE]|unset KEY [--json]';
 
 export function exitCodeFor(response) {

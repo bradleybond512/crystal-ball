@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { CLI_READABLE_KEYS as JS_CLI_READABLE_KEYS } from '../tools/mcp-server/config-command.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const read = (p) => readFileSync(path.join(root, p), 'utf8');
@@ -173,4 +174,10 @@ test('CLI-readable keys are a subset of plaintext, renderer-readable, supported 
     assert.ok(renderer.includes(key), `${key} not renderer-readable`);
     assert.ok(plaintext.includes(key), `${key} not plaintext`);
   }
+});
+
+test('JS CLI_READABLE_KEYS matches the Rust list', () => {
+  const m = read('src-tauri/src/control_socket.rs').match(/const CLI_READABLE_KEYS: \[&str; \d+\] = \[([\s\S]*?)\];/);
+  assert.ok(m, 'CLI_READABLE_KEYS not found');
+  assert.deepEqual([...JS_CLI_READABLE_KEYS].sort(), quoted(m[1]).sort());
 });

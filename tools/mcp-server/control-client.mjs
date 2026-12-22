@@ -7,6 +7,7 @@ const APP_ID = 'com.bradleybond.crystalball';
 export const DEFAULT_SOCKET_PATH = join(homedir(), 'Library', 'Application Support', APP_ID, 'control', 'control.sock');
 export const DEFAULT_LOGS_DIR = join(homedir(), 'Library', 'Logs', APP_ID);
 const CLIENT_TIMEOUT_MS = 25_000;
+export const MAX_VALUE_BYTES = 4096;
 const MAX_RESPONSE = 256 * 1024;
 
 const isWrite = (op) => op === 'set' || op === 'unset';

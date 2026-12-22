@@ -28,7 +28,7 @@ test('CLI exposes stable help and offline capability contracts', () => {
   const capabilities = run(['capabilities', '--json']);
   assert.equal(capabilities.status, 0, capabilities.stderr);
   const payload = JSON.parse(capabilities.stdout);
-  assert.equal(payload.tools.length, 61);
+  assert.equal(payload.tools.length, 64);
   assert.equal(payload.compatibility.protocol, '2025-03-26');
   assert.ok(payload.tools.every((tool) => tool.permission?.label));
 });

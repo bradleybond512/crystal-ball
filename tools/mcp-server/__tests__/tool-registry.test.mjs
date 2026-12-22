@@ -49,7 +49,7 @@ test('createToolConfig adds annotations and a structured output schema', () => {
 });
 
 test('catalog summary reflects the canonical registry', () => {
-  assert.match(catalogSummary(), /^61 tools across 9 categories$/);
+  assert.match(catalogSummary(), /^64 tools across 10 categories$/);
 });
 
 test('checked-in help index is generated from the canonical registry', async () => {
@@ -73,6 +73,7 @@ test('package metadata and executable match the server contract', async () => {
   assert.ok(packageJson.files.includes('weekly-evaluation-report.mjs'));
   assert.ok(packageJson.files.includes('framing.mjs'));
   assert.ok(packageJson.files.includes('profile.mjs'));
+  assert.ok(packageJson.files.includes('control-client.mjs'));
   assert.match(indexSource, /^#!\/usr\/bin\/env node/);
   assert.ok(indexStat.mode & 0o111);
   assert.ok(monitorStat.mode & 0o111);

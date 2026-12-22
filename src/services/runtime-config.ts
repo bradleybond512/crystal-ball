@@ -1124,9 +1124,8 @@ export function subscribeSettingsChanged(listener: (keys: RuntimeSecretKey[]) =>
 
 /** A setting changed outside this window (CLI, MCP, or another window). */
 async function applyExternalSecretChange(keys: RuntimeSecretKey[]): Promise<void> {
-  for (const key of keys) invalidateCheck(key, false);
   keychainService.invalidateAll();
-  await loadDesktopSecrets();
+  await refreshDesktopSecretState(keys);
   for (const listener of settingsChangedListeners) listener(keys);
 }
 
@@ -1409,10 +1408,19 @@ async function requestSidecarVerification(body: Record<string, unknown>, signal:
  * Settings change).
  */
 export async function loadDesktopSecrets(): Promise<void> {
+  await refreshDesktopSecretState();
+}
+
+/** Reload secret status; drops verification evidence for `invalidateKeys`, or for every key when omitted. */
+async function refreshDesktopSecretState(invalidateKeys?: RuntimeSecretKey[]): Promise<void> {
   if (!isDesktopRuntime()) return;
 
+  const invalidate = (): void => {
+    if (invalidateKeys) for (const key of invalidateKeys) invalidateCheck(key, false);
+    else invalidateCheck(undefined, false);
+  };
   desktopLoads++;
-  invalidateCheck(undefined, false);
+  invalidate();
   try {
     const [status, values] = await Promise.all([keychainService.status(), keychainService.rendererConfig()]);
     desktopSecretPresence.clear();
@@ -1434,7 +1442,7 @@ export async function loadDesktopSecrets(): Promise<void> {
     console.warn('[runtime-config] Failed to load desktop secret status', error);
   } finally {
     desktopLoads--;
-    invalidateCheck(undefined, false);
+    invalidate();
     secretsReadyResolve();
   }
 }

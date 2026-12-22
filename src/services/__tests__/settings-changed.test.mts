@@ -84,7 +84,7 @@ test('settings-changed reloads every trusted window', async () => {
   assert.deepEqual(heard, [['GROQ_API_KEY']]);
 });
 
-test('an external change drops stale verification for the changed key', async () => {
+test('an external change drops stale verification for that key only', async () => {
   const vault = new Map([['GROQ_API_KEY', 'old'], ['OLLAMA_MODEL', 'gemma4:12b']]);
   const w = window(vault);
   await w.api.loadDesktopSecretsWhenReady();
@@ -96,6 +96,7 @@ test('an external change drops stale verification for the changed key', async ()
   w.fire(['GROQ_API_KEY']);
   await settle();
   assert.notEqual(w.evidence.getCredentialEvidenceDisplay('GROQ_API_KEY', true).state, 'verified');
+  assert.equal(w.evidence.getCredentialEvidenceDisplay('OLLAMA_MODEL', true).state, 'verified');
 });
 
 test('unknown keys in the event are ignored', async () => {

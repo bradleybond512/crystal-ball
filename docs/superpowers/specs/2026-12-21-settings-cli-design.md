@@ -145,9 +145,9 @@ Every response has `ok` and `code`. The write codes mirror the coordinator's
 - URL values in that list are shown as `scheme://host[:port]` only. Userinfo,
   path, query, and fragment are all dropped, because a path can carry a
   credential.
-  - If a `*_URL` value fails to parse and contains `://`, it is masked to plain
-    `set` (never a tail, since it may embed credentials). Otherwise it is
-    masked as a credential.
+  - Any readable `*_URL` value that `mask_url` rejects is masked to plain
+    `set`, with or without `://` (never a tail, since it may embed
+    credentials).
   - The renderer still receives the full value through its own boundary.
 - **Read provenance:** every `list` and `get` response includes
   `"source": "vault"|"absent"|"shadow"|"pending"` (from `VaultSource`),
@@ -303,7 +303,7 @@ crystalball config unset KEY
   - path-embedded token
   - userinfo
   - query and fragment
-  - malformed URL masked as a credential
+  - malformed URL (no scheme, embedded sentinel) masked to exactly `set`
 - Sidecar restart: kill and relaunch the sidecar child while the socket is
   bound. The socket stays connectable, a `set` during the restart persists,
   and the new sidecar receives the value.

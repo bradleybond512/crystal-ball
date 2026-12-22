@@ -100,6 +100,21 @@ fn mask_shows_readable_keys_and_masks_everything_else() {
 }
 
 #[test]
+fn a_url_key_that_is_not_a_valid_url_is_never_partially_shown() {
+    for key in ["OLLAMA_API_URL", "WS_RELAY_URL", "S2U_TAK_URL"] {
+        for value in [
+            format!("user:{SENTINEL}@host"),
+            SENTINEL.to_string(),
+            format!("host/{SENTINEL}"),
+        ] {
+            let masked = mask_setting(key, Some(&value));
+            assert_eq!(masked, "set");
+            assert!(!masked.contains("SENTINEL") && !masked.contains("cdef"));
+        }
+    }
+}
+
+#[test]
 fn url_masking_keeps_only_scheme_host_and_port() {
     assert_eq!(
         mask_setting("OLLAMA_API_URL", Some("http://127.0.0.1:11434")),
@@ -126,7 +141,7 @@ fn url_masking_keeps_only_scheme_host_and_port() {
     );
     assert_eq!(
         mask_setting("OLLAMA_API_URL", Some("not a url at all, really long")),
-        "set (…long)"
+        "set"
     );
     assert_eq!(
         mask_setting("OLLAMA_API_URL", Some("https://user:pa/ss@host")),

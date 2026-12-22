@@ -143,14 +143,8 @@ pub fn mask_setting(key: &str, value: Option<&str>) -> String {
         return mask_credential(value);
     }
     if key.ends_with("_URL") {
-        return mask_url(value).unwrap_or_else(|| {
-            // A malformed URL may still embed credentials; never show a tail.
-            if value.contains("://") {
-                "set".to_string()
-            } else {
-                mask_credential(value)
-            }
-        });
+        // A value mask_url rejects may still embed credentials; never show any of it.
+        return mask_url(value).unwrap_or_else(|| "set".to_string());
     }
     value.to_string()
 }

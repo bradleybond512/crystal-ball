@@ -12,6 +12,7 @@
   },
   "files": [
     "cli.mjs",
+    "config-command.mjs",
     "control-client.mjs",
     "correlation.mjs",
     "docs",

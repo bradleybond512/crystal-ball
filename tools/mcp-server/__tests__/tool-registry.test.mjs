@@ -74,6 +74,7 @@ test('package metadata and executable match the server contract', async () => {
   assert.ok(packageJson.files.includes('framing.mjs'));
   assert.ok(packageJson.files.includes('profile.mjs'));
   assert.ok(packageJson.files.includes('control-client.mjs'));
+  assert.ok(packageJson.files.includes('config-command.mjs'));
   assert.match(indexSource, /^#!\/usr\/bin\/env node/);
   assert.ok(indexStat.mode & 0o111);
   assert.ok(monitorStat.mode & 0o111);

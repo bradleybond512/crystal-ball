@@ -29,6 +29,7 @@ function load() {
     },
   };
   const snapshot: Record<string, { value: string }> = { OLLAMA_API_URL: { value: 'http://old' }, WS_RELAY_URL: { value: 'ws://old' } };
+  const ollama = { fetchOllamaModels: async (): Promise<string[]> => ['llama3', 'mistral'] };
   let listener: ((keys: string[]) => void) | undefined;
   let unsubscribed = 0;
   const modules: Record<string, unknown> = {
@@ -40,7 +41,7 @@ function load() {
     '@/services/credential-evidence': { getCredentialEvidenceDisplay: () => ({ state: 'verified', text: 'verified', title: '' }) },
     '@/services/settings-constants': { HUMAN_LABELS: {}, SIGNUP_URLS: {}, PLAINTEXT_KEYS: new Set(['OLLAMA_API_URL', 'WS_RELAY_URL', 'OLLAMA_MODEL']), MASKED_SENTINEL: '••••' },
     '@/utils/sanitize': { escapeHtml: (value: string) => value },
-    '@/services/ollama-models': { fetchOllamaModels: async () => ['llama3', 'mistral'] },
+    '@/services/ollama-models': ollama,
   };
   const script = compiled.outputText.slice(0, compiled.outputText.lastIndexOf("localStorage.setItem('wm-settings-open'"))
     + '\nsettingsManager = manager; return { renderSecretInput, startSettingsChangedSync, initFeatureSectionListeners };';
@@ -50,7 +51,7 @@ function load() {
   document.body.append(area);
   const render = () => { area.innerHTML = api.renderSecretInput('OLLAMA_API_URL', 'x') + api.renderSecretInput('WS_RELAY_URL', 'x'); };
   render();
-  return { win, area, drafts, settled, snapshot, api, render, fire: (keys: string[]) => listener?.(keys), unsubscribed: () => unsubscribed };
+  return { win, area, drafts, settled, snapshot, ollama, api, render, fire: (keys: string[]) => listener?.(keys), unsubscribed: () => unsubscribed };
 }
 
 const input = (area: Element, key: string) => area.querySelector<HTMLInputElement>(`input[data-secret="${key}"]`)!;
@@ -162,6 +163,21 @@ test('the window\'s own pending save of a dropdown pick settles to that pick', a
   assert.equal(t.drafts.has('OLLAMA_MODEL'), false);
   assert.equal(select.value, 'mistral');
   assert.equal(t.area.querySelector<HTMLInputElement>('input[data-model-manual]')!.value, 'mistral');
+});
+
+test('a model list that arrives after an unset does not reselect the unset model', async () => {
+  const t = load();
+  t.api.startSettingsChangedSync();
+  let deliver: (models: string[]) => void = () => {};
+  t.ollama.fetchOllamaModels = () => new Promise<string[]>((resolve) => { deliver = resolve; });
+  t.snapshot.OLLAMA_MODEL = { value: 'llama3' };
+  t.area.innerHTML = t.api.renderSecretInput('OLLAMA_MODEL', 'x');
+  t.api.initFeatureSectionListeners(t.area);
+  delete t.snapshot.OLLAMA_MODEL;
+  t.fire(['OLLAMA_MODEL']);
+  deliver(['llama3', 'mistral']);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(t.area.querySelector<HTMLSelectElement>('select[data-model-select]')!.value, '');
 });
 
 test('the returned function unsubscribes', () => {

@@ -586,11 +586,12 @@ async function loadOllamaModelsIntoSelect(select: HTMLSelectElement): Promise<vo
  return;
   }
 
-  const currentModel = settingsManager.getPending('OLLAMA_MODEL')
- || snapshot.secrets.OLLAMA_MODEL?.value
- || '';
-
   const models = await fetchOllamaModels(ollamaUrl);
+
+  // Read after the fetch: a set or unset that landed while it was in flight must win.
+  const currentModel = settingsManager.getPending('OLLAMA_MODEL')
+ || getRuntimeConfigSnapshot().secrets.OLLAMA_MODEL?.value
+ || '';
 
   if (models.length === 0) {
  const manual = select.parentElement?.querySelector<HTMLInputElement>('input[data-model-manual]');

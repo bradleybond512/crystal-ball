@@ -293,6 +293,8 @@ pub const MAX_RESPONSE: usize = 256 * 1024;
 const SUN_PATH_MAX: usize = 104;
 /// Minimum write budget for a response produced after a slow save.
 const MIN_WRITE_BUDGET: Duration = Duration::from_millis(500);
+/// Bound on waiting for the client to close after a reply (see `send`).
+const DRAIN_BUDGET: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Copy)]
 pub struct Limits {
@@ -505,7 +507,28 @@ fn send(mut stream: &UnixStream, response: &Value, budget: Duration) {
     if stream.set_write_timeout(Some(budget)).is_ok() {
         let _ = stream.write_all(&bytes);
     }
+    // Linux resets the peer, discarding this reply, when a Unix socket closes
+    // with unread bytes queued (e.g. a busy-rejected request). Send EOF, then
+    // drain what the client sent until it closes or the drain budget runs out.
+    let _ = stream.shutdown(std::net::Shutdown::Write);
+    drain(stream, DRAIN_BUDGET);
     let _ = stream.shutdown(std::net::Shutdown::Both);
+}
+
+fn drain(mut stream: &UnixStream, budget: Duration) {
+    let deadline = Instant::now() + budget;
+    let mut chunk = [0u8; 4096];
+    let mut total = 0;
+    while total <= MAX_REQUEST {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() || stream.set_read_timeout(Some(left)).is_err() {
+            return;
+        }
+        match stream.read(&mut chunk) {
+            Ok(0) | Err(_) => return,
+            Ok(n) => total += n,
+        }
+    }
 }
 
 /// The I/O deadline covers reading the request plus writing the response.

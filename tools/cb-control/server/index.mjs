@@ -30,7 +30,8 @@ try { sessions.rehydrate(); } catch (err) { console.error('[cb-control] rehydrat
 
 server.listen(config.port, config.host, () => {
   const origin = `http://${config.host}:${config.port}`;
-  console.log('[cb-control] listening on ' + origin);
+  const bound = server.address();
+  console.log(`[cb-control] listening on ${bound.address} port ${bound.port}`);
   console.log('[cb-control] data dir:  ' + config.dataDir);
   console.log('[cb-control] token:     ' + config.token);
   console.log('[cb-control] token path: ' + config.tokenPath);

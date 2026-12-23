@@ -120,7 +120,7 @@ Env vars (set before `npm start` or in the launchd plist):
 
 | Var | Default | Purpose |
 |-----|---------|---------|
-| `CB_CONTROL_HOST` | `127.0.0.1` | Bind host. Keep the default; `npm run setup-https` works with it. `0.0.0.0` exposes plain HTTP to every network. |
+| `CB_CONTROL_HOST` | `127.0.0.1` | Bind host. Keep the default; `npm run setup-https` works with it. Empty or blank also means `127.0.0.1`. `0.0.0.0` exposes plain HTTP to every network. |
 | `CB_CONTROL_PORT` | `46987` | Listen port. |
 | `CB_CONTROL_DIR` | `~/.config/cb-control` | Token + SQLite + pane logs. |
 | `CB_CONTROL_CLAUDE` | `claude` | Path to Claude CLI binary. |
@@ -180,6 +180,9 @@ The installed agent:
 - Binds to `127.0.0.1:46987` (override with `CB_CONTROL_HOST` / `CB_CONTROL_PORT`)
 - Logs to `~/Library/Logs/cb-control.log` and `cb-control.err.log`. Each is
   cleared when it passes 5 MB, checked at every start and hourly after that
+- Installs only after launchd reports the new agent loaded and it is listening
+  on the chosen address. If not, the installer restores the previous agent,
+  waits for it to listen again, and exits with an error
 
 ## Running over HTTPS (Tailscale)
 

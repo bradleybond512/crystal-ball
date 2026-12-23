@@ -541,6 +541,9 @@ function initFeatureSectionListeners(area: HTMLElement): void {
  if (model) {
  settingsManager.setPending('OLLAMA_MODEL', model);
  settingsManager.setValidation('OLLAMA_MODEL', true);
+ // Keep the manual field in step so the settings-changed dirty check sees no stale edit.
+ const manual = area.querySelector<HTMLInputElement>('input[data-model-manual]');
+ if (manual) manual.value = model;
  modelSelect.classList.remove('invalid');
  modelSelect.classList.add('valid-staged');
  updateFeatureCardStatus('aiOllama');

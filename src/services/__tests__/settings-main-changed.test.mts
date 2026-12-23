@@ -19,6 +19,7 @@ function load() {
     getPending: (key: string) => drafts.get(key),
     setPending: (key: string, value: string) => drafts.set(key, value),
     getValidationState: () => ({}),
+    setValidation: () => {},
     settleOwnSubmission: (key: string) => {
       const submitted = settled.get(key);
       settled.delete(key);
@@ -39,9 +40,10 @@ function load() {
     '@/services/credential-evidence': { getCredentialEvidenceDisplay: () => ({ state: 'verified', text: 'verified', title: '' }) },
     '@/services/settings-constants': { HUMAN_LABELS: {}, SIGNUP_URLS: {}, PLAINTEXT_KEYS: new Set(['OLLAMA_API_URL', 'WS_RELAY_URL', 'OLLAMA_MODEL']), MASKED_SENTINEL: '••••' },
     '@/utils/sanitize': { escapeHtml: (value: string) => value },
+    '@/services/ollama-models': { fetchOllamaModels: async () => ['llama3', 'mistral'] },
   };
   const script = compiled.outputText.slice(0, compiled.outputText.lastIndexOf("localStorage.setItem('wm-settings-open'"))
-    + '\nsettingsManager = manager; return { renderSecretInput, startSettingsChangedSync };';
+    + '\nsettingsManager = manager; return { renderSecretInput, startSettingsChangedSync, initFeatureSectionListeners };';
   const api = vm.compileFunction(script, ['require', 'exports', 'document', 'window', 'manager', 'Option'])((id: string) => modules[id] || {}, {}, document, win, manager, function Option(text: string, value: string) { const o = document.createElement('option'); o.text = text; o.value = value; return o; });
   const area = document.createElement('section');
   area.id = 'contentArea';
@@ -126,6 +128,40 @@ test('unsetting the Ollama model clears both the manual field and the dropdown s
   t.fire(['OLLAMA_MODEL']);
   assert.equal(t.area.querySelector<HTMLInputElement>('input[data-model-manual]')!.value, '');
   assert.equal(select.value, '');
+});
+
+async function pickModel(t: ReturnType<typeof load>, model: string) {
+  t.snapshot.OLLAMA_MODEL = { value: 'llama3' };
+  t.area.innerHTML = t.api.renderSecretInput('OLLAMA_MODEL', 'x');
+  t.api.initFeatureSectionListeners(t.area);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const select = t.area.querySelector<HTMLSelectElement>('select[data-model-select]')!;
+  select.value = model;
+  select.dispatchEvent(new t.win.Event('change'));
+  assert.equal(t.drafts.get('OLLAMA_MODEL'), model);
+  return select;
+}
+
+test('a dropdown pick stays the draft when another writer changes the model', async () => {
+  const t = load();
+  t.api.startSettingsChangedSync();
+  const select = await pickModel(t, 'mistral');
+  t.snapshot.OLLAMA_MODEL = { value: 'other' };
+  t.fire(['OLLAMA_MODEL']);
+  assert.equal(t.drafts.get('OLLAMA_MODEL'), 'mistral');
+  assert.equal(select.value, 'mistral');
+});
+
+test('the window\'s own pending save of a dropdown pick settles to that pick', async () => {
+  const t = load();
+  t.api.startSettingsChangedSync();
+  const select = await pickModel(t, 'mistral');
+  t.settled.set('OLLAMA_MODEL', 'mistral');
+  t.snapshot.OLLAMA_MODEL = { value: 'mistral' };
+  t.fire(['OLLAMA_MODEL']);
+  assert.equal(t.drafts.has('OLLAMA_MODEL'), false);
+  assert.equal(select.value, 'mistral');
+  assert.equal(t.area.querySelector<HTMLInputElement>('input[data-model-manual]')!.value, 'mistral');
 });
 
 test('the returned function unsubscribes', () => {

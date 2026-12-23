@@ -180,6 +180,47 @@ test('a model list that arrives after an unset does not reselect the unset model
   assert.equal(t.area.querySelector<HTMLSelectElement>('select[data-model-select]')!.value, '');
 });
 
+// Each case changes the model while the list fetch is in flight; the list
+// ['llama3', 'mistral'] then arrives, and the dropdown (what Settings OK
+// stages) must show the latest choice.
+const raceCases: Array<[string, (t: ReturnType<typeof load>) => void, string]> = [
+  ['a committed model that is in the list', (t) => { t.snapshot.OLLAMA_MODEL = { value: 'mistral' }; t.fire(['OLLAMA_MODEL']); }, 'mistral'],
+  ['a committed model missing from the list', (t) => { t.snapshot.OLLAMA_MODEL = { value: 'qwen' }; t.fire(['OLLAMA_MODEL']); }, 'qwen'],
+  ['a pending model that is in the list', (t) => { t.drafts.set('OLLAMA_MODEL', 'mistral'); }, 'mistral'],
+  ['a pending model missing from the list', (t) => { t.drafts.set('OLLAMA_MODEL', 'qwen'); }, 'qwen'],
+  ['an unset', (t) => { delete t.snapshot.OLLAMA_MODEL; t.fire(['OLLAMA_MODEL']); }, ''],
+  ['an empty committed value', (t) => { t.snapshot.OLLAMA_MODEL = { value: '' }; t.fire(['OLLAMA_MODEL']); }, ''],
+  ['a dropdown pick', (t) => {
+    const select = t.area.querySelector<HTMLSelectElement>('select[data-model-select]')!;
+    const option = t.win.document.createElement('option');
+    option.value = 'qwen';
+    select.append(option);
+    select.value = 'qwen';
+    select.dispatchEvent(new t.win.Event('change'));
+  }, 'qwen'],
+  ['an unblurred manual edit captured by a settings-changed notice', (t) => {
+    t.area.querySelector<HTMLInputElement>('input[data-model-manual]')!.value = 'qwen';
+    t.snapshot.OLLAMA_MODEL = { value: 'mistral' };
+    t.fire(['OLLAMA_MODEL']);
+  }, 'qwen'],
+];
+
+for (const [name, change, expected] of raceCases) {
+  test(`a model list that arrives after ${name} keeps the latest choice`, async () => {
+    const t = load();
+    t.api.startSettingsChangedSync();
+    let deliver: (models: string[]) => void = () => {};
+    t.ollama.fetchOllamaModels = () => new Promise<string[]>((resolve) => { deliver = resolve; });
+    t.snapshot.OLLAMA_MODEL = { value: 'llama3' };
+    t.area.innerHTML = t.api.renderSecretInput('OLLAMA_MODEL', 'x');
+    t.api.initFeatureSectionListeners(t.area);
+    change(t);
+    deliver(['llama3', 'mistral']);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(t.area.querySelector<HTMLSelectElement>('select[data-model-select]')!.value, expected);
+  });
+}
+
 test('the returned function unsubscribes', () => {
   const t = load();
   const stop = t.api.startSettingsChangedSync();

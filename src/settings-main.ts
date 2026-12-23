@@ -617,7 +617,9 @@ async function loadOllamaModelsIntoSelect(select: HTMLSelectElement): Promise<vo
   }
 
   const options = currentModel ? '' : '<option value="" selected disabled>Select a model...</option>';
-  select.innerHTML = options + models.map(name =>
+  // The latest choice stays selectable even when this server does not list it.
+  const names = currentModel && !models.includes(currentModel) ? [currentModel, ...models] : models;
+  select.innerHTML = options + names.map(name =>
  `<option value="${escapeHtml(name)}" ${name === currentModel ? 'selected' : ''}>${escapeHtml(name)}</option>`
   ).join('');
 }

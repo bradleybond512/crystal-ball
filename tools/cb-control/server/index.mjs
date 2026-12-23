@@ -2,7 +2,7 @@
 // cb-control: local daemon for remote-controlling Claude Code CLI sessions.
 //
 //   npm start                    # run on 127.0.0.1:46987
-//   CB_CONTROL_HOST=0.0.0.0 npm start   # bind all interfaces (use with Tailscale)
+//   npm run setup-https          # phone access over Tailscale HTTPS
 //
 // First run prints the bearer token and API URL. Put that token into the
 // PWA Settings panel on your iPhone.

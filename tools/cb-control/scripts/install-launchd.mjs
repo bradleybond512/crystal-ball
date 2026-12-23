@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync, existsSync, unlinkSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildPlist } from './launchd-plist.mjs';
+import { DEFAULT_HOST, buildPlist } from './launchd-plist.mjs';
 
 if (platform() !== 'darwin') {
   console.error('launchd installer is macOS-only. On Linux, use systemd --user.');
@@ -25,7 +25,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const ENTRY = join(ROOT, 'server', 'launch.mjs');
 
-const HOST = process.env.CB_CONTROL_HOST ?? '0.0.0.0';
+const HOST = process.env.CB_CONTROL_HOST || DEFAULT_HOST;
 const PORT = process.env.CB_CONTROL_PORT ?? '46987';
 
 const uninstall = process.argv.includes('--uninstall');
@@ -73,4 +73,9 @@ writeFileSync(PLIST, plist);
 console.log('Wrote ' + PLIST);
 load();
 console.log('Loaded. Logs: ' + join(LOG_DIR, 'cb-control.log'));
-console.log('Daemon URL: http://' + (HOST === '0.0.0.0' ? '<tailscale-host>' : HOST) + ':' + PORT);
+console.log('Daemon URL: http://' + HOST + ':' + PORT);
+if (HOST === DEFAULT_HOST) {
+  console.log('For phone access, run: npm run setup-https');
+} else {
+  console.warn('Warning: ' + HOST + ' can expose the daemon to your network over plain HTTP.');
+}

@@ -4,6 +4,9 @@
 // ran for longer than this restarts immediately.
 export const THROTTLE_SECONDS = 60;
 
+// Reachable only from this Mac. Tailscale HTTPS forwards to this address.
+export const DEFAULT_HOST = '127.0.0.1';
+
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
 const escapeXml = (value) => String(value).replace(/[&<>]/g, (char) => ENTITIES[char]);
 
@@ -21,7 +24,7 @@ export function buildPlist({ label, node, entry, host, port, path, root, stdoutP
   </array>
   <key>EnvironmentVariables</key>
   <dict>
-    <key>CB_CONTROL_HOST</key>${text(host)}
+    <key>CB_CONTROL_HOST</key>${text(host || DEFAULT_HOST)}
     <key>CB_CONTROL_PORT</key>${text(port)}
     <key>PATH</key>${text(path)}
   </dict>

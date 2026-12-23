@@ -11,6 +11,13 @@ test('limits how often launchd restarts a crashing daemon', () => {
   assert.match(buildPlist(options), /<key>ThrottleInterval<\/key><integer>60<\/integer>/);
 });
 
+test('is private to this Mac unless a host is chosen', () => {
+  for (const host of [undefined, '']) {
+    assert.ok(buildPlist({ ...options, host }).includes('<key>CB_CONTROL_HOST</key><string>127.0.0.1</string>'));
+  }
+  assert.ok(buildPlist({ ...options, host: '10.0.0.5' }).includes('<string>10.0.0.5</string>'));
+});
+
 test('runs the launcher and escapes XML in values', () => {
   const plist = buildPlist(options);
   assert.ok(plist.includes('<string>/app/launch.mjs</string>'));

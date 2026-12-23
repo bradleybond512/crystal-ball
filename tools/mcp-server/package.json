@@ -2,7 +2,7 @@
   "name": "crystalball-mcp",
   "version": "0.3.0",
   "private": true,
-  "description": "Crystal Ball MCP server — 61 tools across 9 categories",
+  "description": "Crystal Ball MCP server — 64 tools across 10 categories",
   "type": "module",
   "bin": {
     "crystalball": "./cli.mjs",
@@ -12,6 +12,8 @@
   },
   "files": [
     "cli.mjs",
+    "config-command.mjs",
+    "control-client.mjs",
     "correlation.mjs",
     "docs",
     "doctor.mjs",

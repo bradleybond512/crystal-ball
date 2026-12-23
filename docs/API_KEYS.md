@@ -1,6 +1,6 @@
 # Crystal Ball — API Keys & Data Sources
 
-Crystal Ball supports **all 77 secret keys** (every one documented below) wired through the Tauri desktop runtime
+Crystal Ball supports **all 78 secret keys** (every one documented below) wired through the Tauri desktop runtime
 (see [`src-tauri/src/main.rs`](../src-tauri/src/main.rs) — `SUPPORTED_SECRET_KEYS`). Most
 features work out of the box with free public APIs; the keys below unlock additional
 sources or higher rate limits. Keys are entered via **Settings (gear icon) → API Keys**
@@ -145,6 +145,7 @@ These keys unlock the most impactful features and are free with simple registrat
 | `OPENROUTER_API_KEY` | Paid | LLM routing fallback | [openrouter.ai](https://openrouter.ai/settings/keys) |
 | `OLLAMA_API_URL` | Free (self-hosted) | Local LLM inference | [ollama.com](https://ollama.com/download) |
 | `OLLAMA_MODEL` | Free | Model selection (e.g. `llama3`) | [ollama.com/library](https://ollama.com/library) |
+| `CLAUDE_MODEL` | Free | Optional Anthropic model ID override for Claude requests (default `claude-haiku-4-5`) | [docs.anthropic.com/en/docs/about-claude/models](https://docs.anthropic.com/en/docs/about-claude/models) |
 
 ### Server-to-Server Bridges (S2U / TAK)
 

@@ -7,6 +7,7 @@ import { makeAggregateTools } from './tools/aggregate.mjs';
 import { makeGranularTools } from './tools/granular.mjs';
 import { makeFoundationTools, schemas as foundationSchemas } from './tools/foundation.mjs';
 import { makeIntelligenceTools, schemas as intelligenceSchemas } from './tools/intelligence.mjs';
+import { createSettingsTools, settingsSchemas } from './tools/settings.mjs';
 import { makeStatefulTools, schemas as statefulSchemas } from './tools/stateful.mjs';
 import { makeAnalystTools, schemas as analystSchemas } from './tools/analyst.mjs';
 import { makeDiagnosticsTools, schemas as diagnosticsSchemas } from './tools/diagnostics.mjs';
@@ -26,7 +27,7 @@ import {
 import { createStorage } from './storage.mjs';
 import { framedHandler } from './framing.mjs';
 import { resolveProfile, serverInstructions, toolAllowed, MCP_PROFILE_ENV } from './profile.mjs';
-import { createToolConfig } from './tool-registry.mjs';
+import { TOOL_CATALOG, createToolConfig } from './tool-registry.mjs';
 import { SERVER_NAME, SERVER_VERSION } from './server-meta.mjs';
 
 const client = createSidecarClient();
@@ -263,6 +264,16 @@ registerTool('watchlist_check', statefulSchemas.watchlist_check, async (args) =>
 registerTool('alert_rules_manage', statefulSchemas.alert_rules_manage, async (args) => stateful.alert_rules_manage(args));
 
 registerTool('alert_check', statefulSchemas.alert_check, async (args) => stateful.alert_check(args));
+
+// ---- Settings Tools ----
+
+const settingsImpl = createSettingsTools();
+
+registerTool('settings_get', { description: TOOL_CATALOG.settings_get.description, inputSchema: settingsSchemas.settings_get }, async (args) => settingsImpl.settings_get(args));
+
+registerTool('settings_set', { description: TOOL_CATALOG.settings_set.description, inputSchema: settingsSchemas.settings_set }, async (args) => settingsImpl.settings_set(args));
+
+registerTool('settings_unset', { description: TOOL_CATALOG.settings_unset.description, inputSchema: settingsSchemas.settings_unset }, async (args) => settingsImpl.settings_unset(args));
 
 // ---- Analyst Tools (renderer-side reasoning layer) ----
 

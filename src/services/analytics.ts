@@ -212,6 +212,7 @@ const SECRET_ANALYTICS_NAMES: Record<RuntimeSecretKey, string> = {
   PURPLEAIR_API_KEY: 'purpleair',
   OLLAMA_API_URL: 'ollama_url',
   OLLAMA_MODEL: 'ollama_model',
+  CLAUDE_MODEL: 'claude_model',
   WTO_API_KEY: 'wto',
   AVIATIONSTACK_API: 'aviationstack',
   ICAO_API_KEY: 'icao',

@@ -56,6 +56,8 @@ const ARGS = {
   get_grid_outages: { fips: '17031' },
   lookup_entity: { name: 'Example Corp' },
   get_geo_events: { query: 'test' },
+  settings_set: { key: 'OLLAMA_MODEL', value: 'fake-model' },
+  settings_unset: { key: 'OLLAMA_MODEL' },
 };
 
 async function startFakeSidecar() {
@@ -175,7 +177,7 @@ test('the default profile lists no write tool, refuses calls to one, and says so
   const writeTools = Object.entries(TOOL_CATALOG)
     .filter(([, meta]) => meta.annotations.readOnlyHint !== true)
     .map(([name]) => name);
-  assert.equal(writeTools.length, 8);
+  assert.equal(writeTools.length, 10);
   assert.equal(tools.length, Object.keys(TOOL_CATALOG).length - writeTools.length);
   for (const tool of tools) assert.equal(tool.annotations.readOnlyHint, true, tool.name);
 

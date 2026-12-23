@@ -1785,5 +1785,15 @@
   "src/components/TropicalCyclonesPanel.ts": ["test:providers"],
   "tests/cyclone-source-outcome.test.mts": ["test:providers"],
   "tests/cyclone-source-outcome-matrix.test.mts": ["test:providers"],
-  "tests/cyclone-provenance-consumers.test.mts": ["test:providers"]
+  "tests/cyclone-provenance-consumers.test.mts": ["test:providers"],
+  "tools/mcp-server/config-command.mjs": ["test:mcp-settings"],
+  "tools/mcp-server/control-client.mjs": ["test:mcp-settings"],
+  "tools/mcp-server/tools/settings.mjs": ["test:mcp-settings"],
+  "tools/mcp-server/__tests__/config-command.test.mjs": ["test:mcp-settings"],
+  "tools/mcp-server/__tests__/control-client.test.mjs": ["test:mcp-settings"],
+  "tools/mcp-server/__tests__/settings-tools.test.mjs": ["test:mcp-settings"],
+  "src-tauri/src/control_socket.rs": ["test:control-socket", "test:mcp-settings"],
+  "src-tauri/tests/control_socket_contract.rs": ["test:control-socket"],
+  "tests/control-socket-native.test.mjs": ["test:control-socket"],
+  "src/services/__tests__/settings-main-changed.test.mts": ["test:ux055"]
 }

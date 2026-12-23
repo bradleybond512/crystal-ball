@@ -65,7 +65,7 @@ function harness(options: {
       return options.reply?.(url, init ?? {}) ?? Response.json({ outcome: 'verified', reason: 'provider-accepted' });
     },
   });
-  const tauri = { invokeTauri: invoke, hasTauriInvokeBridge: () => true, tryInvokeTauri: invoke };
+  const tauri = { invokeTauri: invoke, hasTauriInvokeBridge: () => true, tryInvokeTauri: invoke, listenTauri: async () => () => {} };
   const keychain: Record<string, unknown> = {};
   new Function('require', 'exports', compile('../keychain.ts'))((id: string) => {
     if (id === '@/services/tauri-bridge') return tauri;

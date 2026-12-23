@@ -35,7 +35,7 @@ retirement recommendation alone does not remove those trust entries.
 - AI-powered intelligence: LLM-synthesized world briefs, hybrid threat classification, focal point detection, country instability index, trending keyword spike detection, strategic posture assessment, and analyst hypothesis feedback
 - 150+ curated RSS feeds across geopolitics, defense, energy, tech, and finance with domain-allowlisted proxy
 - Unified alert inbox with traceability, native desktop notifications, voice alerts, iMessage/SMS command workflows, notification history, and digest views
-- MCP server with 61 tools across 9 categories for compatible agents
+- MCP server with 64 tools across 10 categories for compatible agents
 - 8 live news video streams (Bloomberg, Sky News, Al Jazeera, Euronews, DW, France24, CNBC, Al Arabiya)
 - 19 live webcams from geopolitical hotspots across 4 regions
 - Multilingual UI with 19 locale bundles and RTL support

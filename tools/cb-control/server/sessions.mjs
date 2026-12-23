@@ -13,7 +13,13 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { storage } from './storage.mjs';
 import { config } from './config.mjs';
+import { ensurePtyHelper } from './pty-helper.mjs';
 import * as tmux from './tmux-bridge.mjs';
+
+const ptyHelper = ensurePtyHelper();
+if (ptyHelper.status === 'failed') {
+  console.error('[cb-control] terminal sessions may not start:', ptyHelper.error);
+}
 
 const RING_SIZE = 200_000;
 

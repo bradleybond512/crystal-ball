@@ -8,6 +8,7 @@ import * as driver from '../scripts/native-test-driver.mjs';
 import { validReceipt as receipt } from './fixtures/native-ci/receipts.mjs';
 
 const targets = [
+  { name: 'control_socket_contract', kind: 'test' },
   { name: 'current_location_contract', kind: 'test' },
   { name: 'imessage_contract', kind: 'test' },
   { name: 'notification_script_contract', kind: 'test' },
@@ -195,7 +196,7 @@ test('timeout terminates the process group rather than leaving a writing descend
 });
 
 test('aggregate checks both exact platform receipts and never converts missing execution to success', () => {
-  assert.equal(driver.stageIds.filter(id => id.startsWith('test:')).length, 9);
+  assert.equal(driver.stageIds.filter(id => id.startsWith('test:')).length, 10);
   assert.deepEqual(driver.stageIds.filter(id => id.startsWith('test:')).map(id => id.slice(5)).sort(), targets.map(target => target.name).sort());
   assert.equal(driver.stageIds.at(-1), 'mutation');
   const good = platforms.map(platform => receipt(platform));
@@ -291,8 +292,8 @@ test('reviewed inventory matches the captured Linux vault and binary lists witho
   const cryptoAdditions = ['malformed_nonce_lengths_are_rejected', 'modified_nonce_is_rejected', 'modified_tag_is_rejected', 'existing_v2_ciphertext_fixture_decrypts'].map(name => `vault_shadow_crypto_tests::${name}`);
   const accessors = ['test_accessor_reads_authoritative_state', 'coordinator_accessor_preserves_state_identity'].map(name => `vault_coordinator::transport_tests::${name}`);
   const additions = {
-    vault_coordinator_contract: accessors,
-    crystalball: [...cryptoAdditions, ...accessors, 'updater_policy::tests::release_asset_wire_shape_is_required_on_every_platform', 'updater_policy::tests::outcome_and_reason_serialization_preserves_wire_values', 'native_outcome_tests::native_outcome_serialization_preserves_wire_values', 'current_location::tests::native_error_serialization_preserves_wire_values'],
+    vault_coordinator_contract: [...accessors, ...['a_commit_fires_the_committed_hook_after_the_sidecar_push', 'a_failed_write_never_fires_the_committed_hook', 'a_pending_write_fires_the_committed_hook_when_it_lands']],
+    crystalball: [...cryptoAdditions, ...accessors, 'updater_policy::tests::release_asset_wire_shape_is_required_on_every_platform', 'updater_policy::tests::outcome_and_reason_serialization_preserves_wire_values', 'native_outcome_tests::native_outcome_serialization_preserves_wire_values', 'current_location::tests::native_error_serialization_preserves_wire_values', 'secret_boundary_tests::cli_readable_keys_are_supported_and_renderer_readable'],
   };
   for (const [name, count] of [['vault_coordinator_contract', 45], ['crystalball', 115]]) {
     const target = driver.inventory.targets.find(target => target.name === name);

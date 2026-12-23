@@ -128,6 +128,9 @@ pub trait VaultStore: Send + Sync + 'static {
     fn finish_migration(&self, migrated_keys: &[String]);
     /// A pending write finished.
     fn late_outcome(&self, outcome: &LateOutcome);
+    /// A mutation committed to the vault (including a late pending one).
+    /// Key name only. Runs on the writer thread; must not block.
+    fn committed(&self, _key: &str) {}
 }
 
 struct Inner {
@@ -208,6 +211,12 @@ impl VaultState {
 
     pub fn source(&self) -> VaultSource {
         self.lock().source
+    }
+
+    /// The cache, its source and its generation, read under one lock.
+    pub fn consistent_view(&self) -> (HashMap<String, String>, VaultSource, u64) {
+        let inner = self.lock();
+        (inner.map.clone(), inner.source, inner.generation)
     }
 
     pub fn generation(&self) -> u64 {
@@ -526,6 +535,7 @@ impl Writer {
         }
         self.store.write_shadow(&proposed);
         self.store.push_key(key, value);
+        self.store.committed(key);
         Ok(())
     }
 

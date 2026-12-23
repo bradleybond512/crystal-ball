@@ -28,7 +28,11 @@ export const config = { runtime: 'edge' };
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_API_VERSION = '2023-06-01';
 /** Haiku is fast and cheap for multi-turn tool loops */
-const AGENT_MODEL = 'claude-haiku-4-5';
+const DEFAULT_AGENT_MODEL = 'claude-haiku-4-5';
+
+export function resolveAgentModel(env = process.env) {
+  return env.CLAUDE_MODEL?.trim() || DEFAULT_AGENT_MODEL;
+}
 /** Maximum agentic turns to prevent runaway costs (1 user msg + up to 4 tool loops) */
 const MAX_TURNS = 5;
 const UPSTREAM_TIMEOUT_MS = 25_000;
@@ -308,6 +312,8 @@ async function toolGetCyberThreats(baseUrl) {
 
 // eslint-disable-next-line sonarjs/cognitive-complexity -- multi-turn tool-use state machine
 async function runAgentLoop(apiKey, userQuery, baseUrl) {
+  // Resolved once: a CLAUDE_MODEL change mid-run must not mix models in one run.
+  const model = resolveAgentModel();
   const dateStr = new Date().toISOString().split('T')[0];
   const systemPrompt =
  `You are a senior intelligence analyst for Crystal Ball, a real-time OSINT dashboard. ` +
@@ -326,7 +332,7 @@ async function runAgentLoop(apiKey, userQuery, baseUrl) {
 
   for (let turn = 0; turn < MAX_TURNS; turn++) {
  const body = JSON.stringify({
- model: AGENT_MODEL,
+ model,
  system: systemPrompt,
  messages,
  tools: TOOLS,
@@ -364,7 +370,7 @@ async function runAgentLoop(apiKey, userQuery, baseUrl) {
  return {
  response: textBlock?.text?.trim() || '',
  toolCalls: toolCallLog,
- model: AGENT_MODEL,
+ model,
  turns: turn + 1,
  };
  }
@@ -402,7 +408,7 @@ async function runAgentLoop(apiKey, userQuery, baseUrl) {
   return {
  response: textBlock?.text?.trim() || 'Analysis incomplete — maximum tool call depth reached.',
  toolCalls: toolCallLog,
- model: AGENT_MODEL,
+ model,
  turns: MAX_TURNS,
   };
 }

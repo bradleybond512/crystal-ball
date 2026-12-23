@@ -1711,7 +1711,7 @@ const ALLOWED_ENV_KEYS = new Set([
   'OTX_API_KEY', 'ABUSEIPDB_API_KEY', 'WINGBITS_API_KEY', 'WS_RELAY_URL',
   'VITE_OPENSKY_RELAY_URL', 'OPENSKY_CLIENT_ID', 'OPENSKY_CLIENT_SECRET',
   'AISSTREAM_API_KEY', 'VITE_WS_RELAY_URL', 'FINNHUB_API_KEY', 'NASA_FIRMS_API_KEY', 'AIRNOW_API_KEY', 'PURPLEAIR_API_KEY',
-  'OLLAMA_API_URL', 'OLLAMA_MODEL', 'WTO_API_KEY', 'AVIATIONSTACK_API',
+  'OLLAMA_API_URL', 'OLLAMA_MODEL', 'CLAUDE_MODEL', 'WTO_API_KEY', 'AVIATIONSTACK_API',
   'ICAO_API_KEY', 'THREATFOX_API_KEY',
   'NEWSAPI_KEY', 'NEWSDATA_API_KEY', 'VIRUSTOTAL_API_KEY',
   'SHODAN_API_KEY', 'FMP_API_KEY',
@@ -5511,6 +5511,11 @@ function warnIfSecretInQuery(u) {
 }
 
 // Charge synchronously before the existing transport can open a socket.
+const DEFAULT_CLAUDE_MODEL = 'claude-haiku-4-5-20251001';
+function resolveClaudeModel() {
+  return process.env.CLAUDE_MODEL?.trim() || DEFAULT_CLAUDE_MODEL;
+}
+
 async function fetchWithTimeout(url, options = {}, timeoutMs = 12_000) {
   const ticket = _quotaGovernor.admit(url, { priority: _quotaPriority.getStore() ?? 'background' });
   if (!ticket.allowed) throw new QuotaExhaustedError(ticket);
@@ -11139,7 +11144,7 @@ function legacyNewsItems(items) {
  'content-type': 'application/json',
  },
  body: JSON.stringify({
- model: 'claude-haiku-4-5-20251001',
+ model: resolveClaudeModel(),
  max_tokens: 150,
  messages: [{
  role: 'user',
@@ -11211,7 +11216,7 @@ function legacyNewsItems(items) {
  'content-type': 'application/json',
  },
  body: JSON.stringify({
- model: 'claude-haiku-4-5-20251001',
+ model: resolveClaudeModel(),
  max_tokens: 120,
  messages: [{ role: 'user', content: prompt }],
  }),

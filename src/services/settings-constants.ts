@@ -68,6 +68,7 @@ export const SIGNUP_URLS: Partial<Record<RuntimeSecretKey, string>> = {
 export const PLAINTEXT_KEYS = new Set<RuntimeSecretKey>([
   'OLLAMA_API_URL',
   'OLLAMA_MODEL',
+  'CLAUDE_MODEL',
   'WS_RELAY_URL',
   'VITE_WS_RELAY_URL',
   'VITE_OPENSKY_RELAY_URL',
@@ -162,6 +163,7 @@ export const HUMAN_LABELS: Record<RuntimeSecretKey, string> = {
   NPS_API_KEY: 'NPS API Key',
   OLLAMA_API_URL: 'Ollama Server URL',
   OLLAMA_MODEL: 'Ollama Model',
+  CLAUDE_MODEL: 'Claude Model',
   WTO_API_KEY: 'WTO API Key',
   AVIATIONSTACK_API: 'AviationStack API Key',
   ICAO_API_KEY: 'ICAO NOTAM API Key',
@@ -221,6 +223,7 @@ export const KEY_DESCRIPTIONS: Record<RuntimeSecretKey, string> = {
   OPENROUTER_API_KEY: 'Routes summary requests across 100+ LLMs as the last fallback. Paid.',
   OLLAMA_API_URL: 'Local LLM endpoint (Ollama or LM Studio). Used first by the Analyst HUD adapter — keeps everything on-device. Free.',
   OLLAMA_MODEL: 'Model name for OLLAMA_API_URL (e.g. llama3, qwen2.5). Required when OLLAMA_API_URL is set.',
+  CLAUDE_MODEL: 'Optional Anthropic model ID override (e.g. claude-sonnet-4-5). Leave empty for the default.',
   // ── Conflict + Geopolitics ─────────────────────────────────────────────
   ACLED_ACCESS_TOKEN: 'ACLED conflict events worldwide. ACLED no longer issues static API keys — the GeoIntel panel will prompt you to connect your myACLED account (email + password) the first time it loads.',
   ACLED_EMAIL: 'Email registered with ACLED. Saved automatically when you connect your myACLED account from the GeoIntel panel.',
@@ -307,7 +310,7 @@ export interface KeyCategory {
 }
 
 export const KEY_CATEGORIES: readonly KeyCategory[] = [
-  { id: 'llm',      label: 'Core LLMs',              tier: 1, keys: ['ANTHROPIC_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY', 'OLLAMA_API_URL'] },
+  { id: 'llm',      label: 'Core LLMs',              tier: 1, keys: ['ANTHROPIC_API_KEY', 'CLAUDE_MODEL', 'GROQ_API_KEY', 'OPENROUTER_API_KEY', 'OLLAMA_API_URL', 'OLLAMA_MODEL'] },
   { id: 'markets',  label: 'Markets & Macro',        tier: 2, keys: ['FRED_API_KEY', 'EIA_API_KEY', 'FINNHUB_API_KEY', 'FMP_API_KEY'] },
   { id: 'cyber',    label: 'Cyber Threat Intel',     tier: 3, keys: ['OTX_API_KEY', 'ABUSEIPDB_API_KEY', 'URLHAUS_AUTH_KEY', 'THREATFOX_API_KEY', 'VIRUSTOTAL_API_KEY', 'GREYNOISE_API_KEY', 'URLSCAN_API_KEY', 'VULNERS_API_KEY', 'PULSEDIVE_API_KEY', 'HIBP_API_KEY', 'BITCOINABUSE_API_KEY', 'CENSYS_API_ID', 'CENSYS_API_SECRET', 'SECURITYTRAILS_API_KEY', 'WHOISXML_API_KEY', 'MISP_URL', 'MISP_API_KEY', 'OPENCTI_URL', 'OPENCTI_API_KEY'] },
   { id: 'conflict', label: 'Conflict & Geopolitics', tier: 4, keys: ['ACLED_ACCESS_TOKEN', 'ACLED_EMAIL', 'ACLED_REFRESH_TOKEN', 'WTO_API_KEY', 'CLOUDFLARE_API_TOKEN'] },
@@ -321,6 +324,13 @@ export const KEY_CATEGORIES: readonly KeyCategory[] = [
 const KEY_TO_CATEGORY = new Map<RuntimeSecretKey, KeyCategory>();
 for (const cat of KEY_CATEGORIES) {
   for (const key of cat.keys) KEY_TO_CATEGORY.set(key, cat);
+}
+
+/** Optional keys shown in a category but not counted toward the essential-tier setup progress. */
+const NON_ESSENTIAL_KEYS: ReadonlySet<RuntimeSecretKey> = new Set<RuntimeSecretKey>(['CLAUDE_MODEL']);
+
+export function essentialKeysOf(cat: KeyCategory): RuntimeSecretKey[] {
+  return cat.keys.filter((k) => !NON_ESSENTIAL_KEYS.has(k));
 }
 
 export function categoryFor(key: RuntimeSecretKey): KeyCategory | undefined {

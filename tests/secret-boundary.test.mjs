@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { CLI_READABLE_KEYS as JS_CLI_READABLE_KEYS } from '../tools/mcp-server/config-command.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const read = (p) => readFileSync(path.join(root, p), 'utf8');
@@ -157,4 +158,26 @@ test('revision receiver is bundled and wraps every existing credential and cache
   for (const effect of ['delete process.env[key]', 'process.env[key] = String(value)', 'aisOnKeyChanged(', 'invalidateOpenaqCredentialState(', 'acledTokenState.refreshToken =', 'acledTokenState.expiresAt =', 'synchronizeInfrastructureBgpCredential(', 's2uXmppApplyCreds()', 'moduleCache.clear()', 'failedImports.clear()', 'cloudPreferred.clear()', '_sidecarCache.clear()', '_responseCache.clear()']) {
     assert.ok(transaction.includes(effect), effect);
   }
+});
+
+test('CLI-readable keys are a subset of plaintext, renderer-readable, supported keys', () => {
+  const control = read('src-tauri/src/control_socket.rs');
+  const m = control.match(/const CLI_READABLE_KEYS: \[&str; (\d+)\] = \[([\s\S]*?)\];/);
+  assert.ok(m, 'CLI_READABLE_KEYS not found');
+  const cli = quoted(m[2]);
+  assert.equal(cli.length, Number(m[1]));
+  const supported = rustList('SUPPORTED_SECRET_KEYS');
+  const renderer = rustList('RENDERER_READABLE_KEYS');
+  const plaintext = tsSet(read('src/services/settings-constants.ts'), 'PLAINTEXT_KEYS');
+  for (const key of cli) {
+    assert.ok(supported.includes(key), `${key} unsupported`);
+    assert.ok(renderer.includes(key), `${key} not renderer-readable`);
+    assert.ok(plaintext.includes(key), `${key} not plaintext`);
+  }
+});
+
+test('JS CLI_READABLE_KEYS matches the Rust list', () => {
+  const m = read('src-tauri/src/control_socket.rs').match(/const CLI_READABLE_KEYS: \[&str; \d+\] = \[([\s\S]*?)\];/);
+  assert.ok(m, 'CLI_READABLE_KEYS not found');
+  assert.deepEqual([...JS_CLI_READABLE_KEYS].sort(), quoted(m[1]).sort());
 });

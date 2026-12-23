@@ -56,7 +56,7 @@ function assert147Boundary(result) {
   assert.equal(result.components.companion.bundled, false);
   assert.equal(result.components.companion.requiresSeparateInstallation, true);
   assert.equal(result.components.companion.sourceCommit, commitSha);
-  assert.deepEqual(result.components.companion.toolCounts, { total: 61, read: 53, analystAdditional: 8 });
+  assert.deepEqual(result.components.companion.toolCounts, { total: 64, read: 54, analystAdditional: 10 });
   assert.deepEqual(result.components.companion.features.map((feature) => feature.id).sort(), ['cli-doctor', 'mcp-profiles']);
 }
 

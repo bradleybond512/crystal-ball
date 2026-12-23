@@ -23,6 +23,7 @@ import {
   validateSecret,
   verifyStoredSecretWithApi,
   loadDesktopSecretsWhenReady,
+  subscribeSettingsChanged,
   type RuntimeFeatureDefinition,
   type RuntimeFeatureId,
   type RuntimeSecretKey,
@@ -38,6 +39,7 @@ import { trackFeatureToggle } from '@/services/analytics';
 
 let activeSection = 'overview';
 let settingsManager: SettingsManager;
+const changedElsewhere = new Set<RuntimeSecretKey>();
 let testedFooter: { key: RuntimeSecretKey; evidence: string; message: string } | undefined;
 let _diagCleanup: (() => void) | null = null;
 
@@ -280,6 +282,8 @@ function renderFeatureSection(area: HTMLElement, cat: SettingsCategory): void {
   initFeatureSectionListeners(area);
 }
 
+const CHANGED_ELSEWHERE_HTML = '<span class="settings-secret-hint" data-changed-elsewhere>Changed elsewhere \u2014 your unsaved edit is kept.</span>';
+
 function renderSecretInput(key: RuntimeSecretKey, _featureId: RuntimeFeatureId): string {
   const state = getSecretState(key);
   const pending = settingsManager.hasPending(key);
@@ -332,8 +336,52 @@ function renderSecretInput(key: RuntimeSecretKey, _featureId: RuntimeFeatureId):
  </div>
  <button type="button" data-test-stored="${key}" ${pending || !state.present ? 'hidden' : ''}>Test saved value</button>
  ${hintText ? `<span class="settings-secret-hint">${escapeHtml(hintText)}</span>` : ''}
+ ${pending && changedElsewhere.has(key) ? CHANGED_ELSEWHERE_HTML : ''}
  </div>
   `;
+}
+
+function applySettingsChanged(keys: RuntimeSecretKey[]): void {
+  const area = document.getElementById('contentArea');
+  for (const key of keys) {
+    const field = area?.querySelector<HTMLInputElement>(`input[data-secret="${key}"]`);
+    const model = key === 'OLLAMA_MODEL' ? area?.querySelector<HTMLInputElement>('input[data-model-manual]') : null;
+    const el = field ?? model;
+    // Text typed but not yet blurred is still a draft; it must not be overwritten.
+    // Checked before settling, so a newer edit typed while an earlier save is pending survives.
+    if (el && PLAINTEXT_KEYS.has(key)) {
+      const dirty = settingsManager.hasPending(key)
+        ? el.value.trim() !== settingsManager.getPending(key)
+        : el.value !== el.defaultValue;
+      if (dirty) settingsManager.setPending(key, el.value.trim());
+    }
+    if (settingsManager.settleOwnSubmission(key)) changedElsewhere.delete(key);
+    else if (settingsManager.hasPending(key)) changedElsewhere.add(key);
+    else changedElsewhere.delete(key);
+    if (!el) continue;
+    const row = el.closest('.settings-secret-row');
+    if (settingsManager.hasPending(key)) {
+      if (row && !row.querySelector('[data-changed-elsewhere]')) row.insertAdjacentHTML('beforeend', CHANGED_ELSEWHERE_HTML);
+      continue;
+    }
+    row?.querySelector('[data-changed-elsewhere]')?.remove();
+    if (!PLAINTEXT_KEYS.has(key)) continue;
+    const value = getRuntimeConfigSnapshot().secrets[key]?.value ?? '';
+    el.value = value;
+    el.defaultValue = value;
+    if (key === 'OLLAMA_MODEL') {
+      const select = row?.querySelector<HTMLSelectElement>('select[data-model-select]');
+      if (select) {
+        if (![...select.options].some((o) => o.value === value)) select.add(new Option(value || 'No model selected', value));
+        select.value = value;
+      }
+    }
+  }
+  refreshCredentialRows();
+}
+
+function startSettingsChangedSync(): () => void {
+  return subscribeSettingsChanged(applySettingsChanged);
 }
 
 function refreshCredentialRows(): void {
@@ -493,6 +541,9 @@ function initFeatureSectionListeners(area: HTMLElement): void {
  if (model) {
  settingsManager.setPending('OLLAMA_MODEL', model);
  settingsManager.setValidation('OLLAMA_MODEL', true);
+ // Keep the manual field in step so the settings-changed dirty check sees no stale edit.
+ const manual = area.querySelector<HTMLInputElement>('input[data-model-manual]');
+ if (manual) manual.value = model;
  modelSelect.classList.remove('invalid');
  modelSelect.classList.add('valid-staged');
  updateFeatureCardStatus('aiOllama');
@@ -535,11 +586,12 @@ async function loadOllamaModelsIntoSelect(select: HTMLSelectElement): Promise<vo
  return;
   }
 
-  const currentModel = settingsManager.getPending('OLLAMA_MODEL')
- || snapshot.secrets.OLLAMA_MODEL?.value
- || '';
-
   const models = await fetchOllamaModels(ollamaUrl);
+
+  // Read after the fetch: a set or unset that landed while it was in flight must win.
+  const currentModel = settingsManager.getPending('OLLAMA_MODEL')
+ || getRuntimeConfigSnapshot().secrets.OLLAMA_MODEL?.value
+ || '';
 
   if (models.length === 0) {
  const manual = select.parentElement?.querySelector<HTMLInputElement>('input[data-model-manual]');
@@ -565,7 +617,9 @@ async function loadOllamaModelsIntoSelect(select: HTMLSelectElement): Promise<vo
   }
 
   const options = currentModel ? '' : '<option value="" selected disabled>Select a model...</option>';
-  select.innerHTML = options + models.map(name =>
+  // The latest choice stays selectable even when this server does not list it.
+  const names = currentModel && !models.includes(currentModel) ? [currentModel, ...models] : models;
+  select.innerHTML = options + names.map(name =>
  `<option value="${escapeHtml(name)}" ${name === currentModel ? 'selected' : ''}>${escapeHtml(name)}</option>`
   ).join('');
 }
@@ -817,6 +871,7 @@ async function initSettingsWindow(): Promise<void> {
   });
 
   settingsManager = new SettingsManager();
+  const stopSettingsChangedSync = startSettingsChangedSync();
   const ageTimer = window.setInterval(refreshCredentialRows, 60_000);
   window.addEventListener('cb:credential-evidence-changed', refreshCredentialRows);
   window.addEventListener('focus', refreshCredentialRows);
@@ -910,6 +965,7 @@ async function initSettingsWindow(): Promise<void> {
   });
 
   window.addEventListener('beforeunload', () => {
+ stopSettingsChangedSync();
  settingsManager.destroy();
   });
 }

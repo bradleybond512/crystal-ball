@@ -236,7 +236,7 @@ PostHog capture requires explicit opt-in. Ghost or consent revocation stops capt
 - Historical playback via IndexedDB snapshots with time slider
 - Dark/light theme, panel reordering, ultra-wide layout (2000px+)
 - Feature toggles for 14 runtime data source controls
-- MCP server with 61 tools across 9 categories for compatible agents
+- MCP server with 64 tools across 10 categories for compatible agents
 
 ## Optional
 

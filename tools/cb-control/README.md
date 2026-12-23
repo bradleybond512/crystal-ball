@@ -175,9 +175,11 @@ npm run uninstall-launchd         # reverse
 
 The installed agent:
 
-- Runs at login and respawns on crash
+- Runs at login and respawns on crash, at most once a minute
+- Uses the `node` on your PATH (override with `CB_CONTROL_NODE=/path/to/node`)
 - Binds to `0.0.0.0:46987` (override with `CB_CONTROL_HOST` / `CB_CONTROL_PORT`)
-- Logs to `~/Library/Logs/cb-control.log` and `cb-control.err.log`
+- Logs to `~/Library/Logs/cb-control.log` and `cb-control.err.log`. Each is
+  cleared when it passes 5 MB, checked at every start and hourly after that
 
 ## Running over HTTPS (Tailscale)
 

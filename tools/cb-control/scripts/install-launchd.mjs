@@ -49,7 +49,7 @@ try {
 
   const node = process.env.CB_CONTROL_NODE ?? which('node');
   if (!node) {
-    console.error('Could not find `node` on PATH. Install Node 20+ first.');
+    console.error('Could not find `node` on PATH. Install Node 22+ first.');
     process.exit(1);
   }
 

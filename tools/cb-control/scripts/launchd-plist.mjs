@@ -26,6 +26,8 @@ export function buildPlist({ label, node, entry, host, port, path, root, stdoutP
     <key>CB_CONTROL_HOST</key>${text(resolveHost(host))}
     <key>CB_CONTROL_PORT</key>${text(port)}
     <key>PATH</key>${text(path)}
+    <key>CB_CONTROL_STDOUT_LOG</key>${text(stdoutPath)}
+    <key>CB_CONTROL_STDERR_LOG</key>${text(stderrPath)}
   </dict>
   <key>WorkingDirectory</key>${text(root)}
   <key>RunAtLoad</key><true/>

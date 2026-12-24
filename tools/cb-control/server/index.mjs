@@ -33,10 +33,10 @@ server.listen(config.port, config.host, () => {
   const bound = server.address();
   console.log(`[cb-control] listening on ${bound.address} port ${bound.port}`);
   console.log('[cb-control] data dir:  ' + config.dataDir);
-  console.log('[cb-control] token:     ' + config.token);
-  console.log('[cb-control] token path: ' + config.tokenPath);
+  // Never the token itself: this output usually lands in a log file.
+  console.log('[cb-control] token file: ' + config.tokenPath);
   console.log('');
   console.log('Open the PWA on your iPhone:');
   console.log('  ' + origin + '/');
-  console.log('Paste the token above into Settings → Token.');
+  console.log('Paste the contents of the token file into Settings → Token.');
 });

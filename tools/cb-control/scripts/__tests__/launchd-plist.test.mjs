@@ -23,3 +23,9 @@ test('runs the launcher and escapes XML in values', () => {
   assert.ok(plist.includes('<string>/app/launch.mjs</string>'));
   assert.ok(plist.includes('<string>/a&amp;b:/bin</string>'));
 });
+
+test('tells the launcher which log files are its own', () => {
+  const plist = buildPlist(options);
+  assert.ok(plist.includes('<key>CB_CONTROL_STDOUT_LOG</key><string>/out</string>'));
+  assert.ok(plist.includes('<key>CB_CONTROL_STDERR_LOG</key><string>/err</string>'));
+});

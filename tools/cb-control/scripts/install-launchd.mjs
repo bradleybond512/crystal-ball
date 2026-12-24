@@ -9,6 +9,7 @@ import { mkdirSync, writeFileSync, existsSync, unlinkSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildPlist } from './launchd-plist.mjs';
 
 if (platform() !== 'darwin') {
   console.error('launchd installer is macOS-only. On Linux, use systemd --user.');
@@ -22,7 +23,7 @@ const LOG_DIR = join(homedir(), 'Library', 'Logs');
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
-const ENTRY = join(ROOT, 'server', 'index.mjs');
+const ENTRY = join(ROOT, 'server', 'launch.mjs');
 
 const HOST = process.env.CB_CONTROL_HOST ?? '0.0.0.0';
 const PORT = process.env.CB_CONTROL_PORT ?? '46987';
@@ -49,7 +50,7 @@ if (uninstall) {
   process.exit(0);
 }
 
-const node = which('node');
+const node = process.env.CB_CONTROL_NODE ?? which('node');
 if (!node) {
   console.error('Could not find `node` on PATH. Install Node 20+ first.');
   process.exit(1);
@@ -58,30 +59,12 @@ if (!node) {
 mkdirSync(AGENTS_DIR, { recursive: true });
 mkdirSync(LOG_DIR, { recursive: true });
 
-const plist = `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key><string>${LABEL}</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>${node}</string>
-    <string>${ENTRY}</string>
-  </array>
-  <key>EnvironmentVariables</key>
-  <dict>
-    <key>CB_CONTROL_HOST</key><string>${HOST}</string>
-    <key>CB_CONTROL_PORT</key><string>${PORT}</string>
-    <key>PATH</key><string>${process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin'}</string>
-  </dict>
-  <key>WorkingDirectory</key><string>${ROOT}</string>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>${join(LOG_DIR, 'cb-control.log')}</string>
-  <key>StandardErrorPath</key><string>${join(LOG_DIR, 'cb-control.err.log')}</string>
-</dict>
-</plist>
-`;
+const plist = buildPlist({
+  label: LABEL, node, entry: ENTRY, host: HOST, port: PORT, root: ROOT,
+  path: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+  stdoutPath: join(LOG_DIR, 'cb-control.log'),
+  stderrPath: join(LOG_DIR, 'cb-control.err.log'),
+});
 
 // If a prior copy is loaded, unload it so the new plist takes effect.
 if (existsSync(PLIST)) unload();

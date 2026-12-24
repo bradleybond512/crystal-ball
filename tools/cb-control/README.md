@@ -46,7 +46,7 @@ npm run setup-https      # serve over HTTPS via Tailscale
 
 Then on your iPhone: open `https://<mac>.your-tailnet.ts.net/` in Safari,
 **Share → Add to Home Screen**, launch the icon, tap the gear, paste the
-bearer token (printed in `~/Library/Logs/cb-control.log`), **Save**,
+bearer token (`cat ~/.config/cb-control/token`), **Save**,
 **Test connection** → should show `Connected ✓`.
 
 ## First run (manual, no launchd)
@@ -59,10 +59,11 @@ Prints:
 
 ```
 [cb-control] listening on http://0.0.0.0:46987
-[cb-control] token:     <64-hex-chars>
+[cb-control] token file: ~/.config/cb-control/token
 ```
 
-Copy the token into the PWA once and forget it.
+Copy the token from that file into the PWA once and forget it. It is never
+printed, so it cannot end up in a log.
 
 ## Using it
 
@@ -175,9 +176,11 @@ npm run uninstall-launchd         # reverse
 
 The installed agent:
 
-- Runs at login and respawns on crash
+- Runs at login and respawns on crash, at most once a minute
+- Uses the `node` on your PATH (override with `CB_CONTROL_NODE=/path/to/node`)
 - Binds to `0.0.0.0:46987` (override with `CB_CONTROL_HOST` / `CB_CONTROL_PORT`)
-- Logs to `~/Library/Logs/cb-control.log` and `cb-control.err.log`
+- Logs to `~/Library/Logs/cb-control.log` and `cb-control.err.log`. Each is
+  cleared when it passes 5 MB, checked at every start and hourly after that
 
 ## Running over HTTPS (Tailscale)
 

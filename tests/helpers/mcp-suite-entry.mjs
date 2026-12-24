@@ -19,7 +19,7 @@ export const SUITE_STAGES = Object.freeze({
     Object.freeze(['--test', 'src-tauri/sidecar/__tests__/analyst-commands-origin.test.mjs', 'tools/mcp-server/__tests__/profile.test.mjs', 'tools/mcp-server/__tests__/framing.test.mjs', 'tools/mcp-server/__tests__/untrusted-framing-stdio.test.mjs', 'tools/mcp-server/__tests__/stdio-integration.test.mjs']),
   ]),
   companion: Object.freeze([
-    Object.freeze(['--test', 'tools/mcp-server/__tests__/help-tool.test.mjs', 'tools/mcp-server/__tests__/analyst-tools.test.mjs', 'tools/mcp-server/__tests__/tool-registry.test.mjs', 'tools/mcp-server/__tests__/stdio-integration.test.mjs', 'src-tauri/sidecar/__tests__/analyst-diagnostics-mirror.test.mjs', 'tools/mcp-server/__tests__/runtime-isolation.test.mjs']),
+    Object.freeze(['--test', 'tools/mcp-server/__tests__/help-tool.test.mjs', 'tools/mcp-server/__tests__/analyst-tools.test.mjs', 'tools/mcp-server/__tests__/tool-registry.test.mjs', 'tools/mcp-server/__tests__/stdio-integration.test.mjs', 'src-tauri/sidecar/__tests__/analyst-diagnostics-mirror.test.mjs', 'tools/mcp-server/__tests__/runtime-isolation.test.mjs', 'tools/mcp-server/__tests__/incident-bundle.test.mjs']),
   ]),
   'install-smoke': Object.freeze([
     Object.freeze(['--test', 'tools/mcp-server/__tests__/install-smoke.test.mjs']),

@@ -7,6 +7,7 @@ import {
   formatDoctorReport,
   readLocalMonitorStatus,
 } from './doctor.mjs';
+import { collectIncident, writeIncident } from './incident-bundle.mjs';
 import { nodeConfigIo, runConfig } from './config-command.mjs';
 import { buildEvidencePacket, writeEvidencePacket } from './evidence-packet.mjs';
 import { createStorage } from './storage.mjs';
@@ -21,6 +22,7 @@ Usage: crystalball <command> [options]
 
 Commands:
   doctor [--json]                 Check install, runtime, clients, monitor, and compatibility
+  incident [--output FILE]        Collect private offline incident JSON, no probes
   capabilities [--json]           List tools and their plain-language permissions
   monitor [--json]                Read the latest local safety-monitor status
   evaluation-report [--json] [--week YYYY-MM-DD] [--generate]
@@ -45,6 +47,16 @@ try {
     const report = await buildAgentDoctorReport();
     output(report, json, formatDoctorReport(report));
     process.exitCode = report.exitCode;
+  } else if (command === 'incident') {
+    const target = args.length === 0 ? null : args.length === 2 && args[0] === '--output'
+      && args[1] && !args[1].startsWith('--') ? args[1] : undefined;
+    if (target === undefined) usageError('incident accepts only an optional --output FILE.');
+    const report = collectIncident();
+    if (target) {
+      try { writeIncident(target, report); }
+      catch { throw new Error('Could not create private incident output (destination may exist).'); }
+    }
+    output(report, true, '');
   } else if (command === 'capabilities') {
     const report = {
       compatibility: COMPATIBILITY,

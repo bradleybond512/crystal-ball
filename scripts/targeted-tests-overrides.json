@@ -1,4 +1,7 @@
 {
+  "tools/mcp-server/incident-bundle.mjs": ["test:mcp-companion", "test:mcp-install-smoke"],
+  "tools/mcp-server/__tests__/incident-bundle.test.mjs": ["test:mcp-companion"],
+  "tools/mcp-server/cli.mjs": ["test:mcp-install-smoke"],
   "tests/loaders-worker-compatibility.test.mjs": ["test:dependency-graph"],
   "tests/dependency-graph.test.mjs": ["test:dependency-graph"],
   "tests/helpers/dependency-graph-fixture.mjs": ["test:dependency-graph"],

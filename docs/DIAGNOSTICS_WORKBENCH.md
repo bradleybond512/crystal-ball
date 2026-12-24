@@ -53,6 +53,25 @@ npm run doctor -- --deep --json --output /tmp/crystalball-doctor.json
 
 The output file is created with mode `0600`. Nested strings are redacted for bearer tokens, credential query parameters, email addresses, and the local macOS username. Algorithm records intentionally exclude raw input details, notes, and input hashes.
 
+## Offline incident export
+
+If the desktop app is hung, crashed, or unavailable, the installed companion CLI can
+collect bounded forensic metadata without starting the app:
+
+```bash
+crystalball incident --output /tmp/crystalball-incident.json
+```
+
+This produces schema v1 JSON (also printed on stdout). The output file must not
+already exist and is privately created. Omit `--output` to print only. It never
+contacts a provider or sidecar, reads credentials, or exports raw message text.
+It reports recognized failure categories, severity and timestamps from current
+and rotated native and sidecar logs, projected heartbeat fields, and build
+metadata observed in desktop log headers (not proof of the installed build).
+Missing, unsafe, truncated, and unreadable evidence is reported explicitly.
+Historical evidence is not a live health verdict. Use the runtime doctor when
+the application is running and current health is needed.
+
 ## Agent tools
 
 When Crystal Ball is running, Codex or Claude can use:

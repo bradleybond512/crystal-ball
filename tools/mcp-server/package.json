@@ -23,6 +23,7 @@
     "local-lock.mjs",
     "tools",
     "index.mjs",
+    "incident-bundle.mjs",
     "install-monitor.mjs",
     "launch-agent.mjs",
     "monitor-once.mjs",

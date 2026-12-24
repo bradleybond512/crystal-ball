@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { DEFAULT_HOST, resolveHost, resolvePort } from '../server/listen-address.mjs';
 import { installAgent, uninstallAgent } from './launchd-agent.mjs';
 import { buildPlist } from './launchd-plist.mjs';
-import { expectedAddresses, system } from './launchd-system.mjs';
+import { system } from './launchd-system.mjs';
 
 if (platform() !== 'darwin') {
   console.error('launchd installer is macOS-only. On Linux, use systemd --user.');
@@ -42,7 +42,7 @@ function which(bin) {
 try {
   if (uninstall) {
     if (!existsSync(PLIST)) { console.log('Nothing to uninstall.'); process.exit(0); }
-    await uninstallAgent(system, { uid: UID, label: LABEL, plistPath: PLIST, port: PORT });
+    await uninstallAgent(system, { uid: UID, label: LABEL, plistPath: PLIST });
     console.log('Uninstalled ' + PLIST);
     process.exit(0);
   }
@@ -63,9 +63,7 @@ try {
     stderrPath: join(LOG_DIR, 'cb-control.err.log'),
   });
 
-  await installAgent(system, {
-    uid: UID, label: LABEL, plistPath: PLIST, plist, port: PORT, expected: await expectedAddresses(HOST),
-  });
+  await installAgent(system, { uid: UID, label: LABEL, plistPath: PLIST, plist });
 } catch (err) {
   console.error('cb-control launchd ' + (uninstall ? 'uninstall' : 'install') + ' failed:\n' + err.message);
   process.exit(1);

@@ -220,12 +220,17 @@ test('synthetic credentials are redacted from disk and console, including nested
   const seen = [];
   const logger = createSidecarLogger({ dir, console: { warn: (...a) => seen.push(a) } });
   logger.warn('Bearer synthetic-bearer-sample', {
-    outer: { apiKey: 'synthetic-key-sample', access_token: 'synthetic-token-sample', LOCAL_API_TOKEN: 'synthetic-local-sample' },
+    outer: { apiKey: 'synthetic-key-sample', access_token: 'synthetic-token-sample', LOCAL_API_TOKEN: 'synthetic-local-sample',
+      sessionToken: 'synthetic-session-sample', idToken: 'synthetic-id-sample' },
     url: 'https://fake.example/path?api_key=synthetic-query-sample',
     detail: 'Authorization: Basic synthetic-basic-sample',
+    nestedPair: ['context:x?', 'password', '=synthetic-nested-sample'].join(''),
+    embeddedJson: '{"apiKey":"synthetic-json-sample"}',
+    uri: 'wss://user:synthetic-userinfo-sample@fake.example/path',
+    cookie: 'synthetic-cookie-sample',
   });
   const output = readLog(dir) + JSON.stringify(seen);
-  for (const secret of ['bearer', 'key', 'token', 'query', 'basic', 'local']) {
+  for (const secret of ['bearer', 'key', 'token', 'query', 'basic', 'local', 'session', 'id', 'nested', 'json', 'userinfo', 'cookie']) {
     assert.ok(!output.includes('synthetic-' + secret + '-sample'), secret);
   }
   assert.match(output, /REDACTED/i);
@@ -332,4 +337,50 @@ test('getters and toJSON never run while logging or mirroring structured fields'
   assert.equal(accessed, 0);
   assert.equal(JSON.parse(readLog(dir)).safe, 1);
   assert.equal(seen.length, 1);
+});
+
+test('an unavailable sink reports one safe warning per degraded period, including info loss', () => {
+  const dir = makeTmpDir();
+  const victim = join(dir, 'victim');
+  writeFileSync(victim, 'unchanged');
+  symlinkSync(victim, join(dir, 'sidecar.log'));
+  const seen = [];
+  const logger = createSidecarLogger({ dir, console: { warn: (...a) => seen.push(a), error: (...a) => seen.push(a) } });
+  logger.info('Bearer synthetic-ignored-sample');
+  logger.info('again');
+  assert.equal(seen.length, 1);
+  assert.match(JSON.stringify(seen), /diagnostic file logging degraded/);
+  assert.ok(!JSON.stringify(seen).includes('synthetic-ignored-sample'));
+  assert.equal(logger.health().droppedRecords, 2);
+  unlinkSync(join(dir, 'sidecar.log'));
+  logger.info('recovered');
+  assert.equal(logger.health().status, 'healthy');
+  unlinkSync(join(dir, 'sidecar.log'));
+  symlinkSync(victim, join(dir, 'sidecar.log'));
+  logger.info('third failure');
+  assert.equal(seen.length, 2);
+});
+
+test('encoding errors mirror only safe context and keep health observable', () => {
+  const dir = makeTmpDir();
+  const seen = [];
+  const logger = createSidecarLogger({ dir, now: () => { throw new Error('synthetic-throw-sample'); },
+    console: { warn: (...a) => seen.push(a), error: (...a) => seen.push(a) } });
+  assert.doesNotThrow(() => logger.error('Bearer synthetic-bad-sample'));
+  assert.equal(logger.health().lastError, 'record_encode_failed');
+  assert.equal(logger.health().droppedRecords, 1);
+  assert.equal(seen.length, 2);
+  assert.ok(!JSON.stringify(seen).includes('synthetic-throw-sample'));
+  assert.ok(!JSON.stringify(seen).includes('synthetic-bad-sample'));
+});
+
+test('Date and repeated Error values retain safe useful context', () => {
+  const dir = makeTmpDir();
+  const logger = createSidecarLogger({ dir });
+  const error = new Error('failure');
+  logger.info('context', { date: new Date(0), one: error, two: error });
+  const result = JSON.parse(readLog(dir));
+  assert.equal(result.date, '1970-01-01T00:00:00.000Z');
+  assert.equal(result.one, 'failure');
+  assert.equal(result.two, 'failure');
 });

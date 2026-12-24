@@ -19,7 +19,7 @@ const SENSITIVE_KEY_PARTS = ['apikey', 'accesstoken', 'refreshtoken', 'authtoken
   'authorization', 'password', 'passwd', 'credential', 'secret', 'cookie', 'privatekey'];
 function sensitiveKey(key) {
   const plain = key.toLowerCase().replace(/[_-]/g, '');
-  return SENSITIVE_KEY_PARTS.some((part) => plain.includes(part)) || /(?:^|[_-])token$/i.test(key);
+  return SENSITIVE_KEY_PARTS.some((part) => plain.includes(part)) || plain.endsWith('token');
 }
 const UID = process.getuid?.();
 
@@ -39,16 +39,33 @@ function safeText(value, state) {
     return TRUNCATED;
   }
   state.characters += value.length;
-  return value
-    .replace(/\b(?:Bearer|Basic)\s+[^\s,;"']+/gi, REDACTED)
-    .replace(/\b([\w-]+)\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\s,;&]+)/gi, (match, key) => sensitiveKey(key) ? REDACTED : match)
-    .replace(/\bhttps?:\/\/[^\s<>"']+/gi, (raw) => {
-      try {
-        const url = new URL(raw);
-        // Query, userinfo and fragments are never useful for provider routing diagnostics.
-        return `${url.protocol}//${url.host}${url.pathname}${url.search || url.hash ? '?' + REDACTED : ''}`;
-      } catch { return REDACTED; }
-    });
+  const urlsRedacted = value.replace(/\b[a-z][a-z\d+.-]*:\/\/[^\s<>"']+/gi, (raw) => {
+    try {
+      const url = new URL(raw);
+      return `${url.protocol}//${url.host}${url.pathname}${url.search || url.hash ? '?' + REDACTED : ''}`;
+    } catch { return REDACTED; }
+  });
+  const authRedacted = urlsRedacted.replace(/\b(?:Bearer|Basic)\s+(?:"[^"]*"|'[^']*'|[^\s,;"']+)/gi, REDACTED);
+  return redactAssignments(authRedacted);
+}
+
+// Scan key/delimiter, not the full assignment: a non-sensitive outer
+// prefix must not hide a nested credential, and quoted JSON keys are common.
+function redactAssignments(text) {
+  const matcher = /(?<![\w-])["']?([\w-]+)["']?\s*[:=]\s*/g;
+  let output = '';
+  let copied = 0;
+  for (const match of text.matchAll(matcher)) {
+    if (match.index < copied || !sensitiveKey(match[1])) continue;
+    const offset = match.index + match[0].length;
+    const tail = text.slice(offset);
+    const header = /^(?:authorization|cookie|set-cookie)$/i.test(match[1]);
+    const value = header ? /^[^\r\n]*/.exec(tail) : /^(?:"[^"]*"|'[^']*'|[^\s,;&}\]]+)/.exec(tail);
+    if (!value?.[0]) continue;
+    output += text.slice(copied, offset) + REDACTED;
+    copied = offset + value[0].length;
+  }
+  return output + text.slice(copied);
 }
 
 // Normalize into ordinary JSON-only values. Do not invoke getters or toJSON.
@@ -62,9 +79,14 @@ function clean(value, state, depth = 0) {
     state.truncated = true;
     return TRUNCATED;
   }
+  if (value instanceof Date) {
+    const timestamp = Date.prototype.getTime.call(value);
+    return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+  }
   state.seen.add(value);
   if (value instanceof Error) {
     const descriptor = Object.getOwnPropertyDescriptor(value, 'message');
+    state.seen.delete(value);
     return typeof descriptor?.value === 'string' ? safeText(descriptor.value, state) : 'Error';
   }
   const result = cleanObject(value, state, depth);
@@ -132,7 +154,7 @@ function verifyPath(path, stat) {
 function openPrivate(path, create = false) {
   // Refuse platforms without no-follow/non-blocking support, rather than risking
   // a symlink follow or FIFO hang. The desktop sidecar targets Unix.
-  if (!constants.O_NOFOLLOW || !constants.O_NONBLOCK) throw new Error('safe open unavailable');
+  if (!constants.O_NOFOLLOW || !constants.O_NONBLOCK) throw Object.assign(new Error('safe open unavailable'), { code: 'safe_open_unavailable' });
   const fd = openSync(path, constants.O_WRONLY | constants.O_APPEND | constants.O_NOFOLLOW |
     constants.O_NONBLOCK | (create ? constants.O_CREAT : 0), 0o600);
   try {
@@ -177,6 +199,15 @@ export function createSidecarLogger(opts = {}) {
   let truncatedRecords = 0;
   let lastError = null;
   const bump = (value) => Math.min(Number.MAX_SAFE_INTEGER, value + 1);
+  function degrade(reason) {
+    const wasDegraded = status === 'degraded';
+    droppedRecords = bump(droppedRecords);
+    status = 'degraded';
+    lastError = reason;
+    if (!wasDegraded) {
+      try { con.warn(`[sidecar] diagnostic file logging degraded (${reason})`); } catch { /* best effort */ }
+    }
+  }
 
   function rotate(original) {
     verifyPath(logPath, original);
@@ -228,19 +259,18 @@ export function createSidecarLogger(opts = {}) {
         appendLine(line);
         status = 'healthy';
         lastError = null;
-      } catch {
-        droppedRecords = bump(droppedRecords);
-        status = 'degraded';
-        lastError = 'sink_write_failed';
+      } catch (error) {
+        degrade(error?.code === 'safe_open_unavailable' ? 'safe_open_unavailable' : 'sink_write_failed');
       }
       // Mirror only sanitized, bounded data; the sink must not receive raw fields.
       try {
         if (level === 'warn' || level === 'error') con[level](`[sidecar] ${record.msg}`, record);
       } catch { /* console is independently best effort */ }
     } catch {
-      droppedRecords = bump(droppedRecords);
-      status = 'degraded';
-      lastError = 'record_encode_failed';
+      degrade('record_encode_failed');
+      try {
+        if (level === 'warn' || level === 'error') con[level]('[sidecar] diagnostic record encoding failed');
+      } catch { /* best effort */ }
     }
   }
 

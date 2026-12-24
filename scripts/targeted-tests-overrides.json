@@ -1801,5 +1801,8 @@
   "tools/cb-control/server/launch.mjs": ["test:cb-control"],
   "tools/cb-control/server/log-cap.mjs": ["test:cb-control"],
   "tools/cb-control/scripts/launchd-plist.mjs": ["test:cb-control"],
-  "tools/cb-control/scripts/install-launchd.mjs": ["test:cb-control"]
+  "tools/cb-control/scripts/install-launchd.mjs": ["test:cb-control"],
+  "tools/cb-control/scripts/launchd-agent.mjs": ["test:cb-control"],
+  "tools/cb-control/scripts/launchd-system.mjs": ["test:cb-control"],
+  "tools/cb-control/server/listen-address.mjs": ["test:cb-control"]
 }

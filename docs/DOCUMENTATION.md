@@ -27,7 +27,7 @@ Crystal Ball currently ships:
 - `21` generated OpenAPI specs
 - `19` locale bundles
 - `77` supported desktop secret/configuration slots; `17` renderer-readable values
-- `61` MCP tools across `9` categories for local intelligence workflows
+- `64` MCP tools across `10` categories for local intelligence workflows
 
 These source counts describe catalog entries, not successful feeds or simultaneously
 visible panels. `VITE_VARIANT` selects the build; `SITE_VARIANT` is an internal constant.

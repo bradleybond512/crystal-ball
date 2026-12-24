@@ -54,7 +54,7 @@ test('actual child isolation ignores poisoned inherited executable, monitor, tok
   try {
     await client.connect(new StdioClientTransport({ command: process.execPath, args: ['--import', join(fixture.repo, 'tests/helpers/loopback-only.mjs'), join(fixture.serverRoot, 'index.mjs')], cwd: fixture.repo, env: fixture.env, stderr: 'pipe' }));
     const listed = await client.listTools();
-    assert.equal(listed.tools.length, 53, 'poisoned profile is not inherited');
+    assert.equal(listed.tools.length, 54, 'poisoned profile is not inherited');
     assert.ok(listed.tools.every((tool) => tool.annotations.readOnlyHint === true));
     const help = await client.callTool({ name: 'help', arguments: {} });
     assert.ok(help.structuredContent.result.data.categories);

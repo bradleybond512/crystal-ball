@@ -480,7 +480,7 @@ deliberate user operation; this guide does not authorize running it.
 ## 11. Claude Code & the MCP Server
 
 The desktop app ships an **MCP server** that gives Claude Code direct access to every
-feed and the in-app reasoning state. The canonical registry has 61 tools across 9
+feed and the in-app reasoning state. The canonical registry has 64 tools across 10
 categories; configured tools register when you open a
 Claude Code session in this repo.
 

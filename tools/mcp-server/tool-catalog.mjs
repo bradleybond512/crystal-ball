@@ -73,6 +73,7 @@ const CATEGORY_DESCRIPTIONS = {
   'Intel Expansion': 'Specialized cyber, infrastructure, supply, aviation, finance, disaster, and radiation sources.',
   Diagnostics: 'Live runtime triage, pipeline evidence, and algorithm health.',
   Help: 'Built-in documentation and capability discovery.',
+  Settings: 'Read masked app settings and, in the analyst profile, change them through the native vault.',
 };
 
 const CATEGORY_TOOLS = {
@@ -155,6 +156,11 @@ const CATEGORY_TOOLS = {
   Help: {
     help: 'Read the tool index, man pages, conceptual guides, and examples.',
   },
+  Settings: {
+    settings_get: 'Read app settings. Credentials are masked; only non-sensitive values are shown.',
+    settings_set: 'Change one app setting. WARNING: the value appears in this agent transcript. For secrets prefer `crystalball config set KEY` (hidden prompt). On pending, do not retry.',
+    settings_unset: 'Delete one app setting.',
+  },
 };
 
 const ANNOTATION_OVERRIDES = {
@@ -173,6 +179,9 @@ const ANNOTATION_OVERRIDES = {
   submit_hypothesis_feedback: MUTATING_LOCAL,
   dismiss_hypothesis: { ...DESTRUCTIVE_LOCAL, idempotentHint: true },
   run_skeptic_now: MUTATING_REMOTE,
+  settings_get: READ_ONLY_LOCAL,
+  settings_set: DESTRUCTIVE_LOCAL,
+  settings_unset: DESTRUCTIVE_LOCAL,
 };
 
 export const TOOL_CATALOG = Object.freeze(Object.fromEntries(

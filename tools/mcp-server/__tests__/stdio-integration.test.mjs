@@ -31,7 +31,7 @@ test('stdio server defaults to the read-only profile', async (t) => {
     await client.connect(transport);
     const listed = await client.listTools();
 
-    assert.equal(READ_ONLY_TOOL_COUNT, 53);
+    assert.equal(READ_ONLY_TOOL_COUNT, 54);
     assert.equal(listed.tools.length, READ_ONLY_TOOL_COUNT);
     for (const tool of listed.tools) assert.equal(tool.annotations.readOnlyHint, true, tool.name);
     assert.equal(listed.tools.some((tool) => tool.name === 'generate_weekly_evaluation_report'), false);
@@ -47,7 +47,7 @@ test('stdio server exposes the canonical registry with annotations and structure
     await client.connect(transport);
     const listed = await client.listTools();
 
-    assert.equal(listed.tools.length, 61);
+    assert.equal(listed.tools.length, 64);
     for (const tool of listed.tools) {
       assert.equal(typeof tool.annotations.readOnlyHint, 'boolean', tool.name);
       assert.ok(tool.outputSchema.properties.result, tool.name);

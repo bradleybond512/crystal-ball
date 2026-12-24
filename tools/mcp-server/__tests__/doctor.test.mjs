@@ -42,7 +42,7 @@ test('doctor runs independent privacy-safe checks and reports compatible health'
   assert.equal(JSON.stringify(report).includes('secret'), false);
   assert.equal(JSON.stringify(report).includes('/Users/alice'), false);
   assert.equal(report.compatibility.verdict, 'compatible');
-  assert.equal(report.capabilities.tools, 61);
+  assert.equal(report.capabilities.tools, 64);
   assert.equal(report.checks.mcp.status, 'pass');
   assert.equal(report.checks.mcp.version, '0.3.0');
 });

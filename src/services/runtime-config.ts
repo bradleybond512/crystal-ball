@@ -1,5 +1,5 @@
 import { isDesktopRuntime, resolveConfirmedLocalApiBase } from './runtime';
-import { invokeTauri } from './tauri-bridge';
+import { invokeTauri, listenTauri } from './tauri-bridge';
 import { keychainService } from './keychain';
 import { createCredentialScheduler, probeBrowser, probeResult, readProbeBody, sidecarProbeResult, type SecretVerificationResult } from './credential-probe';
 import { beginStoredCredentialCheck, completeStoredCredentialCheck, invalidateCredentialEvidence } from './credential-evidence';
@@ -41,6 +41,7 @@ const RUNTIME_SECRET_KEYS = [
   'PURPLEAIR_API_KEY',
   'OLLAMA_API_URL',
   'OLLAMA_MODEL',
+  'CLAUDE_MODEL',
   'WTO_API_KEY',
   'AVIATIONSTACK_API',
   'ICAO_API_KEY',
@@ -198,6 +199,7 @@ export interface RuntimeSecretState {
 export const RENDERER_READABLE_KEYS: ReadonlySet<RuntimeSecretKey> = new Set<RuntimeSecretKey>([
   'OLLAMA_API_URL',
   'OLLAMA_MODEL',
+  'CLAUDE_MODEL',
   'WS_RELAY_URL',
   'VITE_WS_RELAY_URL',
   'VITE_OPENSKY_RELAY_URL',
@@ -1112,6 +1114,31 @@ export function subscribeRuntimeConfig(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+const settingsChangedListeners = new Set<(keys: RuntimeSecretKey[]) => void>();
+let settingsChangedListening = false;
+
+export function subscribeSettingsChanged(listener: (keys: RuntimeSecretKey[]) => void): () => void {
+  settingsChangedListeners.add(listener);
+  return () => { settingsChangedListeners.delete(listener); };
+}
+
+/** A setting changed outside this window (CLI, MCP, or another window). */
+async function applyExternalSecretChange(keys: RuntimeSecretKey[]): Promise<void> {
+  keychainService.invalidateAll();
+  await refreshDesktopSecretState(keys);
+  for (const listener of settingsChangedListeners) listener(keys);
+}
+
+function startSettingsChangedListener(): void {
+  if (settingsChangedListening) return;
+  settingsChangedListening = true;
+  listenTauri<{ keys?: unknown }>('settings-changed', (payload) => {
+    const raw = Array.isArray(payload?.keys) ? payload.keys : [];
+    const keys = raw.filter((k): k is RuntimeSecretKey => typeof k === 'string' && knownSecretKeys.has(k));
+    if (keys.length) void applyExternalSecretChange(keys);
+  }).catch(() => { settingsChangedListening = false; });
+}
+
 export function getRuntimeConfigSnapshot(): RuntimeConfig {
   return {
  featureToggles: { ...runtimeConfig.featureToggles },
@@ -1381,10 +1408,19 @@ async function requestSidecarVerification(body: Record<string, unknown>, signal:
  * Settings change).
  */
 export async function loadDesktopSecrets(): Promise<void> {
+  await refreshDesktopSecretState();
+}
+
+/** Reload secret status; drops verification evidence for `invalidateKeys`, or for every key when omitted. */
+async function refreshDesktopSecretState(invalidateKeys?: RuntimeSecretKey[]): Promise<void> {
   if (!isDesktopRuntime()) return;
 
+  const invalidate = (): void => {
+    if (invalidateKeys) for (const key of invalidateKeys) invalidateCheck(key, false);
+    else invalidateCheck(undefined, false);
+  };
   desktopLoads++;
-  invalidateCheck(undefined, false);
+  invalidate();
   try {
     const [status, values] = await Promise.all([keychainService.status(), keychainService.rendererConfig()]);
     desktopSecretPresence.clear();
@@ -1406,7 +1442,7 @@ export async function loadDesktopSecrets(): Promise<void> {
     console.warn('[runtime-config] Failed to load desktop secret status', error);
   } finally {
     desktopLoads--;
-    invalidateCheck(undefined, false);
+    invalidate();
     secretsReadyResolve();
   }
 }
@@ -1421,6 +1457,7 @@ export async function loadDesktopSecrets(): Promise<void> {
  */
 export async function loadDesktopSecretsWhenReady(): Promise<void> {
   if (isDesktopRuntime()) {
+ startSettingsChangedListener();
  await keychainService.waitUntilLoaded();
  keychainService.invalidateAll();
   }

@@ -1,5 +1,5 @@
 import {
-  KEY_CATEGORIES, HUMAN_LABELS, KEY_DESCRIPTIONS, SIGNUP_URLS, PLAINTEXT_KEYS, KEY_SETUP_STEPS,
+  KEY_CATEGORIES, essentialKeysOf, HUMAN_LABELS, KEY_DESCRIPTIONS, SIGNUP_URLS, PLAINTEXT_KEYS, KEY_SETUP_STEPS,
 } from '../services/settings-constants';
 import { getCredentialEvidenceDisplay } from '../services/credential-evidence';
 import {
@@ -99,10 +99,10 @@ export class KeyDashboard {
   private renderProgress(): HTMLElement {
     const totalEss = KEY_CATEGORIES
       .filter((c) => ESSENTIAL_TIERS.has(c.tier))
-      .reduce((acc, c) => acc + c.keys.length, 0);
+      .reduce((acc, c) => acc + essentialKeysOf(c).length, 0);
     const setEss = KEY_CATEGORIES
       .filter((c) => ESSENTIAL_TIERS.has(c.tier))
-      .reduce((acc, c) => acc + c.keys.filter((k) => this.opts.isSet(k)).length, 0);
+      .reduce((acc, c) => acc + essentialKeysOf(c).filter((k) => this.opts.isSet(k)).length, 0);
     const pct = Math.round((setEss / totalEss) * 100);
     const bar = document.createElement('div');
     bar.className = 'key-dashboard-progress';

@@ -8,7 +8,7 @@ Crystal Ball exposes its local intelligence surface to MCP-compatible agents wit
 MCP-compatible agent
   | stdio / JSON-RPC
   v
-Crystal Ball MCP server (61 tools across 9 categories)
+Crystal Ball MCP server (64 tools across 10 categories)
   | authenticated HTTP on 127.0.0.1
   v
 Crystal Ball desktop sidecar
@@ -50,7 +50,7 @@ The first command regenerates the registry reference. The second fails when chec
 
 ## Tool families
 
-The canonical 61-tool surface has nine categories:
+The canonical 64-tool surface has ten categories:
 
 - Foundation: allowlisted raw queries, chaining, and snapshot comparison.
 - Intelligence: correlation, trend, and anomaly analysis.
@@ -61,6 +61,7 @@ The canonical 61-tool surface has nine categories:
 - Intel Expansion: cyber, supply, infrastructure, aviation, finance, disaster, and radiation sources.
 - Diagnostics: capabilities, monitor status, runtime diagnostics, and algorithm health.
 - Help: generated reference topics and examples.
+- Settings: masked app-settings read, plus analyst-profile set and unset through the native vault.
 
 See `tools/mcp-server/docs/registry.md` for the generated tool-by-tool reference.
 

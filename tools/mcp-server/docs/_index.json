@@ -105,6 +105,14 @@
       "tools": {
         "help": "Read the tool index, man pages, conceptual guides, and examples."
       }
+    },
+    "Settings": {
+      "description": "Read masked app settings and, in the analyst profile, change them through the native vault.",
+      "tools": {
+        "settings_get": "Read app settings. Credentials are masked; only non-sensitive values are shown.",
+        "settings_set": "Change one app setting. WARNING: the value appears in this agent transcript. For secrets prefer `crystalball config set KEY` (hidden prompt). On pending, do not retry.",
+        "settings_unset": "Delete one app setting."
+      }
     }
   },
   "topics": [

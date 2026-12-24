@@ -23,7 +23,9 @@ export function ensurePtyHelper({ packageDir, platform = process.platform, arch 
   try {
     const helper = join(packageDir ?? installedPackageDir(), 'prebuilds', `${platform}-${arch}`, 'spawn-helper');
     // O_NOFOLLOW plus fchmod: never change the mode of a symlink's target.
-    fd = openSync(helper, constants.O_RDONLY | constants.O_NOFOLLOW);
+    // O_NONBLOCK: a FIFO at this path must not hang startup before fstat
+    // rejects it.
+    fd = openSync(helper, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     const stat = fstatSync(fd);
     if (!stat.isFile()) throw new Error(`${helper} is not a regular file`);
     if (stat.mode & constants.S_IXUSR) return { status: 'ready' };

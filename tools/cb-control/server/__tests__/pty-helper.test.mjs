@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { ensurePtyHelper } from '../pty-helper.mjs';
 
 function fixture(t) {
@@ -62,4 +64,17 @@ test('skips a missing helper and other platforms', (t) => {
   writeHelper(helper, 0o644);
   assert.equal(run(packageDir, 'linux').status, 'skipped');
   assert.equal(modeOf(helper), 0o644);
+});
+
+test('rejects a FIFO without blocking startup', (t) => {
+  const { packageDir, helper } = fixture(t);
+  execFileSync('mkfifo', [helper]);
+  // In a child with a timeout, so a blocking open fails the test instead of hanging it.
+  const module = fileURLToPath(new URL('../pty-helper.mjs', import.meta.url));
+  const script = `const { ensurePtyHelper } = await import(${JSON.stringify(module)});
+    const result = ensurePtyHelper({ packageDir: ${JSON.stringify(packageDir)}, platform: 'darwin', arch: 'arm64' });
+    console.log(result.status, result.error?.message);`;
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', timeout: 5_000 });
+  assert.equal(child.signal, null, 'ensurePtyHelper blocked on a FIFO');
+  assert.match(child.stdout, /^failed .*is not a regular file/);
 });

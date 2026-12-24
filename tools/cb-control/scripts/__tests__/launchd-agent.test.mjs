@@ -153,10 +153,33 @@ test('a failed load after unloading restores and restarts the previous agent', a
   assert.deepEqual(system.listeners(46987), own(system, '*'));
 });
 
-test('an old process that outlives bootout stops the install and is reported', async () => {
+test('an old process that outlives bootout is never joined by a second daemon', async () => {
   const system = fakeSystem({ fail: { linger: true } });
-  await assert.rejects(installAgent(system, options), /com.cb-control process \d+ is still running after bootout/);
+  const oldPid = system.current.pid;
+  await assert.rejects(installAgent(system, options), (err) => {
+    assert.match(err.message, new RegExp(`com.cb-control process ${oldPid} is still running after bootout`));
+    assert.match(err.message, new RegExp(`Rollback failed: Not starting com.cb-control while stopped process ${oldPid} is still running`));
+    return true;
+  });
+  assert.deepEqual(verbs(system), ['bootout']);
   assert.equal(system.files.get(PLIST), OLD);
+  assert.deepEqual(system.listeners(46987), [{ pid: oldPid, address: '*' }]);
+});
+
+test('a new process that outlives its rollback bootout is never joined by the old agent', async () => {
+  let bootouts = 0;
+  const system = fakeSystem({ binds: new Map([[NEW, [{ port: 46987, address: '*' }]]]) });
+  const run = system.run;
+  system.run = (cmd, args) => {
+    if (args[0] === 'bootout' && ++bootouts === 2) {
+      system.calls.push([cmd, ...args]);
+      system.current = { loaded: false, pid: null };
+      return { status: 0, stdout: '', stderr: '' };
+    }
+    return run(cmd, args);
+  };
+  await assert.rejects(installAgent(system, options), /Rollback failed: com.cb-control process \d+ is still running after bootout/);
+  assert.deepEqual(verbs(system), ['bootout', 'bootstrap', 'bootout']);
 });
 
 test('a failed first install leaves no plist behind', async () => {

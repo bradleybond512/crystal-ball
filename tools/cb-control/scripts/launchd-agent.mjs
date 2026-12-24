@@ -85,6 +85,9 @@ export async function uninstallAgent(system, { uid, label, plistPath, timeoutMs 
 function controls(system, { uid, label, plistPath, timeoutMs }) {
   const domain = `gui/${uid}`;
   const service = `${domain}/${label}`;
+  // Processes this run stopped. launchd must not start a second daemon while
+  // any of them is still alive.
+  const stopped = new Set();
 
   const launchctl = (...args) => {
     const result = system.run('launchctl', args);
@@ -103,8 +106,13 @@ function controls(system, { uid, label, plistPath, timeoutMs }) {
 
   return {
     service,
-    start: () => launchctl('bootstrap', domain, plistPath),
+    start() {
+      const running = [...stopped].filter((pid) => system.alive(pid));
+      if (running.length) throw new Error(`Not starting ${label} while stopped process ${running.join(', ')} is still running`);
+      launchctl('bootstrap', domain, plistPath);
+    },
     async stop(job) {
+      if (job.pid) stopped.add(job.pid);
       launchctl('bootout', service);
       await until(() => !system.job(service).loaded, () => `${service} is still loaded after bootout`);
       if (job.pid) await until(() => !system.alive(job.pid), () => `${label} process ${job.pid} is still running after bootout`);

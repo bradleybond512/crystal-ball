@@ -57,7 +57,8 @@ test('the suite map is finite and frozen and cannot launch arbitrary or inherite
   assert.deepEqual(SUITE_STAGES.untrusted[0].slice(0, 3), ['--import', 'tsx', '--test']);
   assert.equal(SUITE_STAGES.untrusted[0].length, 6);
   assert.equal(SUITE_STAGES.untrusted[1].length, 6);
-  assert.equal(SUITE_STAGES.companion[0].length, 7);
+  assert.equal(SUITE_STAGES.companion[0].length, 8);
+  assert.ok(SUITE_STAGES.companion[0].includes('tools/mcp-server/__tests__/incident-bundle.test.mjs'));
   assert.deepEqual(SUITE_STAGES['install-smoke'][0], ['--test', 'tools/mcp-server/__tests__/install-smoke.test.mjs']);
   assert.equal(SUITE_STAGES['sidecar-remaining'].length, 2);
   assert.equal(SUITE_STAGES['sidecar-remaining'][0].length, 40);

@@ -36,7 +36,8 @@ function fakeSystem({ previous = OLD, loaded = true, binds = new Map(), fail = {
       const [verb] = args;
       if (fail[verb]?.()) return { status: 5, stdout: '', stderr: `${verb}: Input/output error` };
       if (verb === 'bootout') {
-        if (!fail.linger) processes.delete(system.current.pid);
+        const linger = typeof fail.linger === 'function' ? fail.linger() : fail.linger;
+        if (!linger) processes.delete(system.current.pid);
         system.current = { loaded: false, pid: null };
       }
       if (verb === 'bootstrap') {
@@ -166,20 +167,26 @@ test('an old process that outlives bootout is never joined by a second daemon', 
   assert.deepEqual(system.listeners(46987), [{ pid: oldPid, address: '*' }]);
 });
 
-test('a new process that outlives its rollback bootout is never joined by the old agent', async () => {
+test('a new process that outlives its rollback bootout still gets the previous plist back, and no second daemon', async () => {
   let bootouts = 0;
-  const system = fakeSystem({ binds: new Map([[NEW, [{ port: 46987, address: '*' }]]]) });
-  const run = system.run;
-  system.run = (cmd, args) => {
-    if (args[0] === 'bootout' && ++bootouts === 2) {
-      system.calls.push([cmd, ...args]);
-      system.current = { loaded: false, pid: null };
-      return { status: 0, stdout: '', stderr: '' };
-    }
-    return run(cmd, args);
-  };
+  const system = fakeSystem({
+    binds: new Map([[NEW, [{ port: 46987, address: '*' }]]]),
+    fail: { linger: () => ++bootouts === 2 },
+  });
   await assert.rejects(installAgent(system, options), /Rollback failed: com.cb-control process \d+ is still running after bootout/);
   assert.deepEqual(verbs(system), ['bootout', 'bootstrap', 'bootout']);
+  assert.equal(system.files.get(PLIST), OLD);
+  assert.equal(system.listeners(46987).length, 1);
+});
+
+test('a failed first install whose process lingers still removes its plist', async () => {
+  const system = fakeSystem({
+    previous: null, loaded: false, fail: { linger: true },
+    binds: new Map([[NEW, [{ port: 46987, address: '*' }]]]),
+  });
+  await assert.rejects(installAgent(system, options), /Rollback failed: com.cb-control process \d+ is still running after bootout/);
+  assert.deepEqual(verbs(system), ['bootstrap', 'bootout']);
+  assert.equal(system.files.has(PLIST), false);
 });
 
 test('a failed first install leaves no plist behind', async () => {

@@ -60,9 +60,12 @@ export async function installAgent(system, { uid, label, plistPath, plist, timeo
       const now = system.job(agent.service);
       const untouched = !wrote && now.loaded && now.pid === original.pid;
       if (!untouched) {
-        if (now.loaded) await agent.stop(now);
+        // Put the persisted plist back as soon as launchd has unloaded the job,
+        // even if its process lingers, so login cannot relaunch the rejected one.
+        if (now.loaded) await agent.unload(now);
         if (previousPlist === null) system.removeFile(plistPath);
         else system.writeFile(plistPath, previousPlist);
+        if (now.loaded) await agent.awaitExit(now);
         if (original.loaded) {
           agent.start();
           await agent.verify(previous);
@@ -111,11 +114,17 @@ function controls(system, { uid, label, plistPath, timeoutMs }) {
       if (running.length) throw new Error(`Not starting ${label} while stopped process ${running.join(', ')} is still running`);
       launchctl('bootstrap', domain, plistPath);
     },
-    async stop(job) {
+    async unload(job) {
       if (job.pid) stopped.add(job.pid);
       launchctl('bootout', service);
       await until(() => !system.job(service).loaded, () => `${service} is still loaded after bootout`);
+    },
+    async awaitExit(job) {
       if (job.pid) await until(() => !system.alive(job.pid), () => `${label} process ${job.pid} is still running after bootout`);
+    },
+    async stop(job) {
+      await this.unload(job);
+      await this.awaitExit(job);
     },
     async verify({ port, expected }) {
       let seen = 'nothing yet';

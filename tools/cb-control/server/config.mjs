@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { resolveHost, resolvePort } from './listen-address.mjs';
 
 const CONFIG_DIR = process.env.CB_CONTROL_DIR ?? join(homedir(), '.config', 'cb-control');
 const TOKEN_PATH = join(CONFIG_DIR, 'token');
@@ -24,8 +25,8 @@ function ensureToken() {
 }
 
 export const config = {
-  host: process.env.CB_CONTROL_HOST ?? '127.0.0.1',
-  port: Number(process.env.CB_CONTROL_PORT ?? 46987),
+  host: resolveHost(process.env.CB_CONTROL_HOST),
+  port: resolvePort(process.env.CB_CONTROL_PORT),
   token: ensureToken(),
   dataDir: DATA_DIR,
   tokenPath: TOKEN_PATH,

@@ -1795,5 +1795,7 @@
   "src-tauri/src/control_socket.rs": ["test:control-socket", "test:mcp-settings"],
   "src-tauri/tests/control_socket_contract.rs": ["test:control-socket"],
   "tests/control-socket-native.test.mjs": ["test:control-socket"],
-  "src/services/__tests__/settings-main-changed.test.mts": ["test:ux055"]
+  "src/services/__tests__/settings-main-changed.test.mts": ["test:ux055"],
+  "tools/cb-control/scripts/node-runtime.mjs": ["test:cb-control"],
+  "tools/cb-control/scripts/install-launchd.mjs": ["test:cb-control"]
 }

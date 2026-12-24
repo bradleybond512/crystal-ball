@@ -9,6 +9,7 @@ import { mkdirSync, writeFileSync, existsSync, unlinkSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { nodeRuntimeProblem } from './node-runtime.mjs';
 
 if (platform() !== 'darwin') {
   console.error('launchd installer is macOS-only. On Linux, use systemd --user.');
@@ -52,6 +53,11 @@ if (uninstall) {
 const node = which('node');
 if (!node) {
   console.error('Could not find `node` on PATH. Install Node 22+ first.');
+  process.exit(1);
+}
+const runtimeProblem = nodeRuntimeProblem(node);
+if (runtimeProblem) {
+  console.error(runtimeProblem + '. Nothing was changed.');
   process.exit(1);
 }
 

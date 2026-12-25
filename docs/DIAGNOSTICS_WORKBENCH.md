@@ -96,6 +96,23 @@ Run `help({ tool: "diagnose_runtime" })` or `help({ tool: "get_algorithm_diagnos
 
 Do not weaken validation, inflate timeouts, or widen adjustment bounds solely to turn a warning green. The diagnostic evidence should identify whether the cause is upstream data, pipeline routing, algorithm behavior, persistence, or runtime pressure.
 
+## Sidecar log availability by platform
+
+The private rotating JSON log (`sidecar.log`) requires safe, non-following,
+non-blocking file opens and private file permissions. On experimental Windows
+builds where these safeguards are unavailable, structured file logging is
+disabled rather than falling back to an unsafe writer. Info-level records
+that would have been written only to that file are not retained. The logger
+reports degraded file logging on the console and mirrors sanitized warnings and
+errors.
+
+For a desktop launch, the native Tauri host redirects sidecar stdout and stderr
+to `local-api.log` in the application log directory, including on Windows.
+Use **Help → Open Logs Folder** in the app to locate that file when diagnosing
+a sidecar failure. An absent `sidecar.log` is not proof that the sidecar failed
+to start. This fallback does not assert that Windows logging was verified on an
+installed build, and does not restore structured info-level persistence.
+
 ## If the doctor cannot connect
 
 1. Confirm `~/Applications/Crystal Ball.app` is running.

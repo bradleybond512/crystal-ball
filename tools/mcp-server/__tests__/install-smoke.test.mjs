@@ -56,7 +56,7 @@ test('genuine offline temporary-prefix installer exposes aliases, doctor and def
   assert.equal(existsSync(join(fixture.env.HOME, 'Library/LaunchAgents')), false, '--no-monitor never installs a LaunchAgent');
   const probe = spawnSync(process.execPath, ['--import', guard, join(prefix, 'bin/crystalball'), 'capabilities', '--json'], { encoding: 'utf8', cwd: fixture.repo, env: installedEnv, timeout: 3_000 });
   assert.equal(probe.status, 0, probe.stderr);
-  assert.equal(JSON.parse(probe.stdout).tools.length, 61);
+  assert.equal(JSON.parse(probe.stdout).tools.length, 64);
   const doctor = spawnSync(process.execPath, ['--import', guard, join(prefix, 'bin/crystalball'), 'doctor', '--json'], { encoding: 'utf8', cwd: fixture.repo, env: installedEnv, timeout: 10_000 });
   assert.notEqual(doctor.status, null, doctor.error?.message);
   const report = JSON.parse(doctor.stdout);
@@ -64,11 +64,17 @@ test('genuine offline temporary-prefix installer exposes aliases, doctor and def
   assert.equal(report.checks.mcp.status, 'pass');
   assert.equal(report.checks.mcp.version, '0.3.0');
   for (const file of ['framing.mjs', 'profile.mjs', 'local-lock.mjs', 'weekly-evaluation-report.mjs', 'tools/evaluation-report.mjs']) assert.equal(existsSync(join(installedRoot, file)), true, file);
+  const incident = spawnSync(process.execPath, ['--import', guard, join(prefix, 'bin/crystalball'), 'incident'], {
+    encoding: 'utf8', cwd: fixture.repo, env: installedEnv, timeout: 3_000,
+  });
+  assert.equal(incident.status, 0, incident.stderr);
+  assert.equal(JSON.parse(incident.stdout).mode, 'offline');
+  assert.equal(JSON.parse(incident.stdout).schemaVersion, 1);
   const client = new Client({ name: 'genuine-install-smoke', version: '1' });
   try {
     await client.connect(new StdioClientTransport({ command: process.execPath, args: ['--import', guard, join(prefix, 'bin/crystalball-mcp')], cwd: fixture.repo, env: installedEnv, stderr: 'pipe' }));
     const listed = await client.listTools();
-    assert.equal(listed.tools.length, 53);
+    assert.equal(listed.tools.length, 54);
     assert.ok(listed.tools.every((tool) => tool.annotations.readOnlyHint === true));
   } finally { await client.close(); }
 });

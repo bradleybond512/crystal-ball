@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "5043899a01df5abda0a493d745d7ceb0ef3c0a15",
+  "reviewer": "codex",
+  "model": "gpt-6.2-sol",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-24T01:57:58.721Z",
+  "evidence": "#2142 — APPROVE\nReviewer: gpt-6.2-sol, medium reasoning. All four exact heads and individual bases verified against GitHub.\n1. tools/cb-control/scripts/install-launchd.mjs:52: verified the only code delta since the approved source is the Node 20+ → Node 22+ diagnostic. No listener, parser or rollback code changed. Previous receipt is preserved, and the independent regression evidence still applies.\nThe new exact tip will need its own review receipt and required checks. This approval does not clear #2137's actual runtime-version guard or the other two stack blockers. New-head Smoke was in progress; your combined 15/15 and 46/46 results were not independently rerun.\n\nNo blocking findings for reviewed SHA 5043899a01df5abda0a493d745d7ceb0ef3c0a15."
+}

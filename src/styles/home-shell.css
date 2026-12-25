@@ -464,7 +464,7 @@ body.is-desktop-macos .hs-tone-clear { background: linear-gradient(180deg, rgba(
   top: calc(100% + 4px);
   z-index: 10;
   min-width: 220px;
-  max-height: 320px;
+  max-height: min(320px, calc(100dvh - var(--hs-topbar-h, 48px) - 36px));
   overflow-y: auto;
   margin: 0;
   padding: 4px;
@@ -483,6 +483,12 @@ body.is-desktop-macos .hs-tone-clear { background: linear-gradient(180deg, rgba(
   white-space: nowrap;
 }
 .hs-pin-item:hover { background: var(--mat-thin); color: var(--hs-fg); }
+.hs-pin-item[aria-selected="true"] {
+  background: var(--accent-selection);
+  color: var(--hs-fg);
+  outline: 2px solid var(--hs-accent, #1f6feb);
+  outline-offset: -2px;
+}
 
 .hs-deck-grid {
   display: grid;
@@ -747,7 +753,7 @@ body.is-desktop-macos .hs-dossier {
 
 .hs-focus {
   position: absolute;
-  inset: 4vh 6vw;
+  inset: max(4vh, var(--hs-topbar-h, 48px)) 6vw 4vh;
   z-index: 4;
   display: flex;
   flex-direction: column;
@@ -803,6 +809,13 @@ body.is-desktop-macos .hs-focus {
   min-height: 0;
   padding: 12px;
   display: flex;
+}
+
+@media (max-height: 320px) {
+  .hs-focus-header,
+  .hs-focus-body {
+    padding-block: 4px;
+  }
 }
 
 /* Neutralize grid sizing + harmonize the hosted panel with the shell.

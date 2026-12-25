@@ -1711,7 +1711,7 @@ const ALLOWED_ENV_KEYS = new Set([
   'OTX_API_KEY', 'ABUSEIPDB_API_KEY', 'WINGBITS_API_KEY', 'WS_RELAY_URL',
   'VITE_OPENSKY_RELAY_URL', 'OPENSKY_CLIENT_ID', 'OPENSKY_CLIENT_SECRET',
   'AISSTREAM_API_KEY', 'VITE_WS_RELAY_URL', 'FINNHUB_API_KEY', 'NASA_FIRMS_API_KEY', 'AIRNOW_API_KEY', 'PURPLEAIR_API_KEY',
-  'OLLAMA_API_URL', 'OLLAMA_MODEL', 'WTO_API_KEY', 'AVIATIONSTACK_API',
+  'OLLAMA_API_URL', 'OLLAMA_MODEL', 'CLAUDE_MODEL', 'WTO_API_KEY', 'AVIATIONSTACK_API',
   'ICAO_API_KEY', 'THREATFOX_API_KEY',
   'NEWSAPI_KEY', 'NEWSDATA_API_KEY', 'VIRUSTOTAL_API_KEY',
   'SHODAN_API_KEY', 'FMP_API_KEY',
@@ -4499,6 +4499,79 @@ export function classifySelfTestResult(status, latencyMs, error) {
   return 'ok';
 }
 
+// This checks the route's published response, not just HTTP reachability.
+// A quiet event list is not necessarily a failure, but where an upstream
+// failure is serialized as that same list we cannot certify it as healthy.
+function inspectSelfTestBody(route, body, now) {
+  const ok = { verdict: 'ok', error: null };
+  const fail = (error) => ({ verdict: 'fail', error });
+  const degraded = (error) => ({ verdict: 'degraded', error });
+  const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const rows = (value, predicate) => Array.isArray(value) && value.every(predicate);
+  const named = (row) => object(row) && typeof row.id === 'string' && row.id.length > 0;
+  const fresh = (value, age) => typeof value === 'string' && Number.isFinite(Date.parse(value))
+    && Date.parse(value) <= now + 5 * 60_000 && now - Date.parse(value) <= age;
+  const hour = 60 * 60_000;
+  const invalid = () => fail('Invalid route response shape');
+  if (object(body) && body.error) return fail('Route reported an error');
+  switch (route.split('?')[0]) {
+    case '/api/health':
+      if (!object(body) || body.ok !== true) return invalid();
+      // The public response is deliberately just {ok:true}.
+      if (body.authenticated !== true) return degraded('Process reachable; authenticated health unavailable');
+      if (!Array.isArray(body.feeds) || typeof body.degraded !== 'boolean') return invalid();
+      return body.degraded ? degraded('Tracked feeds or configuration degraded') : ok;
+    case '/api/spaceweather/status': {
+      if (!object(body) || !object(body.subfeeds) || !['xray', 'kp', 'cme'].every(k => typeof body.subfeeds[k] === 'boolean')) return invalid();
+      if (body.degraded === true || !Object.values(body.subfeeds).includes(true)) return fail('Space weather subfeeds unavailable');
+      if (!['xray', 'kp', 'cme'].every(k => body.subfeeds[k] === true)) return degraded('Space weather subfeeds incomplete');
+      if (!fresh(body.asOf, hour) || !fresh(body.geomag?.observedAt, 6 * hour) || !fresh(body.xray?.peakAt, 6 * hour)) return degraded('Space weather observations stale or unavailable');
+      if (!Number.isFinite(body.geomag.kp) || !Number.isFinite(body.xray.peakFlux) || !rows(body.earthwardCmes, named)) return invalid();
+      return ok;
+    }
+    case '/api/spaceweather/alerts':
+      if (!object(body) || !rows(body.alerts, r => named(r) && typeof r.headline === 'string' && Number.isFinite(Date.parse(r.issuedAt)))) return invalid();
+      if (!fresh(body.asOf, hour)) return degraded('Alert response stale or timestamp unavailable');
+      return body.alerts.length ? ok : degraded('No alerts returned; upstream availability is not reported');
+    case '/api/freight-stress': {
+      if (!object(body) || !rows(body.components, c => object(c) && typeof c.series === 'string') || !body.components.length || !Number.isFinite(body.overallScore)) return invalid();
+      // FRED PPIACO is monthly. Allow publication lag without certifying a
+      // missing or very old observation as healthy.
+      return body.components.some(c => c.error || !Number.isFinite(c.current) || !Number.isInteger(c.observationCount) || c.observationCount < 4 || !fresh(c.asOf, 90 * 24 * hour))
+        ? degraded('Freight observations missing, insufficient or stale') : ok;
+    }
+    case '/api/dark-vessels':
+      if (!object(body) || !Array.isArray(body.events) || !Number.isInteger(body.sampleSize) || body.sampleSize < 0) return invalid();
+      if (!fresh(body.asOf, hour) || body.sampleSize === 0) return degraded('AIS sample unavailable or stale');
+      return ok; // A populated AIS sample may legitimately have no gaps.
+    case '/api/space-weather-feeds': {
+      if (!object(body) || !['kp', 'wind', 'xray', 'alerts'].every(k => body[k] === null || Array.isArray(body[k]))) return invalid();
+      const usable = ['kp', 'wind', 'xray', 'alerts'].filter(k => swpcFeedIsUsable(k, body[k]));
+      if (!usable.length) return fail('No usable SWPC products');
+      if (usable.length < 4 || !kpSubfeedUsable(normalizeKpPoints(body.kp), now)) return degraded('SWPC products incomplete or Kp observations stale');
+      return ok;
+    }
+    case '/api/donki-events':
+      if (!rows(body, r => named(r) && ['flare', 'cme', 'geomagnetic-storm'].includes(r.type))) return invalid();
+      if (!body.length) return degraded('No events returned; upstream availability is not reported');
+      if (!body.some(r => fresh(r.startTime, 8 * 24 * hour))) return degraded('DONKI event timestamps stale or unavailable');
+      return ok;
+    case '/api/security/cves':
+    case '/api/security/vulners':
+      if (!object(body) || !rows(body.records, r => named(r) && /^CVE-\d{4}-\d+$/.test(r.id))) return invalid();
+      if (!fresh(body.asOf, (route.startsWith('/api/security/vulners') ? 6 : 24) * hour)) return degraded('CVE response stale or timestamp unavailable');
+      if (route.startsWith('/api/security/vulners') && body.records.length && !body.records.some(r => Number.isFinite(r.epssScore))) return degraded('EPSS enrichment unavailable');
+      return ok; // An explicitly successful, timestamped query can be quiet.
+    case '/api/openphish-feed':
+      if (!rows(body, r => named(r) && r.source === 'openphish' && typeof r.indicator === 'string' && /^https?:\/\//i.test(r.indicator))) return invalid();
+      if (!body.length) return degraded('No indicators returned; upstream availability is not reported');
+      if (!body.some(r => fresh(r.lastSeen, hour))) return degraded('Phishing feed timestamps stale or unavailable');
+      return ok;
+    default:
+      return fail('No self-test response contract');
+  }
+}
+
 export function summarizeSelfTest(results) {
   const summary = { total: results.length, ok: 0, degraded: 0, fail: 0 };
   for (const r of results) {
@@ -4517,6 +4590,7 @@ async function probeSelfTestTarget(port, target) {
     const timer = setTimeout(() => ac.abort(), target.timeoutMs);
     let status = 0;
     let error = null;
+    let bodyVerdict = null;
     try {
       const resp = await fetch(url, {
         method: target.method,
@@ -4527,15 +4601,24 @@ async function probeSelfTestTarget(port, target) {
         signal: ac.signal,
       });
       status = resp.status;
-      // Drain the body so the connection can be reused.
-      await resp.text().catch(() => {});
+      // Drain and validate the body, keeping the existing abort deadline in
+      // force through transfer and JSON decoding. Never expose upstream body
+      // text or parser errors (which may include sensitive content).
+      const text = await resp.text();
+      if (status >= 200 && status < 300) {
+        try { bodyVerdict = inspectSelfTestBody(target.route, JSON.parse(text), Date.now()); }
+        catch { bodyVerdict = { verdict: 'fail', error: 'Invalid JSON route response' }; }
+      }
     } catch (error_) {
       error = error_?.name === 'AbortError' ? `timeout after ${target.timeoutMs}ms` : String(error_?.message ?? error_);
     } finally {
       clearTimeout(timer);
     }
     const latencyMs = Date.now() - started;
-    const verdict = classifySelfTestResult(status, latencyMs, error);
+    const transportVerdict = classifySelfTestResult(status, latencyMs, error);
+    const verdict = transportVerdict === 'fail' || bodyVerdict?.verdict === 'fail' ? 'fail'
+      : transportVerdict === 'degraded' || bodyVerdict?.verdict === 'degraded' ? 'degraded' : 'ok';
+    error ??= bodyVerdict?.error ?? null;
     return { route: target.route, domain: target.domain, ok: verdict === 'ok',
       verdict, status, latencyMs, error };
   } catch (error) {
@@ -4545,7 +4628,7 @@ async function probeSelfTestTarget(port, target) {
   }
 }
 
-async function runSidecarSelfTest(port) {
+export async function runSidecarSelfTest(port) {
   const results = await Promise.all(SELF_TEST_TARGETS.map((t) => probeSelfTestTarget(port, t)));
   return { results, summary: summarizeSelfTest(results) };
 }
@@ -5511,6 +5594,11 @@ function warnIfSecretInQuery(u) {
 }
 
 // Charge synchronously before the existing transport can open a socket.
+const DEFAULT_CLAUDE_MODEL = 'claude-haiku-4-5-20251001';
+function resolveClaudeModel() {
+  return process.env.CLAUDE_MODEL?.trim() || DEFAULT_CLAUDE_MODEL;
+}
+
 async function fetchWithTimeout(url, options = {}, timeoutMs = 12_000) {
   const ticket = _quotaGovernor.admit(url, { priority: _quotaPriority.getStore() ?? 'background' });
   if (!ticket.allowed) throw new QuotaExhaustedError(ticket);
@@ -11119,7 +11207,7 @@ function legacyNewsItems(items) {
  'content-type': 'application/json',
  },
  body: JSON.stringify({
- model: 'claude-haiku-4-5-20251001',
+ model: resolveClaudeModel(),
  max_tokens: 150,
  messages: [{
  role: 'user',
@@ -11191,7 +11279,7 @@ function legacyNewsItems(items) {
  'content-type': 'application/json',
  },
  body: JSON.stringify({
- model: 'claude-haiku-4-5-20251001',
+ model: resolveClaudeModel(),
  max_tokens: 120,
  messages: [{ role: 'user', content: prompt }],
  }),

@@ -16,7 +16,7 @@ const METRIC_ROUTES = {
   cyber:     '/api/vulners-search',
 };
 
-function makeResponse(summary, data, sources = [], warnings = []) {
+export function makeResponse(summary, data, sources = [], warnings = []) {
   return { summary, data, sources, warnings, timestamp: new Date().toISOString(), healthy: true };
 }
 

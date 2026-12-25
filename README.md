@@ -213,7 +213,7 @@ For terminal triage, run `npm run doctor`. It discovers the live sidecar port, c
 
 ## MCP Server -- Agent Integration
 
-Crystal Ball ships an MCP server that gives MCP-compatible agents access to intelligence feeds and the in-app reasoning state. The canonical registry contains 61 tools across 9 categories. Call `help()` for generated tool documentation, or install the `crystalball` command for doctor, capabilities, monitor, safeguard-demo, and Evidence Packet workflows. See [Agent Access](docs/AGENT_ACCESS.md).
+Crystal Ball ships an MCP server that gives MCP-compatible agents access to intelligence feeds and the in-app reasoning state. The canonical registry contains 64 tools across 10 categories. Call `help()` for generated tool documentation, or install the `crystalball` command for doctor, capabilities, monitor, safeguard-demo, and Evidence Packet workflows. See [Agent Access](docs/AGENT_ACCESS.md).
 
 **Aggregate tools** (broad awareness):
 
@@ -355,7 +355,7 @@ All sounds are synthesized with Web Audio API -- no audio files in the repo:
 | Algorithm intelligence | Pure-deterministic scoring foundation — `intelligence/` (evidence graph, truth scoring, situation clustering, negative evidence, baseline deviation, compound risk, forecast calibration, watchlist relevance) |
 | Domain engines | `weather/` (NWS polygon matching, urgency ladder, Storm Mode, miss diagnostics), `shortage/` (8 commodity forecast models with seasonal multipliers), `insights/` (Big Event Detector, Confidence × Urgency Matrix, What Changed Digest, Action Briefs, Presentation Export) |
 | Reasoning  | Analyst HUD, hypothesis-threads / accuracy / dedupe / entities / skeptic / projection / ensemble, IDB reasoning_memory, local-first LLM adapter with daily budget |
-| MCP server | @modelcontextprotocol/sdk, 61 tools across 9 canonical categories, sidecar port/token discovery, permission and compatibility contracts |
+| MCP server | @modelcontextprotocol/sdk, 64 tools across 10 canonical categories, sidecar port/token discovery, permission and compatibility contracts |
 | Correlation | Unified event schema, directional rules, temporal chains, situation clustering |
 | Alerts | Unified inbox, composite relevance scoring, IndexedDB persistence, custom rules |
 | Audio | Procedural Web Audio synthesis, per-layer spatial mixing |
@@ -373,8 +373,8 @@ All sounds are synthesized with Web Audio API -- no audio files in the repo:
 | God's Vision map layers | 78 | `src/config/panels.ts` FULL_MAP_LAYERS; catalog flags, not every Cesium-specific layer |
 | Panel categories | Generated from the panel category map | `src/config/panels.ts` PANEL_CATEGORY_MAP |
 | Product variants | 4 | `src/config/variant.ts` |
-| MCP tools | 61 | `tools/mcp-server/tool-registry.mjs` (9 categories) |
-| Supported secret keys | 77 | `src-tauri/src/main.rs` |
+| MCP tools | 64 | `tools/mcp-server/tool-registry.mjs` (10 categories) |
+| Supported secret keys | 78 | `src-tauri/src/main.rs` |
 | Foundation intelligence modules | See source directories | `src/services/{intelligence,weather,insights,shortage}/` |
 | Foundation deterministic tests | Counts depend on the selected suites | `npm run test:intelligence` + `test:weather` + `test:insights*` + `test:shortage` |
 | Commodity shortage models | 8 (wheat, corn, rice, soybeans, diesel, gasoline, natural gas, jet fuel) | `src/services/shortage/*-shortage-risk.ts` |
@@ -437,7 +437,7 @@ Configure keys in Settings (gear icon) > API Keys. See [docs/API_KEYS.md](docs/A
 | [docs/INSIGHTS_NOTIFICATIONS_PRESENTATION_PLAN.md](docs/INSIGHTS_NOTIFICATIONS_PRESENTATION_PLAN.md) | Big Event Detector, Confidence × Urgency Matrix, What Changed Digest, Action Briefs + Reaction Playbooks, Presentation Export |
 | [docs/SHORTAGE_AND_COMMODITY_FORECAST_PLAN.md](docs/SHORTAGE_AND_COMMODITY_FORECAST_PLAN.md) | Food + energy shortage forecast framework — 8 commodity models with seasonal multipliers and provenance-aware inputs |
 | [docs/superpowers/specs/2026-04-14-enhanced-sitrep-design.md](docs/superpowers/specs/2026-04-14-enhanced-sitrep-design.md) | Enhanced `/sitrep` design -- 3-phase intelligence cycle, personalization, full MCP tool surface |
-| [docs/API_KEYS.md](docs/API_KEYS.md) | All 77 API keys -- categories, signup URLs, free/paid, plain-language descriptions |
+| [docs/API_KEYS.md](docs/API_KEYS.md) | All 78 API keys -- categories, signup URLs, free/paid, plain-language descriptions |
 | [docs/DESKTOP_CONFIGURATION.md](docs/DESKTOP_CONFIGURATION.md) | Desktop secret keys, feature availability, fallback behavior |
 | [docs/RELEASE_PACKAGING.md](docs/RELEASE_PACKAGING.md) | Desktop packaging and signing workflow |
 | [docs/MCP_PIPELINE.md](docs/MCP_PIPELINE.md) | How MCP-compatible agents gather intelligence -- pipeline, auth, tools |

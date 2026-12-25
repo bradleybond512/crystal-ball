@@ -62,3 +62,19 @@ export async function tryInvokeTauri<T>(
  return null;
   }
 }
+
+interface TauriEventInternals {
+  invoke?: <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
+  transformCallback?: (cb: (message: { payload: unknown }) => void, once?: boolean) => number;
+}
+
+/** Subscribe to a native event without the global Tauri API. Resolves to an unlisten function. */
+export async function listenTauri<T>(event: string, handler: (payload: T) => void): Promise<() => void> {
+  const internals = typeof window === 'undefined'
+    ? undefined
+    : (window as unknown as { __TAURI_INTERNALS__?: TauriEventInternals }).__TAURI_INTERNALS__;
+  if (!internals?.invoke || !internals.transformCallback) throw new Error('Tauri event bridge unavailable');
+  const callbackId = internals.transformCallback((message) => handler(message.payload as T));
+  const eventId = await internals.invoke<number>('plugin:event|listen', { event, target: { kind: 'Any' }, handler: callbackId });
+  return () => { void internals.invoke?.('plugin:event|unlisten', { event, eventId }); };
+}

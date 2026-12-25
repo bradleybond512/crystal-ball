@@ -2,7 +2,7 @@
 // cb-control: local daemon for remote-controlling Claude Code CLI sessions.
 //
 //   npm start                    # run on 127.0.0.1:46987
-//   CB_CONTROL_HOST=0.0.0.0 npm start   # bind all interfaces (use with Tailscale)
+//   npm run setup-https          # phone access over Tailscale HTTPS
 //
 // First run prints the bearer token and API URL. Put that token into the
 // PWA Settings panel on your iPhone.
@@ -30,12 +30,13 @@ try { sessions.rehydrate(); } catch (err) { console.error('[cb-control] rehydrat
 
 server.listen(config.port, config.host, () => {
   const origin = `http://${config.host}:${config.port}`;
-  console.log('[cb-control] listening on ' + origin);
+  const bound = server.address();
+  console.log(`[cb-control] listening on ${bound.address} port ${bound.port}`);
   console.log('[cb-control] data dir:  ' + config.dataDir);
-  console.log('[cb-control] token:     ' + config.token);
-  console.log('[cb-control] token path: ' + config.tokenPath);
+  // Never the token itself: this output usually lands in a log file.
+  console.log('[cb-control] token file: ' + config.tokenPath);
   console.log('');
   console.log('Open the PWA on your iPhone:');
   console.log('  ' + origin + '/');
-  console.log('Paste the token above into Settings → Token.');
+  console.log('Paste the contents of the token file into Settings → Token.');
 });

@@ -16,11 +16,21 @@ const companions: Partial<Record<RuntimeSecretKey, RuntimeSecretKey>> = {
   OPENSKY_CLIENT_SECRET: 'OPENSKY_CLIENT_ID',
 };
 
+/** Native's "pending" outcome: the save may still finish. Any other throw is a definite failure. */
+const PENDING_SAVE_PREFIX = 'Waiting for the Keychain to confirm';
+
+function isPendingSaveError(error: unknown): boolean {
+  if (typeof error === 'string') return error.startsWith(PENDING_SAVE_PREFIX);
+  return error instanceof Error && error.message.startsWith(PENDING_SAVE_PREFIX);
+}
+
 export class SettingsManager {
   private pendingSecrets = new Map<RuntimeSecretKey, string>();
   private validatedKeys = new Map<RuntimeSecretKey, boolean>();
   private validationMessages = new Map<RuntimeSecretKey, string>();
 
+  /** Drafts whose save outcome is unknown (pending on the Keychain). Definite failures are never recorded. In-memory only. */
+  private unconfirmedSubmissions = new Map<RuntimeSecretKey, string>();
   private revision = 0;
   private approvedRevision = -1;
 
@@ -119,7 +129,14 @@ export class SettingsManager {
   private async writeDrafts(revision: number): Promise<void> {
     const drafts = new Map(this.pendingSecrets);
     for (const [key, value] of drafts) {
-      await setSecretValue(key, value);
+      try {
+        await setSecretValue(key, value);
+      } catch (error) {
+        if (isPendingSaveError(error)) this.unconfirmedSubmissions.set(key, value);
+        else this.unconfirmedSubmissions.delete(key);
+        throw error;
+      }
+      this.unconfirmedSubmissions.delete(key);
       if (this.revision !== revision) return;
       this.pendingSecrets.delete(key);
       this.validatedKeys.delete(key);
@@ -137,6 +154,25 @@ export class SettingsManager {
 
   getPending(key: RuntimeSecretKey): string | undefined {
  return this.pendingSecrets.get(key);
+  }
+
+  /**
+   * A commit notice for a key whose save was left pending is the user's own
+   * late save only when the refreshed snapshot value equals what was submitted
+   * and the draft is unchanged. Secret values are not renderer-readable, so
+   * they cannot be compared and the draft is kept (a spurious "Changed
+   * elsewhere" hint beats a lost draft).
+   */
+  settleOwnSubmission(key: RuntimeSecretKey): boolean {
+    const submitted = this.unconfirmedSubmissions.get(key);
+    if (submitted === undefined) return false;
+    this.unconfirmedSubmissions.delete(key);
+    if (this.pendingSecrets.get(key) !== submitted) return false;
+    if (getRuntimeConfigSnapshot().secrets[key]?.value !== submitted) return false;
+    this.pendingSecrets.delete(key);
+    this.validatedKeys.delete(key);
+    this.validationMessages.delete(key);
+    return true;
   }
 
   hasPending(key: RuntimeSecretKey): boolean {

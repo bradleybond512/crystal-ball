@@ -67,7 +67,7 @@ async function copiedHelp(t, modify = () => {}) {
 test('copied actual help preserves all 14 detailed pages, six topics, four examples and precedence', async (t) => {
   const { serverRoot, help } = await copiedHelp(t);
   const index = await help({});
-  assert.equal(Object.keys(index.data.categories).length, 9);
+  assert.equal(Object.keys(index.data.categories).length, 10);
   const pages = readdirSync(join(serverRoot, 'docs/tools')).filter((name) => name.endsWith('.json'));
   assert.equal(pages.length, 14);
   for (const file of pages) {

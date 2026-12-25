@@ -633,6 +633,8 @@
  "status": {
  "dataFeeds": "数据源",
  "apiStatus": "API状态",
+ "warning": "警告",
+ "inactive": "未激活",
  "storage": "存储",
  "systemStatus": "系统状态",
  "updatedJustNow": "刚刚更新",

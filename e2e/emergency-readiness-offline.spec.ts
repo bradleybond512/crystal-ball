@@ -419,6 +419,48 @@ test.describe('Library keyboard', () => {
     'The real Home Shell flow uses the full variant');
   test.use({ serviceWorkers: 'block' });
 
+  test('Library panel header keeps Classic and Close reachable after compact resize', async ({ page, baseURL }) => {
+    if (!baseURL) throw new Error('Loopback baseURL required');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openFromHome(page, baseURL);
+    await enterBeforeRender(page, 'Tactical Comms');
+    const frame = page.locator('.hs-focus--open');
+    const header = frame.locator('.hs-focus-header');
+    await expect(header.locator('.hs-focus-title')).toContainText('Tactical Comms');
+    const checkHeader = async () => {
+      await expect(header).toBeVisible();
+      await expect(header).toBeInViewport({ ratio: 1 });
+      for (const action of ['classic', 'close']) {
+        const button = header.locator(`[data-action="${action}"]`);
+        await expect(button).toBeEnabled();
+        await expect.poll(() => button.evaluate(node => {
+          const { x, y, width, height } = node.getBoundingClientRect();
+          return node.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        }), { message: `Pointer must reach ${action} at its center` }).toBe(true);
+      }
+      await expect.poll(() => frame.evaluate(node => {
+        const homeHeader = node.closest('.home-shell')?.querySelector<HTMLElement>('.home-shell-header');
+        const height = homeHeader?.offsetHeight ?? 0;
+        const style = getComputedStyle(node);
+        return height > 0
+          && style.getPropertyValue('--hs-topbar-h').trim() === `${height}px`
+          && Math.abs(parseFloat(style.top) - Math.max(innerHeight * 0.04, height)) < 0.5;
+      }), { message: 'The frame uses the measured Home header height for its inset' }).toBe(true);
+    };
+    await checkHeader();
+    await page.setViewportSize({ width: 800, height: 480 });
+    await page.locator('body').evaluate(body => body.classList.add('is-desktop-macos'));
+    const homeHeader = page.locator('.home-shell-header');
+    const before = await homeHeader.evaluate(node => node.offsetHeight);
+    await homeHeader.evaluate((node, height) => { node.style.minHeight = `${height + 24}px`; }, before);
+    await expect.poll(() => homeHeader.evaluate(node => node.offsetHeight)).toBeGreaterThanOrEqual(before + 24);
+    await checkHeader();
+    await page.setViewportSize({ width: 800, height: 300 });
+    await checkHeader();
+    await header.locator('[data-action="close"]').click();
+    await expect(frame).toHaveCount(0);
+  });
+
   test('Enter opens the sole current Library match before its rendered results catch up', async ({ page, baseURL }) => {
     if (!baseURL) throw new Error('Loopback baseURL required');
     await openFromHome(page, baseURL);
@@ -440,8 +482,7 @@ test.describe('Library keyboard', () => {
     console.log(`[Library keyboard] Focus after activation: ${openFocus}; after Escape: ${await activeKeyboardFocus(page)}.`);
   });
 
-  test('Chromium retains the Library search-to-close Tab order', async ({ page, baseURL, browserName }) => {
-    test.skip(browserName !== 'chromium', 'WebKit baseline moves Tab to the map; this is a Chromium focus characterization');
+  test('Tab follows Library controls and wraps in both directions', async ({ page, baseURL }) => {
     if (!baseURL) throw new Error('Loopback baseURL required');
     await openFromHome(page, baseURL);
     const search = page.locator('.library-search');
@@ -449,6 +490,18 @@ test.describe('Library keyboard', () => {
     await expect(page.locator('.library-close')).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(search).toBeFocused();
+    const last = page.locator('.library-overlay button').last();
+    await page.keyboard.press('Shift+Tab');
+    await expect(last).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    const firstDomain = page.locator('.library-nav button').first();
+    await expect(firstDomain).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(firstDomain).toBeFocused();
+    expect((await readReceipt(page)).events).toEqual([]);
   });
 
   test('Enter does not open stale, blank, composing, or globally ambiguous Library results', async ({ page, baseURL }) => {

@@ -212,6 +212,34 @@ test('generateAiBrief: returns cached text on second call when fingerprint + TTL
   assert.equal(llmCalls, 1);
 });
 
+test('generateAiBrief: a CLAUDE_MODEL change invalidates a fresh cached brief', async () => {
+  resetAiBriefCache();
+  let model = 'claude-haiku-4-5';
+  let llmCalls = 0;
+  const generator = async () => {
+    llmCalls += 1;
+    return { text: `call-${llmCalls}`, provider: 'anthropic' as const, model };
+  };
+  const opts = {
+    snapshotProvider: async () => sampleSnapshot,
+    generator,
+    isApiKeyConfigured: () => true,
+    resolveModel: () => model,
+  };
+  const a = await generateAiBrief(opts);
+  model = 'claude-sonnet-4-5';
+  const b = await generateAiBrief(opts);
+  const c = await generateAiBrief(opts);
+  assert.ok(!('reason' in a) && !('reason' in b) && !('reason' in c));
+  if (!('reason' in a) && !('reason' in b) && !('reason' in c)) {
+    assert.equal(b.cached, false);
+    assert.equal(b.model, 'claude-sonnet-4-5');
+    assert.equal(c.cached, true);
+    assert.equal(c.model, 'claude-sonnet-4-5');
+  }
+  assert.equal(llmCalls, 2);
+});
+
 test('generateAiBrief: regenerates when force=true even with a fresh cache', async () => {
   resetAiBriefCache();
   let llmCalls = 0;

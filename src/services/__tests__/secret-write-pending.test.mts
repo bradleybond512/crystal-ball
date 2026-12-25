@@ -50,7 +50,7 @@ function harness(scenario: Scenario) {
     window: { addEventListener: () => {} },
     localStorage: { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => storage.set(k, v), removeItem: (k: string) => storage.delete(k) },
   });
-  const tauri = { invokeTauri: invoke, hasTauriInvokeBridge: () => true, tryInvokeTauri: invoke };
+  const tauri = { invokeTauri: invoke, hasTauriInvokeBridge: () => true, tryInvokeTauri: invoke, listenTauri: async () => () => {} };
   const keychain: Record<string, unknown> = {};
   new Function('require', 'exports', compile('../keychain.ts'))((id: string) => {
     if (id === '@/services/tauri-bridge') return tauri;

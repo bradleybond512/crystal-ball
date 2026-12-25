@@ -2461,6 +2461,72 @@ test('/api/faa-cam-digest — returns 400 when cameras array has fewer than 2 it
   }
 });
 
+test('faa-cam-digest sends CLAUDE_MODEL to Anthropic and falls back when unset', async () => {
+  const models = [];
+  const originalHttpsRequest = https.request;
+  https.request = (options, onResponse) => {
+ const req = new EventEmitter();
+ let payload = '';
+ req.setTimeout = () => {};
+ req.write = (chunk) => { payload += chunk; };
+ req.destroy = (error) => { if (error) req.emit('error', error); };
+ req.end = (chunk) => {
+ if (chunk) payload += chunk;
+ if (options.hostname === 'api.anthropic.com') models.push(JSON.parse(payload).model);
+ queueMicrotask(() => {
+ const res = new EventEmitter();
+ res.statusCode = 200;
+ res.statusMessage = '';
+ res.headers = { 'content-type': 'application/json' };
+ onResponse(res);
+ res.emit('data', Buffer.from(JSON.stringify({ content: [{ type: 'text', text: 'Digest.' }] })));
+ res.emit('end');
+ });
+ };
+ return req;
+  };
+
+  const touched = ['ANTHROPIC_API_KEY', 'OLLAMA_API_URL', 'OLLAMA_MODEL', 'CLAUDE_MODEL'];
+  const saved = Object.fromEntries(touched.map((k) => [k, process.env[k]]));
+  process.env.ANTHROPIC_API_KEY = 'sk-test-placeholder';
+  delete process.env.OLLAMA_API_URL;
+  delete process.env.OLLAMA_MODEL;
+
+  const localApi = await setupApiDir({});
+  const app = await createLocalApiServer({
+ port: 0,
+ apiDir: localApi.apiDir,
+ logger: { log() {}, warn() {}, error() {} },
+  });
+  const { port } = await app.start();
+  const digest = (a, b) => authFetch(`http://127.0.0.1:${port}/api/faa-cam-digest`, {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({ cameras: [
+ { name: a, location: 'AK', alertLabel: null },
+ { name: b, location: 'WA', alertLabel: null },
+ ] }),
+  });
+
+  try {
+ process.env.CLAUDE_MODEL = 'claude-sonnet-4-5';
+ const first = await digest('Cam A', 'Cam B');
+ assert.equal(first.status, 200);
+ delete process.env.CLAUDE_MODEL;
+ const second = await digest('Cam C', 'Cam D');
+ assert.equal(second.status, 200);
+ assert.equal(models[0], 'claude-sonnet-4-5');
+ assert.equal(models.at(-1), 'claude-haiku-4-5-20251001');
+  } finally {
+ https.request = originalHttpsRequest;
+ for (const k of touched) {
+ if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
+ }
+ await app.close();
+ await localApi.cleanup();
+  }
+});
+
 // ── Trust-boundary tests for sensitive routes ──────────────────────────
 // docs/CLAUDE_EXTRA_BUG_SECURITY_CHECKS_2026-04-29.md Priority 1.
 // Until this PR, /api/local-env-update and /api/local-validate-secret

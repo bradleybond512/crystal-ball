@@ -347,12 +347,18 @@ export class HomeShellOverlay {
     this.root = root;
   }
 
-  private resolveSituation(id?: string): SituationDescriptor | undefined {
+  private openBriefingDossier(situationId: string): void {
+    const subject = this.resolveSituation(situationId);
+    if (subject) this.dossier?.open(subject);
+  }
+
+  private resolveSituation(id: unknown): SituationDescriptor | undefined {
     const active = getActiveSituation();
-    if (!id) return active;
+    if (id === undefined) return active;
+    if (typeof id !== 'string' || !id.trim()) return undefined;
     if (active?.id === id) return active;
     const event = getRecentEvents().find((e) => e.eventId === id);
-    if (!event) return active;
+    if (!event) return undefined;
     return {
       id: event.eventId,
       title: event.description,
@@ -395,6 +401,7 @@ export class HomeShellOverlay {
     this.loop = null;
     this.stopContextualView();
     document.removeEventListener('keydown', this.onKeydown);
+    this.closePinList();
     this.focusHost?.close();
     this.dossier?.close();
     this.releaseMap();
@@ -434,6 +441,7 @@ export class HomeShellOverlay {
       getCommandRegistry().unregister(this.lastSituationCommandId);
       this.lastSituationCommandId = null;
     }
+    this.detachPinKeys();
     this.root?.remove();
     this.root = null;
     this.headerEl = null;
@@ -493,7 +501,11 @@ export class HomeShellOverlay {
     // setPins still render unconditionally, which releases the guard.
     const cards = this.buildDeckView(now);
     this.renderReadiness(cards);
-    if (!this.deckEl?.contains(document.activeElement)) this.renderDeck(cards);
+    if (this.deckEl?.contains(document.activeElement)) {
+      refreshFocusedDeck(this.deckEl, cards);
+    } else {
+      this.renderDeck(cards);
+    }
     this.renderCurrentContextualView(now);
     this.renderRibbon(now);
     this.syncSituationCommand(getActiveSituation());
@@ -515,7 +527,10 @@ export class HomeShellOverlay {
       category: 'navigation',
       icon: '🗂️',
       weight: 1,
-      action: () => document.dispatchEvent(new CustomEvent('cb:open-dossier', { detail: { situationId: active.id } })),
+      action: () => {
+        if (!this.resolveSituation(active.id)) return;
+        document.dispatchEvent(new CustomEvent('cb:open-dossier', { detail: { situationId: active.id } }));
+      },
     });
     this.lastSituationCommandId = id;
   }
@@ -584,6 +599,7 @@ export class HomeShellOverlay {
 
   private renderDeck(cards: readonly DeckCardView[]): void {
     if (!this.deckEl) return;
+    this.detachPinKeys();
     const header = el('div', 'hs-deck-header');
     header.append(
       el('span', undefined, 'Your Deck'),
@@ -741,7 +757,7 @@ export class HomeShellOverlay {
 
   /** Filterable pin picker. Replaces a 185-item native <select> whose
    *  type-to-jump fired `change` on every matching keystroke and pinned the
-   *  wrong panel. This input+list commits ONLY on an explicit item click. */
+   *  wrong panel. Commit only on an explicit click or keyboard selection. */
   private buildPinPicker(): HTMLElement {
     const wrap = el('div', 'hs-pin-picker');
     const input = document.createElement('input');
@@ -750,9 +766,16 @@ export class HomeShellOverlay {
     input.placeholder = '+ pin a panel…';
     input.dataset.action = 'pin-filter';
     input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-label', 'Pin a panel');
+    input.setAttribute('aria-autocomplete', 'list');
     input.setAttribute('aria-expanded', 'false');
     input.autocomplete = 'off';
     const list = el('ul', 'hs-pin-list');
+    list.id = 'hs-pin-list';
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', 'Available panels');
+    input.setAttribute('aria-controls', list.id);
+    input.addEventListener('keydown', this.onPinKeydown);
     list.hidden = true;
     // Keep the input focused while clicking an item, or the focusout handler
     // would hide the list before the click lands (combobox blur race).
@@ -765,12 +788,16 @@ export class HomeShellOverlay {
     const list = input.parentElement?.querySelector<HTMLElement>('.hs-pin-list');
     if (!list) return;
     const matches = matchPinnablePanels(input.value, Object.entries(DEFAULT_PANELS), this.pins);
+    input.removeAttribute('aria-activedescendant');
+    list.dataset.query = input.value;
     list.replaceChildren(
-      ...matches.map(([key, name]) => {
+      ...matches.map(([key, name], index) => {
         const li = el('li', 'hs-pin-item', name);
+        li.id = `${list.id}-${index}`;
         li.dataset.action = 'pin-add';
         li.dataset.panelKey = key;
         li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', 'false');
         return li;
       }),
     );
@@ -780,8 +807,73 @@ export class HomeShellOverlay {
   }
 
   private closePinList(): void {
-    this.deckEl?.querySelector<HTMLElement>('.hs-pin-list')?.setAttribute('hidden', '');
-    this.deckEl?.querySelector<HTMLElement>('.hs-pin-input')?.setAttribute('aria-expanded', 'false');
+    const list = this.deckEl?.querySelector<HTMLElement>('.hs-pin-list');
+    const input = this.deckEl?.querySelector<HTMLElement>('.hs-pin-input');
+    if (!list || !input) return;
+    list.hidden = true;
+    list.querySelector('[aria-selected="true"]')?.setAttribute('aria-selected', 'false');
+    input.removeAttribute('aria-activedescendant');
+    input.setAttribute('aria-expanded', 'false');
+  }
+
+  private detachPinKeys(): void {
+    this.deckEl?.querySelector<HTMLInputElement>('.hs-pin-input')?.removeEventListener('keydown', this.onPinKeydown);
+  }
+
+  private readonly onPinKeydown = (event: KeyboardEvent): void => {
+    const input = event.currentTarget;
+    if (event.defaultPrevented || !this.visible || !(input instanceof HTMLInputElement) || document.activeElement !== input) return;
+    const list = input.parentElement?.querySelector<HTMLElement>('.hs-pin-list');
+    if (!list) return;
+    if (this.ignorePinKey(event)) {
+      if (event.key === 'Escape') event.stopPropagation();
+      return;
+    }
+    if (event.key === 'Escape' && !list.hidden) {
+      event.preventDefault();
+      this.closePinList();
+      input.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      return;
+    }
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (list.hidden) this.renderPinList(input);
+      this.movePinSelection(input, list, event.key === 'ArrowDown' ? 1 : -1);
+    } else if (event.key === 'Enter' && !event.repeat && !list.hidden) {
+      this.commitPinSelection(event, input, list);
+    }
+  };
+
+  private ignorePinKey(event: { isComposing: boolean; keyCode: number; repeat: boolean; key: string }): boolean {
+    return event.isComposing || event.keyCode === 229 || (event.repeat && event.key === 'Escape');
+  }
+
+  private movePinSelection(input: HTMLInputElement, list: HTMLElement, direction: number): void {
+    const options = [...list.querySelectorAll<HTMLElement>('.hs-pin-item')];
+    if (!options.length) return;
+    const current = options.findIndex(option => option.getAttribute('aria-selected') === 'true');
+    const start = current === -1 && direction === -1 ? 0 : current;
+    const next = options[(start + direction + options.length) % options.length]!;
+    options[current]?.setAttribute('aria-selected', 'false');
+    next.setAttribute('aria-selected', 'true');
+    input.setAttribute('aria-activedescendant', next.id);
+    next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+
+  private commitPinSelection(event: KeyboardEvent, input: HTMLInputElement, list: HTMLElement): void {
+    const option = list.querySelector<HTMLElement>('.hs-pin-item[aria-selected="true"]');
+    if (!option || option.hidden || option.id !== input.getAttribute('aria-activedescendant') || list.dataset.query !== input.value) return;
+    const matches = matchPinnablePanels(input.value, Object.entries(DEFAULT_PANELS), this.pins);
+    const match = matches[[...list.children].indexOf(option)];
+    if (!match || match[0] !== option.dataset.panelKey || match[1] !== option.textContent) return;
+    event.preventDefault();
+    option.click();
+    if (input.isConnected || document.activeElement !== document.body || !this.visible) return;
+    const replacement = this.deckEl?.querySelector<HTMLInputElement>('.hs-pin-input');
+    replacement?.focus({ preventScroll: true });
+    this.closePinList();
+    if (replacement?.matches(':focus')) replacement.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
 
   private renderRibbon(now: number): void {
@@ -856,11 +948,8 @@ export class HomeShellOverlay {
       return;
     }
     const situationId = target.closest<HTMLElement>('[data-situation-id]')?.dataset.situationId;
-    if (situationId) {
-      this.dossier?.open(
-        this.resolveSituation(situationId) ??
-          { id: situationId, title: situationId, category: 'severe_weather', severityScore: 50, confidence: 'low' },
-      );
+    if (situationId !== undefined) {
+      this.openBriefingDossier(situationId);
       return;
     }
     const key = target.closest<HTMLElement>('[data-panel-key]')?.dataset.panelKey;
@@ -993,8 +1082,29 @@ function renderBand(b: BriefingBandView): HTMLElement {
   return band;
 }
 
+function deckCardClass(c: DeckCardView): string {
+  return `hs-card hs-card-${c.tone} hs-card-readiness-${c.readiness}`;
+}
+
+function refreshFocusedDeck(deck: HTMLElement, cards: readonly DeckCardView[]): void {
+  const byId = new Map(cards.map((card) => [card.panelId, card]));
+  for (const node of deck.querySelectorAll<HTMLElement>('.hs-card')) {
+    const card = byId.get(node.dataset.panelKey ?? '');
+    const status = node.querySelector('.hs-card-status');
+    if (!card || !status) continue;
+
+    const className = deckCardClass(card);
+    if (node.className !== className) node.className = className;
+    if (status.textContent !== card.statusLabel) status.textContent = card.statusLabel;
+    const narrative = node.querySelector('.hs-card-narrative');
+    if (!card.narrative) narrative?.remove();
+    else if (!narrative) status.before(el('div', 'hs-card-narrative', card.narrative));
+    else if (narrative.textContent !== card.narrative) narrative.textContent = card.narrative;
+  }
+}
+
 export function renderDeckCard(c: DeckCardView): HTMLElement {
-  const card = el('article', `hs-card hs-card-${c.tone} hs-card-readiness-${c.readiness}`);
+  const card = el('article', deckCardClass(c));
   card.dataset.panelKey = c.panelId;
   card.append(el('div', 'hs-card-title', c.title));
   if (c.narrative) card.append(el('div', 'hs-card-narrative', c.narrative));

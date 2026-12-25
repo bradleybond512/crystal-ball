@@ -53,6 +53,25 @@ npm run doctor -- --deep --json --output /tmp/crystalball-doctor.json
 
 The output file is created with mode `0600`. Nested strings are redacted for bearer tokens, credential query parameters, email addresses, and the local macOS username. Algorithm records intentionally exclude raw input details, notes, and input hashes.
 
+## Offline incident export
+
+If the desktop app is hung, crashed, or unavailable, the installed companion CLI can
+collect bounded forensic metadata without starting the app:
+
+```bash
+crystalball incident --output /tmp/crystalball-incident.json
+```
+
+This produces schema v1 JSON (also printed on stdout). The output file must not
+already exist and is privately created. Omit `--output` to print only. It never
+contacts a provider or sidecar, reads credentials, or exports raw message text.
+It reports recognized failure categories, severity and timestamps from current
+and rotated native and sidecar logs, projected heartbeat fields, and build
+metadata observed in desktop log headers (not proof of the installed build).
+Missing, unsafe, truncated, and unreadable evidence is reported explicitly.
+Historical evidence is not a live health verdict. Use the runtime doctor when
+the application is running and current health is needed.
+
 ## Agent tools
 
 When Crystal Ball is running, Codex or Claude can use:
@@ -76,6 +95,23 @@ Run `help({ tool: "diagnose_runtime" })` or `help({ tool: "get_algorithm_diagnos
 7. Compare the new health snapshot and record whether the proposal was applied or held by policy.
 
 Do not weaken validation, inflate timeouts, or widen adjustment bounds solely to turn a warning green. The diagnostic evidence should identify whether the cause is upstream data, pipeline routing, algorithm behavior, persistence, or runtime pressure.
+
+## Sidecar log availability by platform
+
+The private rotating JSON log (`sidecar.log`) requires safe, non-following,
+non-blocking file opens and private file permissions. On experimental Windows
+builds where these safeguards are unavailable, structured file logging is
+disabled rather than falling back to an unsafe writer. Info-level records
+that would have been written only to that file are not retained. The logger
+reports degraded file logging on the console and mirrors sanitized warnings and
+errors.
+
+For a desktop launch, the native Tauri host redirects sidecar stdout and stderr
+to `local-api.log` in the application log directory, including on Windows.
+Use **Help → Open Logs Folder** in the app to locate that file when diagnosing
+a sidecar failure. An absent `sidecar.log` is not proof that the sidecar failed
+to start. This fallback does not assert that Windows logging was verified on an
+installed build, and does not restore structured info-level persistence.
 
 ## If the doctor cannot connect
 

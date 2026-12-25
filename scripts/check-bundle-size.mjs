@@ -4,13 +4,12 @@
  * blocks CI when the largest JS chunks exceed policy limits.
  *
  *   node scripts/check-bundle-size.mjs             # default thresholds
- *   node scripts/check-bundle-size.mjs --write     # rewrite bundle-size-baseline.json
  *
  * Thresholds (gzipped):
- *   - Main entry (index-*.js, main-*.js): 460 KB
+ *   - Bootstrap (index.html) and application (src/main.ts) entries: 460 KiB each
  *   - Any single non-entry chunk: 1.2 MB
  *   - Total JS (all chunks): 6 MB
- *   - Eager startup path (entry + modulepreload): 2.85 MB
+ *   - Startup path (HTML preloads + bootstrap and main imports): 2.85 MB
  *
  * Why a startup-path budget (added 2026-09-12). The three caps above are all
  * blind to the same regression: they treat a correctly-lazy chunk and an
@@ -62,25 +61,32 @@ const LIMITS = {
   mainEntryGzipBytes: 460 * 1024,
   singleChunkGzipBytes: 1200 * 1024,
   totalJsGzipBytes: 6 * 1024 * 1024,
-  // Startup path: entry <script> + every <link rel="modulepreload"> in
-  // index.html. See the "Why a startup-path budget" note above. Measured at
-  // 2.73 MB on the full variant (2026-09-12); seeded at 2.85 MB for ~4%
-  // headroom. RATCHET THIS DOWN as panels move to lazyFactories — that is the
-  // point of the budget, not a formality.
+  // Startup path: HTML preloads and the static dependencies of both
+  // the bootstrap and the application it always imports. The full variant
+  // uses 2.83 MiB of the 2.85 MiB budget. Ratchet down as panels move to lazyFactories.
   eagerPreloadGzipBytes: 2.85 * 1024 * 1024,
 };
 
-/**
- * Chunks the browser fetches and PARSES before first paint: the entry script
- * plus every modulepreload link in index.html. Returns null when index.html is
- * absent or names no JS, so the caller can skip rather than fail.
- */
-function eagerChunkNames(html) {
-  const names = new Set();
-  for (const m of html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]*\.js)"/g)) {
-    names.add(path.basename(m[1]));
+function startupFiles(html, manifest) {
+  const files = new Set();
+  for (const match of html.matchAll(/(?:src|href)="[^"]*\/(assets\/[^"]+\.js)"/g)) {
+    files.add(match[1]);
   }
-  return names.size > 0 ? names : null;
+  if (!files.has(manifest['index.html']?.file)) {
+    throw new Error('Missing index.html entry in HTML or manifest');
+  }
+
+  // The mode bootstrap always imports main. Other dynamic imports are optional.
+  const keys = new Set(['index.html', 'src/main.ts']);
+  for (const key of keys) {
+    const chunk = manifest[key];
+    if (!chunk?.file || (chunk.imports !== undefined && !Array.isArray(chunk.imports))) {
+      throw new Error('Invalid or missing startup manifest chunk: ' + key);
+    }
+    files.add(chunk.file);
+    for (const dependency of chunk.imports ?? []) keys.add(dependency);
+  }
+  return files;
 }
 
 function fmt(bytes) {
@@ -89,38 +95,39 @@ function fmt(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }
 
-/**
- * Totals the chunks on the startup path. Returns null when index.html is
- * absent or names no JS — a missing entry point is not a size regression, so
- * the caller skips the check rather than failing the build.
- */
 async function measureEagerPath(chunks) {
-  let names;
-  try {
-    names = eagerChunkNames(await readFile(path.resolve(root, 'dist', 'index.html'), 'utf8'));
-  } catch {
-    console.log('  (no dist/index.html — skipping startup-path check)');
-    return null;
+  const html = await readFile(path.join(root, 'dist/index.html'), 'utf8');
+  const manifest = JSON.parse(await readFile(path.join(root, 'dist/.vite/manifest.json'), 'utf8'));
+  const byFile = new Map(chunks.map(chunk => ['assets/' + chunk.name, chunk]));
+  const files = startupFiles(html, manifest);
+  let gzip = 0;
+  let raw = 0;
+  for (const file of files) {
+    const chunk = byFile.get(file);
+    if (!chunk) throw new Error('Missing startup JS asset: ' + file);
+    gzip += chunk.gzip;
+    raw += chunk.raw;
   }
-  if (!names) return null;
-  const eagerChunks = chunks.filter((c) => names.has(c.name));
   return {
-    count: eagerChunks.length,
-    gzip: eagerChunks.reduce((s, c) => s + c.gzip, 0),
-    raw: eagerChunks.reduce((s, c) => s + c.raw, 0),
+    count: files.size, gzip, raw,
+    mainEntry: byFile.get(manifest['src/main.ts'].file),
+    bootstrapEntry: byFile.get(manifest['index.html'].file),
   };
 }
 
 /** Every limit in LIMITS, evaluated against one build. Returns failure lines. */
-function collectFailures({ chunks, totalGz, mainEntry, eager }) {
+function collectFailures({ chunks, totalGz, mainEntry, bootstrapEntry, eager }) {
   const failures = [];
 
-  if (mainEntry && mainEntry.gzip > LIMITS.mainEntryGzipBytes) {
+  if (mainEntry.gzip > LIMITS.mainEntryGzipBytes) {
     failures.push(`Main entry ${mainEntry.name} gzipped is ${fmt(mainEntry.gzip)} > ${fmt(LIMITS.mainEntryGzipBytes)} limit`);
+  }
+  if (bootstrapEntry !== mainEntry && bootstrapEntry.gzip > LIMITS.mainEntryGzipBytes) {
+    failures.push(`Bootstrap entry ${bootstrapEntry.name} gzipped is ${fmt(bootstrapEntry.gzip)} > ${fmt(LIMITS.mainEntryGzipBytes)} limit`);
   }
 
   for (const c of chunks) {
-    if (c !== mainEntry && c.gzip > LIMITS.singleChunkGzipBytes) {
+    if (c !== mainEntry && c !== bootstrapEntry && c.gzip > LIMITS.singleChunkGzipBytes) {
       failures.push(`Chunk ${c.name} gzipped is ${fmt(c.gzip)} > ${fmt(LIMITS.singleChunkGzipBytes)} per-chunk limit`);
     }
   }
@@ -129,10 +136,10 @@ function collectFailures({ chunks, totalGz, mainEntry, eager }) {
     failures.push(`Total JS gzipped is ${fmt(totalGz)} > ${fmt(LIMITS.totalJsGzipBytes)} budget`);
   }
 
-  if (eager && eager.gzip > LIMITS.eagerPreloadGzipBytes) {
+  if (eager.gzip > LIMITS.eagerPreloadGzipBytes) {
     failures.push(
-      `Eager startup JS (entry + modulepreload) gzipped is ${fmt(eager.gzip)} > ${fmt(LIMITS.eagerPreloadGzipBytes)} budget`
-      + ` across ${eager.count} chunk(s). This is parsed before first paint.`
+      `Eager startup JS (bootstrap + main + preloads) gzipped is ${fmt(eager.gzip)} > ${fmt(LIMITS.eagerPreloadGzipBytes)} budget`
+      + ` across ${eager.count} chunk(s).`
     );
   }
 
@@ -164,19 +171,13 @@ async function main() {
   chunks.sort((a, b) => b.gzip - a.gzip);
 
   const totalGz = chunks.reduce((s, c) => s + c.gzip, 0);
-  const mainEntry = chunks.find((c) => /^(index|main)-[A-Za-z0-9_-]+\.js$/.test(c.name));
-  // Startup path. Distinct from the total, which counts correctly-lazy chunks
-  // (GodsVisionView/Cesium) the same as eagerly-preloaded ones and so cannot
-  // see this class of regression.
   const eager = await measureEagerPath(chunks);
-  const failures = collectFailures({ chunks, totalGz, mainEntry, eager });
+  const failures = collectFailures({ chunks, totalGz, mainEntry: eager.mainEntry, bootstrapEntry: eager.bootstrapEntry, eager });
 
   console.log('Bundle-size report (gzipped):');
   console.log(`  chunks: ${chunks.length}`);
   console.log(`  total:  ${fmt(totalGz)} / ${fmt(LIMITS.totalJsGzipBytes)}`);
-  if (eager) {
-    console.log(`  eager:  ${fmt(eager.gzip)} / ${fmt(LIMITS.eagerPreloadGzipBytes)}  (${eager.count} chunks, ${fmt(eager.raw)} raw) — parsed before first paint`);
-  }
+  console.log(`  eager:  ${fmt(eager.gzip)} / ${fmt(LIMITS.eagerPreloadGzipBytes)}  (${eager.count} chunks, ${fmt(eager.raw)} raw)`);
   console.log('  top 10:');
   for (const c of chunks.slice(0, 10)) {
     console.log(`    ${c.name}  raw=${fmt(c.raw)}  gzip=${fmt(c.gzip)}`);

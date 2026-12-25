@@ -1016,7 +1016,7 @@ export default defineConfig({
  warn(warning);
  },
  input: {
- main: resolve(__dirname, 'index.html'),
+ bootstrap: resolve(__dirname, 'index.html'),
  settings: resolve(__dirname, 'settings.html'),
  liveChannels: resolve(__dirname, 'live-channels.html'),
  },
@@ -1079,6 +1079,7 @@ export default defineConfig({
  // *Panel.ts. Split into recognizable groups so the browser can
  // skip irrelevant chunks for variants that don't use them, and so
  // raw chunk sizes shrink to under the 1.2 MB warning limit.
+ if (id.endsWith('/src/components/MaritimeIntelPanel.ts') || id.endsWith('/src/components/CommandCenterPanel.ts')) return undefined;
  if (id.includes('/src/components/') && id.endsWith('Panel.ts')) {
  const file = id.split('/').pop() ?? '';
  // Diagnostic / admin panels — heavyweight transitive imports

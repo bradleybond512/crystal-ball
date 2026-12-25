@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "29d6bb7ca9d149c2a9ba037f56f2fcbed826ac2e",
+  "reviewer": "codex",
+  "model": "gpt-6.2-sol",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-24T01:45:34.161Z",
+  "evidence": "APPROVE — PR #2142\nReviewer: gpt-6.2-sol, medium reasoning. Fetched and verified exact head 29d6bb7ca9d149c2a9ba037f56f2fcbed826ac2e, base b3731adf035d5a520476c75e006de86f7794e664.\n1. tools/cb-control/scripts/launchd-agent.mjs:63–72 — rollback now restores/removes the plist before waiting for the stopped process to exit. Previous blocker fixed.\n2. launchd-agent.mjs:112–128 — the PID guard prevents duplicate daemon bootstrap.\n3. scripts/__tests__/launchd-agent.test.mjs:157–190 — all three lingering-process scenarios independently passed using the exact fake launchd harness: old plist preserved, replacement plist restored, failed first-install plist removed. Normal loopback installation and custom-port rollback also passed.\nCI: 12 hosted workflow groups succeeded, including Smoke and Native Tests. No separate Targeted run listed. I did not independently rerun the full 46-test suite, mutation proof or disposable macOS integration. No code, GitHub or Mac service changes.\n\nNo blocking findings for reviewed SHA 29d6bb7ca9d149c2a9ba037f56f2fcbed826ac2e.\nAdditional verification: independently restoring the old operation order in memory made both new plist assertions fail. Their regression protection is confirmed. The approval stands."
+}

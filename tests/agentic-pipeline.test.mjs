@@ -538,6 +538,53 @@ test('production news resilience helper selects its real regression suite withou
   assert.deepEqual(result.unmapped, []);
 });
 
+for (const [suite, callers, nodeFiles, retry] of [
+  ['test:homeshell', [
+    'src/components/HomeShellOverlay.ts',
+    'src/components/HomeShellStartupReadiness.ts',
+    'src/services/home-shell/startup-readiness-view.ts',
+  ], [
+    'src/services/home-shell/__tests__/briefing-view.test.mts',
+    'src/services/home-shell/__tests__/contextual-deck-view.test.mts',
+    'src/services/home-shell/__tests__/deck-view.test.mts',
+    'src/services/home-shell/__tests__/startup-readiness-view.test.mts',
+    'src/services/home-shell/__tests__/status-ribbon-view.test.mts',
+    'src/services/home-shell/__tests__/library-view.test.mts',
+    'src/services/home-shell/__tests__/shell-gate.test.mts',
+    'src/services/home-shell/__tests__/pin-picker-filter.test.mts',
+    'src/services/home-shell/__tests__/dossier-view.test.mts',
+    'src/components/__tests__/welcome-flow-sources.test.mts',
+    'src/components/__tests__/home-shell-startup-readiness.test.mts',
+    'src/config/__tests__/panel-metadata.test.mts',
+    'src/services/command-palette/__tests__/place-commands.test.mts',
+    'src/services/keyboard/__tests__/palette-capture-net.test.mts',
+  ], 'tests/panels/gdelt-intel-retry.test.mts'],
+  ['test:local-basemap', ['src/components/DeckGLMap.ts', 'src/services/country-geometry.ts'], [
+    'src/components/__tests__/deckgl-local-basemap.test.mts',
+    'tests/countries-geojson.test.mjs',
+  ]],
+]) {
+  test(`production ${suite} selects callers and test files and preserves every runner stage`, () => {
+    const scripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts;
+    const index = deriveScriptIndex(scripts);
+    const overrides = mergeOverrides(OVERRIDES, prDeclaredOverrides());
+    assert.ok(index.has(suite), suite);
+    const files = retry ? [...nodeFiles, retry] : nodeFiles;
+    assert.deepEqual([...index.get(suite).testFiles], files);
+    for (const file of [...callers, ...files]) {
+      const result = selectScripts([file], index, overrides);
+      assert.ok(result.scripts.includes(suite), file);
+      assert.deepEqual(result.unmapped, [], file);
+    }
+
+    const stages = [{ bin: process.execPath, args: ['--test', '--import', 'tsx', ...nodeFiles] }];
+    if (retry) {
+      stages.push({ bin: '/repo/node_modules/.bin/tsx', args: ['--test', '--test-force-exit', retry] });
+    }
+    assert.deepEqual(commandToStages(scripts[suite], '/repo/node_modules/.bin', scripts), stages);
+  });
+}
+
 test('index derivation: only plain test runners are eligible', () => {
   const index = deriveScriptIndex(SCRIPTS);
   assert.deepEqual([...index.keys()].sort(), ['test:agentic-gate', 'test:providers', 'test:sidecar', 'test:weather']);

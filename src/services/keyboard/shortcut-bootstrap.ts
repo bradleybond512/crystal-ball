@@ -90,6 +90,7 @@ export function installShortcuts(options: ShortcutBootstrapOptions = {}): Bootst
     group: 'Help',
     display: '⌘/',
     chord: parseChord('Cmd+/'),
+    canRun: (event) => !event.defaultPrevented && !event.repeat && !event.isComposing,
     run: () => document.dispatchEvent(new CustomEvent('cb:toggle-help')),
   });
   // Registers whenever the shell CAN mount (full desktop) — NOT only when it's

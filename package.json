@@ -51,7 +51,7 @@
     "test:local-backup": "tsx --test --test-concurrency=1 tests/local-backup-schema.test.mts tests/local-backup-codec.test.mts tests/local-backup-preflight.test.mts",
     "test:ux036": "tsx --test --test-concurrency=1 tests/refresh-scheduler-characterization.test.mts tests/flush-stale-refreshes.test.mjs src/app/__tests__/refresh-scheduler-throttle.test.mts src/services/__tests__/adaptive-cadence.test.mts tests/data-sources-wiring.test.mjs",
     "test:supply-chain-gates": "node --test tests/dependency-age.test.mjs tests/dependency-change-gate.test.mjs tests/dependency-overrides.test.mjs",
-    "test:cb-control": "node --test tools/cb-control/server/__tests__/pty-helper.test.mjs tools/cb-control/server/__tests__/log-cap.test.mjs tools/cb-control/scripts/__tests__/launchd-plist.test.mjs",
+    "test:cb-control": "node --test tools/cb-control/server/__tests__/pty-helper.test.mjs tools/cb-control/server/__tests__/log-cap.test.mjs tools/cb-control/scripts/__tests__/launchd-plist.test.mjs tools/cb-control/scripts/__tests__/launchd-agent.test.mjs tools/cb-control/scripts/__tests__/launchd-system.test.mjs tools/cb-control/server/__tests__/listen-address.test.mjs",
     "test:install-scripts": "node --test tests/install-script-drift.test.mjs tests/main-sync-agent.test.mjs tests/install-mcp-deps.test.mjs tests/desktop-package-signing.test.mjs tests/desktop-build-full.test.mjs scripts/install-crystalball-mcp.test.mjs",
     "sidecar:bundle-check": "node scripts/check-sidecar-bundle.mjs",
     "test:quota": "node --test src-tauri/sidecar/__tests__/quota-cache.test.mjs src-tauri/sidecar/__tests__/quota-news-envelope.test.mjs src-tauri/sidecar/__tests__/quota-routes.test.mjs tests/quota-budgets.test.mjs && node scripts/check-sidecar-bundle.mjs",

@@ -89,6 +89,53 @@ test('web leaves Cmd+M to the browser and Help describes exactly the installed r
   assert.equal(document.querySelector('.help-overlay') === null, true);
 });
 
+for (const modifier of ['metaKey', 'ctrlKey']) {
+  test(`Help toggles once per fresh ${modifier}+/ press after shortcut reinstallation`, () => {
+    const first = installShortcuts();
+    handles = installShortcuts();
+    first.destroy();
+    const help = new HelpOverlay(handles.registry);
+    help.mount(document.body);
+    const overlay = document.querySelector<HTMLElement>('.help-overlay')!;
+    const toggle = () => help.toggle();
+    const toggles = count('cb:toggle-help');
+    document.addEventListener('cb:toggle-help', toggle);
+    cleanups.push(() => {
+      document.removeEventListener('cb:toggle-help', toggle);
+      help.destroy();
+    });
+
+    const chord = { key: '/', [modifier]: true };
+    const target = button();
+    assert.equal(key(chord).defaultPrevented, true);
+    assert.equal(overlay.hidden, false);
+    assert.equal(toggles(), 1);
+    assert.equal(key({ ...chord, repeat: true }).defaultPrevented, false);
+    assert.equal(key({ ...chord, isComposing: true }).defaultPrevented, false);
+    target.addEventListener('keydown', event => event.preventDefault(), { once: true });
+    assert.equal(key(chord).defaultPrevented, true);
+    assert.equal(toggles(), 1);
+    assert.equal(overlay.hidden, false);
+
+    assert.equal(key(chord).defaultPrevented, true);
+    assert.equal(overlay.hidden, true);
+    assert.equal(toggles(), 2);
+    assert.equal(key({ ...chord, repeat: true }).defaultPrevented, false);
+    const input = document.createElement('input');
+    const editor = document.createElement('div');
+    editor.setAttribute('contenteditable', 'true');
+    document.body.append(input, editor);
+    input.focus();
+    assert.equal(key(chord).defaultPrevented, false);
+    assert.equal(key(chord, button(editor)).defaultPrevented, false);
+    handles.destroy();
+    target.focus();
+    assert.equal(key(chord).defaultPrevented, false);
+    assert.equal(toggles(), 2);
+    assert.equal(overlay.hidden, true);
+  });
+}
+
 test('feature bindings ignore consumed, repeated, composing and editable key events', () => {
   const hud = count('cb:toggle-analyst-hud');
   const globe = count('cb:toggle-gods-vision');

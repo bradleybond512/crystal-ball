@@ -2063,6 +2063,13 @@ Review after: 2026-12-21
 
 When every source in a category or Intel is off, clear its status count and update time on the next refresh. Preserve the normal status of enabled feeds.
 
+### UX-145 — Toggle keyboard help once per press
+
+Status: MONITOR
+Evidence: [#2057](https://github.com/bradleybond512/crystal-ball/pull/2057) covers synthetic Command and Control shortcuts, repeats, composition, canceled events and editable fields.
+Exit condition: On a signed Mac build, check that holding Command+/ or Control+/ toggles Help once, a fresh press closes it and editing or composing text leaves Help unchanged. Record the build and focused control.
+Review after: 2026-12-27
+
 ### UX-095 — Announce the selected 4D zoom interval
 
 The five zoom buttons expose identical accessibility states after selection changes. Keep exactly one pressed state synchronized with the visible interval on mount, clicks and keyboard zoom. Preserve button names, native focus and timeline behavior.
@@ -2388,6 +2395,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-116 | Keep unsupported heatmaps from clearing the globe | DONE | [#2053](https://github.com/bradleybond512/crystal-ball/pull/2053) checks disabled choices, accessible selection and pending data. |
 | UX-115 | Apply heatmap opacity without reloading data | DONE | [#2030](https://github.com/bradleybond512/crystal-ball/pull/2030) updates active and pending cells locally and discards superseded responses. |
 | UX-175 | Show disabled news feeds accurately in Settings | MONITOR | [#2090](https://github.com/bradleybond512/crystal-ball/pull/2090) tests disabled category and Intel status, enabled-feed isolation, and recovery after re-enabling. Installed macOS acceptance remains open. |
+| UX-145 | Toggle keyboard help once per press | MONITOR | [#2057](https://github.com/bradleybond512/crystal-ball/pull/2057) covers both shortcuts offline. Signed Mac verification remains open. |
 | UX-095 | Announce the selected 4D zoom interval | DONE | [#2014](https://github.com/bradleybond512/crystal-ball/pull/2014) covers initial selection, clicks, keyboard zoom and retained focus. |
 | UX-139 | Run globe letter shortcuts once per press | DONE | [#2049](https://github.com/bradleybond512/crystal-ball/pull/2049) checks editing, modifiers, held keys and flight transitions. |
 | UX-096 | Retire location searches when the globe closes | DONE | [#2015](https://github.com/bradleybond512/crystal-ball/pull/2015) covers canceled timers, detached controls and late responses across teardown and remount. |

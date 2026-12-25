@@ -445,9 +445,6 @@ test('Home integration keeps both posture and Diagnostics in the actual declared
   const expected = ['test:home-posture', 'test:home-reassurance', 'test:homeshell', 'test:repair12'];
   for (const script of expected) assert.ok(declarations['src/components/HomeShellOverlay.ts']?.includes(script), `declared Home mapping must retain ${script}`);
   const selected = selectScripts(['src/components/HomeShellOverlay.ts'], deriveScriptIndex(packageJson.scripts), mergeOverrides(OVERRIDES, declarations));
-  for (const script of expected.filter((name) => name !== 'test:homeshell')) assert.ok(selected.scripts.includes(script), `actual selector must run ${script}`);
-  // Existing homeshell starts with node --import, not an admitted runner
-  // prefix. Preserve its declaration and execute the full alias separately.
-  assert.equal(deriveScriptIndex(packageJson.scripts).has('test:homeshell'), false);
+  for (const script of expected) assert.ok(selected.scripts.includes(script), `actual selector must run ${script}`);
   assert.deepEqual(selected.unmapped, []);
 });

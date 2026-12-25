@@ -9,6 +9,7 @@ import { mkdirSync, existsSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { nodeRuntimeProblem } from './node-runtime.mjs';
 import { DEFAULT_HOST, resolveHost, resolvePort } from '../server/listen-address.mjs';
 import { installAgent, uninstallAgent } from './launchd-agent.mjs';
 import { buildPlist } from './launchd-plist.mjs';
@@ -50,6 +51,12 @@ try {
   const node = process.env.CB_CONTROL_NODE ?? which('node');
   if (!node) {
     console.error('Could not find `node` on PATH. Install Node 22+ first.');
+    process.exit(1);
+  }
+
+  const runtimeProblem = nodeRuntimeProblem(node);
+  if (runtimeProblem) {
+    console.error(runtimeProblem + '. Nothing was changed.');
     process.exit(1);
   }
 

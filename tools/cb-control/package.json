@@ -17,10 +17,10 @@
     "setup-https": "bash scripts/setup-tailscale-https.sh"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "dependencies": {
-    "better-sqlite3": "^11.3.0",
+    "better-sqlite3": "13.2.0",
     "node-pty": "^1.0.0",
     "ws": "8.23.0"
   }

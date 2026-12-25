@@ -18,7 +18,7 @@ session.
 
 **Architecture:**
 
-- Node 20 daemon: HTTP + WebSocket + PTY + SQLite (~1000 LOC)
+- Node 22 daemon: HTTP + WebSocket + PTY + SQLite (~1000 LOC)
 - Vanilla-ESM PWA: no build step
 - Tailscale: secure transport, no public internet exposure
 
@@ -28,7 +28,7 @@ session.
 
 ## Requirements
 
-- macOS (Linux works minus launchd) with Node 20+
+- macOS (Linux works minus launchd) with Node 22+
 - Claude Code CLI on PATH as `claude`
 - Tailscale on Mac + iPhone (free tier)
 - **tmux** for attaching to external CLI sessions (optional but strongly

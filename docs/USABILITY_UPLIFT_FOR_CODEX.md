@@ -2172,6 +2172,15 @@ Evidence: [#2096](https://github.com/bradleybond512/crystal-ball/pull/2096) test
 Exit condition: In the identified signed Mac build using an offline fixture, hold Space on an entity, refresh the visible entity’s position and IDs, then release. Verify exactly one filter action with the current IDs; repeat after removal and expect no action. Verify focus and VoiceOver during the same flow.
 Review after: 2026-12-27
 
+### UX-146 — Keep search results clear of 4D playback
+
+Reserve space when globe search results are visible in compact 4D windows at least 576 px tall. Check that dragging the time slider never selects a place, the last result remains clickable and closing results restores the timeline. Preserve alert clearance and desktop layout. Use simulated search results only.
+
+Status: MONITOR
+Evidence: [#2058](https://github.com/bradleybond512/crystal-ball/pull/2058) exercises playback and search selection with offline Chromium fixtures.
+Exit condition: On a signed Mac build, check compact WebKit windows at least 576 px tall with enlarged text in both text directions. Drag the timeline under open results with and without alerts. Verify that only a direct click selects the last result and closing results restores the timeline.
+Review after: 2026-12-27
+
 ### UX-103 — Keep 4D controls reachable in small windows
 
 Allow scrolling between the time controls and event lanes without zooming the globe. Preserve desktop and standalone controls.
@@ -2414,6 +2423,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-143 | Keep navigation input on the visible map | MONITOR | [#2121](https://github.com/bradleybond512/crystal-ball/pull/2121) covers simulated navigation visibility and input ownership. Installed macOS acceptance remains open. |
 | UX-102 | Stop interrupted 4D timeline drags | DONE | [#2021](https://github.com/bradleybond512/crystal-ball/pull/2021) covers release, interrupted drags, repeated starts and listener cleanup on teardown. |
 | UX-181 | Preserve Space activation while Entity Heat refreshes | MONITOR | [#2096](https://github.com/bradleybond512/crystal-ball/pull/2096) covers keyboard activation across simulated refreshes; packaged Mac verification remains open. |
+| UX-146 | Keep search results clear of 4D playback | MONITOR | [#2058](https://github.com/bradleybond512/crystal-ball/pull/2058) covers offline drags and result selection. Signed Mac verification remains open. |
 | UX-103 | Keep 4D controls reachable in small windows | DONE | [#2022](https://github.com/bradleybond512/crystal-ball/pull/2022) covers keyboard and wheel scrolling to weather events, globe zoom, desktop layout and teardown. |
 | UX-137 | Keep Fly Mode on one animation loop | DONE | [#2047](https://github.com/bradleybond512/crystal-ball/pull/2047) checks rapid focus changes, stale callbacks, re-entry and teardown with simulated frames. |
 | UX-108 | Announce globe layer selections | DONE | [#2027](https://github.com/bradleybond512/crystal-ball/pull/2027) covers visual and accessible selection parity on mount, clicks, keyboard shortcuts and host corrections. |

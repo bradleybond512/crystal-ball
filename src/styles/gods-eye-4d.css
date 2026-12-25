@@ -93,6 +93,12 @@ body.gods-eye-4d-active .gods-eye-time-machine {
 }
 
 @media not all and (min-width: 1200px) and (min-height: 720px) {
+  @media (min-height: 576px) {
+    body.gods-eye-4d-active .gods-vision-container.gods-vision-active:has(> .ge-search-root > .ge-search-results:not(:empty)) {
+      --ge-timeline-clearance: 308px;
+    }
+  }
+
   body.gods-eye-4d-active .gods-vision-container.gods-vision-active > .ge-timeline:has(> .ge-swimlane):has(> .time-scrubber-hud) {
     position: absolute;
     inset-inline: clamp(12px, calc(50% - 380px), 360px);

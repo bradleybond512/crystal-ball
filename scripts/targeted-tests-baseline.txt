@@ -344,7 +344,6 @@ tests/components/terrorism-superpower-panel.test.mts
 tests/components/trade-disruption-panel.test.mts
 tests/components/urban-security-panel.test.mts
 tests/correlation-engine-schema.test.mts
-tests/countries-geojson.test.mjs
 tests/country-consequence-engine.test.mts
 tests/deploy-config.test.mjs
 tests/desktop-package-signing.test.mjs

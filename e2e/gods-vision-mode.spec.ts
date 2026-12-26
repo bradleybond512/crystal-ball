@@ -788,6 +788,69 @@ test('ordinary timeline HUD leaves Auto-Follow, Skip and Exit reachable before a
   expect(await alerts.jsonValue()).toEqual(['Alert 4']);
 });
 
+test('4D search results stay clear of slider drags and release playback space on selection', async ({ page, baseURL }) => {
+  const { manager, controller } = await mount4DTimeline(page, baseURL!);
+  await manager.evaluate(fourD => fourD.enable());
+  let count = 0;
+  await page.route('https://nominatim.openstreetmap.org/search?**', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: Array.from({ length: count }, (_, i) => ({
+      display_name: 'Offline place ' + (i + 1), lat: '0', lon: String(count - i - 1),
+    })),
+  }));
+  const fixture = await page.evaluateHandle(async () => {
+    const components = '/src/components';
+    const { GlobeSearch } = await import(`${components}/gods-vision/GlobeSearch.ts`);
+    const { GlobeHUD } = await import(`${components}/GlobeHUD.ts`);
+    const host = document.querySelector('.gods-vision-container')!;
+    const flights: number[] = [];
+    const camera = { flyTo: ({ destination }: { destination: { y: number } }) => flights.push(destination.y) };
+    new GlobeSearch({ camera }, host).mount();
+    return { hud: new GlobeHUD(host), flights };
+  });
+  const timeline = page.locator('.ge-timeline');
+  const track = timeline.getByRole('slider');
+  const results = page.locator('.ge-search-result-item');
+  for (const [width, dir, alerts, places] of [[992, 'ltr', 0, 5], [1120, 'rtl', 0, 4], [992, 'rtl', 5, 5]] as const) {
+    count = places;
+    await page.setViewportSize({ width, height: 576 });
+    await fixture.evaluate(({ hud, flights }, options) => {
+      document.documentElement.dir = options.dir;
+      flights.length = 0;
+      hud.updateState({
+        fourDActive: true,
+        topAlerts: Array.from({ length: options.alerts }, (_, i) => ({ name: 'Alert ' + i, type: 'weather', severity: 9, lat: 0, lon: 1 })),
+      });
+      for (const animation of document.getAnimations()) {
+        if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+      }
+    }, { dir, alerts });
+    const before = (await timeline.boundingBox())!;
+    const latest = await controller.evaluate(clock => clock.getCurrentMs());
+    await page.locator('.ge-search-input').fill('Offline');
+    await page.clock.runFor(401);
+    await expect(results).toHaveCount(places);
+    const last = (await results.last().boundingBox())!;
+    const opened = (await timeline.boundingBox())!;
+    const initial = (await track.boundingBox())!;
+    await page.mouse.move(initial.x + initial.width / 2, initial.y + initial.height / 2);
+    await page.mouse.down();
+    const held = (await track.boundingBox())!;
+    await page.mouse.move(held.x + held.width / 2 + (dir === 'ltr' ? -50 : 50), held.y + held.height / 2, { steps: 3 });
+    await page.mouse.up();
+    expect(await fixture.evaluate(({ flights }) => flights)).toEqual([]);
+    expect(await controller.evaluate(clock => clock.getCurrentMs())).toBeLessThan(latest);
+    expect(last.y + last.height).toBeLessThanOrEqual(opened.y);
+    if (alerts) expect(opened.y).toBe(before.y);
+    await results.last().click();
+    // Only the final synthetic place lies on the prime meridian.
+    expect(await fixture.evaluate(({ flights }) => flights)).toEqual([0]);
+    await expect(results).toHaveCount(0);
+    await timeline.getByRole('button', { name: 'Latest' }).click();
+    expect((await timeline.boundingBox())!.y).toBe(before.y);
+  }
+});
+
 test('desktop timeline HUD leaves 4D weather events clickable across collapse and reopening', async ({ page, baseURL }) => {
   const { manager } = await mount4DTimeline(page, baseURL!);
   const hud = page.locator('.time-scrubber-hud');

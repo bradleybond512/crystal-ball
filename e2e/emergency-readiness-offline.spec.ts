@@ -670,3 +670,120 @@ test.describe('Home dossier', () => {
     await expect(page.locator('body')).toHaveClass(/home-shell-active/);
   });
 });
+
+test.describe('Home reverse keyboard navigation', () => {
+  test.skip((process.env.VITE_VARIANT || process.env.SITE_VARIANT || 'full') !== 'full');
+
+  async function checkReverseNavigation(page: Page) {
+    const covered = '#app > .header, .mac-sidebar, .mac-content-toolbar, #mapPinBtn, .cb-summary-strip';
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press('Shift+Tab');
+      const leaked = await page.evaluate(selector => {
+        const el = document.activeElement;
+        return el && (el.matches('.main-content') || el.closest(selector)) ? el.id || el.className : null;
+      }, covered);
+      expect(leaked, `Shift+Tab ${i + 1} reached a covered Classic control`).toBeNull();
+    }
+  }
+
+  async function checkClassicControls(page: Page, controls: string[], status: string) {
+    const command = page.locator('.home-shell-cmdk');
+    await command.focus();
+    await expect(command).toBeFocused();
+    await expect(page.locator(status)).toBeVisible();
+    await checkReverseNavigation(page);
+    await command.focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.home-shell-library')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.home-shell')).toBeHidden();
+    await expect(page.locator('.main-content')).toHaveCSS('overflow-y', 'auto');
+    for (const selector of controls) {
+      await page.locator(selector).focus();
+      await expect(page.locator(selector)).toBeFocused();
+    }
+    const playback = page.locator('.playback-toggle');
+    await playback.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.playback-time')).toBeVisible();
+    // Check the first frame too. Classic controls can transition visibility for 200ms.
+    expect(await page.evaluate(selectors => {
+      document.dispatchEvent(new CustomEvent('cb:toggle-home-shell'));
+      document.querySelector<HTMLElement>('.home-shell-cmdk')!.focus();
+      return selectors.filter(selector => {
+        const control = document.querySelector<HTMLElement>(selector)!;
+        control.focus();
+        return document.activeElement === control;
+      });
+    }, [...controls, '.playback-toggle', '.playback-slider'])).toEqual([]);
+    await expect(page.locator('.playback-time')).toBeVisible();
+    await expect(command).toBeFocused();
+    await expect(page.locator(status)).toBeVisible();
+  }
+
+  test('web header, summary and map pin yield to Home and recover in Classic', async ({ page, baseURL }) => {
+    await openFromHome(page, baseURL!);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.library-overlay')).toBeHidden();
+    await page.locator('.home-shell-cmdk').focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.locator('.home-shell-map .map-feature-list-entry')).toBeFocused();
+    const live = page.locator('.cb-summary-strip').getByRole('status');
+    await expect(live).toHaveAttribute('aria-live', 'polite');
+    await expect(live).toHaveAttribute('aria-atomic', 'true');
+    await checkClassicControls(page, [
+      '#searchBtn', '#regionSelect', '#downloadBtn', '#copyLinkBtn', '#mapPinBtn',
+      '.cb-summary-strip-seg[data-seg="alerts"]', '.cb-summary-strip-chevron',
+    ], '#app > .header .status-indicator');
+    await expect(live).toHaveClass(/critical-ui-announcer/);
+  });
+
+  test('desktop sidebar and toolbar yield to Home and recover in Classic', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 1280, height: 320 });
+    await blockOfflineRequests(page, baseURL!);
+    await page.route(new URL('/__desktop-home', baseURL!).href, route => route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><html><head>
+        <link rel="stylesheet" href="/src/styles/base-layer.css">
+        <link rel="stylesheet" href="/src/styles/home-shell.css">
+      </head><body class="is-desktop-macos"><div id="app"></div></body></html>`,
+    }));
+    await page.goto('/__desktop-home');
+    await page.evaluate(async () => {
+      const [{ buildDesktopLayout }, { DEFAULT_PANELS }, { HomeShellOverlay }, { PlaybackControl }] = await Promise.all([
+        import('/src/app/layout/html.ts'), import('/src/config/panels.ts'),
+        import('/src/components/HomeShellOverlay.ts'), import('/src/components/PlaybackControl.ts'),
+      ]);
+      const { initI18n } = await import('/src/services/i18n.ts');
+      await initI18n();
+      Object.assign(window, { __APP_VERSION__: 'offline' });
+      document.querySelector('#app')!.innerHTML = buildDesktopLayout({
+        isDesktopApp: true, panelSettings: DEFAULT_PANELS, updateState: null,
+      } as Parameters<typeof buildDesktopLayout>[0]);
+      document.querySelector('.mac-content-toolbar')!.prepend(new PlaybackControl().getElement());
+      const shell = new HomeShellOverlay({
+        getPanel: () => undefined, ensurePanel: async () => null,
+        contextualSnapshotSource: { get: () => null, hydrate: async () => {}, subscribe: () => () => {} },
+      });
+      shell.mount(document.body);
+      document.addEventListener('cb:toggle-home-shell', () => shell.toggle());
+      shell.show();
+    });
+    for (const selector of ['.main-content', '.mac-sidebar-nav']) {
+      expect(await page.locator(selector).evaluate(el => el.scrollHeight > el.clientHeight), selector).toBe(true);
+    }
+    await checkClassicControls(page, [
+      '.mac-sidebar .mac-sidebar-panel-item[data-panel-key="insights"]', '#lowPowerBtn', '#regionSelect', '#sidebarCollapseBtn', '#mapPinBtn',
+    ], '.mac-content-toolbar .mac-toolbar-status');
+    const panel = page.locator('.mac-content-toolbar .playback-panel');
+    expect(await panel.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+    await checkReverseNavigation(page);
+    await expect(panel.locator('.playback-time')).toBeVisible();
+    await page.locator('.home-shell-cmdk').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.home-shell')).toBeHidden();
+    await expect(panel).toHaveCSS('overflow-y', 'auto');
+    await panel.locator('.playback-slider').focus();
+    await expect(panel.locator('.playback-slider')).toBeFocused();
+  });
+});

@@ -1428,6 +1428,245 @@ test('a runtime-disabled contextual panel uses the existing classic fallback', a
 });
 
 
+const DOSSIER_STORM = {
+  id: 'storm-1', title: 'Synthetic storm', severityScore: 95, category: 'severe_weather', confidence: 'high',
+} as const;
+
+test('Home returns to the matching refreshed briefing row, never another band or situation', async (t) => {
+  installDom();
+  const { HomeShellOverlay } = await import('../HomeShellOverlay.ts');
+  const state = await import('../../services/insights/insights-state.ts');
+  const profile = state.getPersonalProfile();
+  const events = state.getRecentEvents();
+  const location = { latitude: 0, longitude: 12 };
+  const storm = {
+    eventId: DOSSIER_STORM.id, description: DOSSIER_STORM.title, domain: 'weather',
+    at: CONTEXT_NOW, severity: 95, location,
+  };
+  const second = { ...storm, eventId: 'storm-2', description: 'Second storm' };
+  const panels: string[] = [];
+  const shell = new HomeShellOverlay({
+    getPanel: () => undefined,
+    ensurePanel: async (key) => { panels.push(key); return undefined; },
+    now: () => CONTEXT_NOW,
+    contextualProjection: READY_CONTEXTUAL_PROJECTION,
+    contextualSnapshotSource: { get: () => null, subscribe: () => () => {}, hydrate: async () => {} },
+  });
+  t.after(() => {
+    shell.destroy();
+    state.setPersonalProfile(profile);
+    state.setRecentEvents(events);
+  });
+  state.setPersonalProfile({ ...profile, savedPlaces: [{ placeId: 'fixture', label: 'Fixture', ...location }] });
+  state.setRecentEvents([second, storm]);
+  shell.mount(document.body);
+  shell.show();
+  const rows = () => document.querySelectorAll<HTMLButtonElement>('.hs-band-link[data-situation-id="storm-1"]');
+  assert.equal(rows().length, 2);
+  const original = rows()[1]!;
+  const drawer = document.querySelector<HTMLElement>('.hs-dossier')!;
+  assert.ok(drawer.hasAttribute('inert'));
+  const locations: unknown[] = [];
+  document.addEventListener('cb:map-focus', (event) => locations.push((event as CustomEvent).detail));
+  original.focus();
+  original.click();
+  assert.ok(document.activeElement === drawer);
+  assert.equal(drawer.getAttribute('tabindex'), '-1');
+  assert.equal(drawer.getAttribute('aria-label'), storm.description);
+  assert.equal(drawer.hasAttribute('inert'), false);
+  assert.deepEqual(locations, [{ lat: 0, lon: 12 }]);
+  const help = document.createElement('div');
+  help.className = 'help-overlay';
+  document.body.append(help);
+  const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  help.dispatchEvent(escape);
+  assert.equal(escape.defaultPrevented, false);
+  assert.ok(shell.isVisible());
+  assert.ok(drawer.classList.contains('hs-dossier--open'));
+  help.remove();
+  const refreshing = shell as unknown as { refresh(): void };
+  refreshing.refresh();
+  assert.equal(original.isConnected, false);
+  const replacement = rows()[1]!;
+  const ask = drawer.querySelector<HTMLInputElement>('.hs-dossier-ask input')!;
+  ask.focus();
+  ask.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  assert.ok(document.activeElement === replacement);
+  assert.ok(drawer.hasAttribute('inert'));
+  assert.ok(shell.isVisible());
+
+  replacement.click();
+  state.setRecentEvents([second]);
+  refreshing.refresh();
+  assert.equal(rows().length, 0);
+  drawer.querySelector<HTMLButtonElement>('[data-action="close"]')!.click();
+  assert.ok(document.activeElement === document.body);
+  const next = document.querySelector<HTMLButtonElement>('.hs-band-link[data-situation-id="storm-2"]')!;
+  next.focus();
+  next.click();
+  assert.equal(drawer.getAttribute('aria-label'), second.description);
+  const evidence = drawer.querySelector<HTMLButtonElement>('.hs-card[data-panel-key]')!;
+  let returns = 0;
+  next.addEventListener('focus', () => { returns++; });
+  evidence.focus();
+  evidence.click();
+  await flushAsync();
+  assert.deepEqual(panels, [evidence.dataset.panelKey]);
+  assert.equal(returns, 0);
+  assert.ok(drawer.hasAttribute('inert'));
+
+  const { HelpOverlay } = await import('../HelpOverlay.ts');
+  const { createShortcutRegistry } = await import('../../services/keyboard/shortcut-registry.ts');
+  const { getCommandRegistry } = await import('../../services/command-palette/command-registry.ts');
+  const shortcuts = new HelpOverlay(createShortcutRegistry());
+  shortcuts.mount(document.body);
+  t.after(() => shortcuts.destroy());
+  shell.show();
+  const duplicate = { ...storm, description: 'Duplicate storm' };
+  const critical = () => [...rows()].filter(row => row.dataset.bandKind === 'critical');
+  for (const [before, after] of [[2, 2], [2, 1], [1, 2]] as const) {
+    state.setRecentEvents(before === 2 ? [storm, duplicate] : [storm]);
+    refreshing.refresh();
+    assert.equal(critical().length, before);
+    const opener = critical()[before - 1]!;
+    opener.focus();
+    opener.click();
+    assert.ok(document.activeElement === drawer);
+    if (before !== after) {
+      state.setRecentEvents(after === 2 ? [storm, duplicate] : [storm]);
+      refreshing.refresh();
+    }
+    assert.equal(critical().length, after);
+    assert.equal(opener.isConnected, before === after);
+    drawer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    assert.ok(drawer.hasAttribute('inert'));
+    assert.ok(document.activeElement === (before === after ? opener : document.body),
+      `critical row count ${before} to ${after} must not redirect focus`);
+  }
+  state.setRecentEvents([second]);
+  refreshing.refresh();
+
+  const active = { ...DOSSIER_STORM, id: second.eventId, title: second.description };
+  (shell as unknown as { syncSituationCommand(value: typeof active): void }).syncSituationCommand(active);
+  const command = getCommandRegistry().getAll().find(entry => entry.id === 'situation:active');
+  assert.ok(command);
+  assert.equal(command.title, 'Dossier: Second storm');
+  const requests: string[] = [];
+  document.addEventListener('cb:open-dossier', event => requests.push((event as CustomEvent).detail.situationId), true);
+  shortcuts.show();
+  const close = document.querySelector<HTMLButtonElement>('.help-close')!;
+  assert.ok(document.activeElement === close);
+  close.blur();
+  assert.ok(document.activeElement === document.body);
+  command.action();
+  assert.equal(requests.length, 0);
+  assert.ok(document.activeElement === close);
+  assert.ok(drawer.hasAttribute('inert'));
+  const newer = document.createElement('button');
+  document.body.append(newer);
+  newer.focus();
+  command.action();
+  assert.equal(requests.length, 0);
+  assert.ok(document.activeElement === newer);
+  shortcuts.hide();
+  command.action();
+  assert.deepEqual(requests, [second.eventId]);
+  assert.ok(drawer.classList.contains('hs-dossier--open'));
+  assert.equal(drawer.getAttribute('aria-label'), second.description);
+});
+
+async function dossierFixture() {
+  installDom();
+  const { SituationDossier } = await import('../SituationDossier.ts');
+  const dossier = new SituationDossier({ getNarrative: () => undefined, onOpenPanel: () => assert.fail() });
+  const launcher = document.createElement('button');
+  const other = document.createElement('button');
+  document.body.append(launcher, other);
+  dossier.mount(document.body);
+  const drawer = document.querySelector<HTMLElement>('.hs-dossier')!;
+  const open = () => {
+    launcher.focus();
+    dossier.open(DOSSIER_STORM, () => launcher);
+    assert.ok(document.activeElement === drawer);
+  };
+  const escape = () => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  return { dossier, drawer, launcher, other, open, escape };
+}
+
+test('Dossier restores on Close and scrim but not internal close, command replacement or teardown', async () => {
+  const { dossier, drawer, launcher, open, escape } = await dossierFixture();
+  for (const selector of ['.hs-dossier-actions [data-action="close"]', '.hs-dossier-scrim']) {
+    open();
+    document.querySelector<HTMLElement>(selector)!.click();
+    assert.ok(document.activeElement === launcher);
+    assert.ok(drawer.hasAttribute('inert'));
+  }
+  for (const via of ['close', 'command', 'destroy']) {
+    open();
+    let returns = 0;
+    launcher.addEventListener('focus', () => { returns++; }, { once: true });
+    if (via === 'close') dossier.close();
+    else if (via === 'command') {
+      dossier.open({ ...DOSSIER_STORM, id: 'another' });
+      assert.ok(escape());
+    } else dossier.destroy();
+    assert.equal(returns, 0, via);
+    assert.equal(escape(), false);
+  }
+  assert.equal(drawer.isConnected, false);
+});
+
+test('Dossier yields Escape to higher overlays and preserves newer focus', async () => {
+  const { dossier, drawer, other, launcher, open, escape } = await dossierFixture();
+  const owner = document.createElement('div');
+  owner.className = 'help-overlay';
+  document.body.append(owner);
+  other.focus();
+  dossier.open(DOSSIER_STORM, () => launcher);
+  assert.ok(document.activeElement === other);
+  dossier.close();
+  owner.hidden = true;
+  open();
+  owner.hidden = false;
+  for (const name of ['help-overlay', 'digest-overlay', 'library-overlay', 'cmdk-v2-overlay', 'hs-focus--open', 'analyst-hud']) {
+    owner.className = name;
+    assert.equal(escape(), false, name);
+    assert.ok(dossier.isOpen());
+  }
+  owner.tabIndex = -1;
+  owner.focus();
+  assert.ok(document.activeElement === owner);
+  assert.equal(escape(), false, 'the focused HUD owns Escape');
+  assert.ok(dossier.isOpen() && document.activeElement === owner);
+  owner.hidden = true;
+  drawer.focus();
+  assert.ok(escape());
+  assert.equal(dossier.isOpen(), false);
+  assert.ok(document.activeElement === launcher);
+  open();
+  owner.remove();
+  other.focus();
+  drawer.querySelector<HTMLButtonElement>('[data-action="close"]')!.click();
+  assert.ok(document.activeElement === other);
+  dossier.destroy();
+});
+
+test('Dossier cannot restore a stale or unavailable briefing row', async () => {
+  for (const state of ['hidden', 'disabled', 'inert', 'removed']) {
+    const { dossier, launcher, open, escape } = await dossierFixture();
+    open();
+    if (state === 'removed') launcher.remove();
+    else launcher.setAttribute(state, '');
+    assert.ok(escape());
+    assert.ok(document.activeElement !== launcher, state);
+    dossier.destroy();
+  }
+});
+
 test('Home renders fresh audited contributor evidence without mounting or rendering its hidden panel', async () => {
   const happyWindow = installDom();
   const { HomeShellOverlay } = await import('../HomeShellOverlay.ts');

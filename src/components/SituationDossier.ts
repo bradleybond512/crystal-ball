@@ -44,16 +44,13 @@ export class SituationDossier {
   private view: DossierView | null = null;
   private showAllRunnersUp = false;
   private openState = false;
+  private resolveLauncher?: () => HTMLElement | null;
   private readonly opts: SituationDossierOptions;
 
   private readonly onKeydown = (e: KeyboardEvent): void => {
-    // Defer to global overlays stacked above the shell.
-    if (document.querySelector('.cmdk-v2-overlay:not([hidden])')) return;
-    if (document.querySelector('.library-overlay:not([hidden])')) return;
-    if (document.querySelector('.hs-focus--open')) return;
-    if (e.key === 'Escape' && !e.defaultPrevented && this.openState) {
+    if (e.key === 'Escape' && !e.defaultPrevented && this.openState && !hasHigherOwner()) {
       e.preventDefault();
-      this.close();
+      this.dismiss();
     }
   };
 
@@ -64,9 +61,11 @@ export class SituationDossier {
   mount(parent: HTMLElement): void {
     if (this.drawer) return;
     this.scrim = el('div', 'hs-dossier-scrim');
-    this.scrim.addEventListener('click', () => this.close());
+    this.scrim.addEventListener('click', () => this.dismiss());
 
     const drawer = el('aside', 'hs-dossier');
+    drawer.tabIndex = -1;
+    drawer.setAttribute('inert', '');
     this.headerEl = el('header', 'hs-dossier-header');
     this.bodyEl = el('div', 'hs-dossier-body');
     const ask = el('div', 'hs-dossier-ask');
@@ -88,8 +87,9 @@ export class SituationDossier {
     this.drawer = drawer;
   }
 
-  open(subject: SituationDescriptor): void {
+  open(subject: SituationDescriptor, resolveLauncher?: () => HTMLElement | null): void {
     if (!this.drawer || !this.scrim) return;
+    this.resolveLauncher = resolveLauncher;
     this.subject = subject;
     this.showAllRunnersUp = false;
     this.refresh();
@@ -101,21 +101,37 @@ export class SituationDossier {
     // orphaned listeners on every subsequent open/close cycle.
     if (!this.openState) {
       this.openState = true;
+      this.drawer.removeAttribute('inert');
       this.drawer.classList.add('hs-dossier--open');
       this.scrim.classList.add('hs-dossier-scrim--open');
       document.addEventListener('keydown', this.onKeydown, true);
     }
 
+    if (resolveLauncher && available(this.drawer) && !hasHigherOwner()) this.drawer.focus({ preventScroll: true });
     const location = getRecentEvents().find((e) => e.eventId === subject.id)?.location;
     if (location && this.opts.onLocate) this.opts.onLocate(location.latitude, location.longitude);
+  }
+
+  private dismiss(): void {
+    const active = document.activeElement;
+    const resolve = this.resolveLauncher;
+    const owned = active === document.body || this.drawer?.contains(active);
+    this.close();
+    if (!owned || !resolve || this.openState || document.activeElement !== document.body || hasHigherOwner()) return;
+    const launcher = resolve();
+    if (launcher && available(launcher)) launcher.focus();
   }
 
   close(): void {
     if (!this.drawer || !this.scrim || !this.openState) return;
     this.openState = false;
+    this.resolveLauncher = undefined;
+    this.drawer.setAttribute('inert', '');
     this.drawer.classList.remove('hs-dossier--open');
     this.scrim.classList.remove('hs-dossier-scrim--open');
     document.removeEventListener('keydown', this.onKeydown, true);
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && this.drawer.contains(active)) active.blur();
   }
 
   isOpen(): boolean {
@@ -169,6 +185,7 @@ export class SituationDossier {
 
   private renderHeader(view: DossierView): void {
     if (!this.headerEl) return;
+    this.drawer?.setAttribute('aria-label', view.title);
     const badge = el('span', `hs-dossier-badge hs-dossier-badge--${view.badge.tone}`, view.badge.text);
     const share = button('share', 'Share ⌘E');
     const close = button('close', 'Close ⎋');
@@ -267,7 +284,7 @@ export class SituationDossier {
     const target = e.target as HTMLElement;
     const action = target.closest<HTMLElement>('[data-action]')?.dataset.action;
     if (action === 'close') {
-      this.close();
+      this.dismiss();
       return;
     }
     if (action === 'share') {
@@ -316,6 +333,23 @@ export class SituationDossier {
 }
 
 // ── Module-private helpers ──────────────────────────────────────────
+
+function available(element: HTMLElement): boolean {
+  if (!element.isConnected || element.matches(':disabled') || element.closest('[hidden], [inert], [aria-hidden="true"], .closing')) return false;
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+  }
+  return true;
+}
+
+function hasHigherOwner(): boolean {
+  const owners = document.querySelectorAll<HTMLElement>(
+    '.cmdk-v2-overlay, .library-overlay, .help-overlay, .setup-wizard-overlay, .digest-overlay, .corr-overlay, '
+    + '.analyst-hud, .hs-focus--open, .country-brief-overlay.active, [role="dialog"][aria-labelledby="cb-welcome-title"]',
+  );
+  return [...owners].some(owner => available(owner));
+}
 
 /**
  * Synthetic per-category action-memory key. `HypothesisRef.kind` is a

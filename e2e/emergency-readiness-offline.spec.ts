@@ -528,6 +528,39 @@ test.describe('Library keyboard', () => {
     expect((await readReceipt(page)).events).toEqual([]);
   });
 
+  test('briefing dossier returns keyboard focus to the refreshed situation row', async ({ page, baseURL }) => {
+    if (!baseURL) throw new Error('Loopback baseURL required');
+    await openFromHome(page, baseURL);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.library-overlay')).toBeHidden();
+    await page.evaluate(async () => {
+      const path = '/src/services/insights/insights-state.ts';
+      const insights = await import(/* @vite-ignore */ path);
+      insights.setActiveSituation({
+        id: 'focus-storm', title: 'Synthetic storm', category: 'severe_weather',
+        severityScore: 90, confidence: 'high',
+      });
+    });
+    await page.clock.runFor(10_100);
+    const launcher = page.locator('.hs-band-link[data-situation-id="focus-storm"]');
+    const drawer = page.locator('.hs-dossier');
+    await expect(launcher).toBeVisible();
+    const initial = await launcher.elementHandle();
+    if (!initial) throw new Error('Expected a briefing row before opening the dossier');
+    await launcher.focus();
+    await page.keyboard.press('Enter');
+    await expect(drawer).toBeFocused();
+    await expect(drawer).toHaveAccessibleName(/Synthetic storm/i);
+    await page.keyboard.press('Tab');
+    await expect(drawer.locator('[data-action="share"]')).toBeFocused();
+    await page.clock.runFor(10_100);
+    expect(await initial.evaluate(button => button.isConnected)).toBe(false);
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveJSProperty('inert', true);
+    await expect(launcher).toBeFocused();
+    await expect(page.locator('body')).toHaveClass(/home-shell-active/);
+  });
+
   test('Enter does not open stale, blank, composing, or globally ambiguous Library results', async ({ page, baseURL }) => {
     if (!baseURL) throw new Error('Loopback baseURL required');
     await openFromHome(page, baseURL);

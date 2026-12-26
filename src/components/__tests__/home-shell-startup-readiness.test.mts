@@ -1217,6 +1217,120 @@ test('a focused contextual A to B to A update cancels the obsolete deferred B vi
   assert.equal(pendingView, null);
 });
 
+async function editableDeck(t: import('node:test').TestContext) {
+  installDom();
+  const { HomeShellOverlay } = await import('../HomeShellOverlay.ts');
+  const key = 'crystalball-deck-pins';
+  const storage = localStorage;
+  storage.setItem(key, '["live-news","markets","earthquakes"]');
+  const shell = new HomeShellOverlay({
+    getPanel: () => undefined,
+    ensurePanel: async () => undefined,
+    contextualProjection: READY_CONTEXTUAL_PROJECTION,
+    contextualSnapshotSource: { get: () => null, subscribe: () => () => {}, hydrate: async () => {} },
+  });
+  shell.mount(document.body);
+  shell.show();
+  const writes = t.mock.fn(storage.setItem.bind(storage));
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, writable: true, value: { getItem: storage.getItem.bind(storage), setItem: writes },
+  });
+  t.after(() => {
+    globalThis.localStorage = storage;
+    shell.destroy();
+  });
+  const control = (panel: string, action: string) =>
+    document.querySelector<HTMLButtonElement>(`.hs-deck-grid button[data-panel-key="${panel}"][data-action="${action}"]`)!;
+  const check = (expected: string[], count: number) => {
+    const cards = document.querySelectorAll<HTMLElement>('.hs-deck-grid .hs-card');
+    assert.deepEqual([...cards].map(card => card.dataset.panelKey), expected);
+    assert.equal(storage.getItem(key), JSON.stringify(expected));
+    assert.equal(writes.mock.calls.filter(call => call.arguments[0] === key).length, count);
+  };
+  return { shell, control, check };
+}
+
+test('moving a Deck card keeps focus on the same edit action and persists once per change', async t => {
+  const { control, check } = await editableDeck(t);
+  const left = control('markets', 'move-left');
+  left.focus();
+  left.click();
+  check(['markets', 'live-news', 'earthquakes'], 1);
+  assert.ok(document.activeElement === control('markets', 'move-left'));
+  const right = control('markets', 'move-right');
+  right.focus();
+  right.click();
+  check(['live-news', 'markets', 'earthquakes'], 2);
+  assert.ok(document.activeElement === control('markets', 'move-right'));
+  const external = document.querySelector<HTMLButtonElement>('.home-shell-library')!;
+  external.focus();
+  control('markets', 'move-right').click();
+  check(['live-news', 'earthquakes', 'markets'], 3);
+  assert.ok(document.activeElement === external);
+  control('markets', 'unpin').click();
+  check(['live-news', 'earthquakes'], 4);
+  assert.ok(document.activeElement === external);
+});
+
+test('unpin focuses the next title, previous title at the end, then the empty Deck heading', async t => {
+  const { control, check } = await editableDeck(t);
+  const remove = (panel: string) => {
+    const unpin = control(panel, 'unpin');
+    unpin.focus();
+    unpin.click();
+    assert.equal(document.activeElement?.getAttribute('tabindex'), '-1');
+    assert.equal(document.activeElement?.closest('button'), null);
+  };
+  remove('markets');
+  check(['live-news', 'earthquakes'], 1);
+  assert.ok(document.activeElement?.matches('.hs-card[data-panel-key="earthquakes"] .hs-card-title'));
+  remove('earthquakes');
+  check(['live-news'], 2);
+  assert.ok(document.activeElement?.matches('.hs-card[data-panel-key="live-news"] .hs-card-title'));
+  remove('live-news');
+  check([], 3);
+  assert.ok(document.activeElement?.matches('.hs-deck-header > span:first-child'));
+  assert.equal(document.activeElement?.textContent, 'Your Deck');
+});
+
+test('boundary and stale Deck edits neither replace controls nor write unchanged preferences', async t => {
+  const { control, check } = await editableDeck(t);
+  const original = ['live-news', 'markets', 'earthquakes'];
+  for (const [panel, action] of [['live-news', 'move-left'], ['earthquakes', 'move-right']] as const) {
+    const button = control(panel, action);
+    button.focus();
+    button.click();
+    check(original, 0);
+    assert.ok(document.activeElement === button && button.isConnected);
+  }
+  for (const action of ['move-left', 'move-right', 'unpin']) {
+    const stale = control('markets', action);
+    stale.dataset.panelKey = 'retired';
+    stale.click();
+    check(original, 0);
+    assert.ok(stale.isConnected);
+  }
+});
+
+test('holding Enter suppresses repeated Deck edits without canceling fresh activation', async t => {
+  const { shell, control, check } = await editableDeck(t);
+  for (const action of ['move-left', 'move-right', 'unpin']) {
+    const button = control('markets', action);
+    button.focus();
+    const enter = (repeat: boolean) => button.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, repeat }),
+    );
+    assert.equal(enter(true), false, action);
+    assert.equal(enter(false), true, action);
+  }
+  check(['live-news', 'markets', 'earthquakes'], 0);
+  const repeated = () => new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, repeat: true });
+  assert.ok(control('markets', 'open').dispatchEvent(repeated()));
+  const oldButton = control('markets', 'move-left');
+  shell.destroy();
+  assert.ok(oldButton.dispatchEvent(repeated()));
+});
+
 test('the Deck hint reveals actionable contextual suggestions before falling through to saved cards', async () => {
   const happyWindow = installDom();
   const { HomeShellOverlay } = await import('../HomeShellOverlay.ts');

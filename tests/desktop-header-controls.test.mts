@@ -13,6 +13,8 @@ function compile(path: string) {
   }).outputText, { filename: path });
 }
 
+const search = compile('components/SearchModal');
+const searchManager = compile('app/search-manager');
 const layout = compile('app/layout/html');
 const handlers = compile('app/event-handlers');
 const shortcuts = compile('services/keyboard/shortcut-registry');
@@ -40,6 +42,7 @@ function mount(t: TestContext, desktop = true, variant = 'full') {
     script.runInNewContext({
       exports, require: (id: string) => dependencies[id] ?? {}, __APP_VERSION__: 'fixture',
       window, document, localStorage, location, Element, CustomEvent, setTimeout, clearTimeout,
+      HTMLElement: window.HTMLElement, HTMLButtonElement: window.HTMLButtonElement, viteEnv: {},
     });
     return exports;
   }
@@ -77,7 +80,7 @@ function mount(t: TestContext, desktop = true, variant = 'full') {
   function settings(label: string) {
     ctx.unifiedSettings = { open: () => actions.push(label), destroy() {} } as unknown as typeof ctx.unifiedSettings;
   }
-  return { actions, document, click, comma, settings };
+  return { actions, document, click, comma, settings, window, ctx, owner, load, dependencies };
 }
 
 test('desktop toolbar Search updates the index and opens once', t => {
@@ -85,6 +88,245 @@ test('desktop toolbar Search updates the index and opens once', t => {
   click('.mac-content-toolbar #searchBtn');
   assert.deepEqual(actions, ['index', 'open']);
   assert.equal(document.querySelectorAll('#searchBtn').length, 1);
+});
+
+function mountSearch(t: TestContext, desktop = true) {
+  const { actions, document, window, ctx, owner, load, dependencies } = mount(t, desktop, 'happy');
+  dependencies['@/services/analytics'] = { trackSearchUsed() {} };
+  dependencies['@/config/commands'] = {
+    COMMANDS: [{ id: 'fixture', keywords: ['invoke'], label: 'Fixture', category: 'actions', icon: '' }],
+  };
+  dependencies['@/services/country-instability'] = { calculateCII: () => [], TIER1_COUNTRIES: {} };
+  dependencies['@/services/saved-places'] = { getSavedPlaces: () => [] };
+  dependencies['@/components'] = load(search);
+  Object.assign(ctx, { panels: {}, allNews: [], latestPredictions: [], latestMarkets: [] });
+  const { SearchManager } = load(searchManager) as typeof import('../src/app/search-manager.ts');
+  const manager = new SearchManager(ctx, { openCountryBriefByCode() {} });
+  manager.init();
+  t.after(() => manager.destroy());
+  const modal = ctx.searchModal!;
+  const button = document.querySelector(desktop ? '.mac-content-toolbar #searchBtn' : '.header #searchBtn');
+  assert.ok(button instanceof window.HTMLButtonElement);
+  button.getBoundingClientRect = () => new window.DOMRect(20, 10, 80, 24);
+  document.elementFromPoint = () => button.querySelector('kbd')!;
+  const other = document.createElement('button');
+  document.body.append(other);
+  function key(target: InstanceType<typeof window.Element>, name: string, repeat = false) {
+    const event = new window.KeyboardEvent('keydown', {
+      key: name, metaKey: name === 'k', bubbles: true, cancelable: true, repeat,
+    });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  function controls() {
+    const input = document.querySelector('.search-input');
+    const overlay = document.querySelector('.search-overlay');
+    assert.ok(input instanceof window.HTMLInputElement && overlay instanceof window.HTMLElement);
+    assert.ok(document.activeElement === input);
+    return { input, overlay };
+  }
+  return { actions, document, window, owner, modal, button, other, key, controls };
+}
+
+for (const desktop of [true, false]) {
+  test(`${desktop ? 'desktop' : 'web'} Classic Search returns to its launcher on Escape and backdrop`, t => {
+    const { actions, document, button, other, key, controls } = mountSearch(t, desktop);
+    button.focus();
+    button.click();
+    assert.equal(key(controls().input, 'Escape'), true);
+    assert.ok(document.activeElement === button);
+    other.focus();
+    button.click();
+    const { input, overlay } = controls();
+    input.click();
+    assert.ok(overlay.isConnected);
+    input.blur();
+    overlay.click();
+    assert.ok(!overlay.isConnected && document.activeElement === button);
+    assert.deepEqual(actions, ['index', 'index']);
+  });
+}
+
+test('Classic Search ignores stale input and backdrop events after reopening', t => {
+  const { button, key, controls, document } = mountSearch(t);
+  button.click();
+  const old = controls();
+  old.overlay.click();
+  button.click();
+  const current = controls();
+  old.overlay.click();
+  key(old.input, 'Escape');
+  assert.ok(current.overlay.isConnected && document.activeElement === current.input);
+  current.overlay.click();
+  assert.ok(document.activeElement === button);
+});
+
+test('Classic Search leaves newer focus and inaccessible or replaced launchers alone', t => {
+  const { button, other, controls, document, key, window } = mountSearch(t);
+  const host = button.parentElement!;
+  const covered = document.elementFromPoint;
+  const rect = button.getBoundingClientRect;
+  let returns = 0;
+  button.addEventListener('focus', () => returns++);
+  button.click();
+  const { overlay } = controls();
+  other.focus();
+  overlay.click();
+  assert.ok(!overlay.isConnected && document.activeElement === other);
+  for (const [attr, value] of [
+    ['hidden', ''], ['inert', ''], ['aria-hidden', 'true'],
+    ['style', 'display:none'], ['style', 'visibility:hidden'], ['style', 'visibility:collapse'], ['style', 'opacity:0'],
+  ] as const) {
+    button.click();
+    host.setAttribute(attr, value);
+    key(controls().input, 'Escape');
+    host.removeAttribute(attr);
+    assert.equal(returns, 0, attr + value);
+  }
+  for (const attr of ['disabled', 'aria-disabled']) {
+    button.click();
+    button.setAttribute(attr, 'true');
+    controls().overlay.click();
+    button.removeAttribute(attr);
+    assert.equal(returns, 0, attr);
+  }
+  button.click();
+  document.body.classList.add('home-shell-active');
+  controls().overlay.click();
+  document.body.classList.remove('home-shell-active');
+  assert.equal(returns, 0, 'Home');
+  button.click();
+  document.elementFromPoint = () => other;
+  controls().overlay.click();
+  document.elementFromPoint = covered;
+  assert.equal(returns, 0, 'covered');
+  button.click();
+  button.getBoundingClientRect = () => new window.DOMRect();
+  controls().overlay.click();
+  button.getBoundingClientRect = rect;
+  assert.equal(returns, 0, 'empty bounds');
+  button.click();
+  const replacement = button.cloneNode(true);
+  button.replaceWith(replacement);
+  key(controls().input, 'Escape');
+  assert.ok(document.activeElement !== replacement);
+  assert.equal(returns, 0);
+});
+
+test('Classic Search public close and shortcut opens never inherit a launcher', t => {
+  const { button, key, controls, modal } = mountSearch(t);
+  button.click();
+  let returns = 0;
+  button.addEventListener('focus', () => returns++);
+  modal.close();
+  assert.equal(returns, 0);
+  button.focus();
+  assert.equal(key(button, 'k'), true);
+  button.click();
+  key(controls().input, 'Escape');
+  assert.equal(returns, 1);
+  button.click();
+  assert.equal(key(controls().input, 'k'), true);
+  assert.equal(modal.isOpen(), false);
+  assert.equal(returns, 1);
+});
+
+test('Classic Search result and command destinations receive focus without a launcher detour', t => {
+  const { document, window, button, key, other, controls, modal } = mountSearch(t);
+  const visits: string[] = [];
+  button.addEventListener('focus', () => visits.push('launcher'));
+  modal.registerSource('place', [{ id: 'river', title: 'River', data: {} }]);
+  modal.setOnSelect(result => { visits.push(result.id); other.focus(); });
+  modal.setOnCommand(command => { visits.push(command.id); other.focus(); });
+  for (const query of ['river', 'invoke']) {
+    button.click();
+    const { input } = controls();
+    input.value = query;
+    input.dispatchEvent(new window.Event('input'));
+    if (query === 'river') key(input, 'Enter');
+    else document.querySelector<InstanceType<typeof window.HTMLElement>>('.command-item')!.click();
+    assert.ok(!modal.isOpen() && document.activeElement === other);
+  }
+  assert.deepEqual(visits, ['river', 'fixture']);
+});
+
+test('Classic Search suppresses held Enter only while bound and invalidates stale returns on teardown', t => {
+  const { actions, document, button, controls, key, owner } = mountSearch(t);
+  button.click();
+  const { input } = controls();
+  owner.destroy();
+  key(input, 'Escape');
+  assert.ok(document.activeElement !== button);
+  button.click();
+  assert.equal(key(button, 'Enter', true), false);
+  assert.deepEqual(actions, ['index']);
+  owner.init();
+  button.click();
+  controls().overlay.click();
+  assert.ok(document.activeElement === button);
+  assert.equal(key(button, 'Enter', true), true);
+  assert.equal(key(button, 'Enter'), false);
+  assert.equal(key(button, ' ', true), false);
+  assert.deepEqual(actions, ['index', 'index']);
+});
+
+test('Classic Search ignores held Enter on recents, results and commands only for launcher opens', t => {
+  const { window, button, key, other, controls, modal } = mountSearch(t);
+  const visits: string[] = [];
+  modal.registerSource('place', [{ id: 'river', title: 'River', data: {} }]);
+  modal.setOnSelect(result => visits.push(result.id));
+  modal.setOnCommand(command => visits.push(command.id));
+  button.click();
+  const first = controls().input;
+  first.value = 'river';
+  first.dispatchEvent(new window.Event('input'));
+  key(first, 'Enter');
+  assert.deepEqual(visits, ['river']);
+  button.click();
+  const { input } = controls();
+  assert.equal(key(input, ' ', true), false);
+  for (let i = 0; i < 2; i++) assert.equal(key(input, 'Enter', true), true);
+  assert.equal(input.value, '');
+  assert.ok(modal.isOpen());
+  key(input, 'Enter');
+  assert.equal(input.value, 'river');
+  assert.equal(key(input, 'Enter', true), true);
+  assert.ok(modal.isOpen());
+  assert.deepEqual(visits, ['river']);
+  key(input, 'Enter');
+  assert.deepEqual(visits, ['river', 'river']);
+  button.click();
+  const command = controls().input;
+  command.value = 'invoke';
+  command.dispatchEvent(new window.Event('input'));
+  assert.equal(key(command, 'Enter', true), true);
+  assert.ok(modal.isOpen());
+  key(command, 'Enter');
+  assert.deepEqual(visits, ['river', 'river', 'fixture']);
+  other.focus();
+  key(other, 'k');
+  const shortcut = controls().input;
+  key(shortcut, 'Enter', true);
+  assert.equal(shortcut.value, 'river');
+});
+
+test('Classic Search ignores malformed history and shows four distinct usable tips', t => {
+  const { window, document, load, dependencies } = mount(t);
+  dependencies['@/config/commands'] = { COMMANDS: [] };
+  dependencies['@/services/analytics'] = { trackSearchUsed() {} };
+  const { SearchModal } = load(search) as typeof import('../src/components/SearchModal.ts');
+  const invalid = JSON.stringify(['sample', 42]);
+  window.localStorage.setItem('crystalball_recent_searches', invalid);
+  const modal = new SearchModal(document.body as unknown as HTMLElement);
+  modal.open();
+  const tips = Array.from(document.querySelectorAll<InstanceType<typeof window.HTMLElement>>('.tip-item'));
+  assert.equal(tips.length, 4);
+  assert.equal(new Set(tips.map(tip => tip.dataset.tipExample)).size, 4);
+  const example = tips[0]!.dataset.tipExample;
+  tips[0]!.click();
+  assert.equal(document.querySelector<InstanceType<typeof window.HTMLInputElement>>('.search-input')!.value, example);
+  assert.equal(window.localStorage.getItem('crystalball_recent_searches'), invalid);
+  modal.close();
 });
 
 test('desktop sidebar Theme and collapsed toolbar each switch the visible icon once', t => {

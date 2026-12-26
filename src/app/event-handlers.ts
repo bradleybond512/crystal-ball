@@ -106,6 +106,7 @@ export class EventHandlerManager implements AppModule {
   private snapshotIntervalId: ReturnType<typeof setInterval> | null = null;
   private clockIntervalId: ReturnType<typeof setInterval> | null = null;
   private _unsubActivity: (() => void) | null = null;
+  private unbindSearch: (() => void) | null = null;
   private _unbindToolbarSettings: (() => void) | null = null;
   private readonly IDLE_PAUSE_MS = 2 * 60 * 1000;
   private debouncedUrlSync = debounce(() => {
@@ -167,6 +168,8 @@ export class EventHandlerManager implements AppModule {
   }
 
   destroy(): void {
+ this.unbindSearch?.();
+ this.unbindSearch = null;
  document.removeEventListener('wm:open-settings', this.boundOpenSettingsHandler);
  if (this.boundFullscreenHandler) {
  document.removeEventListener('fullscreenchange', this.boundFullscreenHandler);
@@ -244,11 +247,42 @@ export class EventHandlerManager implements AppModule {
  this.ctx.unifiedSettings = null;
   }
 
-  private setupEventListeners(): void {
- document.getElementById('searchBtn')?.addEventListener('click', () => {
+  private bindSearch(): void {
+ this.unbindSearch?.();
+ this.unbindSearch = null;
+ const button = document.getElementById('searchBtn');
+ if (!button) return;
+ const onKeyDown = (event: KeyboardEvent) => {
+ if (event.key === 'Enter' && event.repeat) event.preventDefault();
+ };
+ const open = () => {
  this.callbacks.updateSearchIndex();
- this.ctx.searchModal?.open();
+ const modal = this.ctx.searchModal;
+ modal?.open(() => {
+ if (this.unbindSearch !== unbind || this.ctx.searchModal !== modal || !button.isConnected
+ || document.getElementById('searchBtn') !== button || document.body.classList.contains('home-shell-active')
+ || button.matches(':disabled') || button.closest('[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]')) return;
+ for (let node: HTMLElement | null = button; node; node = node.parentElement) {
+ const style = window.getComputedStyle(node);
+ if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || style.opacity === '0') return;
+ }
+ const { left, top, width, height } = button.getBoundingClientRect();
+ if (width > 0 && height > 0 && button.contains(document.elementFromPoint(left + width / 2, top + height / 2))) {
+ button.focus({ preventScroll: true });
+ }
  });
+ };
+ const unbind = () => {
+ button.removeEventListener('click', open);
+ button.removeEventListener('keydown', onKeyDown);
+ };
+ button.addEventListener('click', open);
+ button.addEventListener('keydown', onKeyDown);
+ this.unbindSearch = unbind;
+  }
+
+  private setupEventListeners(): void {
+ this.bindSearch();
 
  document.getElementById('copyLinkBtn')?.addEventListener('click', async () => {
  const shareUrl = this.getShareUrl();

@@ -2136,6 +2136,15 @@ Evidence: [#2071](https://github.com/bradleybond512/crystal-ball/pull/2071) chec
 Exit condition: On a signed Mac with VoiceOver, use simulated data. Check source counts and bulk selection with a repeated name.
 Review after: 2026-12-28
 
+### UX-120 — Keep Settings filters focused and visible during selection
+
+Selecting a panel category or source region moved focus to Close. Keep active filters visible and announce their selection. Preserve search reset, bulk selection, changing categories and keyboard navigation. Use offline fixtures only.
+
+Status: MONITOR
+Evidence: [#2072](https://github.com/bradleybond512/crystal-ball/pull/2072) checks filter selection, keyboard focus and search resets.
+Exit condition: On a signed Mac with VoiceOver, use simulated data. Use Tab to reach the last category and region in both reading directions.
+Review after: 2026-12-28
+
 ### UX-089 — Release the status panel on workspace teardown
 
 Detach the status callback and release its panel before disposing of settings. Keep active workspace updates intact and verify partial setup, repeated teardown and replacement with offline fixtures.
@@ -2758,6 +2767,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-088 | Keep Finance headlines independent from quotes | DONE | [#2006](https://github.com/bradleybond512/crystal-ball/pull/2006) verifies six distinct mounted panels, localization, independent quote and news health, missing quotes and teardown. |
 | UX-118 | Count enabled sources from the current catalog | DONE | [#2032](https://github.com/bradleybond512/crystal-ball/pull/2032) covers stale preferences, empty catalogs, filtered bulk changes and individual selections. |
 | UX-121 | Show each source once per region in Settings | MONITOR | [#2071](https://github.com/bradleybond512/crystal-ball/pull/2071) checks regional rows, search and bulk selection with shared source names. |
+| UX-120 | Keep Settings filters focused and visible during selection | MONITOR | [#2072](https://github.com/bradleybond512/crystal-ball/pull/2072) checks filter selection, keyboard focus and search resets. |
 | UX-089 | Release the status panel on workspace teardown | DONE | [#2007](https://github.com/bradleybond512/crystal-ball/pull/2007) verifies single disposal, stale callback isolation, partial setup, shared ticker lifetime and Settings focus. |
 | UX-090 | Stop updating saved places in destroyed Settings panels | DONE | [#2008](https://github.com/bradleybond512/crystal-ball/pull/2008) verifies detached Places stops updating, other subscribers remain live and replacement focus and open state survive repeated teardown. |
 | UX-140 | Handle each globe wheel event once | MONITOR | [#2050](https://github.com/bradleybond512/crystal-ball/pull/2050) checks simulated wheel ownership, scrollable controls, cancellation and zoom limits. Native Mac input verification remains open. |

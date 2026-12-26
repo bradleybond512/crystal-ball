@@ -6818,6 +6818,28 @@ a.prediction-link:hover {
   gap: 8px;
 }
 
+#unifiedSettingsModal button:is(.panel-toggle-item, .source-toggle-item) {
+  appearance: none;
+  border-radius: 0;
+  color: inherit;
+  font-family: inherit;
+  line-height: inherit;
+  text-align: start;
+  min-width: 0;
+}
+
+#unifiedSettingsModal button:is(.panel-toggle-item, .source-toggle-item):focus-visible {
+  outline-offset: -3px;
+}
+
+#unifiedSettingsModal .panel-toggle-label {
+  overflow-wrap: anywhere;
+}
+
+#unifiedSettingsModal .panel-toggle-checkbox {
+  flex-shrink: 0;
+}
+
 .panel-toggle-item {
   display: flex;
   align-items: center;

@@ -520,6 +520,105 @@ test('Classic Search keeps the selected last result visible as the window shrink
   await expect(page.locator('body')).toHaveAttribute('data-selected', 'country-3');
 });
 
+test('Classic Search focus stays on the input when no rows need scrolling', async ({ page }) => {
+  const { input, list } = await openClassicSearch(page);
+  await input.fill('Qxzv country 3');
+  await expect(list.locator('.search-result-item')).toHaveCount(1);
+  for (const key of ['Tab', 'Shift+Tab']) {
+    await page.keyboard.press(key);
+    await expect(input).toBeFocused();
+  }
+  await page.keyboard.press('Enter');
+  await expect(page.locator('body')).toHaveAttribute('data-selected', 'country-3');
+});
+
+for (const direction of ['Tab', 'Shift+Tab']) {
+  test(`Classic Search focus returns to a visible selection after scrolling with ${direction}`, async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 360 });
+    const { input, selected, list, assertReachable } = await openClassicSearch(page);
+    await input.fill('Qxzv');
+    await page.keyboard.press(direction);
+    await expect(list).toBeFocused();
+    await page.keyboard.press('End');
+    await expect.poll(() => list.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(1);
+    await expect(selected).not.toBeInViewport();
+    await page.keyboard.press('Enter');
+    await expect(list).toBeFocused();
+    await page.keyboard.press(direction);
+    await assertReachable();
+    await expect(selected).toContainText('Qxzv news 0');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('body')).toHaveAttribute('data-selected', 'news-0');
+  });
+}
+
+test('Classic Search focus keeps selection visible when Tab interrupts End', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 360 });
+  const { input, list, assertReachable } = await openClassicSearch(page);
+  await input.fill('Qxzv');
+  await page.keyboard.press('Tab');
+  await expect(list).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Tab');
+  // Allow the browser's pending native End animation to finish before checking visibility.
+  await list.evaluate(async el => {
+    let top = el.scrollTop;
+    let stableSince = performance.now();
+    do {
+      await new Promise(requestAnimationFrame);
+      if (top !== el.scrollTop) {
+        top = el.scrollTop;
+        stableSince = performance.now();
+      }
+    } while (performance.now() - stableSince < 350);
+  });
+  await assertReachable();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('body')).toHaveAttribute('data-selected', 'news-0');
+});
+
+test('Classic Search focus resumes scrolling after dismissing Help', async ({ page }) => {
+  const { input, list } = await openClassicSearch(page);
+  await input.fill('Qxzv');
+  await page.keyboard.press('Tab');
+  await expect(list).toBeFocused();
+  await page.evaluate(async () => {
+    const { HelpOverlay } = await import('/src/components/HelpOverlay.ts');
+    const { installShortcuts } = await import('/src/services/keyboard/shortcut-bootstrap.ts');
+    const help = new HelpOverlay(installShortcuts().registry);
+    help.mount(document.body);
+    document.addEventListener('cb:toggle-help', () => help.toggle());
+  });
+  await page.keyboard.press('Control+Slash');
+  await expect(page.locator('.help-close')).toBeFocused();
+  await expectHit(page, '.help-close');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.help-body')).toBeFocused();
+  await page.keyboard.down('Escape');
+  await expect(list).toBeFocused();
+  await page.keyboard.down('Escape');
+  await page.keyboard.up('Escape');
+  await expect(list).toBeFocused();
+  await expect(input).toHaveValue('Qxzv');
+  await page.keyboard.press('PageDown');
+  await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.search-overlay')).toHaveCount(0);
+});
+
+test('Classic Search focus resumes on the results after dismissing Settings', async ({ page }) => {
+  const { input, list } = await openClassicSearch(page);
+  await input.fill('Qxzv');
+  await page.keyboard.press('Tab');
+  await expect(list).toBeFocused();
+  await openSettings(page);
+  await page.keyboard.press('Escape');
+  await expect(list).toBeFocused();
+  await expect(input).toHaveValue('Qxzv');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.search-overlay')).toHaveCount(0);
+});
+
 async function scrollSnapshot(page: Page) {
   return page.evaluate(() => ({
     root: document.scrollingElement!.scrollTop,

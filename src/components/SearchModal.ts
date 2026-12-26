@@ -82,6 +82,7 @@ export class SearchModal {
   private input: HTMLInputElement | null = null;
   private resultsList: HTMLElement | null = null;
   private resultsObserver: ResizeObserver | null = null;
+  private revealUntil = 0;
   private sources: SearchableSource[] = [];
   private results: SearchResult[] = [];
   private commandResults: CommandResult[] = [];
@@ -131,6 +132,7 @@ export class SearchModal {
 
   public close(): void {
  this.onCancel = undefined;
+ this.revealUntil = 0;
  this.resultsObserver?.disconnect();
  this.resultsObserver = null;
  if (this.overlay) {
@@ -165,7 +167,7 @@ export class SearchModal {
  <input type="text" class="search-input" placeholder="${this.placeholder}" autofocus />
  <kbd class="search-kbd">ESC</kbd>
  </div>
- <div class="search-results"></div>
+ <div class="search-results" tabindex="-1"></div>
  <div class="search-footer">
  <span><kbd>↑↓</kbd> ${t('modals.search.navigate')}</span>
  <span><kbd>↵</kbd> ${t('modals.search.select')}</span>
@@ -181,11 +183,28 @@ export class SearchModal {
  this.input = this.overlay.querySelector('.search-input');
  this.resultsList = this.overlay.querySelector('.search-results');
 
- this.input?.addEventListener('input', () => this.handleSearch());
+ this.input?.addEventListener('input', e => {
+ if (e.currentTarget === this.input && this.input?.isConnected) this.handleSearch();
+ });
+ this.input?.addEventListener('focus', e => {
+ if (e.currentTarget === this.input && this.resultsList) this.resultsList.tabIndex = -1;
+ });
  this.input?.addEventListener('keydown', (e) => this.handleKeydown(e));
+ this.resultsList?.addEventListener('keydown', e => this.handleKeydown(e));
 
  this.container.append(this.overlay);
  const list = this.resultsList;
+ if (list) {
+ const stopReveal = () => {
+ if (list === this.resultsList) this.revealUntil = 0;
+ };
+ this.input?.addEventListener('blur', stopReveal);
+ list.addEventListener('pointerdown', stopReveal);
+ list.addEventListener('wheel', stopReveal, { passive: true });
+ list.addEventListener('scroll', () => {
+ if (window.performance.now() < this.revealUntil) this.revealAfterResize(list);
+ });
+ }
  if (list && typeof ResizeObserver !== 'undefined') {
  this.resultsObserver = new ResizeObserver(() => this.revealAfterResize(list));
  this.resultsObserver.observe(list);
@@ -321,10 +340,7 @@ export class SearchModal {
  item.append(icon);
  item.append(title);
 
- item.addEventListener('click', () => {
- if (this.input) this.input.value = term;
- this.handleSearch();
- });
+ item.addEventListener('click', () => this.refill(item, term));
 
  this.resultsList!.append(item);
  });
@@ -363,15 +379,20 @@ export class SearchModal {
 
  this.resultsList.innerHTML = html;
 
- this.resultsList.querySelectorAll('.tip-item').forEach((el) => {
- el.addEventListener('click', () => {
- const example = (el as HTMLElement).dataset.tipExample ?? '';
- if (this.input) {
- this.input.value = example;
+ this.resultsList.querySelectorAll<HTMLElement>('.tip-item').forEach((el) => {
+ el.addEventListener('click', () => this.refill(el, el.dataset.tipExample ?? ''));
+ });
+  }
+
+  private refill(row: HTMLElement, term: string): void {
+ const input = this.input;
+ if (!input || !row.isConnected || !this.resultsList?.contains(row)) return;
+ input.value = term;
  this.handleSearch();
+ if (input !== this.input || !input.isConnected) return;
+ if (document.activeElement === document.body || this.overlay?.contains(document.activeElement)) {
+ input.focus({ preventScroll: true });
  }
- });
- });
   }
 
   private get totalResultCount(): number {
@@ -461,6 +482,7 @@ export class SearchModal {
 
  this.resultsList.querySelectorAll('.search-result-item').forEach((el) => {
  el.addEventListener('click', () => {
+ if (!el.isConnected || !this.resultsList?.contains(el)) return;
  const value = (el as HTMLElement).dataset.index ?? '';
  const index = Number.parseInt(value.length ? value : '0');
  this.selectResult(index);
@@ -479,8 +501,44 @@ export class SearchModal {
  return escapedText.replace(regex, '<mark>$1</mark>');
   }
 
+  private cycleFocus(list: HTMLElement, fromInput: boolean): void {
+ if (fromInput && list.scrollHeight > list.clientHeight) {
+ list.tabIndex = 0;
+ list.focus({ preventScroll: true });
+ return;
+ }
+ this.input?.focus({ preventScroll: true });
+ // Native End or PageDown scrolling can continue after Tab moves focus.
+ if (!fromInput && document.activeElement === this.input) this.revealUntil = window.performance.now() + 400;
+ this.revealAfterResize(list);
+  }
+
   private handleKeydown(e: KeyboardEvent): void {
- if (e.currentTarget !== this.input) return;
+ const input = this.input;
+ const list = this.resultsList;
+ if (!input?.isConnected || !list?.isConnected || e.defaultPrevented || e.isComposing) return;
+ if (e.currentTarget !== input && e.currentTarget !== list) return;
+ if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+ e.preventDefault();
+ e.stopPropagation();
+ this.cycleFocus(list, e.currentTarget === input);
+ return;
+ }
+ if (e.key === 'Escape') {
+ e.preventDefault();
+ e.stopPropagation();
+ if (!e.repeat) this.cancel();
+ return;
+ }
+ if (e.currentTarget === list) {
+ const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+ if (plain || e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'ArrowDown') e.stopPropagation();
+ return;
+ }
+ this.handleInputKey(e);
+  }
+
+  private handleInputKey(e: KeyboardEvent): void {
  switch (e.key) {
  case 'ArrowDown': {
  e.preventDefault();
@@ -496,11 +554,6 @@ export class SearchModal {
  e.preventDefault();
  if (e.repeat && this.onCancel) return;
  this.selectResult(this.selectedIndex);
- break;
- }
- case 'Escape': {
- e.preventDefault();
- this.cancel();
  break;
  }
  }

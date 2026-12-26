@@ -29,6 +29,15 @@ export interface SearchManagerCallbacks {
   openCountryBriefByCode: (code: string, country: string) => void;
 }
 
+function isVisiblePalette(root: HTMLElement): boolean {
+  if (root.closest('[hidden], [inert], [aria-hidden="true"], .closing')) return false;
+  for (let node: HTMLElement | null = root; node; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+  }
+  return true;
+}
+
 export class SearchManager implements AppModule {
   private ctx: AppContext;
   private callbacks: SearchManagerCallbacks;
@@ -227,14 +236,19 @@ export class SearchManager implements AppModule {
  this.ctx.searchModal.setOnCommand((cmd) => this.handleCommand(cmd));
 
  this.boundKeydownHandler = (e: KeyboardEvent) => {
- if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+ if (!(e.metaKey || e.ctrlKey) || e.key !== 'k' || e.defaultPrevented || e.isComposing) return;
+ for (const palette of document.querySelectorAll<HTMLElement>('.cmdk-v2-overlay')) {
+ if (!isVisiblePalette(palette)) continue;
+ if (e.repeat || e.target === palette.querySelector('.cmdk-v2-input')) e.preventDefault();
+ return;
+ }
  e.preventDefault();
+ if (e.repeat) return;
  if (this.ctx.searchModal?.isOpen()) {
  this.ctx.searchModal.close();
  } else {
  this.updateSearchIndex();
  this.ctx.searchModal?.open();
- }
  }
  };
  document.addEventListener('keydown', this.boundKeydownHandler);

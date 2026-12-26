@@ -2322,6 +2322,15 @@ Evidence: [#2158](https://github.com/bradleybond512/crystal-ball/pull/2158) cove
 Exit condition: In a signed Mac build, open Classic Search from the header by keyboard and pointer. Check the original button regains focus after Escape or backdrop dismissal and VoiceOver announces it. Verify result selection keeps focus at its destination.
 Review after: 2026-12-28
 
+### UX-212 — Keep Classic Search and the command palette from opening together
+
+In offline Chromium, Control+K opened both search surfaces. Command+K while typing in the palette also moved focus to a covered Classic Search input. Keep the foreground search in control of the shortcut.
+
+Status: MONITOR
+Evidence: [#2159](https://github.com/bradleybond512/crystal-ball/pull/2159) checks shortcut routing with synthetic data, including keys pressed while typing and after focus leaves the Classic Search input.
+Exit condition: In a signed Mac build, try Command+K and Control+K from the workspace and from each search. Verify only one search opens, palette text and focus survive a second shortcut in the input, and Classic Search dismisses without opening the palette. Repeat with VoiceOver.
+Review after: 2026-12-28
+
 ### UX-199 — Identify the SIGINT legend as an event key
 
 Label the three map swatches as event types so readers can distinguish them from the separate cluster score colors. Verify the rendered key offline. Keep map placement, visibility, sources and scoring unchanged.
@@ -2551,6 +2560,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-209 | Keep Settings above the same workspace | MONITOR | [#2156](https://github.com/bradleybond512/crystal-ball/pull/2156) checks workspace ownership. Signed Mac and VoiceOver checks remain open. |
 | UX-210 | Open Settings with Command+Comma on the web | MONITOR | [#2157](https://github.com/bradleybond512/crystal-ball/pull/2157) covers all four web variants. Mac browser and native verification remain open. |
 | UX-211 | Return focus to Classic Search after cancellation | MONITOR | [#2158](https://github.com/bradleybond512/crystal-ball/pull/2158) covers Escape and backdrop dismissal. Signed Mac and VoiceOver checks remain open. |
+| UX-212 | Keep Classic Search and the command palette from opening together | MONITOR | [#2159](https://github.com/bradleybond512/crystal-ball/pull/2159) covers both search surfaces. Signed Mac and VoiceOver checks remain open. |
 | UX-199 | Identify the SIGINT legend as an event key | MONITOR | [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) checks the event heading and swatch-to-point color matches with offline fixtures. Packaged Mac legend and large-text verification remain open. |
 | UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 | UX-190 | Keep panel methodology disclosures in sync | MONITOR | [Candidate #2108](https://github.com/bradleybond512/crystal-ball/pull/2108) adds focused synthetic regression coverage; hosted checks and installed macOS VoiceOver acceptance remain open. |

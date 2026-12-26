@@ -214,6 +214,157 @@ for (const [reason, skipped] of [
   });
 }
 
+for (const kind of ['panel', 'source'] as const) {
+  for (const direction of ['ltr', 'rtl'] as const) {
+    test(`Settings ${direction} ${kind} results have one Tab stop and keep focus on the toggled key`, async () => {
+      const names = ['Alpha', 'Bravo & <West>', 'Charlie'];
+      const panels = Object.fromEntries(names.map(name => [name, { name, enabled: true }]));
+      const disabled = new Set<string>();
+      const calls: string[] = [];
+      const { settings, overlay } = mount({
+        setPanelsEnabled: () => calls.push('bulk panels'),
+        setSourcesEnabled: () => calls.push('bulk sources'),
+        getPanelSettings: () => panels,
+        togglePanel(name: string) {
+          calls.push(name);
+          panels[name]!.enabled = !panels[name]!.enabled;
+        },
+        getAllSourceNames: () => names,
+        getDisabledSources: () => disabled,
+        toggleSource(name: string) {
+          calls.push(name);
+          if (disabled.has(name)) disabled.delete(name);
+          else disabled.add(name);
+        },
+      });
+      settings.open(kind === 'panel' ? 'panels' : 'sources');
+      const rows = () => [...overlay.querySelectorAll<HTMLButtonElement>(`.${kind}-toggle-item`)];
+      const tabStops = () => rows().filter(row => row.tabIndex === 0).map(row => row.dataset[kind]);
+      assert.deepEqual(tabStops(), ['Alpha']);
+      for (const [i, row] of rows().entries()) {
+        assert.equal(row.tagName, 'BUTTON');
+        assert.equal(row.type, 'button');
+        assert.equal(row.getAttribute('aria-pressed'), 'true');
+        assert.equal(row.querySelector(`.${kind}-toggle-label`)?.textContent, names[i]);
+        assert.equal(row.querySelector(`.${kind}-toggle-checkbox`)?.getAttribute('aria-hidden'), 'true');
+      }
+      const toolbar = rows()[0]!.closest('[role=toolbar]');
+      assert.equal(toolbar?.getAttribute('aria-label'), kind === 'panel' ? 'Panels' : 'Sources');
+      const grid = rows()[0]!.parentElement!;
+      overlay.dir = direction === 'rtl' ? 'ltr' : 'rtl';
+      grid.style.direction = direction;
+      const next = direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+      const previous = direction === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+      rows()[0]!.focus();
+      for (const [press, index] of [
+        [previous, 0], [next, 1], [previous, 0], ['ArrowUp', 0], ['ArrowDown', 1],
+        ['End', 2], [next, 2], ['ArrowDown', 2], ['ArrowUp', 1], ['Home', 0], [next, 1],
+      ] as const) {
+        assert.equal(key(press).defaultPrevented, true, press);
+        assert.deepEqual(tabStops(), [names[index]]);
+        assert.ok(document.activeElement === rows()[index]);
+      }
+      for (const options of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { shiftKey: true }, { isComposing: true }, {}]) {
+        const event = new browser.KeyboardEvent('keydown', { key: next, bubbles: true, cancelable: true, ...options });
+        const canceled = Object.keys(options).length === 0;
+        if (canceled) event.preventDefault();
+        rows()[1]!.dispatchEvent(event);
+        assert.equal(event.defaultPrevented, canceled);
+        assert.ok(document.activeElement === rows()[1]);
+        assert.deepEqual(tabStops(), [names[1]]);
+      }
+      assert.equal(key('Enter').defaultPrevented, false);
+      assert.equal(key(' ').defaultPrevented, false);
+      assert.equal(key('Tab').defaultPrevented, false);
+      assert.equal(key('Tab', true).defaultPrevented, false);
+      assert.deepEqual(calls, []);
+      const retired = rows()[1]!;
+      retired.querySelector<HTMLElement>(`.${kind}-toggle-label`)!.click();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      assert.deepEqual(calls, ['Bravo & <West>']);
+      assert.deepEqual(tabStops(), ['Bravo & <West>']);
+      assert.ok(document.activeElement === rows()[1]);
+      assert.equal(rows()[1]!.getAttribute('aria-pressed'), 'false');
+      rows()[1]!.click();
+      assert.equal(rows()[1]!.getAttribute('aria-pressed'), 'true');
+      assert.ok(document.activeElement === rows()[1]);
+      assert.deepEqual(calls, [names[1], names[1]]);
+      assert.equal(key(previous).defaultPrevented, true);
+      assert.ok(document.activeElement === rows()[0]);
+      assert.deepEqual(tabStops(), ['Alpha']);
+      retired.click();
+      assert.deepEqual(calls, [names[1], names[1]]);
+    });
+  }
+}
+
+test('malformed enabled flags cannot add attributes or override the announced panel state', () => {
+  const { settings, overlay } = mount({
+    getPanelSettings: () => ({
+      alpha: { name: 'Alpha', enabled: 'false" data-fixture="unexpected' },
+      bravo: { name: 'Bravo', enabled: null },
+    }),
+  });
+  settings.open('panels');
+  const rows = [...overlay.querySelectorAll('.panel-toggle-item')];
+  assert.deepEqual(rows.map(row => row.getAttribute('aria-pressed')), ['true', 'false']);
+  assert.deepEqual(rows.map(row => row.classList.contains('active')), [true, false]);
+  assert.ok(!overlay.querySelector('[data-fixture]'));
+});
+
+test('Settings yields arrows to a wizard or palette before focus moves to the foreground', () => {
+  const palette = mountPalette();
+  const wizard = document.createElement('div');
+  wizard.className = 'setup-wizard-overlay';
+  try {
+    const { settings, overlay } = mount({ getAllSourceNames: () => ['Alpha', 'Bravo'] });
+    settings.open('sources');
+    const rows = overlay.querySelectorAll<HTMLButtonElement>('.source-toggle-item');
+    rows[0]!.focus();
+    document.body.append(wizard);
+    assert.equal(key('ArrowDown').defaultPrevented, false);
+    assert.ok(document.activeElement === rows[0]);
+    wizard.remove();
+    assert.equal(key('ArrowDown').defaultPrevented, true);
+    assert.ok(document.activeElement === rows[1]);
+    palette.open();
+    assert.ok(document.activeElement === rows[1]);
+    assert.equal(key('ArrowUp').defaultPrevented, false);
+    assert.ok(document.activeElement === rows[1]);
+  } finally {
+    wizard.remove();
+    palette.destroy();
+  }
+});
+
+test('external panel refresh preserves a surviving key, recovers to search and leaves unrelated focus alone', async () => {
+  const panels = new Map([['alpha', { name: 'Alpha', enabled: true }], ['bravo', { name: 'Bravo', enabled: true }]]);
+  const { settings, overlay } = mount({ getPanelSettings: () => Object.fromEntries(panels) });
+  settings.open('panels');
+  const refresh = async () => {
+    settings.refreshPanelToggles();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  };
+  const bravo = () => overlay.querySelector<HTMLElement>('[data-panel="bravo"]')!;
+  bravo().focus();
+  panels.delete('alpha');
+  panels.set('alpha', { name: 'Alpha', enabled: true });
+  panels.set('bravo', { name: 'Bravo', enabled: false });
+  await refresh();
+  assert.ok(document.activeElement === bravo());
+  assert.equal(bravo().tabIndex, 0);
+  assert.equal(bravo().getAttribute('aria-pressed'), 'false');
+  panels.delete('bravo');
+  await refresh();
+  assert.ok(document.activeElement === overlay.querySelector('.panels-search input'));
+  const bulk = overlay.querySelector<HTMLButtonElement>('.panels-select-all')!;
+  bulk.focus();
+  panels.clear();
+  await refresh();
+  assert.ok(document.activeElement === bulk);
+  assert.equal(overlay.querySelectorAll('.panel-toggle-item').length, 0);
+});
+
 test('a removed focused control recovers inside Settings without stealing focus on unrelated updates', async () => {
   const { settings, overlay, trigger } = mount();
   settings.open();

@@ -2421,6 +2421,15 @@ Evidence: [#2163](https://github.com/bradleybond512/crystal-ball/pull/2163) chec
 Exit condition: In a signed Mac build with VoiceOver, type into the Home pin picker, dossier and Library filter. Select text and press Command+K. Verify that the selection and focus stay in place. Repeat from Library in Classic.
 Review after: 2026-12-28
 
+### UX-218 — Keep a held Escape from dismissing the Analyst HUD
+
+After dismissing a foreground dialog, holding Escape can also close HUD preferences or the HUD. Require a fresh Escape press for each dismissal and preserve Tab navigation.
+
+Status: MONITOR
+Evidence: [#2165](https://github.com/bradleybond512/crystal-ball/pull/2165) checks repeated Escape, fresh presses, focus traversal and the saved HUD state.
+Exit condition: In a signed Mac build with VoiceOver, open a dialog over the HUD and hold Escape. Verify only the dialog closes. Release and press Escape again to dismiss HUD preferences or the HUD. Verify Tab and Shift+Tab still work.
+Review after: 2026-12-28
+
 ### UX-154 — Keep keyboard navigation inside the shortcut reference
 
 Opening Help left focus behind it, so pressing Enter changed the sidebar preference. Focus Close on open, keep the shortcut list keyboard-scrollable, handle Escape and return focus to the launcher. Defer to visible foreground dialogs and preserve key bindings and modal stacking.
@@ -2688,6 +2697,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-215 | Keep hidden recents inactive when Classic Search has no matches | MONITOR | [#2161](https://github.com/bradleybond512/crystal-ball/pull/2161) checks unmatched queries and visible history. Signed Mac and VoiceOver verification remain open. |
 | UX-216 | Keep the Home shortcut from covering Classic Search | MONITOR | [#2162](https://github.com/bradleybond512/crystal-ball/pull/2162) checks the Home shortcut with visible and dismissed search overlays. Signed Mac and VoiceOver verification remain open. |
 | UX-217 | Keep Classic Search from opening behind Home and Library editors | MONITOR | [#2163](https://github.com/bradleybond512/crystal-ball/pull/2163) checks editor focus, selection and shortcut routing with active and inactive overlays. Signed Mac and VoiceOver verification remain open. |
+| UX-218 | Keep a held Escape from dismissing the Analyst HUD | MONITOR | [#2165](https://github.com/bradleybond512/crystal-ball/pull/2165) checks repeated Escape and HUD visibility. Signed Mac and VoiceOver checks remain open. |
 | UX-154 | Keep keyboard navigation inside the shortcut reference | MONITOR | [#2067](https://github.com/bradleybond512/crystal-ball/pull/2067) checks keyboard scrolling, pointer focus on the heading and backdrop, dialog ownership and restoration. |
 | UX-199 | Identify the SIGINT legend as an event key | MONITOR | [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) checks the event heading and swatch-to-point color matches with offline fixtures. Packaged Mac legend and large-text verification remain open. |
 | UX-200 | Keep the Analyst HUD from taking focus behind Help | MONITOR | [#2147](https://github.com/bradleybond512/crystal-ball/pull/2147) checks HUD admission and Help focus after command selection. |

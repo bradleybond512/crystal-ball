@@ -22,6 +22,90 @@ function installDom(): Window {
   return happyWindow;
 }
 
+for (const choice of ['Open Settings', 'reentry', 'Escape', 'Skip for now', 'detached']) {
+  test(`Welcome honors only its first valid Settings choice (${choice})`, async t => {
+    installDom();
+    const { WelcomeFlow } = await import('../WelcomeFlow.ts');
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    t.after(() => { document.body.replaceChildren(); });
+    document.body.classList.add('animations-paused');
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const actions: unknown[] = [];
+    const button = (text: string) => [...document.querySelectorAll('button')].find(el => el.textContent === text)!;
+    document.addEventListener('wm:open-settings', event => {
+      actions.push(['open', (event as CustomEvent).detail, document.activeElement === opener]);
+    });
+    const flow = new WelcomeFlow({ onComplete: () => {
+      actions.push('complete');
+      if (choice === 'reentry') button('Open Settings').dispatchEvent(new Event('click', { bubbles: true }));
+    } });
+    flow.show();
+    button('Skip for now').click();
+    button('Continue').click();
+    const settings = button('Open Settings');
+    if (choice === 'detached') {
+      settings.remove();
+      settings.click();
+      assert.deepEqual(actions, []);
+      assert.equal(WelcomeFlow.shouldShow(), true);
+      return;
+    }
+    settings.focus();
+    if (choice === 'Escape') {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    } else if (choice === 'Skip for now') button(choice).click();
+    else settings.click();
+    const expected = choice === 'Open Settings' || choice === 'reentry'
+      ? ['complete', ['open', null, true]] : ['complete'];
+    assert.deepEqual(actions, expected);
+    assert.equal(WelcomeFlow.shouldShow(), false);
+    settings.click();
+    assert.deepEqual(actions, expected);
+    t.mock.timers.tick(500);
+    assert.equal(settings.isConnected, false);
+    settings.click();
+    assert.deepEqual(actions, expected);
+  });
+}
+
+for (const end of ['animationend', 'timer']) {
+  test(`Welcome protects returning focus only during close until ${end}`, async t => {
+    installDom();
+    const { WelcomeFlow } = await import('../WelcomeFlow.ts');
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    t.after(() => { document.body.replaceChildren(); });
+    document.body.classList.add('animations-paused');
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    new WelcomeFlow().show();
+    const modal = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const backdrop = modal.parentElement!;
+    for (const label of ['Skip for now', 'Continue']) {
+      [...modal.querySelectorAll('button')].find(button => button.textContent === label)!.click();
+    }
+    assert.equal(modal.querySelector('h2')?.textContent, 'Connect your data sources');
+    function pointerCanceled() {
+      const event = new Event('pointerdown', { bubbles: true, cancelable: true });
+      backdrop.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+    assert.equal(modal.inert, false);
+    assert.equal(pointerCanceled(), false);
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(document.activeElement === opener, true);
+    assert.equal(modal.inert, true);
+    assert.equal(pointerCanceled(), true);
+    if (end === 'animationend') backdrop.dispatchEvent(new Event('animationend'));
+    else t.mock.timers.tick(500);
+    assert.equal(backdrop.isConnected, false);
+    assert.equal(pointerCanceled(), false);
+    assert.equal(document.activeElement === opener, true);
+  });
+}
+
 test('source-connect step separates auth wiring and derives optional unlocks from runtime metadata', async () => {
   const happyWindow = installDom();
   const { WelcomeFlow, WELCOME_SOURCE_GROUPS } = await import('../WelcomeFlow.ts');

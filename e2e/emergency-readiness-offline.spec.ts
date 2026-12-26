@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 interface SeededReadinessState {
   snapshotKey: string;
@@ -15,12 +15,56 @@ interface SeededReadinessState {
   placeLabel: string;
 }
 
-function isLoopbackHttp(url: URL): boolean {
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return true;
-  return url.hostname === 'localhost'
-    || url.hostname === '127.0.0.1'
-    || url.hostname === '[::1]';
+test.use({ serviceWorkers: 'block' });
+
+const fsModules = '/@fs' + realpathSync('node_modules') + '/';
+
+function allowOfflineAsset(origin: string, method: string, url: URL): boolean {
+  if (url.origin !== origin || !['GET', 'HEAD'].includes(method)) return false;
+  const { pathname } = url;
+  return pathname === '/' || pathname === '/tests/runtime-harness.html' || pathname === '/src-tauri/sidecar/nws-alert-row.mjs'
+    || /^\/(?:src|@vite|@id|node_modules|assets|data|fonts|icons|images)\//.test(pathname)
+    || pathname.startsWith('/.vite-startup-local/deps/')
+    || pathname.startsWith(fsModules)
+    || /^\/(?:vite\.svg|favicon(?:\.ico|\.svg)|manifest\.webmanifest|version\.json|apple-touch-icon\.png)$/.test(pathname);
 }
+
+async function blockOfflineRequests(page: Page, baseURL: string) {
+  const { origin, protocol, hostname } = new URL(baseURL);
+  if (!['http:', 'https:'].includes(protocol) || !['localhost', '127.0.0.1', '[::1]'].includes(hostname)) {
+    throw new Error('Loopback baseURL required');
+  }
+  const blocked = { requests: 0, sockets: 0 };
+  const context = page.context();
+  await context.routeWebSocket(/.*/, async ws => {
+    blocked.sockets++;
+    await ws.close();
+  });
+  await context.route('**/*', async route => {
+    const request = route.request();
+    if (allowOfflineAsset(origin, request.method(), new URL(request.url()))) {
+      await route.continue();
+      return;
+    }
+    blocked.requests++;
+    await route.abort('internetdisconnected');
+  });
+  return blocked;
+}
+
+test('offline routing only allows static reads from the fixture origin', () => {
+  const origin = 'http://127.0.0.1:4173';
+  const allowed = (method: string, path: string) => allowOfflineAsset(origin, method, new URL(path, origin));
+  for (const path of ['/', '/tests/runtime-harness.html', '/src/main.ts?v=1', '/@vite/client', fsModules + 'fixture/index.js']) {
+    expect(allowed('GET', path), path).toBe(true);
+  }
+  expect(allowed('HEAD', '/assets/icon.svg')).toBe(true);
+  expect(allowed('POST', '/src/main.ts')).toBe(false);
+  for (const path of ['/api/earthquake/fixture', '/api/news/v1/items', '/api/rss-proxy?fixture=true', '/ws/aisstream',
+    '/tests/other.html', 'http://127.0.0.1:4174/src/main.ts', 'https://example.invalid/src/main.ts']) {
+    expect(allowed('GET', path), path).toBe(false);
+  }
+});
 
 async function seedReadinessState(page: Page): Promise<SeededReadinessState> {
   return page.evaluate(async () => {
@@ -218,29 +262,10 @@ async function seedReadinessState(page: Page): Promise<SeededReadinessState> {
   });
 }
 
-async function attachExternalAttempts(testInfo: TestInfo, attempts: readonly string[]): Promise<void> {
-  const unique = [...new Set(attempts)].sort();
-  const report = unique.length === 0 ? '(none)' : unique.join('\n');
-  console.log(`[UX-003 offline] blocked external requests (${unique.length} unique):\n${report}`);
-  await testInfo.attach('blocked-external-requests.txt', {
-    body: Buffer.from(`${report}\n`),
-    contentType: 'text/plain',
-  });
-}
-
-test('Emergency Readiness restores exact local evidence after an external-network-blocked reload', async ({ page }, testInfo) => {
+test('Emergency Readiness restores exact local evidence after an external-network-blocked reload', async ({ page, baseURL }, testInfo) => {
   test.slow();
-  const externalAttempts: string[] = [];
-  await page.route('**/*', async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    if (!isLoopbackHttp(url)) {
-      externalAttempts.push(`${request.method()} ${url.href}`);
-      await route.abort('internetdisconnected');
-      return;
-    }
-    await route.continue();
-  });
+  if (!baseURL) throw new Error('Loopback baseURL required');
+  const blocked = await blockOfflineRequests(page, baseURL);
 
   try {
     await page.goto('/tests/runtime-harness.html');
@@ -323,7 +348,12 @@ test('Emergency Readiness restores exact local evidence after an external-networ
       window as typeof window & { __ux003Pwned?: boolean }
     ).__ux003Pwned)).toBeUndefined();
   } finally {
-    await attachExternalAttempts(testInfo, externalAttempts);
+    const report = `Blocked ${blocked.requests} requests and ${blocked.sockets} WebSockets`;
+    console.log(`[UX-003 offline] ${report}`);
+    await testInfo.attach('blocked-external-requests.txt', {
+      body: Buffer.from(`${report}\n`),
+      contentType: 'text/plain',
+    });
   }
 });
 
@@ -336,23 +366,7 @@ declare global {
 }
 
 async function openFromHome(page: Page, baseURL: string): Promise<void> {
-  const origin = new URL(baseURL).origin;
-  const fsModules = '/@fs' + realpathSync('node_modules') + '/';
-  await page.context().routeWebSocket(/.*/, ws => ws.close());
-  await page.route('**/*', async route => {
-    const request = route.request();
-    const { origin: requestOrigin, pathname } = new URL(request.url());
-    const staticPath = pathname === '/' || pathname === '/src-tauri/sidecar/nws-alert-row.mjs'
-      || /^\/(?:src|@vite|@id|node_modules|assets|data|fonts|icons|images)\//.test(pathname)
-      || pathname.startsWith('/.vite-startup-local/deps/')
-      || pathname.startsWith(fsModules)
-      || /^\/(?:vite\.svg|favicon(?:\.ico|\.svg)|manifest\.webmanifest|version\.json|apple-touch-icon\.png)$/.test(pathname);
-    if (requestOrigin !== origin || !['GET', 'HEAD'].includes(request.method()) || !staticPath) {
-      await route.abort('blockedbyclient');
-      return;
-    }
-    await route.continue();
-  });
+  await blockOfflineRequests(page, baseURL);
   await page.addInitScript(() => {
     localStorage.setItem('cb:onboarding-complete', 'true');
     localStorage.setItem('wm-analytics-consent', 'false');
@@ -417,7 +431,6 @@ async function activeKeyboardFocus(page: Page): Promise<string> {
 test.describe('Library keyboard', () => {
   test.skip((process.env.VITE_VARIANT || process.env.SITE_VARIANT || 'full') !== 'full',
     'The real Home Shell flow uses the full variant');
-  test.use({ serviceWorkers: 'block' });
 
   test('Library panel header keeps Classic and Close reachable after compact resize', async ({ page, baseURL }) => {
     if (!baseURL) throw new Error('Loopback baseURL required');

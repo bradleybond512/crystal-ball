@@ -6,6 +6,8 @@ import path from 'node:path';
 import { build } from 'esbuild';
 import { Window } from 'happy-dom';
 import { JulianDate } from 'cesium';
+import { HelpOverlay } from '../HelpOverlay.ts';
+import { createShortcutRegistry } from '../../services/keyboard/shortcut-registry.ts';
 import { GlobeTimeMachine } from '../GlobeTimeMachine.ts';
 import { TimeScrubberHud } from '../TimeScrubberHud.ts';
 import { Globe4DManager } from '../gods-vision/Globe4DManager.ts';
@@ -527,6 +529,95 @@ async function mountGlobeSearch(t: TestContext) {
   };
   return { view, state, input, actions };
 }
+
+async function mountGlobeHelp(t: TestContext) {
+  const { view, canvas, state } = await mountTimelineHost(t);
+  const { actions } = state;
+  view.toggleNavigation = () => actions.push('navigation');
+  view.hud = {
+    toggleTerminator: () => actions.push('lighting'), updateFlyMode() {}, destroy() {},
+  };
+  view.flyMode = {
+    isActive: false, destroy() {},
+    enter: () => actions.push('fly'), exit: () => actions.push('exit'),
+    toggleCockpit: () => actions.push('cockpit'),
+    switchSubMode: (mode: number) => actions.push(`mode ${mode}`),
+  };
+  const help = new HelpOverlay(createShortcutRegistry());
+  help.mount(document.body);
+  t.after(() => help.destroy());
+  help.show();
+  const close = document.querySelector<HTMLButtonElement>('.help-close')!;
+  const body = document.querySelector<HTMLElement>('.help-body')!;
+  close.focus();
+  return { help, close, body, canvas, view, actions, playback: state.consumer! };
+}
+
+test('visible Help owns shortcut keys even when a key lands on the globe canvas', async t => {
+  const { close, canvas, actions } = await mountGlobeHelp(t);
+  for (const target of [close, canvas]) {
+    for (const letter of ['n', 'f', 'l']) assert.equal(key(target, letter).defaultPrevented, false);
+    assert.deepEqual(actions, []);
+  }
+  close.click();
+  for (const letter of ['n', 'f', 'l']) key(canvas, letter);
+  assert.deepEqual(actions, ['navigation', 'fly', 'lighting']);
+});
+
+test('visible Help leaves bookmark shortcuts to other listeners until hidden or destroyed', async t => {
+  const { help, close, body, canvas, view, actions } = await mountGlobeHelp(t);
+  view.globe.cesiumViewer.camera = { positionCartographic: { height: 1000, latitude: 0, longitude: 0 }, heading: 0, pitch: 0 };
+  const received: string[] = [];
+  const observe = (event: KeyboardEvent) => received.push(event.key);
+  window.addEventListener('keydown', observe);
+  t.after(() => window.removeEventListener('keydown', observe));
+  const bookmarks = (target: HTMLElement) => [
+    key(target, '1', { metaKey: true }).defaultPrevented,
+    key(target, '5', { ctrlKey: true }).defaultPrevented,
+  ];
+  for (const target of [close, body, canvas]) {
+    const consumed = bookmarks(target);
+    assert.deepEqual(actions, []);
+    assert.deepEqual(consumed, [false, false]);
+    assert.deepEqual(received.splice(0), ['1', '5']);
+  }
+  help.hide();
+  assert.deepEqual(bookmarks(canvas), [true, true]);
+  assert.deepEqual(actions, ['bookmark 1', 'bookmark 5']);
+  help.show();
+  assert.deepEqual(bookmarks(canvas), [false, false]);
+  assert.deepEqual(actions, ['bookmark 1', 'bookmark 5']);
+  help.destroy();
+  assert.deepEqual(bookmarks(canvas), [true, true]);
+  assert.deepEqual(actions, ['bookmark 1', 'bookmark 5', 'bookmark 1', 'bookmark 5']);
+});
+
+test('Space remains available to scroll Help without changing globe playback', async t => {
+  const { help, body, canvas, playback } = await mountGlobeHelp(t);
+  body.tabIndex = 0;
+  body.focus();
+  assert.equal(key(body).defaultPrevented, false);
+  assert.equal(playback.isPlaying(), false);
+  help.hide();
+  assert.equal(key(canvas).defaultPrevented, true);
+  assert.equal(playback.isPlaying(), true);
+  help.show();
+  assert.equal(key(canvas).defaultPrevented, false);
+  assert.equal(playback.isPlaying(), true);
+  help.destroy();
+  assert.equal(key(canvas).defaultPrevented, true);
+  assert.equal(playback.isPlaying(), false);
+});
+
+test('Help protects an active flight until the overlay unmounts', async t => {
+  const { help, close, canvas, view, actions } = await mountGlobeHelp(t);
+  view.flyMode.isActive = true;
+  for (const value of ['c', '2', 'f']) key(close, value);
+  assert.deepEqual(actions, []);
+  help.destroy();
+  for (const value of ['c', '2', 'f']) key(canvas, value);
+  assert.deepEqual(actions, ['cockpit', 'mode 2', 'exit']);
+});
 
 test('globe search keeps typing local while Escape and explicit bookmarks still reach the host', async t => {
   const { view, state, input, actions } = await mountGlobeSearch(t);

@@ -568,7 +568,28 @@ export class HomeShellOverlay {
   }
 
   private renderBriefing(view: BriefingView): void {
-    this.contextBandsEl?.replaceChildren(...view.bands.map((b) => renderBand(b)));
+    const bands = this.contextBandsEl;
+    if (!bands) return;
+    const next = document.createDocumentFragment();
+    next.append(...view.bands.map((b) => renderBand(b)));
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || active.parentElement?.parentElement !== bands
+      || uniqueBriefingRow(bands, active) !== active) {
+      bands.replaceChildren(next);
+      return;
+    }
+    const replacement = uniqueBriefingRow(next, active);
+    if (!replacement) {
+      bands.replaceChildren(next);
+      return;
+    }
+    // Keep the native button attached between Space keydown and keyup.
+    const band = active.parentElement;
+    const nextBand = replacement.parentElement!;
+    active.textContent = replacement.textContent;
+    band.className = nextBand.className;
+    replaceSiblings(active, replacement);
+    replaceSiblings(band, nextBand);
   }
 
   private briefingLauncher(source: HTMLElement): (() => HTMLElement | null) | undefined {
@@ -1109,6 +1130,23 @@ function button(className: string, action: string, label: string): HTMLButtonEle
   b.dataset.action = action;
   b.textContent = label;
   return b;
+}
+
+function uniqueBriefingRow(root: ParentNode, active: HTMLElement): HTMLElement | undefined {
+  const { bandKind, situationId } = active.dataset;
+  const rows = [...root.querySelectorAll<HTMLElement>('button.hs-band-link')].filter(
+    row => row.dataset.bandKind === bandKind && row.dataset.situationId === situationId,
+  );
+  return rows.length === 1 ? rows[0] : undefined;
+}
+
+function replaceSiblings(anchor: HTMLElement, replacement: HTMLElement): void {
+  const fresh = [...replacement.parentNode!.children];
+  const index = fresh.indexOf(replacement);
+  while (anchor.previousElementSibling) anchor.previousElementSibling.remove();
+  while (anchor.nextElementSibling) anchor.nextElementSibling.remove();
+  anchor.before(...fresh.slice(0, index));
+  anchor.after(...fresh.slice(index + 1));
 }
 
 function renderBand(b: BriefingBandView): HTMLElement {

@@ -1631,6 +1631,15 @@ Evidence: [#2081](https://github.com/bradleybond512/crystal-ball/pull/2081) focu
 Exit condition: On a signed Mac build, open a briefing dossier. Check Tab, VoiceOver and return to the matching row after refresh. Escape should dismiss the Analyst HUD before the dossier.
 Review after: 2026-12-28
 
+### UX-168 — Preserve briefing keyboard activation through refresh
+
+The ten-second Home update removes the focused briefing button before Enter or Space can open it. Keep that button connected while its situation remains in the same band. Refresh text and ordering, remove stale targets and never redirect activation to another band. Use offline fixtures and keep timing and data unchanged.
+
+Status: MONITOR
+Evidence: [#2082](https://github.com/bradleybond512/crystal-ball/pull/2082) keeps the unique focused button attached while updating both the row and its surroundings.
+Exit condition: On a signed Mac with VoiceOver, use a supported window size. Hold Space across a refresh and release it, then check a fresh Enter after refresh. Confirm each action opens the intended briefing.
+Review after: 2026-12-28
+
 ### UX-069 — Align auto-PR messaging with the actual publication path
 
 Status: DONE
@@ -2637,6 +2646,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-164 | Keep keyboard focus with panels opened from the Library | MONITOR | [#2078](https://github.com/bradleybond512/crystal-ball/pull/2078) focuses the named panel frame and returns to the Home Library button on dismissal. |
 | UX-166 | Keep dossier actions reachable below the Home header | MONITOR | [#2080](https://github.com/bradleybond512/crystal-ball/pull/2080) clears the Home header, keeps compact controls reachable and resets drawer scroll on open. |
 | UX-167 | Keep keyboard focus with the briefing dossier | MONITOR | [#2081](https://github.com/bradleybond512/crystal-ball/pull/2081) focuses the open drawer and restores the matching briefing row after a refresh. |
+| UX-168 | Preserve briefing keyboard activation through refresh | MONITOR | [#2082](https://github.com/bradleybond512/crystal-ball/pull/2082) keeps the unique focused button attached while updating both the row and its surroundings. |
 | UX-069 | Auto-PR workflow warning | DONE | #1925 and [hosted acceptance](validation/UX-069-HOSTED-ACCEPTANCE.md) in #1962. Two draft pushes preserved explicit publication and protected closeout. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Merged #1903](https://github.com/bradleybond512/crystal-ball/pull/1903). [Seven scheduled jobs](https://github.com/bradleybond512/crystal-ball/actions/runs/48355993531) and [mixed selection](https://github.com/bradleybond512/crystal-ball/actions/runs/49058070654) passed at the revisions above. [December 16 full sweep](https://github.com/bradleybond512/crystal-ball/actions/runs/49782046207) passed. [Evidence update #1969](https://github.com/bradleybond512/crystal-ball/pull/1969). Broader browser scheduling remains open. |
 | UX-129 | Hide the Classic map legend when its layer is off | DONE | [#2038](https://github.com/bradleybond512/crystal-ball/pull/2038) checks the layer switch and Home suppression. |

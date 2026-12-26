@@ -49,12 +49,16 @@ function isVisibleOwner(root: HTMLElement): boolean {
   return true;
 }
 
+function hasVisibleClassicSearch(): boolean {
+  for (const search of document.querySelectorAll<HTMLElement>('.search-overlay')) {
+    if (isVisibleOwner(search)) return true;
+  }
+  return false;
+}
+
 function canTogglePalette(event: KeyboardEventLike): boolean {
   if (event.defaultPrevented || event.repeat || event.isComposing) return false;
-  for (const search of document.querySelectorAll<HTMLElement>('.search-overlay')) {
-    if (isVisibleOwner(search)) return false;
-  }
-  return true;
+  return !hasVisibleClassicSearch();
 }
 
 /** Only the migrated feature toggles observe this foreground-action policy. */
@@ -116,6 +120,7 @@ export function installShortcuts(options: ShortcutBootstrapOptions = {}): Bootst
       run: () => {
         const settings = document.querySelector<HTMLElement>('#unifiedSettingsModal.active');
         if (settings && isVisibleOwner(settings)) return;
+        if (hasVisibleClassicSearch()) return;
         document.dispatchEvent(new CustomEvent('cb:toggle-home-shell'));
       },
     });

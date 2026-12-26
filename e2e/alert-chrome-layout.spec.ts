@@ -184,7 +184,7 @@ test('measured warning shelf leaves the Just In rail clear of the desktop summar
       onFreshnessClick: () => {},
       onRegimeClick: () => {},
     });
-    const summary = strip.getElement();
+    const summary: HTMLElement = strip.getElement();
     summary.querySelector<HTMLElement>('[data-seg="status"]')!.id = 'summary-action';
     main.insertBefore(summary, document.querySelector('#panelsGrid'));
     document.querySelector<HTMLElement>('#panelsGrid')!.style.minHeight = '1600px';

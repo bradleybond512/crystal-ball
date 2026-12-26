@@ -50,7 +50,7 @@ export class PlaybackControl {
 
   private setupEventListeners(): void {
  const toggle = this.element.querySelector('.playback-toggle')!;
- const panel = this.element.querySelector('.playback-panel')!;
+ const panel = this.element.querySelector<HTMLElement>('.playback-panel')!;
  const closeBtn = this.element.querySelector('.playback-close')!;
  const slider = this.element.querySelector('.playback-slider') as HTMLInputElement;
 
@@ -74,17 +74,20 @@ export class PlaybackControl {
  this.loadSnapshot(this.currentIndex);
  });
 
- this.element.querySelectorAll<HTMLElement>('.playback-btn').forEach((btn) => {
- btn.addEventListener('click', () => {
- const action = btn.dataset.action;
- if (action) this.handleAction(action);
- });
+ panel.addEventListener('keydown', (event) => {
+ if (event.key === 'Enter' && event.repeat && event.target instanceof Element && event.target.matches('button.playback-dot')) {
+ event.preventDefault();
+ }
  });
 
- this.element.querySelector('.playback-dots')?.addEventListener('click', (event) => {
- const dot = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
- if (!dot) return;
- const index = Number.parseInt(dot.dataset.index ?? '', 10);
+ panel.addEventListener('click', (event) => {
+ const btn = (event.target as HTMLElement | null)?.closest<HTMLElement>('.playback-btn, .playback-dot');
+ if (!btn) return;
+ if (btn.dataset.action) {
+ this.handleAction(btn.dataset.action);
+ return;
+ }
+ const index = Number.parseInt(btn.dataset.index ?? '', 10);
  if (!Number.isFinite(index)) return;
  this.stopPlayback();
  this.currentIndex = index;
@@ -121,7 +124,7 @@ export class PlaybackControl {
 
  this.isPlaybackMode = true;
  this.updateTimeDisplay();
- this.renderDots();
+ this.updateActiveDot();
  this.renderNarrative();
  this.onSnapshotChange?.(snapshot);
 
@@ -138,7 +141,7 @@ export class PlaybackControl {
  slider.value = slider.max;
 
  this.updateTimeDisplay();
- this.renderDots();
+ this.updateActiveDot();
  this.renderNarrative();
  this.onSnapshotChange?.(null);
 
@@ -221,6 +224,13 @@ export class PlaybackControl {
  if (playBtn) {
  playBtn.textContent = this.isPlaying ? 'Pause' : 'Play';
  }
+  }
+
+  private updateActiveDot(): void {
+ const index = String(this.currentIndex);
+ this.element.querySelectorAll<HTMLElement>('.playback-dot').forEach((dot) => {
+ dot.classList.toggle('active', dot.dataset.index === index);
+ });
   }
 
   private renderDots(): void {

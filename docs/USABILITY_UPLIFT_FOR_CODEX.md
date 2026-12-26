@@ -2172,6 +2172,15 @@ Evidence: [#2077](https://github.com/bradleybond512/crystal-ball/pull/2077) upda
 Exit condition: On a signed Mac with VoiceOver, use simulated data. Check two windows with synthetic preferences and verify that receiving changes causes no echo write.
 Review after: 2026-12-28
 
+### UX-192 — Make Settings switches identifiable
+
+Connect each switch to its existing title and description. Show keyboard focus on the visible slider while preserving native checkbox behavior.
+
+Status: MONITOR
+Evidence: [#2110](https://github.com/bradleybond512/crystal-ball/pull/2110) covers accessible names, descriptions, visible keyboard focus and Space activation.
+Exit condition: On a signed Mac with VoiceOver, use simulated data. Check English and Arabic switch names, descriptions and keyboard outlines at compact heights.
+Review after: 2026-12-28
+
 ### UX-089 — Release the status panel on workspace teardown
 
 Detach the status callback and release its panel before disposing of settings. Keep active workspace updates intact and verify partial setup, repeated teardown and replacement with offline fixtures.
@@ -2798,6 +2807,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-119 | Make individual panel and source controls keyboard accessible | MONITOR | [#2073](https://github.com/bradleybond512/crystal-ball/pull/2073) checks individual toggles, directional navigation and focus recovery. |
 | UX-157 | Refresh panel selections when returning to Settings | MONITOR | [#2074](https://github.com/bradleybond512/crystal-ball/pull/2074) refreshes hidden panel choices once on return, keeping search and bulk actions aligned. |
 | UX-162 | Keep disabled sources in sync across windows | MONITOR | [#2077](https://github.com/bradleybond512/crystal-ball/pull/2077) updates source choices after another window changes preferences and skips unchanged bulk writes. |
+| UX-192 | Make Settings switches identifiable | MONITOR | [#2110](https://github.com/bradleybond512/crystal-ball/pull/2110) covers accessible names, descriptions, visible keyboard focus and Space activation. |
 | UX-089 | Release the status panel on workspace teardown | DONE | [#2007](https://github.com/bradleybond512/crystal-ball/pull/2007) verifies single disposal, stale callback isolation, partial setup, shared ticker lifetime and Settings focus. |
 | UX-090 | Stop updating saved places in destroyed Settings panels | DONE | [#2008](https://github.com/bradleybond512/crystal-ball/pull/2008) verifies detached Places stops updating, other subscribers remain live and replacement focus and open state survive repeated teardown. |
 | UX-140 | Handle each globe wheel event once | MONITOR | [#2050](https://github.com/bradleybond512/crystal-ball/pull/2050) checks simulated wheel ownership, scrollable controls, cancellation and zoom limits. Native Mac input verification remains open. |

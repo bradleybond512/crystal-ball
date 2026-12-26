@@ -788,9 +788,9 @@ export class UnifiedSettings {
     return `<div class="ai-flow-section-label">iMessage alerts</div>
       <div class="ai-flow-toggle-row imessage-row" style="flex-direction:column;align-items:flex-start;gap:6px">
         <div class="ai-flow-toggle-label-wrap" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <div><div class="ai-flow-toggle-label">Route critical alerts to iMessage</div>
-          <div class="ai-flow-toggle-desc">Sends through your signed-in macOS Messages app, at most once per 30 seconds. Save and confirm before enabling a destination. Turning off takes effect immediately.</div></div>
-          <label class="ai-flow-switch"><input type="checkbox" id="us-imessage-enabled" aria-label="Enable iMessage alerts" ${this.imessageDraft.enabled ? 'checked' : ''} ${this.imessageLoading ? 'disabled' : ''}><span class="ai-flow-slider"></span></label>
+          <div><div class="ai-flow-toggle-label" id="us-imessage-enabled-label">Route critical alerts to iMessage</div>
+          <div class="ai-flow-toggle-desc" id="us-imessage-enabled-desc">Sends through your signed-in macOS Messages app, at most once per 30 seconds. Save and confirm before enabling a destination. Turning off takes effect immediately.</div></div>
+          <label class="ai-flow-switch"><input type="checkbox" id="us-imessage-enabled" aria-labelledby="us-imessage-enabled-label" aria-describedby="us-imessage-enabled-desc" ${this.imessageDraft.enabled ? 'checked' : ''} ${this.imessageLoading ? 'disabled' : ''}><span class="ai-flow-slider"></span></label>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%">
           <input id="us-imessage-recipient" type="text" aria-label="iMessage recipient" aria-describedby="us-imessage-format us-imessage-saved" placeholder="International phone number or email" maxlength="64" value="${escapeHtml(this.imessageDraft.recipient)}" ${this.imessageLoading || this.imessagePending ? 'disabled' : ''} style="flex:1 1 220px;min-width:0;width:100%;padding:4px 6px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:4px;color:var(--text-primary)">
@@ -1169,11 +1169,11 @@ export class UnifiedSettings {
  return `
  <div class="ai-flow-toggle-row">
  <div class="ai-flow-toggle-label-wrap">
- <div class="ai-flow-toggle-label">${label}</div>
- <div class="ai-flow-toggle-desc">${desc}</div>
+ <div class="ai-flow-toggle-label" id="${id}-label">${label}</div>
+ <div class="ai-flow-toggle-desc" id="${id}-desc">${desc}</div>
  </div>
  <label class="ai-flow-switch">
- <input type="checkbox" id="${id}"${checked ? ' checked' : ''}>
+ <input type="checkbox" id="${id}" aria-labelledby="${id}-label" aria-describedby="${id}-desc"${checked ? ' checked' : ''}>
  <span class="ai-flow-slider"></span>
  </label>
  </div>

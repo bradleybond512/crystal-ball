@@ -65,6 +65,62 @@ async function mount(page: Page) {
 
 test.beforeEach(async ({ page }) => mount(page));
 
+for (const locale of ['en', 'ar']) test(`Settings switches name and show keyboard focus (${locale})`, async ({ page }) => {
+  const rows = await page.evaluate(async lang => {
+    const load = (path: string) => import(/* @vite-ignore */ path);
+    const labels = (await load(`/src/locales/${lang}.json`)).default.components.insights;
+    if (lang === 'ar') await load('/src/styles/macos-native.css');
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.body.classList.toggle('is-desktop-macos', lang === 'ar');
+    const { settings } = window as unknown as { settings: {
+      toggleRowHtml(id: string, label: string, description: string, checked: boolean): string;
+    } };
+    // Exercise the production markup without dispatching changes to real preference handlers.
+    const rows = [
+      { id: 'fixture-cloud', label: labels.aiFlowCloudLabel, description: labels.aiFlowCloudDesc, checked: false },
+      { id: 'fixture-browser', label: labels.aiFlowBrowserLabel, description: labels.aiFlowBrowserDesc, checked: true },
+    ];
+    document.body.innerHTML = `<div id="unifiedSettingsModal" class="modal-overlay active">
+      <div class="modal unified-settings-modal"><div class="unified-settings-tab-panel active">
+      <button id="before">Before</button>
+      ${rows.map(row => settings.toggleRowHtml(row.id, row.label, row.description, row.checked)).join('')}
+      </div></div></div>`;
+    // Only the top of the second switch is visible before Tab scrolls it into view.
+    const scroller = document.querySelector<HTMLElement>('.unified-settings-tab-panel.active')!;
+    const second = scroller.querySelector('#fixture-browser + .ai-flow-slider')!;
+    scroller.style.height = `${second.getBoundingClientRect().top - scroller.getBoundingClientRect().top + 13}px`;
+    return rows;
+  }, locale);
+  await page.locator('#before').focus();
+  for (const row of rows) {
+    const input = page.locator(`#${row.id}`);
+    const slider = page.locator(`#${row.id} + .ai-flow-slider`);
+    await expect(input).toHaveRole('checkbox');
+    await expect(input).toHaveAccessibleName(row.label);
+    await expect(input).toHaveAccessibleDescription(row.description);
+    await expect(input).toBeChecked({ checked: row.checked });
+    await expect(slider).toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Tab');
+    await expect(input).toBeFocused();
+    await expect(slider).toBeVisible();
+    await expect(slider).toHaveCSS('outline-style', 'solid');
+    expect(await slider.evaluate(el => parseFloat(getComputedStyle(el).outlineWidth))).toBeGreaterThanOrEqual(2);
+    expect(await slider.evaluate(el => {
+      const css = getComputedStyle(el);
+      const ring = parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset);
+      const box = el.getBoundingClientRect();
+      const view = el.closest('.unified-settings-tab-panel')!.getBoundingClientRect();
+      return box.top - ring >= view.top && box.bottom + ring <= view.bottom
+        && box.left - ring >= view.left && box.right + ring <= view.right;
+    }), `${row.id} focus ring fits inside the scrollable panel`).toBe(true);
+    await page.keyboard.press('Space');
+    await expect(input).toBeChecked({ checked: !row.checked });
+    await expect(input).toBeFocused();
+  }
+  await page.locator('#fixture-browser + .ai-flow-slider').click();
+  await expect(page.locator('#fixture-browser')).toBeChecked();
+});
+
 test('Settings owns browser Tab traversal at wide and narrow sizes', async ({ page }) => {
   for (const size of [{ width: 1280, height: 720 }, { width: 640, height: 480 }]) {
     await page.setViewportSize(size);

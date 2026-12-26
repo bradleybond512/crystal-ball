@@ -101,7 +101,14 @@ export class CommandPalettePanel {
     this.input.addEventListener('input', this.queueFilter);
     this.input.addEventListener('compositionstart', () => { if (this.scope) this.cancelFilter(); });
     this.input.addEventListener('compositionend', event => { if (this.scope) this.queueFilter(event); });
-    this.input.addEventListener('keydown', e => this.onKeyDown(e));
+    this.input.addEventListener('keydown', e => {
+      // Replace stale rows before native Tab traversal chooses a focus target.
+      if (!this.scope && e.key === 'Tab' && this.visible && !e.defaultPrevented && !e.isComposing
+        && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && this.needsRefilter()) {
+        this.refilter();
+      }
+      this.onKeyDown(e);
+    });
 
     this.list = document.createElement('div');
     this.list.className = 'cmdk-v2-list';
@@ -116,7 +123,7 @@ export class CommandPalettePanel {
       this.show();
       this.input.focus();
     });
-    this.list.addEventListener('keydown', this.onScopedControlKey);
+    this.list.addEventListener('keydown', e => this.scope ? this.onScopedControlKey(e) : this.onListKeyDown(e));
     this.back.addEventListener('keydown', this.onScopedControlKey);
     this.status.className = 'cmdk-v2-status';
     this.status.dir = 'auto';
@@ -468,6 +475,20 @@ export class CommandPalettePanel {
       for (const e of entries) out.push(e);
     }
     return out;
+  }
+
+  private onListKeyDown(e: KeyboardEvent): void {
+    if (!this.mounted || !this.visible || !this.overlay.isConnected) return;
+    const numbered = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key);
+    if (e.key !== 'Escape' && !numbered) return;
+    e.stopPropagation();
+    if (e.isComposing) return;
+    // Settings may already have canceled Escape to leave the palette in charge.
+    if (numbered && (e.repeat || e.defaultPrevented)) {
+      e.preventDefault();
+      return;
+    }
+    if (!this.handleKey(e)) e.preventDefault();
   }
 
   private readonly onScopedControlKey = (event: KeyboardEvent): void => {

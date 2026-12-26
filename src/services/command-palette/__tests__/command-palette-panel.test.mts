@@ -112,6 +112,103 @@ test('Escape closes the palette', () => {
   assert.equal(panel.isVisible(), false);
 });
 
+function pressListKey(button: HTMLElement, key: string, options: KeyboardEventInit = {}, canceled = false) {
+  button.focus();
+  assert.equal(document.activeElement === button, true);
+  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, ...options });
+  if (canceled) event.preventDefault();
+  let reachedDocument = false;
+  const listener = () => { reachedDocument = true; };
+  document.addEventListener('keydown', listener);
+  try { button.dispatchEvent(event); } finally { document.removeEventListener('keydown', listener); }
+  return { reachedDocument, prevented: event.defaultPrevented };
+}
+
+const consumed = { reachedDocument: false, prevented: true };
+
+test('Escape closes a focused result even when already canceled by a parent dialog', t => {
+  const { panel, counts } = buildPanel();
+  t.after(() => panel.unmount());
+  for (const canceled of [false, true]) {
+    panel.show();
+    const row = panel.element().querySelector<HTMLElement>('[data-command-id]')!;
+    assert.deepEqual(pressListKey(row, 'Escape', {}, canceled), consumed);
+    assert.equal(panel.isVisible(), false);
+    assert.equal(panel.element().hidden, true);
+    assert.deepEqual(counts(), { a: 0, b: 0, c: 0 });
+  }
+});
+
+test('focused Retry keeps numbered shortcuts out of the sidebar and Escape dismisses without retrying', async t => {
+  t.mock.method(console, 'error', () => {});
+  const panel = new DeferredCatalogPanel(createCommandRegistry());
+  t.after(() => panel.unmount());
+  panel.mount(document.body);
+  for (const canceled of [false, true]) {
+    panel.show();
+    const index = Number(canceled);
+    await panel.rejectCatalog(new Error('Offline'), index);
+    const retry = panel.element().querySelector<HTMLElement>('[data-action="retry-builtin-catalog"]')!;
+    for (const chord of [{ metaKey: true }, { ctrlKey: true }]) {
+      assert.deepEqual(pressListKey(retry, '1', chord), consumed);
+      assert.equal(panel.isVisible(), true);
+    }
+    assert.deepEqual(pressListKey(retry, 'Escape', {}, canceled), consumed);
+    assert.equal(panel.isVisible(), false);
+    assert.equal(panel.requests.length, index + 1);
+  }
+});
+
+test('Cmd and Ctrl numbers on the second result use visible order and never reach document shortcuts', t => {
+  for (const chord of [{ metaKey: true }, { ctrlKey: true }]) {
+    const { panel, counts } = buildPanel();
+    t.after(() => panel.unmount());
+    for (const [index, digit] of [...'123'].entries()) {
+      panel.show();
+      const second = panel.element().querySelectorAll<HTMLElement>('[data-command-id]')[1]!;
+      assert.equal(second.dataset.commandId, 'b');
+      for (const missing of '456789') {
+        assert.deepEqual(pressListKey(second, missing, chord), consumed);
+        assert.equal(panel.isVisible(), true);
+      }
+      assert.deepEqual(pressListKey(second, digit, chord), consumed);
+      assert.deepEqual(counts(), { a: Number(index >= 2), b: Number(index >= 1), c: 1 });
+      assert.equal(panel.isVisible(), false);
+    }
+  }
+});
+
+test('composing, repeated and previously canceled shortcuts cannot run a result or leak to the document', t => {
+  const { panel, counts } = buildPanel();
+  t.after(() => panel.unmount());
+  panel.show();
+  const row = panel.element().querySelector<HTMLElement>('[data-command-id]')!;
+  for (const key of ['Escape', '1']) {
+    assert.deepEqual(pressListKey(row, key, { ctrlKey: key === '1', isComposing: true }),
+      { reachedDocument: false, prevented: false });
+  }
+  assert.deepEqual(pressListKey(row, '1', { ctrlKey: true, repeat: true }), consumed);
+  assert.deepEqual(pressListKey(row, '1', { metaKey: true }, true), consumed);
+  assert.deepEqual(counts(), { a: 0, b: 0, c: 0 });
+  assert.equal(panel.isVisible(), true);
+});
+
+test('focused result leaves native activation, arrows and modified number chords alone', t => {
+  const { panel, counts } = buildPanel();
+  t.after(() => panel.unmount());
+  panel.show();
+  const row = panel.element().querySelectorAll<HTMLElement>('[data-command-id]')[1]!;
+  const untouched = { reachedDocument: true, prevented: false };
+  for (const key of ['Enter', ' ', 'ArrowUp', 'ArrowDown', '1']) {
+    assert.deepEqual(pressListKey(row, key), untouched);
+  }
+  assert.deepEqual(pressListKey(row, '1', { ctrlKey: true, altKey: true }), untouched);
+  assert.deepEqual(pressListKey(row, '1', { metaKey: true, shiftKey: true }), untouched);
+  assert.deepEqual(counts(), { a: 0, b: 0, c: 0 });
+  row.click();
+  assert.deepEqual(counts(), { a: 0, b: 1, c: 0 });
+});
+
 test('handleKey returns false when palette is hidden', () => {
   const { panel } = buildPanel();
   assert.equal(panel.handleKey({ key: 'ArrowDown' }), false);
@@ -441,8 +538,56 @@ function staleQueryFixture(t: import('node:test').TestContext) {
   t.mock.timers.tick(50);
   assert.equal(selected(), 'ghost');
   const stale = panel.element().querySelector<HTMLElement>('.cmdk-v2-row .cmdk-v2-title')!;
-  return { panel, calls, type, press, selected, stale };
+  return { panel, calls, type, press, selected, stale, input };
 }
+
+for (const key of ['Escape', '1']) {
+  test(`Tab prepares the latest row before native focus moves, keeping ${key} inside the palette`, t => {
+    const h = staleQueryFixture(t);
+    h.type('Open');
+    assert.equal(h.press('Tab').defaultPrevented, false);
+    assert.equal(document.activeElement === h.input, true);
+    assert.equal(h.stale.isConnected, false);
+    const first = h.panel.element().querySelector<HTMLButtonElement>('.cmdk-v2-row')!;
+    assert.equal(first.dataset.commandId, 'library');
+    // Happy DOM does not perform the browser's default Tab traversal.
+    first.focus();
+    t.mock.timers.tick(100);
+    assert.equal(document.activeElement === first, true);
+    assert.deepEqual(h.calls, []);
+    assert.deepEqual(pressListKey(first, key, { metaKey: key === '1' }), consumed);
+    assert.deepEqual(h.calls, key === '1' ? ['library'] : []);
+    assert.equal(h.panel.isVisible(), false);
+  });
+}
+
+test('Tab leaves settled rows in place and modified Tab leaves pending results alone', t => {
+  const h = staleQueryFixture(t);
+  assert.equal(h.press('Tab').defaultPrevented, false);
+  assert.equal(h.stale.isConnected, true);
+  h.type('Open');
+  for (const modifier of ['shiftKey', 'metaKey', 'ctrlKey', 'altKey', 'isComposing']) {
+    assert.equal(h.press('Tab', { [modifier]: true }).defaultPrevented, false);
+    assert.equal(h.stale.isConnected, true);
+  }
+  t.mock.timers.tick(50);
+  assert.equal(h.selected(), 'library');
+  assert.deepEqual(h.calls, []);
+});
+
+test('a pending query cannot take focus back from an external control after Tab', t => {
+  const h = staleQueryFixture(t);
+  const outside = document.createElement('button');
+  document.body.append(outside);
+  t.after(() => outside.remove());
+  h.type('Open');
+  assert.equal(h.press('Tab').defaultPrevented, false);
+  assert.equal(h.selected(), 'library');
+  outside.focus();
+  t.mock.timers.tick(100);
+  assert.equal(document.activeElement === outside, true);
+  assert.deepEqual(h.calls, []);
+});
 
 for (const [label, key, modifiers, expected] of [
   ['Enter', 'Enter', {}, 'library'],

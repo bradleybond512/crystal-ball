@@ -2304,6 +2304,15 @@ Evidence: [#2156](https://github.com/bradleybond512/crystal-ball/pull/2156) chec
 Exit condition: On a signed Mac, open Settings from Classic, press Command+Shift+O, then Escape. Verify that the workspace stays unchanged, VoiceOver returns to the visible opener and the shortcut works after dismissal.
 Review after: 2026-12-28
 
+### UX-210 — Open Settings with Command+Comma on the web
+
+Offline Chromium on 89352078 canceled the delivered shortcut without opening Settings in all four web variants. The renderer queries a retired sidebar button class. Preserve the Analyst HUD preference shortcut and native menu ownership.
+
+Status: MONITOR
+Evidence: [#2157](https://github.com/bradleybond512/crystal-ball/pull/2157) exercises delivered Command+Comma events with offline web fixtures and preserves Analyst HUD preferences.
+Exit condition: In a Mac browser that delivers Command+Comma, verify one Settings opening, HUD preferences when the HUD is active and no interruption while typing. Confirm native app menu behavior separately.
+Review after: 2026-12-28
+
 ### UX-199 — Identify the SIGINT legend as an event key
 
 Label the three map swatches as event types so readers can distinguish them from the separate cluster score colors. Verify the rendered key offline. Keep map placement, visibility, sources and scoring unchanged.
@@ -2531,6 +2540,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |
 | UX-209 | Keep Settings above the same workspace | MONITOR | [#2156](https://github.com/bradleybond512/crystal-ball/pull/2156) checks workspace ownership. Signed Mac and VoiceOver checks remain open. |
+| UX-210 | Open Settings with Command+Comma on the web | MONITOR | [#2157](https://github.com/bradleybond512/crystal-ball/pull/2157) covers all four web variants. Mac browser and native verification remain open. |
 | UX-199 | Identify the SIGINT legend as an event key | MONITOR | [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) checks the event heading and swatch-to-point color matches with offline fixtures. Packaged Mac legend and large-text verification remain open. |
 | UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 | UX-190 | Keep panel methodology disclosures in sync | MONITOR | [Candidate #2108](https://github.com/bradleybond512/crystal-ball/pull/2108) adds focused synthetic regression coverage; hosted checks and installed macOS VoiceOver acceptance remain open. |

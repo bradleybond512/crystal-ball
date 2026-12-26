@@ -15,6 +15,7 @@ function compile(path: string) {
 
 const layout = compile('app/layout/html');
 const handlers = compile('app/event-handlers');
+const shortcuts = compile('services/keyboard/shortcut-registry');
 const theme = compile('utils/theme-manager');
 
 function mount(t: TestContext, desktop = true, variant = 'full') {
@@ -42,6 +43,7 @@ function mount(t: TestContext, desktop = true, variant = 'full') {
     });
     return exports;
   }
+  dependencies['@/services/keyboard/shortcut-registry'] = load(shortcuts);
   const colors = load(theme);
   dependencies['@/utils/theme-manager'] = colors;
   dependencies['@/utils'] = { ...colors, debounce: () => () => {}, rafSchedule: () => () => {} };
@@ -64,7 +66,18 @@ function mount(t: TestContext, desktop = true, variant = 'full') {
     assert.equal(button.closest('[hidden], [aria-hidden="true"]'), null);
     button.click();
   }
-  return { actions, document, click };
+  function comma(options: ConstructorParameters<typeof window.KeyboardEvent>[1] = {}, target = document.activeElement, canceled = false) {
+    const event = new window.KeyboardEvent('keydown', {
+      key: ',', metaKey: true, bubbles: true, cancelable: true, ...options,
+    });
+    if (canceled) event.preventDefault();
+    (target ?? document).dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  function settings(label: string) {
+    ctx.unifiedSettings = { open: () => actions.push(label), destroy() {} } as unknown as typeof ctx.unifiedSettings;
+  }
+  return { actions, document, click, comma, settings };
 }
 
 test('desktop toolbar Search updates the index and opens once', t => {
@@ -101,4 +114,88 @@ test('Happy web header retains Search, Theme and TV', t => {
   click('.header #headerThemeToggle');
   click('.header #tvModeBtn');
   assert.deepEqual(actions, ['index', 'open', 'light', 'tv']);
+});
+
+for (const variant of ['full', 'happy', 'finance', 'tech']) {
+  test(`Command+Comma opens the current ${variant} web Settings once`, t => {
+    const { actions, comma, settings } = mount(t, false, variant);
+    settings('first');
+    assert.equal(comma(), true);
+    settings('replacement');
+    assert.equal(comma(), true);
+    assert.deepEqual(actions, ['first', 'replacement']);
+  });
+}
+
+test('desktop leaves Command+Comma to the native menu', t => {
+  const { actions, comma, settings } = mount(t);
+  settings('desktop');
+  assert.equal(comma(), false);
+  assert.deepEqual(actions, []);
+});
+
+test('web Settings ignores modified, repeated, composing and canceled keys', t => {
+  const { actions, comma, settings } = mount(t, false);
+  assert.equal(comma(), false, 'no Settings owner yet');
+  settings('web');
+  for (const options of [
+    { key: '.' }, { metaKey: false }, { metaKey: false, ctrlKey: true },
+    { ctrlKey: true }, { shiftKey: true }, { altKey: true }, { repeat: true }, { isComposing: true },
+  ]) assert.equal(comma(options), false, JSON.stringify(options));
+  comma({}, undefined, true);
+  assert.deepEqual(actions, []);
+});
+
+test('web Settings respects both editor targets and current typing focus', t => {
+  const { actions, document, comma, settings } = mount(t, false);
+  settings('web');
+  for (const tag of ['input', 'textarea', 'select', 'div']) {
+    const editor = document.createElement(tag);
+    editor.tabIndex = 0;
+    const span = document.createElement('span');
+    if (tag === 'div') {
+      editor.setAttribute('contenteditable', 'true');
+      editor.append(span);
+    }
+    document.body.append(editor);
+    assert.equal(comma({}, tag === 'div' ? span : editor), false, tag);
+    editor.focus();
+    assert.equal(comma({}, document.body), false, tag);
+    editor.remove();
+  }
+  assert.deepEqual(actions, []);
+});
+
+test('web Settings yields to visible foreground owners including a later HUD listener', t => {
+  const { actions, document, comma, settings } = mount(t, false);
+  settings('web');
+  const host = document.createElement('div');
+  document.body.append(host);
+  const hud = document.createElement('div');
+  hud.className = 'analyst-hud';
+  host.append(hud);
+  document.addEventListener('keydown', event => {
+    if (hud.isConnected && !event.defaultPrevented) {
+      actions.push('hud');
+      event.preventDefault();
+    }
+  });
+  assert.equal(comma(), true);
+  assert.deepEqual(actions.splice(0), ['hud']);
+  hud.remove();
+  for (const markup of [
+    '<div id="unifiedSettingsModal" class="active"></div>', '<div role="dialog" aria-modal="true"></div>',
+    '<div class="help-overlay" role="dialog"></div>', '<div class="cmdk-v2-overlay" role="dialog"></div>',
+    '<div class="library-overlay"></div>', '<div class="search-overlay"></div>',
+    '<div class="corr-overlay"></div>', '<div class="country-brief-overlay active"></div>',
+  ]) {
+    host.innerHTML = markup;
+    assert.equal(comma(), false, markup);
+  }
+  assert.deepEqual(actions, []);
+  host.innerHTML = '<div class="analyst-hud" hidden></div><div class="country-brief-overlay"></div>'
+    + '<div class="closing"><div class="library-overlay"></div></div>'
+    + '<div style="display:none"><div role="dialog"></div></div>';
+  assert.equal(comma(), true);
+  assert.deepEqual(actions, ['web']);
 });

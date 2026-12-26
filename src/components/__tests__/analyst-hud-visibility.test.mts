@@ -10,7 +10,7 @@
  */
 
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 
 import { Window } from 'happy-dom';
 
@@ -81,4 +81,120 @@ test('closed HUD stays closed by default (no surprise auto-open)', () => {
   hud.mount(happyWindow.document.body as unknown as HTMLElement);
   assert.equal(rootOf(hud).hidden, true, 'HUD defaults closed when no remembered state');
   hud.destroy();
+});
+
+function helpFixture(t: TestContext) {
+  localStorage.removeItem(OPEN_KEY);
+  const hud = new AnalystHUD();
+  hud.mount(document.body);
+  const host = document.createElement('div');
+  host.innerHTML = `
+    <div class="help-overlay" role="dialog"><button class="help-close">Close</button></div>
+    <div class="cmdk-v2-overlay" hidden><input class="cmdk-v2-input"></div>
+    <button id="outside">Outside</button>`;
+  document.body.append(host);
+  const help = host.querySelector<HTMLElement>('.help-overlay')!;
+  const close = host.querySelector<HTMLButtonElement>('.help-close')!;
+  const palette = host.querySelector<HTMLElement>('.cmdk-v2-overlay')!;
+  const events: boolean[] = [];
+  const record = (event: Event) => events.push((event as CustomEvent<{ visible: boolean }>).detail.visible);
+  document.addEventListener('cb:analyst-hud-visibility', record);
+  t.after(() => {
+    document.removeEventListener('cb:analyst-hud-visibility', record);
+    hud.destroy();
+    host.remove();
+    localStorage.removeItem(OPEN_KEY);
+  });
+  const root = rootOf(hud);
+  const toggle = () => document.dispatchEvent(new CustomEvent('cb:toggle-analyst-hud'));
+  function blocked() {
+    toggle();
+    assert.equal(root.hidden, true);
+    assert.equal(localStorage.getItem(OPEN_KEY), null);
+    assert.deepEqual(events, []);
+  }
+  return { host, help, close, palette, root, toggle, blocked, events };
+}
+
+test('Help recovers body focus without opening, saving or announcing a covered HUD', t => {
+  const { close, blocked } = helpFixture(t);
+  assert.equal(document.activeElement === document.body, true);
+  blocked();
+  assert.equal(document.activeElement === close, true);
+});
+
+test('Help recovers focus stranded in a dismissed command palette', t => {
+  const { close, palette, blocked } = helpFixture(t);
+  const input = palette.querySelector('input')!;
+  palette.hidden = false;
+  input.focus();
+  palette.hidden = true;
+  assert.equal(document.activeElement === input, true);
+  blocked();
+  assert.equal(document.activeElement === close, true);
+});
+
+test('blocked HUD toggles preserve focus outside Help and inside a live palette', t => {
+  const { host, palette, blocked } = helpFixture(t);
+  palette.hidden = false;
+  for (const target of [palette.querySelector('input')!, host.querySelector<HTMLButtonElement>('#outside')!]) {
+    palette.hidden = !palette.contains(target);
+    target.focus();
+    blocked();
+    assert.equal(document.activeElement === target, true);
+  }
+});
+
+test('a newer dialog keeps ownership when its focus is temporarily on the page', t => {
+  const { host, palette, blocked } = helpFixture(t);
+  const wizard = document.createElement('div');
+  wizard.className = 'setup-wizard-overlay';
+  host.append(wizard);
+  blocked();
+  assert.equal(document.activeElement === document.body, true);
+  wizard.remove();
+  palette.hidden = false;
+  blocked();
+  assert.equal(document.activeElement === document.body, true);
+});
+
+test('a Help overlay hidden by a styled ancestor does not prevent opening the HUD', t => {
+  const { host, root, toggle } = helpFixture(t);
+  host.style.display = 'none';
+  toggle();
+  assert.equal(document.activeElement === root, true);
+});
+
+test('a blocked HUD toggle never attempts to focus an unusable Help close button', t => {
+  const { close, blocked } = helpFixture(t);
+  const focus = t.mock.method(close, 'focus');
+  for (const attribute of ['disabled', 'inert', 'hidden']) {
+    close.setAttribute(attribute, '');
+    blocked();
+    assert.equal(focus.mock.callCount(), 0, attribute);
+    close.removeAttribute(attribute);
+  }
+});
+
+test('hidden Help allows HUD opening and visible Help still allows closing after the duplicate guard', t => {
+  let now = 10_000;
+  t.mock.method(Date, 'now', () => now);
+  const { help, root, toggle, events } = helpFixture(t);
+  help.hidden = true;
+  toggle();
+  assert.equal(document.activeElement === root, true);
+  assert.equal(localStorage.getItem(OPEN_KEY), '1');
+  now += 249;
+  toggle();
+  assert.equal(root.hidden, false);
+  assert.deepEqual(events, [true]);
+  help.hidden = false;
+  now++;
+  toggle();
+  assert.equal(root.hidden, true);
+  assert.equal(localStorage.getItem(OPEN_KEY), '0');
+  help.hidden = true;
+  toggle();
+  assert.equal(root.hidden, true);
+  assert.deepEqual(events, [true, false]);
 });

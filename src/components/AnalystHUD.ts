@@ -114,6 +114,32 @@ function shouldIgnoreKey(e: KeyboardEvent): boolean {
     || target.closest('.forecast-unverified summary') !== null;
 }
 
+function isVisible(element: HTMLElement): boolean {
+  if (!element.isConnected || element.closest('[hidden], [inert], [aria-hidden="true"], .closing')) return false;
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+  }
+  return true;
+}
+
+function deferToHelp(): boolean {
+  const help = [...document.querySelectorAll<HTMLElement>('.help-overlay')].find(element => isVisible(element));
+  if (!help) return false;
+
+  // A palette command hides its input before dispatching the toggle.
+  const active = document.activeElement;
+  if (active !== document.body && !active?.closest('.cmdk-v2-overlay[hidden]')) return true;
+  const owners = document.querySelectorAll<HTMLElement>(
+    '.cmdk-v2-overlay, .setup-wizard-overlay, .digest-overlay, .corr-overlay, .country-brief-overlay.active, '
+    + '#unifiedSettingsModal.active, #savedPlaceModal.active, [role="dialog"][aria-labelledby="cb-welcome-title"]',
+  );
+  if ([...owners].some(owner => isVisible(owner))) return true;
+  const close = help.querySelector<HTMLElement>('.help-close:not(:disabled)');
+  if (close && isVisible(close)) close.focus({ preventScroll: true });
+  return true;
+}
+
 export class AnalystHUD {
   private readonly root: HTMLElement;
   /** localStorage key for remembering the HUD's open/closed state across boots
@@ -201,6 +227,7 @@ export class AnalystHUD {
       });
       return;
     }
+    if (!this.visible && deferToHelp()) return;
     this.toggle();
   };
 

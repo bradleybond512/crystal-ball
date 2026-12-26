@@ -1043,6 +1043,51 @@ test('ordinary globe leaves an overflowing scrubber scrollable at both limits', 
   assert.equal(zoom[zoom.length - 1], -1500);
 });
 
+for (const region of ['ge-hud-alert-list', 'ge-hud-threat-details']) {
+  test(`Space in the focused ${region} leaves playback alone`, async t => {
+    const { parent, canvas, state } = await mountTimelineHost(t);
+    const area = document.createElement('div');
+    area.className = region;
+    area.tabIndex = region === 'ge-hud-alert-list' ? -1 : 0;
+    parent.append(area);
+    area.focus();
+    assert.ok(document.activeElement === area);
+    assert.equal(key(area).defaultPrevented, false);
+    assert.equal(state.consumer!.isPlaying(), false);
+    assert.equal(key(canvas).defaultPrevented, true);
+    assert.equal(state.consumer!.isPlaying(), true);
+    assert.equal(key(area).defaultPrevented, false);
+    assert.equal(state.consumer!.isPlaying(), true);
+  });
+
+  test(`overflowing ${region} scrolls without moving the globe and keeps Ctrl zoom`, async t => {
+    const { parent, canvas, zoom } = await mountTimelineHost(t);
+    const area = document.createElement('div');
+    area.className = region;
+    const label = document.createElement('span');
+    area.append(label);
+    parent.append(area);
+    let height = 160;
+    Object.defineProperties(area, { clientHeight: { value: 48 }, scrollHeight: { get: () => height } });
+    for (const type of ['wheel', 'mousewheel']) {
+      height = 160;
+      const before = zoom.length;
+      area.scrollTop = 0;
+      assert.equal(wheel(label, type, -1), false, type);
+      area.scrollTop = 112;
+      assert.equal(wheel(area, type, 1), false, type);
+      assert.equal(zoom.length, before);
+      assert.equal(wheel(label, type, -2, { ctrlKey: true }), true);
+      assert.equal(zoom[zoom.length - 1], -1000);
+      assert.equal(wheel(canvas, type, 3), true);
+      assert.equal(zoom[zoom.length - 1], 1500);
+      height = 48;
+      assert.equal(wheel(label, type, -4), true);
+      assert.equal(zoom[zoom.length - 1], -2000);
+    }
+  });
+}
+
 test('globe layer bar scrolls horizontally and preserves vertical zoom with or without Shift', async t => {
   const { parent, canvas, zoom } = await mountTimelineHost(t);
   const bar = document.createElement('div');

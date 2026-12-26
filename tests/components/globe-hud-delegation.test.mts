@@ -1,24 +1,16 @@
 /**
  * GlobeHUD alert-list delegation tests (happy-dom).
  *
- * Regression guard for the swallowed-click ("dead click") race. renderAlertList()
- * clears the whole alert list and rebuilds every row on GodsVisionView's 100ms
- * updateState cadence. The per-row "fly to this event" click used to bind `click`
- * directly on those per-render nodes, so a background re-render landing between
- * pointerdown and pointerup replaced the node and the browser never synthesized
- * the click → the alert looked dead.
- *
- * The fix routes the fly-to through ONE delegated listener bound on the stable
- * alertListEl container in buildDOM (created once, never replaced): each clickable
- * row carries `data-alert-lat`/`data-alert-lon`/`data-alert-name`, re-read at click
- * time after `target.closest('.ge-hud-alert-clickable')`.
+ * Globe alerts refresh every 100ms. The list retains buttons for unchanged
+ * destinations and delegates clicks through the stable list container. A
+ * refresh between pointerdown and pointerup must preserve the intended
+ * destination, including when alert severity or display order changes.
  *
  * Runs with `tsx --import ./tests/panels/register-hook.mjs` because GlobeHUD's
  * import graph pulls the Vite-only `import.meta.glob` in transitive i18n modules
  * that the loader-hook stubs out. happy-dom cannot reproduce WKWebView's
- * cross-render click synthesis, so these tests lock the delegation CONTRACT (data
- * attributes + root handler that survives a renderAlertList teardown) rather than
- * the raw race.
+ * cross-render click synthesis, so these tests lock row identity, focus and delegated activation
+ * across refreshes.
  */
 
 import assert from 'node:assert/strict';
@@ -88,20 +80,17 @@ test('positioned alert rows carry the delegated data-alert-* contract', () => {
   hud.destroy();
 });
 
-test('alert click flies to the event via the root delegate after a rebuild teardown', () => {
+test('alert click flies to the event via the root delegate after a refresh', () => {
   const { hud, internals, list } = mountHud();
   const calls: Array<[number, number, string]> = [];
   hud.setOnAlertClick((lat, lon, name) => { calls.push([lat, lon, name]); });
 
   const alerts: AlertItem[] = [{ name: 'Tsunami warning', type: 'tsunami', severity: 4, lat: -12.5, lon: 130.8 }];
-  // First render, then a second render that replaces the original row node —
-  // exactly the 100ms-cadence teardown that swallowed direct-bound clicks. The
-  // delegated listener lives on the stable alertListEl, so the fresh row routes.
   internals.renderAlertList(list, alerts);
   internals.renderAlertList(list, alerts);
 
   const row = list.querySelector<HTMLElement>('.ge-hud-alert-clickable');
-  assert.ok(row, 'clickable row re-rendered after teardown');
+  assert.ok(row, 'clickable row present after refresh');
   assert.equal(calls.length, 0, 'no fly-to fired before dispatch');
 
   // Swap the live row for a cloneNode(true) copy: clones carry the data-alert-*
@@ -147,6 +136,229 @@ test('an alert without coordinates is not clickable and the delegate ignores it'
   assert.equal(calls.length, 0, 'clicking a non-positioned alert flies nowhere');
 
   hud.destroy();
+});
+
+test('positioned alerts keep their button, focus and full target through refresh and reorder', () => {
+  const { hud, list } = mountHud();
+  const calls: [number, number, string][] = [];
+  hud.setOnAlertClick((lat, lon, name) => calls.push([lat, lon, name]));
+  const alert = { name: 'Full name '.repeat(6) + 'A', type: 'fires', severity: 2, lat: 0, lon: 0 };
+  const other = { ...alert, name: 'Full name '.repeat(6) + 'B' };
+  hud.updateState({ topAlerts: [other, alert] });
+  const selected = list.querySelectorAll<HTMLButtonElement>('.ge-alert-row')[1]!;
+  assert.equal(selected.tagName, 'BUTTON');
+  assert.equal(selected.type, 'button');
+  const text = selected.querySelector('.ge-alert-text');
+  assert.equal(selected.getAttribute('aria-label'), 'Fly to ' + alert.name + ' (' + alert.type + '), latitude 0, longitude 0');
+  selected.focus();
+  for (let i = 0; i < 3; i++) hud.updateState({ topAlerts: [{ ...alert, severity: 9 }, { ...other }] });
+  assert.ok(list.firstElementChild === selected);
+  assert.ok(document.activeElement === selected);
+  assert.ok(selected.querySelector('.ge-alert-text') === text);
+  assert.ok(selected.querySelector('.ge-alert-dot-critical'));
+  assert.equal(selected.dataset.alertName, alert.name);
+  selected.click();
+  assert.deepEqual(calls, [[0, 0, alert.name]]);
+  hud.destroy();
+});
+
+test('alerts with missing, malformed or out-of-range coordinates remain readable and inert', () => {
+  const { hud, list } = mountHud();
+  let flights = 0;
+  hud.setOnAlertClick(() => flights++);
+  const alert = { name: 'Fixture', type: 'gdacs', severity: 5 };
+  for (const [lat, lon] of [[undefined, 0], [0, undefined], [null, 0], [0, ''], ['0', 0], [NaN, 0],
+    [0, Infinity], [-90.01, 0], [90.01, 0], [0, -180.01], [0, 180.01]]) {
+    hud.updateState({ topAlerts: [{ ...alert, lat, lon } as AlertItem] });
+    const row = list.querySelector<HTMLElement>('.ge-alert-row')!;
+    assert.equal(row.textContent, alert.name);
+    assert.equal(row.matches('button, .ge-hud-alert-clickable, [tabindex]'), false, JSON.stringify([lat, lon]));
+    dispatchBubblingClick(row);
+  }
+  assert.equal(flights, 0);
+  for (const [lat, lon] of [[-90, 180], [90, -180], [0, 0]] as const) {
+    hud.updateState({ topAlerts: [{ ...alert, lat, lon }] });
+    list.querySelector<HTMLButtonElement>('button')!.click();
+  }
+  assert.equal(flights, 3);
+  hud.destroy();
+});
+
+test('retired alert rows cannot redirect activation or capture unrelated focus', () => {
+  const { hud, list } = mountHud();
+  const outside = list.closest('.gods-vision-hud')!.querySelector<HTMLButtonElement>('#geExitBtn')!;
+  const alert = { name: 'Fixture', type: 'fires', severity: 2, lat: 0, lon: 10 };
+  let flights = 0;
+  hud.setOnAlertClick(() => flights++);
+  assert.equal(list.getAttribute('role'), 'group');
+  assert.equal(list.getAttribute('aria-label'), 'Globe alerts');
+  assert.equal(list.getAttribute('tabindex'), '-1');
+  for (const next of [[], [{ ...alert, type: 'conflicts' }], [{ ...alert, lon: 11 }], [{ ...alert, name: 'Other' }]]) {
+    hud.updateState({ topAlerts: [alert] });
+    const stale = list.querySelector<HTMLElement>('.ge-alert-row')!;
+    stale.focus();
+    hud.updateState({ topAlerts: next });
+    assert.equal(stale.isConnected, false);
+    assert.ok(document.activeElement === list);
+    stale.click();
+    assert.equal(flights, 0);
+    outside.focus();
+    hud.updateState({ topAlerts: [] });
+    assert.ok(document.activeElement === outside);
+    assert.equal(list.textContent, 'No active alerts');
+  }
+  hud.updateState({ topAlerts: [alert] });
+  const retained = list.querySelector<HTMLElement>('.ge-alert-row')!;
+  hud.destroy();
+  retained.click();
+  assert.equal(flights, 0);
+});
+
+test('identically named alerts retain distinct destinations after reorder', () => {
+  const { hud, list } = mountHud();
+  const calls: number[] = [];
+  hud.setOnAlertClick((_lat, lon) => calls.push(lon));
+  const west = { name: 'Fire', type: 'fires', severity: 2, lat: 0, lon: -12 };
+  const east = { ...west, lon: 12 };
+  hud.updateState({ topAlerts: [west, east] });
+  const [first, second] = list.querySelectorAll<HTMLButtonElement>('button');
+  assert.ok(first && second);
+  assert.notEqual(first.getAttribute('aria-label'), second.getAttribute('aria-label'));
+  second.focus();
+  hud.updateState({ topAlerts: [east, west] });
+  assert.ok(list.firstElementChild === second && document.activeElement === second);
+  second.click();
+  assert.deepEqual(calls, [12]);
+  hud.destroy();
+});
+
+test('duplicate alert destinations remain distinct and the delegate rejects corrupted coordinates', () => {
+  const { hud, list } = mountHud();
+  const alert = { name: 'Fixture', type: 'fires', severity: 2, lat: 0, lon: 10 };
+  let flights = 0;
+  hud.setOnAlertClick(() => flights++);
+  hud.updateState({ topAlerts: [alert] });
+  const first = list.querySelector<HTMLButtonElement>('button')!;
+  assert.ok(first, 'positioned alert is a button');
+  first.focus();
+  hud.updateState({ topAlerts: [alert, { ...alert }] });
+  assert.ok(document.activeElement === first);
+  const buttons = [...list.querySelectorAll<HTMLButtonElement>('button')];
+  assert.equal(buttons.length, 2);
+  hud.updateState({ topAlerts: [{ ...alert }, { ...alert }] });
+  assert.equal(list.querySelectorAll('button').length, 2);
+  for (const button of buttons) {
+    assert.ok(button.isConnected);
+    button.click();
+  }
+  assert.equal(flights, 2);
+  assert.ok(buttons[0] === first);
+  const second = buttons[1]!;
+  second.focus();
+  hud.updateState({ topAlerts: [alert] });
+  assert.ok(list.firstElementChild === first);
+  assert.ok(document.activeElement === list);
+  assert.equal(second.isConnected, false);
+  second.click();
+  for (const [lat, lon] of [['', '1'], ['0', '   '], ['NaN', '1'], ['91', '0'], ['0', '-181']] as const) {
+    first.dataset.alertLat = lat;
+    first.dataset.alertLon = lon;
+    dispatchBubblingClick(first.querySelector('.ge-alert-text')!);
+  }
+  assert.equal(flights, 2);
+  hud.destroy();
+});
+
+test('compact threat details are a keyboard region separate from the alert list', () => {
+  const { hud, list } = mountHud();
+  const details = list.parentElement!.querySelector<HTMLElement>('.ge-hud-threat-details');
+  assert.ok(details);
+  assert.equal(details.getAttribute('aria-label'), 'Threat assessment');
+  assert.equal(details.getAttribute('role'), 'region');
+  assert.equal(details.tabIndex, 0);
+  assert.ok(details.querySelector('.ge-hud-threat-value'));
+  assert.equal(details.contains(list), false);
+  hud.destroy();
+});
+
+function mountFocusedAlert(t: import('node:test').TestContext) {
+  const { hud, list } = mountHud();
+  const alerts = Array.from({ length: 5 }, (_, index) => ({
+    name: `Alert ${index}`, type: 'fires', severity: 2, lat: index, lon: 0,
+  }));
+  hud.updateState({ topAlerts: alerts });
+  const row = list.querySelector<HTMLButtonElement>('.ge-alert-row')!;
+  const scrolls = t.mock.method(row, 'scrollIntoView', () => {});
+  row.focus();
+  return { hud, list, alerts, row, scrolls };
+}
+
+test('only a changed alert position scrolls the retained focused row into view', t => {
+  const { hud, list, alerts, row, scrolls } = mountFocusedAlert(t);
+  const moved = [...alerts.slice(1), alerts[0]!];
+  hud.updateState({ topAlerts: moved });
+  assert.ok(list.lastElementChild === row);
+  assert.ok(document.activeElement === row);
+  assert.equal(scrolls.mock.callCount(), 1);
+  assert.deepEqual(scrolls.mock.calls[0]?.arguments, [{ block: 'nearest', inline: 'nearest' }]);
+  for (let i = 0; i < 10; i++) {
+    hud.updateState({ topAlerts: moved.map(alert => ({ ...alert, severity: i })) });
+  }
+  assert.equal(scrolls.mock.callCount(), 1, 'unchanged position must not scroll on every tick');
+  hud.updateState({ topAlerts: alerts });
+  assert.ok(list.firstElementChild === row);
+  assert.equal(scrolls.mock.callCount(), 2);
+  hud.updateState({ topAlerts: alerts.slice(1) });
+  assert.ok(document.activeElement === list);
+  assert.equal(scrolls.mock.callCount(), 2, 'retiring a row must not scroll it');
+  hud.destroy();
+});
+
+test('resize follows only the focused alert and releases its listener on destroy', t => {
+  const { hud, list, row, scrolls } = mountFocusedAlert(t);
+  const root = list.closest<HTMLElement>('.gods-vision-hud')!;
+  const exit = root.querySelector<HTMLButtonElement>('#geExitBtn')!;
+  const resize = () => happyWindow.dispatchEvent(new happyWindow.Event('resize'));
+  resize();
+  assert.equal(scrolls.mock.callCount(), 1);
+  assert.deepEqual(scrolls.mock.calls[0]?.arguments, [{ block: 'nearest', inline: 'nearest' }]);
+  exit.focus();
+  resize();
+  assert.ok(document.activeElement === exit);
+  assert.equal(scrolls.mock.callCount(), 1);
+  hud.destroy();
+  document.body.append(root);
+  t.after(() => root.remove());
+  row.focus();
+  assert.ok(document.activeElement === row);
+  resize();
+  assert.equal(scrolls.mock.callCount(), 1, 'even a retained HUD cannot receive resize after teardown');
+});
+
+test('compact resize transfers focus from threat details after the last alert retires', t => {
+  const { hud, list } = mountHud();
+  const details = list.parentElement!.querySelector<HTMLElement>('.ge-hud-threat-details')!;
+  const exit = list.closest('.gods-vision-hud')!.querySelector<HTMLButtonElement>('#geExitBtn')!;
+  const originalHeight = happyWindow.innerHeight;
+  t.after(() => { happyWindow.innerHeight = originalHeight; hud.destroy(); });
+  const resize = (height: number) => {
+    happyWindow.innerHeight = height;
+    happyWindow.dispatchEvent(new happyWindow.Event('resize'));
+  };
+  hud.updateState({ topAlerts: [{ name: 'Last', type: 'fires', severity: 1, lat: 0, lon: 0 }] });
+  details.focus();
+  hud.updateState({ topAlerts: [] });
+  assert.equal(list.textContent, 'No active alerts');
+  const focus = t.mock.method(list, 'focus');
+  resize(280);
+  assert.ok(document.activeElement === details);
+  resize(279);
+  assert.ok(document.activeElement === list);
+  assert.deepEqual(focus.mock.calls[0]?.arguments, [{ preventScroll: true }]);
+  exit.focus();
+  resize(279);
+  assert.ok(document.activeElement === exit);
+  assert.equal(focus.mock.callCount(), 1);
 });
 
 function assertPressed(button: HTMLButtonElement, enabled: boolean): void {

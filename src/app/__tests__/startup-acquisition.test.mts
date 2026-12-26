@@ -369,3 +369,39 @@ test('ShakeMap updates its panel only if the owner survives acquisition', async 
   await module.loadShakeAlert({ ...ctx, isDestroyed: false });
   assert.deepEqual(updates, [status]);
 });
+
+test('Finnhub status needs a usable stock price even when later panels receive quotes', async () => {
+  const missing = { price: null, change: null };
+  const zero = { price: 0, change: null };
+  for (const [data, expected] of [[[missing, zero], 'ok'], [[missing], 'error'], [[{ price: NaN, change: 1 }], 'error'], [[], 'error']] as const) {
+    const statuses: string[] = [];
+    const panels: string[] = [];
+    const stop = new Error('Stop before independent fusion requests');
+    const { loader, ctx } = fixture('full', {
+      '@/config': { SITE_VARIANT: 'full', MARKET_SYMBOLS: ['stocks'], COMMODITIES: ['goods'], SECTORS: [] },
+      '@/services/offline-alert-cache': {
+        withOfflineCache: async (_key: string, get: () => Promise<unknown>) => ({ data: await get() }),
+      },
+      '@/services/bootstrap': { getHydratedData: () => ({ sectors: [{ name: 'Test', change: 0 }] }) },
+      '@/services': {
+        fetchMultipleStocks: async ([kind]: string[]) => ({ data: kind === 'stocks' ? data : [zero] }),
+        fetchCrypto: async () => [zero],
+      },
+      '@/services/market/coingecko-fetch': { fetchCoingeckoPrices: async () => { throw stop; } },
+    });
+    Object.assign(ctx, {
+      statusPanel: { updateApi(name: string, { status }: { status: string }) {
+        if (name === 'Finnhub') statuses.push(status);
+      } },
+      panels: {
+        markets: { renderMarkets: () => panels.push('stocks') },
+        heatmap: { renderHeatmap: () => panels.push('sectors') },
+        commodities: { renderCommodities: () => panels.push('goods') },
+        crypto: { renderCrypto() {} },
+      },
+    });
+    await assert.rejects(loader.loadMarkets(), error => error === stop);
+    assert.deepEqual(panels, ['stocks', 'sectors', 'goods']);
+    assert.deepEqual(statuses, [expected]);
+  }
+});

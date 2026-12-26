@@ -1594,7 +1594,8 @@ export class DataLoaderManager implements AppModule {
  const heatmapPanel = this.ctx.panels.heatmap;
  if (heatmapPanel) showApiKeyGate(heatmapPanel, 'FINNHUB_API_KEY', () => { void this.loadMarkets(); });
  } else {
- this.ctx.statusPanel?.updateApi('Finnhub', { status: 'ok' });
+ const hasStockPrice = stocksResult.data.some(stock => Number.isFinite(stock.price));
+ this.ctx.statusPanel?.updateApi('Finnhub', { status: hasStockPrice ? 'ok' : 'error' });
 
  const hydratedSectors = getHydratedData('sectors') as GetSectorSummaryResponse | undefined;
  if (hydratedSectors?.sectors?.length) {

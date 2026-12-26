@@ -18,7 +18,18 @@ function miniSparkline(data: number[] | undefined, change: number | null, w = 50
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="mini-sparkline"><polyline points="${points}" fill="none" stroke="${color}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
+function hasPrice<T extends { price: number | null }>(quote: T): quote is T & { price: number } {
+  return Number.isFinite(quote.price);
+}
 
+function quoteChange({ change, sparkline }: Pick<MarketData, 'change' | 'sparkline'>, width?: number, height?: number) {
+  if (change === null || !Number.isFinite(change)) return { direction: '', text: '—', chart: '' };
+  return {
+    direction: ' ' + getChangeClass(change),
+    text: formatChange(change),
+    chart: miniSparkline(sparkline, change, width, height),
+  };
+}
 
 export class MarketPanel extends Panel {
   constructor() {
@@ -31,27 +42,30 @@ export class MarketPanel extends Panel {
   }
 
   public renderMarkets(data: MarketData[], rateLimited?: boolean): void {
- if (data.length === 0) {
+ const validData = data.filter(quote => hasPrice(quote));
+ if (validData.length === 0) {
+ this.discardPendingContent();
  this.showError(rateLimited ? t('common.rateLimitedMarket') : t('common.failedMarketData'));
  return;
  }
 
- const html = data
- .map(
- (stock) => `
+ const html = validData
+ .map((stock) => {
+ const change = quoteChange(stock);
+ return `
  <div class="market-item">
  <div class="market-info">
  <span class="market-name">${escapeHtml(stock.name)}</span>
  <span class="market-symbol">${escapeHtml(stock.display)}</span>
  </div>
  <div class="market-data">
- ${miniSparkline(stock.sparkline, stock.change)}
- <span class="market-price">${formatPrice(stock.price!)}</span>
- <span class="market-change ${getChangeClass(stock.change!)}">${formatChange(stock.change!)}</span>
+ ${change.chart}
+ <span class="market-price">${formatPrice(stock.price)}</span>
+ <span class="market-change${change.direction}">${change.text}</span>
  </div>
  </div>
- `
- )
+ `;
+ })
  .join('');
 
  this.setContent(html);
@@ -94,8 +108,14 @@ export class CommoditiesPanel extends Panel {
  super({ id: 'commodities', title: t('panels.commodities') });
   }
 
+  public override showError(message?: string): void {
+ if (this.signal.aborted) return;
+ this.discardPendingContent();
+ super.showError(message);
+  }
+
   public renderCommodities(data: { display: string; price: number | null; change: number | null; sparkline?: number[] }[]): void {
- const validData = data.filter((d) => d.price !== null);
+ const validData = data.filter(quote => hasPrice(quote));
 
  if (validData.length === 0) {
  this.showError(t('common.failedCommodities'));
@@ -105,16 +125,17 @@ export class CommoditiesPanel extends Panel {
  const html =
  '<div class="commodities-grid">' +
  validData
- .map(
- (c) => `
+ .map((c) => {
+ const change = quoteChange(c, 60, 18);
+ return `
  <div class="commodity-item">
  <div class="commodity-name">${escapeHtml(c.display)}</div>
- ${miniSparkline(c.sparkline, c.change, 60, 18)}
- <div class="commodity-price">${formatPrice(c.price!)}</div>
- <div class="commodity-change ${getChangeClass(c.change!)}">${formatChange(c.change!)}</div>
+ ${change.chart}
+ <div class="commodity-price">${formatPrice(c.price)}</div>
+ <div class="commodity-change${change.direction}">${change.text}</div>
  </div>
- `
- )
+ `;
+ })
  .join('') +
  '</div>';
 

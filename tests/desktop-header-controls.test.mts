@@ -90,9 +90,11 @@ test('desktop toolbar Search updates the index and opens once', t => {
   assert.equal(document.querySelectorAll('#searchBtn').length, 1);
 });
 
-function mountSearch(t: TestContext, desktop = true) {
+function mountSearch(t: TestContext, desktop = true, recent: string[] = []) {
   const { actions, document, window, ctx, owner, load, dependencies } = mount(t, desktop, 'happy');
-  dependencies['@/services/analytics'] = { trackSearchUsed() {} };
+  if (recent.length) window.localStorage.setItem('crystalball_recent_searches', JSON.stringify(recent));
+  const trackSearchUsed = t.mock.fn();
+  dependencies['@/services/analytics'] = { trackSearchUsed };
   dependencies['@/config/commands'] = {
     COMMANDS: [{ id: 'fixture', keywords: ['invoke'], label: 'Fixture', category: 'actions', icon: '' }],
   };
@@ -125,7 +127,7 @@ function mountSearch(t: TestContext, desktop = true) {
     assert.ok(document.activeElement === input);
     return { input, overlay };
   }
-  return { actions, document, window, owner, modal, button, other, key, controls };
+  return { actions, document, window, owner, modal, button, other, key, controls, trackSearchUsed };
 }
 
 for (const desktop of [true, false]) {
@@ -308,6 +310,71 @@ test('Classic Search ignores held Enter on recents, results and commands only fo
   const shortcut = controls().input;
   key(shortcut, 'Enter', true);
   assert.equal(shortcut.value, 'river');
+});
+
+for (const [prior, arrow] of [
+  ['', ''], ['', 'ArrowUp'], ['', 'ArrowDown'], ['river', 'ArrowUp'], ['invoke', 'ArrowDown'],
+] as const) {
+  test(`Classic Search ignores hidden recents after ${prior || 'blank'} → no matches with ${arrow || 'no arrow'} and two fresh Enters`, t => {
+    const history = ['riv', 'invoke', 'river'];
+    const { window, button, key, controls, modal, trackSearchUsed } = mountSearch(t, true, history);
+    const visits: string[] = [];
+    modal.registerSource('place', [{ id: 'river', title: 'River', data: {} }]);
+    modal.setOnSelect(result => visits.push(result.id));
+    modal.setOnCommand(command => visits.push(command.id));
+    button.click();
+    const { input, overlay } = controls();
+    if (prior) {
+      input.value = prior;
+      input.dispatchEvent(new window.Event('input'));
+      assert.ok(overlay.querySelector('.search-result-item.selected:not(.recent)'));
+    }
+    const writes = t.mock.method(window.Storage.prototype, 'setItem');
+    const query = '  unmatched  ';
+    input.value = query;
+    input.dispatchEvent(new window.Event('input'));
+    assert.ok(overlay.querySelector('.search-empty'));
+    assert.equal(overlay.querySelector('.search-result-item'), null);
+    assert.equal(trackSearchUsed.mock.callCount(), prior ? 2 : 1);
+    if (arrow) assert.ok(key(input, arrow));
+    assert.ok(key(input, 'Enter'));
+    const afterFirst = input.value;
+    assert.ok(key(input, 'Enter'));
+    assert.deepEqual(visits, []);
+    assert.equal(afterFirst, query);
+    assert.equal(input.value, query);
+    assert.equal(trackSearchUsed.mock.callCount(), prior ? 2 : 1);
+    assert.equal(writes.mock.callCount(), 0);
+    assert.equal(window.localStorage.getItem('crystalball_recent_searches'), JSON.stringify(history));
+    assert.ok(modal.isOpen() && window.document.activeElement === input && overlay.querySelector('.search-empty'));
+  });
+}
+
+test('Classic Search still hydrates visible blank and whitespace history before executing the selected match', t => {
+  const { window, button, key, controls, modal, trackSearchUsed } = mountSearch(t, false, ['river', 'invoke']);
+  const visits: string[] = [];
+  modal.registerSource('place', [{ id: 'river', title: 'River', data: {} }]);
+  modal.setOnSelect(result => visits.push(result.id));
+  modal.setOnCommand(command => visits.push(command.id));
+  for (const blank of ['', '   ']) {
+    button.click();
+    const { input, overlay } = controls();
+    if (blank) {
+      input.value = blank;
+      input.dispatchEvent(new window.Event('input'));
+      key(input, 'ArrowDown');
+    }
+    const term = blank ? 'invoke' : 'river';
+    assert.equal(overlay.querySelector('.recent.selected')?.getAttribute('data-recent'), term);
+    assert.ok(key(input, 'Enter'));
+    assert.equal(input.value, term);
+    assert.ok(overlay.querySelector('.search-result-item.selected:not(.recent)'));
+    assert.ok(modal.isOpen() && window.document.activeElement === input);
+    assert.ok(key(input, 'Enter'));
+    assert.ok(!modal.isOpen());
+  }
+  assert.deepEqual(visits, ['river', 'fixture']);
+  assert.equal(trackSearchUsed.mock.callCount(), 2);
 });
 
 test('Classic Search ignores malformed history and shows four distinct usable tips', t => {

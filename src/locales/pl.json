@@ -809,6 +809,7 @@
  "infoTooltip": "<strong>Monitor anomalii klimatycznych</strong> Odchylenia temperatury i opadów od 30-dniowej wartości bazowej. Dane z Open-Meteo (ponowna analiza ERA5).<ul><li><strong>Ekstremalne</strong>: >5°C lub >80mm/dzień odchylenie</li><li><strong>Umiarkowane</strong>: >3°C lub >40mm/dzień odchylenie</li></ul>Monitoruje 15 stref konfliktów/podatnych na katastrofy."
  },
  "newsPanel": {
+ "playbackNotice": "Ten panel nie jest zsynchronizowany z odtwarzaniem. Wiadomości mogą się aktualizować.",
  "close": "Zamknąć",
  "summarize": "Podsumuj ten panel",
  "generatingSummary": "Generuję podsumowanie...",

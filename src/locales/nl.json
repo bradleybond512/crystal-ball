@@ -572,6 +572,7 @@
  "infoTooltip": "<strong>Klimaatafwijkingsmonitor</strong> Temperatuur- en neerslagafwijkingen ten opzichte van de basislijn van 30 dagen. Gegevens uit Open-Meteo (heranalyse van ERA5).<ul><li><strong>Extreem</strong>: afwijking van >5°C of >80 mm/dag</li><li><strong>Gemiddeld</strong>: afwijking van >3°C of >40 mm/dag</li></ul>Bewaakt 15 conflict-/rampgevoelige zones."
  },
  "newsPanel": {
+ "playbackNotice": "Dit paneel volgt de afspeeltijd niet. Het nieuws kan worden bijgewerkt.",
  "close": "Dichtbij",
  "summarize": "Vat dit paneel samen",
  "generatingSummary": "Samenvatting genereren...",

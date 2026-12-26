@@ -1131,6 +1131,7 @@
  "infoTooltip": "<strong>Moniteur des anomalies climatiques</strong> Écarts de température et de précipitations par rapport à la référence de 30 jours. Données d'Open-Meteo (réanalyse ERA5).<ul><li><strong>Extrême</strong> : >5 °C ou >80 mm/jour d'écart</li><li><strong>Modéré</strong> : >3 °C ou >40 mm/jour déviation</li></ul>Surveille 15 zones sujettes aux conflits/catastrophes."
  },
  "newsPanel": {
+ "playbackNotice": "Ce panneau ne suit pas la lecture. Les actualités peuvent être mises à jour.",
  "close": "Fermer",
  "summarize": "Résumer ce panneau",
  "generatingSummary": "Génération du résumé...",

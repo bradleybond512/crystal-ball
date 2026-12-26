@@ -2030,6 +2030,15 @@ Evidence: [#2104](https://github.com/bradleybond512/crystal-ball/pull/2104) cove
 Exit condition: On a signed Mac with VoiceOver, use simulated data. Reopen the timeline after a catalog change. Check missing and delayed entries, Live and Close.
 Review after: 2026-12-28
 
+### UX-189 — Explain why news can update during playback
+
+Selecting a snapshot starts a loading timer for news without requesting a refresh. Keep the existing news state and mark the panel as independent of playback.
+
+Status: MONITOR
+Evidence: [#2105](https://github.com/bradleybond512/crystal-ball/pull/2105) covers the source timeout, loading and error preservation, updates and localized disclosure through Live and Close.
+Exit condition: On a signed Mac with VoiceOver, use simulated data. Check the compact news disclosure in Russian, Arabic and Polish during playback and after returning to Live.
+Review after: 2026-12-28
+
 ### UX-123 — Prevent the palette from running an obsolete search result
 
 Resolve pending searches before keyboard selection and discard stale pointer actions and delayed resets.
@@ -2715,6 +2724,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-186 | Keep keyboard focus on playback dots | MONITOR | [#2102](https://github.com/bradleybond512/crystal-ball/pull/2102) covers keyboard selection, automatic advancement, sparse dots, Live and held Enter. |
 | UX-187 | Identify historical playback in the desktop toolbar | MONITOR | [#2103](https://github.com/bradleybond512/crystal-ball/pull/2103) covers visible and accessible status on selection, collapse and return to Live in English, Russian and Arabic. Signed Mac verification remains open. |
 | UX-188 | Keep playback aligned with the selected time | MONITOR | [#2104](https://github.com/bradleybond512/crystal-ball/pull/2104) covers exact-time refresh, late responses, unavailable snapshots and explicit recovery. |
+| UX-189 | Explain why news can update during playback | MONITOR | [#2105](https://github.com/bradleybond512/crystal-ball/pull/2105) covers the source timeout, loading and error preservation, updates and localized disclosure through Live and Close. |
 | UX-123 | Prevent the palette from running an obsolete search result | DONE | [#2034](https://github.com/bradleybond512/crystal-ball/pull/2034) covers immediate keyboard actions, stale clicks, composition and reopening. |
 | UX-083 | Make Markets scrollable by keyboard | DONE | [#2001](https://github.com/bradleybond512/crystal-ball/pull/2001) verified Tab entry and exit, scrolling, focus retention and the axe scroll check in Chromium and WebKit with synthetic quotes. |
 | UX-084 | Keep Lifelines evidence expiry updates on time | DONE | [#2002](https://github.com/bradleybond512/crystal-ball/pull/2002) covers early and late timers, evidence priority, replacement and private repaint. |

@@ -1070,3 +1070,99 @@ for (const size of [{ width: 320, height: 256 }, { width: 1200, height: 720 }]) 
     await expect(page.locator('body')).toHaveAttribute('data-executed', 'long-label');
   });
 }
+
+async function checkPlaybackText(page: Page, selector: string) {
+  const result = await page.locator(selector).evaluate(node => {
+    const panel = node.closest('.panel')!;
+    const right = panel.querySelector('.panel-col-resize-handle')!.getBoundingClientRect().left;
+    const bottom = panel.querySelector('.panel-resize-handle')!.getBoundingClientRect().top;
+    const content = node.closest('.panel-content');
+    const top = (content ?? panel).getBoundingClientRect().top;
+    const text = node.firstChild!;
+    const range = document.createRange();
+    const lines = new Set<number>();
+    const clipped: string[] = [];
+    for (let i = 0; i < text.textContent!.length; i++) {
+      const char = text.textContent![i]!;
+      if (!char.trim()) continue;
+      range.setStart(text, i);
+      range.setEnd(text, i + 1);
+      const rect = range.getBoundingClientRect();
+      lines.add(rect.top);
+      if (rect.right > right || rect.top < top || rect.bottom > bottom
+        || !node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))) {
+        clipped.push(char);
+      }
+    }
+    return { lines: lines.size, clipped };
+  });
+  expect(result.clipped, `${selector} text clears both resize handles and stays visible`).toEqual([]);
+  expect(result.lines).toBeGreaterThanOrEqual(selector === '.item-title' ? 2 : 1);
+}
+
+for (const locale of ['ru', 'ar', 'pl']) test(`compact news keeps playback context and keyboard access (${locale})`, async ({ page, baseURL }) => {
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    return url.origin === baseURL && !/^\/(api|rss|ws)\//.test(url.pathname) ? route.continue() : route.abort();
+  });
+  await page.goto('/tests/runtime-harness.html');
+  const message = await page.evaluate(async language => {
+    const load = (path: string) => import(/* @vite-ignore */ path);
+    await load('/src/styles/base-layer.css');
+    localStorage.setItem('i18nextLng', language);
+    const { initI18n, t } = await load('/src/services/i18n.ts');
+    await initI18n();
+    const { NewsPanel } = await load('/src/components/NewsPanel.ts');
+    document.body.className = 'is-desktop-macos';
+    document.body.innerHTML = '<div class="panels-grid" style="width:296px;grid-auto-rows:200px"></div>';
+    const news = language === 'pl'
+      ? new NewsPanel('regionalStartups', t('panels.regionalStartups'))
+      : new NewsPanel('world', 'News');
+    if (language === 'pl') news.setDataBadge('live');
+    const card = news.getElement();
+    card.classList.add('span-1', 'col-span-1');
+    document.querySelector('.panels-grid')!.append(card);
+    const title = language === 'ar' ? 'اجتماع طارئ مساء اليوم لمناقشة آثار السيول في المنطقة'
+      : language === 'ru' ? 'Власти города обсудят последствия ливней в регионе' : 'Fixture headline';
+    news.renderFlat([{ title, source: 'Fixture', link: 'https://example.invalid/', pubDate: new Date() }]);
+    news.showSummary('Fixture summary. '.repeat(40));
+    news.setNarrative('Extended synthetic news narrative. '.repeat(8));
+    return t('components.newsPanel.playbackNotice');
+  }, locale);
+  await expect(page.locator('html')).toHaveCSS('direction', locale === 'ar' ? 'rtl' : 'ltr');
+  if (locale === 'pl') {
+    await expect(page.locator('.panel-title')).toHaveText('Globalne wiadomości o startupach');
+    await expect(page.locator('.panel-data-badge.live')).toBeVisible();
+  }
+  const notice = page.locator('.news-playback-notice');
+  await expect(notice).toBeHidden();
+  await page.evaluate(() => document.body.classList.add('playback-mode'));
+  await expect(notice).toHaveText(message);
+  await expectHit(page, '.news-playback-notice');
+  if (locale !== 'pl') await checkPlaybackText(page, '.news-playback-notice');
+  await expect(page.locator('.panel')).toHaveCSS('width', '280px');
+  await expect(page.locator('.panel')).toHaveCSS('height', '200px');
+  expect(await page.locator('.panel-content').evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    return Math.min(rect.bottom, node.closest('.panel')!.getBoundingClientRect().bottom) - rect.top;
+  })).toBeGreaterThanOrEqual(44);
+  const narrative = page.locator('.panel-narrative');
+  await expect(narrative).toBeVisible();
+  expect(await narrative.evaluate(node => {
+    const handle = node.closest('.panel')!.querySelector('.panel-col-resize-handle')!;
+    return node.getBoundingClientRect().right <= handle.getBoundingClientRect().left;
+  }), 'narrative clears the right resize handle').toBe(true);
+  await expectHit(page, '.panel-summary-close');
+  await page.locator('.panel-summary-close').press('PageDown');
+  await expect.poll(() => page.locator('.panel-summary').evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.item-title')).toBeFocused();
+  await expectHit(page, '.item-title');
+  expect(await page.locator('.item-title').evaluate(node => {
+    const handle = node.closest('.panel')!.querySelector('.panel-resize-handle')!;
+    return node.getBoundingClientRect().bottom <= handle.getBoundingClientRect().top;
+  }), 'focused headline clears the resize handle').toBe(true);
+  if (locale !== 'pl') await checkPlaybackText(page, '.item-title');
+  await page.evaluate(() => document.body.classList.remove('playback-mode'));
+  await expect(notice).toBeHidden();
+});

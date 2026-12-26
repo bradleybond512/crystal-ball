@@ -4197,6 +4197,64 @@ body.playback-mode .status-dot {
   animation: none;
 }
 
+.news-playback-notice {
+  display: none;
+  padding: 2px 8px;
+  padding-right: 20px;
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+body.playback-mode .news-playback-notice {
+  display: block;
+}
+
+body.playback-mode .news-playback-notice ~ .panel-summary {
+  margin-right: 20px;
+}
+
+body.playback-mode .panel.span-1:has(> .news-playback-notice) > .panel-header {
+  flex-wrap: wrap;
+  padding-block: 2px;
+  padding-right: 20px;
+}
+
+body.playback-mode .panel.span-1:has(> .news-playback-notice) > .panel-header .panel-header-left {
+  flex-basis: 100%;
+}
+
+body.playback-mode .panel.span-1:has(> .news-playback-notice) > .panel-header .panel-title {
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+body.playback-mode .span-1 > .news-playback-notice {
+  line-height: 1.2;
+}
+
+body.playback-mode .span-1 > .news-playback-notice ~ .panel-summary {
+  flex-shrink: 1;
+  min-height: 26px;
+  margin-block: 2px;
+  padding-block: 2px;
+}
+
+body.playback-mode .span-1 > .news-playback-notice ~ .panel-narrative {
+  min-height: 20px;
+  margin-right: 20px;
+  padding-block: 2px;
+  overflow-y: auto;
+}
+
+body.playback-mode .span-1 > .news-playback-notice ~ .panel-content {
+  min-height: 58px;
+  margin-right: 20px;
+  padding-block: 2px 20px;
+  scroll-padding-block-end: 22px;
+}
+
 .watchlist-list {
   display: flex;
   flex-direction: column;

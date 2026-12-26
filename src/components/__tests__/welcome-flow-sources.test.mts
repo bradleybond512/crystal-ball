@@ -56,6 +56,95 @@ test('source-connect step separates auth wiring and derives optional unlocks fro
   happyWindow.document.body.replaceChildren();
 });
 
+async function interestsStep(t: import('node:test').TestContext, onSubmit?: () => void) {
+  const browser = installDom();
+  browser.happyDOM.settings.disableErrorCapturing = true;
+  const { WelcomeFlow } = await import('../WelcomeFlow.ts');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(window, 'matchMedia', () => ({ matches: false }));
+  t.after(() => { document.body.replaceChildren(); });
+  document.body.classList.add('animations-paused');
+  const opener = document.createElement('button');
+  document.body.append(opener);
+  opener.focus();
+  const submissions: string[][] = [];
+  const flow = new WelcomeFlow({ onInterestsSet: values => { submissions.push(values); onSubmit?.(); } });
+  flow.show();
+  const button = (text: string) => [...document.querySelectorAll('button')].find(el => el.textContent === text)!;
+  button('Skip for now').click();
+  button('Weather').click();
+  button('Space').click();
+  const submit = button('Continue');
+  submit.focus();
+  return { flow, opener, submissions, submit, button };
+}
+
+function escapeWelcome() {
+  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+}
+
+test('double Continue during animation submits the selection once and keeps the source step usable', async t => {
+  const { submit, submissions, opener } = await interestsStep(t);
+  document.body.classList.remove('animations-paused');
+  submit.click();
+  assert.equal(document.querySelector('h2')?.textContent, 'What interests you?');
+  submit.click();
+  t.mock.timers.tick(400);
+  submit.click();
+  assert.deepEqual(submissions, [['Geopolitical', 'Space']]);
+  assert.equal(document.querySelector('h2')?.textContent, 'Connect your data sources');
+  assert.equal(document.querySelectorAll('[role="dialog"] button').length, 2);
+  assert.equal(document.activeElement?.textContent, 'Skip for now');
+  escapeWelcome();
+  assert.equal(document.activeElement === opener, true);
+});
+
+test('a synchronous Continue callback cannot submit again before the step advances', async t => {
+  let reentered = false;
+  const { submit, submissions } = await interestsStep(t, () => {
+    if (reentered) return;
+    reentered = true;
+    submit.dispatchEvent(new Event('click', { bubbles: true }));
+  });
+  submit.click();
+  assert.deepEqual(submissions, [['Geopolitical', 'Space']]);
+  assert.equal(document.querySelector('h2')?.textContent, 'Connect your data sources');
+});
+
+test('Continue ignores an unsubmitted button after replacement or Escape', async t => {
+  const { flow, submit, submissions, button } = await interestsStep(t);
+  flow.show();
+  assert.equal(submit.isConnected, false);
+  submit.click();
+  assert.deepEqual(submissions, []);
+  const current = button('Continue');
+  current.focus();
+  escapeWelcome();
+  current.click();
+  assert.deepEqual(submissions, []);
+});
+
+test('Escape during the Continue callback keeps focus on the opener', async t => {
+  const { submit, opener, submissions } = await interestsStep(t, escapeWelcome);
+  submit.click();
+  assert.deepEqual(submissions, [['Geopolitical', 'Space']]);
+  assert.equal(document.activeElement === opener, true);
+  assert.equal(document.querySelector('h2')?.textContent, 'What interests you?');
+});
+
+test('a failed Continue callback propagates the error and allows a fresh retry', async t => {
+  let fail = true;
+  const { submit, submissions } = await interestsStep(t, () => {
+    if (fail) throw new Error('Synthetic submission failure');
+  });
+  assert.throws(() => submit.click(), /Synthetic submission failure/);
+  assert.equal(document.activeElement === submit, true);
+  fail = false;
+  submit.click();
+  assert.deepEqual(submissions, [['Geopolitical', 'Space'], ['Geopolitical', 'Space']]);
+  assert.equal(document.querySelector('h2')?.textContent, 'Connect your data sources');
+});
+
 test('first-run backdrop blocks the full app stack while its native controls remain reachable', async () => {
   const happyWindow = installDom();
   const { WelcomeFlow } = await import('../WelcomeFlow.ts');

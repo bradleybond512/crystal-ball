@@ -51,6 +51,38 @@ function createNotice(parent: HTMLElement, deps: typeof modeActions) {
   root.append(details, actions);
   parent.prepend(root);
 
+  let guarded: HTMLElement | null = null;
+
+  function releaseGuard(): void {
+    guarded?.removeEventListener('keydown', guardActivation);
+    guarded?.removeEventListener('keyup', guardActivation);
+    guarded?.removeEventListener('blur', releaseGuard);
+    guarded = null;
+  }
+
+  function guardActivation(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (event.type === 'keydown' && event.repeat) event.preventDefault();
+    else releaseGuard();
+  }
+
+  function transferFocus(next: HTMLElement | null): void {
+    releaseGuard();
+    if (!next) return;
+    next.focus();
+    if (!root.isConnected || document.activeElement !== next) return;
+    guarded = next;
+    next.addEventListener('keydown', guardActivation);
+    next.addEventListener('keyup', guardActivation);
+    next.addEventListener('blur', releaseGuard);
+  }
+
+  function modeTrigger(): HTMLElement | null {
+    return document.body.matches('.is-desktop-macos.sidebar-collapsed')
+      ? document.getElementById('toolbarModeBtn') ?? document.getElementById('sidebarCollapseBtn')
+      : document.getElementById('ghostModeBtn');
+  }
+
   function render(): void {
     const { mode, preference, muted, critical } = deps.snapshot();
     const unknown = preference === 'unknown';
@@ -73,10 +105,10 @@ function createNotice(parent: HTMLElement, deps: typeof modeActions) {
 
     if (focused instanceof HTMLButtonElement && actions.contains(focused) && (root.hidden || focused.hidden)) {
       const trigger = parent.closest('.home-shell')?.querySelector<HTMLButtonElement>('.home-shell-cmdk')
-        ?? document.getElementById('ghostModeBtn') ?? document.getElementById('searchBtn')
+        ?? modeTrigger() ?? document.getElementById('searchBtn')
         ?? parent.querySelector<HTMLElement>('.cb-ghost-startup-failure');
       const next = root.hidden ? trigger : actions.querySelector<HTMLButtonElement>('button:not([hidden])');
-      next?.focus();
+      transferFocus(next);
     }
   }
 
@@ -92,7 +124,7 @@ function createNotice(parent: HTMLElement, deps: typeof modeActions) {
   translate();
   return {
     setLanguage(next: Translate) { copy = next; translate(); },
-    unmount() { unsubscribe(); root.remove(); },
+    unmount() { releaseGuard(); unsubscribe(); root.remove(); },
   };
 }
 

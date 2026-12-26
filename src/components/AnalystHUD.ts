@@ -140,6 +140,16 @@ function deferToHelp(): boolean {
   return true;
 }
 
+function hasHigherOwner(): boolean {
+  const owners = document.querySelectorAll<HTMLElement>(
+    '.library-overlay, .help-overlay, .cmdk-v2-overlay, .setup-wizard-overlay, .digest-overlay, .corr-overlay, '
+    + 'body:not(.home-shell-active) .search-overlay, '
+    + '.country-brief-overlay.active, #unifiedSettingsModal.active, #savedPlaceModal.active, '
+    + '[role="dialog"][aria-labelledby="cb-welcome-title"]',
+  );
+  return [...owners].some(owner => isVisible(owner));
+}
+
 export class AnalystHUD {
   private readonly root: HTMLElement;
   /** localStorage key for remembering the HUD's open/closed state across boots
@@ -358,6 +368,7 @@ export class AnalystHUD {
     // Escape + Tab are global while the HUD is open — they must work even
     // when focus sits inside an input (scrubber slider, settings toggles).
     if (e.key === 'Escape' || e.key === 'Tab') {
+      if (e.defaultPrevented || hasHigherOwner()) return;
       this.handleGlobalKey(e);
       return;
     }

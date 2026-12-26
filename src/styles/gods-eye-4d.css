@@ -129,7 +129,7 @@ body.gods-eye-4d-active .gods-eye-time-machine {
 }
 
 @media (width < 1120px) {
-  body.gods-eye-4d-active .gods-vision-container.gods-vision-active:has(.ge-hud-alert-clickable) > .ge-timeline {
+  body.gods-eye-4d-active .gods-vision-container.gods-vision-active:has(.ge-hud-alert-clickable, .ge-hud-alert-list:focus, .ge-hud-threat-details:focus) > .ge-timeline {
     --ge-timeline-clearance: 504px;
   }
 }

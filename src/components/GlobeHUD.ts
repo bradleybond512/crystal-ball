@@ -21,6 +21,11 @@ export interface HUDState {
   fourDPlaybackMode?: 'documentary' | 'director' | 'heartbeat';
 }
 
+function validAlertPosition(lat?: number, lon?: number): boolean {
+  return typeof lat === 'number' && Math.abs(lat) <= 90
+    && typeof lon === 'number' && Math.abs(lon) <= 180;
+}
+
 function fourDBadgeLabel(mode: 'documentary' | 'director' | 'heartbeat' | undefined): string {
   if (mode === 'director') return '4D · DIRECTOR';
   if (mode === 'heartbeat') return '4D · HEARTBEAT';
@@ -168,65 +173,68 @@ export class GlobeHUD {
  const card = this.card('ge-hud-threat-card');
  this.clockEl = this.el('div', 'ge-hud-clock');
  card.append(this.clockEl);
+ const details = this.el('div', 'ge-hud-threat-details');
+ details.setAttribute('role', 'region');
+ details.setAttribute('aria-label', 'Threat assessment');
+ details.tabIndex = 0;
+ card.append(details);
  const threatLabel = this.el('div', 'ge-hud-micro-label', 'THREAT ASSESSMENT');
- card.append(threatLabel);
+ details.append(threatLabel);
  this.fourDBadgeEl = document.createElement('div');
  this.fourDBadgeEl.className = 'ge-hud-4d-badge';
  this.fourDBadgeEl.textContent = '4D';
  this.fourDBadgeEl.style.display = 'none';
- card.append(this.fourDBadgeEl);
+ details.append(this.fourDBadgeEl);
  this.threatEl = this.el('div', 'ge-hud-threat-value ge-threat-nominal', 'NOMINAL');
- card.append(this.threatEl);
+ details.append(this.threatEl);
  this.threatDetailEl = this.el('div', 'ge-hud-threat-detail', '');
- card.append(this.threatDetailEl);
+ details.append(this.threatDetailEl);
  this.fusionEl = this.el('div', 'ge-hud-fusion', 'FUSION — / —');
  this.fusionEl.style.cssText = 'font:600 11px/1.3 -apple-system,system-ui;letter-spacing:0.06em;color:rgba(255,200,120,0.85);margin-top:4px;';
- card.append(this.fusionEl);
+ details.append(this.fusionEl);
  const sparkCanvas = document.createElement('canvas');
  sparkCanvas.className = 'ge-hud-sparkline';
  sparkCanvas.width = 120;
  sparkCanvas.height = 24;
- card.append(sparkCanvas);
+ details.append(sparkCanvas);
  this.sparklineCanvas = sparkCanvas;
  const statsRow = this.el('div', 'ge-hud-stats-row');
  this.hotspotsEl = this.statPill(statsRow, 'HOTSPOTS', '0');
  this.altEl = this.statPill(statsRow, 'ALT', '0 km');
- card.append(statsRow);
+ details.append(statsRow);
  const statsRow2 = this.el('div', 'ge-hud-stats-row');
  this.conflictsEl = this.statPill(statsRow2, 'CONFLICT', '—');
  this.disastersEl = this.statPill(statsRow2, 'DISASTER', '—');
- card.append(statsRow2);
+ details.append(statsRow2);
  const coordRow = this.el('div', 'ge-hud-stats-row');
  this.coordsEl = this.el('span', 'ge-hud-coord', '0.00\u00B0N, 0.00\u00B0E');
  coordRow.append(this.coordsEl);
- card.append(coordRow);
+ details.append(coordRow);
  const ctxRow = this.el('div', 'ge-hud-stats-row');
  this.localTimeEl = this.el('span', 'ge-hud-ctx', '--:--');
  this.sunPhaseEl = this.el('span', 'ge-hud-sun ge-sun-day', 'DAY');
  ctxRow.append(this.localTimeEl, this.sunPhaseEl);
- card.append(ctxRow);
+ details.append(ctxRow);
  this.nearestEl = this.el('div', 'ge-hud-nearest', 'Nearest: —');
- card.append(this.nearestEl);
+ details.append(this.nearestEl);
  const alertSep = this.el('div', 'ge-hud-separator');
- card.append(alertSep);
+ details.append(alertSep);
  this.alertListEl = this.el('div', 'ge-hud-alert-list');
- // Delegated click on the STABLE alert-list container. renderAlertList tears
- // every row down and rebuilds it on GodsVisionView's 100ms updateState
- // cadence; binding click per-row let a background re-render between
- // pointerdown and pointerup orphan the node so the browser never synthesized
- // the click (dead click). One listener on the container that is created once
- // here survives every teardown; rows carry the target via data-* attributes
- // re-read at click time.
+ this.alertListEl.setAttribute('role', 'group');
+ this.alertListEl.setAttribute('aria-label', 'Globe alerts');
+ this.alertListEl.tabIndex = -1;
  this.alertListEl.addEventListener('click', (e) => {
  const target = e.target as HTMLElement;
  const row = target.closest<HTMLElement>('.ge-hud-alert-clickable');
  if (!row || !this.alertListEl?.contains(row)) return;
+ if (!row.dataset.alertLat?.trim() || !row.dataset.alertLon?.trim()) return;
  const lat = Number(row.dataset.alertLat);
  const lon = Number(row.dataset.alertLon);
- if (Number.isFinite(lat) && Number.isFinite(lon)) {
+ if (validAlertPosition(lat, lon)) {
  this.onAlertClick?.(lat, lon, row.dataset.alertName ?? '');
  }
  }, { signal: this.clickAbort.signal });
+ window.addEventListener('resize', this.onAlertResize);
  card.append(this.alertListEl);
  topLeft.append(card);
  this.element.append(topLeft);
@@ -698,38 +706,76 @@ export class GlobeHUD {
  }
   }
 
+  private readonly onAlertResize = (): void => {
+ const row = document.activeElement;
+ if (row === this.alertListEl?.previousElementSibling && window.innerHeight < 280) {
+ this.alertListEl?.focus({ preventScroll: true });
+ } else if (row instanceof HTMLElement && row.parentElement === this.alertListEl) {
+ row.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+ }
+  };
+
   private renderAlertList(
  el: HTMLElement,
  alerts: { name: string; type: string; severity: number; lat?: number; lon?: number }[],
   ): void {
- while (el.firstChild) el.firstChild.remove();
- if (alerts.length === 0) {
- el.textContent = 'No active alerts';
+ const focused = document.activeElement;
+ const previous = [...el.children] as HTMLElement[];
+ const priorIndex = focused instanceof HTMLElement ? previous.indexOf(focused) : -1;
+ const rows = alerts.map((alert) => {
+ const { name, type, lat, lon } = alert;
+ const positioned = validAlertPosition(lat, lon);
+ const key = JSON.stringify(positioned ? [type, name, lat, lon] : [type, name]);
+ const index = previous.findIndex(row => row.dataset.alertKey === key);
+ const row = index === -1 ? this.createAlertRow(alert, key, positioned) : previous.splice(index, 1)[0]!;
+ const dot = row.firstElementChild!;
+ const dotClass = this.alertDotClass(alert.severity);
+ if (dot.className !== dotClass) dot.className = dotClass;
+ return row;
+ });
+ for (const row of previous) {
+ if (row === focused) el.focus({ preventScroll: true });
+ row.remove();
+ }
+ if (!rows.length) {
+ if (el.textContent !== 'No active alerts') el.textContent = 'No active alerts';
  return;
  }
- for (const alert of alerts) {
- const row = document.createElement('div');
+ if (el.firstChild?.nodeType === Node.TEXT_NODE) el.firstChild.remove();
+ // Move siblings around the focused button so held Space survives reordering.
+ let cursor = el.firstChild;
+ for (const row of rows) {
+ if (row === cursor || row === focused) cursor = row.nextSibling;
+ else if (cursor) cursor.before(row);
+ else el.append(row);
+ }
+ if (priorIndex >= 0 && focused instanceof HTMLElement && focused.parentElement === el && rows[priorIndex] !== focused) {
+ focused.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+ }
+  }
+
+  private createAlertRow(
+ alert: NonNullable<HUDState['topAlerts']>[number], key: string, positioned: boolean,
+  ): HTMLElement {
+ const row = document.createElement(positioned ? 'button' : 'div');
  row.className = 'ge-alert-row';
- const hasPos = alert.lat !== undefined && alert.lon !== undefined;
- if (hasPos) {
+ row.dataset.alertKey = key;
+ if (positioned) {
+ row.setAttribute('type', 'button');
  row.classList.add('ge-hud-alert-clickable');
  row.title = 'Click to fly to this event';
- // Carry the fly-to target on the node itself; the delegated listener on the
- // stable alertListEl (see buildDOM) re-reads these at click time so a
- // 100ms-cadence rebuild between pointerdown and pointerup can't swallow it.
+ row.setAttribute('aria-label', `Fly to ${alert.name} (${alert.type}), latitude ${alert.lat}, longitude ${alert.lon}`);
  row.dataset.alertLat = String(alert.lat);
  row.dataset.alertLon = String(alert.lon);
  row.dataset.alertName = alert.name;
  }
  const dot = document.createElement('span');
- dot.className = this.alertDotClass(alert.severity);
  const text = document.createElement('span');
  text.className = 'ge-alert-text';
  text.textContent = alert.name.length > 48 ? alert.name.slice(0, 45) + '\u2026' : alert.name;
  text.title = `${alert.type}: ${alert.name}`;
  row.append(dot, text);
- el.append(row);
- }
+ return row;
   }
 
   private buildScreenshotButton(bar: HTMLElement): void {
@@ -886,6 +932,7 @@ export class GlobeHUD {
   }
 
   destroy(): void {
+ window.removeEventListener('resize', this.onAlertResize);
  this.clickAbort.abort();
  if (this.clockId != null) clearInterval(this.clockId);
  if (this.fusionTimer != null) clearInterval(this.fusionTimer);

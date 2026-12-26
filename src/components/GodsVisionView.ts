@@ -763,7 +763,7 @@ export class GodsVisionView {
  if (ke.key === ' ' || ke.code === 'Space') {
  const target = ke.target instanceof Element ? ke.target : null;
  if (ke.defaultPrevented || ke.repeat || ke.metaKey || ke.ctrlKey || ke.altKey
- || target?.closest('input, textarea, select, button, a[href], summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="slider"], [role="textbox"]')) return;
+ || target?.closest('.ge-hud-alert-list, .ge-hud-threat-details, input, textarea, select, button, a[href], summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="slider"], [role="textbox"]')) return;
  if (!this.timeMachine) return;
  ke.preventDefault();
  this.timeMachine?.togglePlay();
@@ -922,6 +922,8 @@ export class GodsVisionView {
  if (this.navPanel?.visible) return true;
  const target = event.target;
  if (event.ctrlKey || !(target instanceof Element)) return false;
+ const area = target.closest('.ge-hud-alert-list, .ge-hud-threat-details');
+ if (area && area.scrollHeight > area.clientHeight) return true;
  const host = this.timelineHost;
  if (host?.contains(target) && host.scrollHeight > host.clientHeight) return true;
  const hud = this.timeScrubber?.element;

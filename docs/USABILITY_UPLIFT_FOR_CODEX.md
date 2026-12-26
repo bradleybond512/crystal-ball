@@ -2695,6 +2695,10 @@ Evidence: [#2109](https://github.com/bradleybond512/crystal-ball/pull/2109) cove
 Exit condition: In a signed Mac build with VoiceOver and synthetic summaries, verify focus from Stop to Close and back to the launcher. Check empty streams, fallback results and unrelated focus.
 Review after: 2026-12-28
 
+### UX-194 — Keep Tech Readiness progress from replacing errors
+
+Keep an empty or failed ranking result visible after the panel becomes active again. Loading progress must not count as fresh rankings.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -2934,6 +2938,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 | UX-190 | Keep panel methodology disclosures in sync | MONITOR | [Candidate #2108](https://github.com/bradleybond512/crystal-ball/pull/2108) adds focused synthetic regression coverage; hosted checks and installed macOS VoiceOver acceptance remain open. |
 | UX-191 | Preserve keyboard focus when summary controls disappear | MONITOR | [#2109](https://github.com/bradleybond512/crystal-ball/pull/2109) covers Stop, Close, empty streams, fallback results and stale controls. Signed Mac and VoiceOver checks remain open. |
+| UX-194 | Keep Tech Readiness progress from replacing errors | DONE | [#2112](https://github.com/bradleybond512/crystal-ball/pull/2112) covers empty rankings, failures, deferred display and retry behavior. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

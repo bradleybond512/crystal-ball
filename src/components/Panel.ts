@@ -1,4 +1,4 @@
-/* eslint-disable unicorn/consistent-function-scoping, @typescript-eslint/no-empty-function, sonarjs/no-selector-parameter, sonarjs/cognitive-complexity, @typescript-eslint/no-floating-promises, sonarjs/no-try-promise, @typescript-eslint/no-unsafe-return, @typescript-eslint/prefer-nullish-coalescing */
+/* eslint-disable unicorn/consistent-function-scoping, @typescript-eslint/no-empty-function, sonarjs/no-selector-parameter, sonarjs/cognitive-complexity, sonarjs/no-try-promise, @typescript-eslint/no-unsafe-return, @typescript-eslint/prefer-nullish-coalescing */
 import { isDesktopRuntime, getApiBaseUrl } from '../services/runtime';
 import { isFeatureAvailable, type RuntimeFeatureId } from '../services/runtime-config';
 import { invokeTauri } from '../services/tauri-bridge';
@@ -152,6 +152,10 @@ function clearColSpanClass(element: HTMLElement): void {
 function setColSpanClass(element: HTMLElement, span: number): void {
   clearColSpanClass(element);
   element.classList.add(`col-span-${span}`);
+}
+
+function preventSummaryRepeat(event: KeyboardEvent): void {
+  if (event.key === 'Enter' && event.repeat) event.preventDefault();
 }
 
 function getRowSpan(element: HTMLElement): number {
@@ -363,6 +367,7 @@ export class Panel {
  if (!Panel.AI_SUMMARY_EXCLUDED.has(options.id)) {
  const aiBtn = h('button', {
  className: 'panel-ai-btn',
+ onKeyDown: preventSummaryRepeat,
  title: 'AI Summary',
  'aria-label': 'Generate AI summary of this panel',
  }, '✦');
@@ -1354,13 +1359,38 @@ export class Panel {
  .slice(0, 20);
   }
 
+  private focusSummaryControl(control: HTMLElement): void {
+ if (this.baseDestroyed || !control.isConnected || !this.element.contains(control)) return;
+ if (control.closest('[hidden], .hidden, [inert], [aria-hidden="true"]') || control.matches(':disabled')) return;
+ if (control.checkVisibility?.({ checkVisibilityCSS: true }) === false) return;
+ control.focus({ preventScroll: true });
+  }
+
+  private dismissSummary(overlay: HTMLElement, triggerBtn: HTMLElement): void {
+ if (this.aiSummaryOverlay !== overlay) return;
+ const ownedFocus = overlay.contains(document.activeElement);
+ this.aiSummaryOverlay = null;
+ triggerBtn.classList.remove('panel-ai-btn--active');
+ overlay.remove();
+ if (ownedFocus && !this.aiSummaryOverlay && document.activeElement === document.body) {
+ this.focusSummaryControl(triggerBtn);
+ }
+  }
+
+  private createSummaryClose(overlay: HTMLElement, triggerBtn: HTMLElement): HTMLElement {
+ return h('button', {
+ className: 'panel-ai-close',
+ onKeyDown: preventSummaryRepeat,
+ 'aria-label': 'Close AI summary',
+ onClick: () => this.dismissSummary(overlay, triggerBtn),
+ }, '×');
+  }
+
   /** Run the AI summary flow: show overlay, call summarization service, display result. */
   private async _runAiSummary(triggerBtn: HTMLElement): Promise<void> {
  // Remove any existing overlay first (toggle behaviour)
  if (this.aiSummaryOverlay) {
- this.aiSummaryOverlay.remove();
- this.aiSummaryOverlay = null;
- triggerBtn.classList.remove('panel-ai-btn--active');
+ this.dismissSummary(this.aiSummaryOverlay, triggerBtn);
  return;
  }
 
@@ -1380,12 +1410,7 @@ export class Panel {
  triggerBtn.classList.add('panel-ai-btn--active');
  triggerBtn.setAttribute('disabled', '');
 
- const resetOnFailure = () => {
- if (this.aiSummaryOverlay !== overlay) return;
- overlay.remove();
- this.aiSummaryOverlay = null;
- triggerBtn.classList.remove('panel-ai-btn--active');
- };
+ const resetOnFailure = () => this.dismissSummary(overlay, triggerBtn);
 
  try {
  // ── Step 1: Try Ollama streaming ──────────────────────────────────────
@@ -1431,15 +1456,7 @@ export class Panel {
  h('div', { className: 'panel-ai-result' },
  h('div', { className: 'panel-ai-result-header' },
  h('span', { className: 'panel-ai-provider' }, `AI · ${providerLabel}`),
- h('button', {
- className: 'panel-ai-close',
- 'aria-label': 'Close AI summary',
- onClick: () => {
- overlay.remove();
- this.aiSummaryOverlay = null;
- triggerBtn.classList.remove('panel-ai-btn--active');
- },
- }, '×'),
+ this.createSummaryClose(overlay, triggerBtn),
  ),
  h('p', { className: 'panel-ai-text' }, result.summary),
  ),
@@ -1475,7 +1492,8 @@ export class Panel {
 
  const stopBtn = h('button', {
  className: 'panel-ai-stop',
- onClick: () => { try { readerRef?.cancel(); } catch { /* ignore */ } },
+ onKeyDown: preventSummaryRepeat,
+ onClick: () => { try { void readerRef?.cancel().catch(() => undefined); } catch { /* ignore */ } },
  }, '■ Stop');
 
  const providerSpan = h('span', { className: 'panel-ai-provider' }, 'AI · ollama ⋯');
@@ -1525,29 +1543,23 @@ export class Panel {
  // Stream error or reader cancelled by stop button — keep whatever was accumulated
  } finally {
  readerRef = null;
- try { reader.cancel(); } catch { /* ignore */ }
+ try { void reader.cancel().catch(() => undefined); } catch { /* ignore */ }
  }
 
  if (this.aiSummaryOverlay !== overlay) return;
+ if (!accumulated.trim()) {
+ if (!triggerBtn.hidden) triggerBtn.removeAttribute('disabled');
+ this.dismissSummary(overlay, triggerBtn);
+ return;
+ }
  // Replace stop button with close button once generation is done/stopped
  providerSpan.textContent = 'AI · ollama';
  textEl.classList.remove('panel-ai-text--streaming');
- const closeBtn = h('button', {
- className: 'panel-ai-close',
- 'aria-label': 'Close AI summary',
- onClick: () => {
- overlay.remove();
- this.aiSummaryOverlay = null;
- triggerBtn.classList.remove('panel-ai-btn--active');
- },
- }, '×');
- if (stopBtn.parentElement) stopBtn.replaceWith(closeBtn);
-
- // If nothing was generated at all, remove the overlay
- if (!accumulated.trim()) {
- overlay.remove();
- this.aiSummaryOverlay = null;
- triggerBtn.classList.remove('panel-ai-btn--active');
+ const closeBtn = this.createSummaryClose(overlay, triggerBtn);
+ const ownedFocus = document.activeElement === stopBtn;
+ stopBtn.replaceWith(closeBtn);
+ if (ownedFocus && this.aiSummaryOverlay === overlay && document.activeElement === document.body) {
+ this.focusSummaryControl(closeBtn);
  }
   }
 

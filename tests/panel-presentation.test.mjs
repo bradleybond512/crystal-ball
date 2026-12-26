@@ -12,7 +12,7 @@ const NOW = 1793966400000;
 const compiledModules = new Map();
 
 // Compile whole modules; only unrelated platform/acquisition boundaries are replaced.
-function harness(t, { hidden = false, io = true, populated = false } = {}) {
+function harness(t, { hidden = false, io = true, populated = false, summary } = {}) {
   const win = new Window({ url: 'http://localhost/' });
   const timers = new Map();
   const observers = [];
@@ -49,7 +49,7 @@ function harness(t, { hidden = false, io = true, populated = false } = {}) {
     Element: win.Element, Event: win.Event, CustomEvent: win.CustomEvent,
     AbortController: win.AbortController, localStorage: win.localStorage,
     getComputedStyle: win.getComputedStyle.bind(win), console, Date: ClockDate,
-    fetch: forbidden('fetch'), Notification: forbidden('Notification'),
+    TextDecoder, fetch: summary?.fetch ?? forbidden('fetch'), Notification: forbidden('Notification'),
     setInterval: interval, clearInterval: cancel,
     setTimeout: (fn, ms) => schedule(fn, ms), clearTimeout: cancel,
     requestAnimationFrame: (fn) => schedule(fn, 0), cancelAnimationFrame: cancel,
@@ -63,7 +63,7 @@ function harness(t, { hidden = false, io = true, populated = false } = {}) {
     'src/services/i18n.ts': { t: (key) => key },
     'src/utils/index.ts': { safeSetItem: (...args) => win.localStorage.setItem(...args) },
     'src/services/analytics.ts': { trackPanelResized: () => {} },
-    'src/services/summarization.ts': { generateSummary: forbidden('generation') },
+    'src/services/summarization.ts': { generateSummary: summary?.generate ?? forbidden('generation') },
     'src/services/diagnostics/diagnostics-state.ts': { getPanelHealthRegistry: () => registry },
     'src/services/intelligence/observation-adapters.ts': { getDefaultRegistry: forbidden('ingestion adapter') },
     'src/services/proximity-filter.ts': { haversineKm: forbidden('geographic computation') },
@@ -475,6 +475,191 @@ test('Correlation Map empty/error states recover using actual stores on the next
   assert.doesNotMatch(content.textContent, /Correlation engine unavailable/);
   assert.equal(content.querySelectorAll('.cm2-pair').length, 1);
 });
+
+const flushSummary = () => new Promise(resolve => setImmediate(resolve));
+
+function summaryFixture(t, fallback = false, cancel) {
+  const streams = [];
+  const summary = {
+    fetch: async () => fallback
+      ? Response.json({ skipped: true })
+      : new Response(new ReadableStream({ start(controller) { streams.push(controller); }, cancel }),
+        { headers: { 'Content-Type': 'text/event-stream' } }),
+    generate: fallback ? async () => ({ summary: 'Fallback result', provider: 'fixture' }) : undefined,
+  };
+  const h = harness(t, { summary });
+  const panel = h.mount();
+  panel.getContentElement().textContent = 'An offline fixture headline long enough for summarization.';
+  const root = panel.getElement();
+  const launcher = root.querySelector('.panel-ai-btn');
+  const outside = h.win.document.createElement('button');
+  h.win.document.body.append(outside);
+  const control = name => root.querySelector('.panel-ai-' + name);
+  const focused = el => assert.ok(el && h.win.document.activeElement === el, 'expected focus on ' + el?.className);
+  const start = async (text = 'Stream result') => {
+    launcher.focus();
+    launcher.click();
+    await flushSummary();
+    if (fallback) return control('close');
+    const stream = streams.at(-1);
+    if (text) stream.enqueue(new TextEncoder().encode('data: ' + JSON.stringify({ token: text }) + '\n\n'));
+    await flushSummary();
+    const stop = control('stop');
+    assert.ok(stop);
+    return { stop, stream };
+  };
+  return { start, control, launcher, focused, outside, panel };
+}
+
+test('summary controls consume only repeated Enter during keyboard handoff', async t => {
+  const { start, control, launcher, outside } = summaryFixture(t);
+  function prevented(button, key, repeat) {
+    button.focus();
+    const event = new button.ownerDocument.defaultView.KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+    button.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  const { stop, stream } = await start();
+  const protectedKeys = button => [prevented(button, 'Enter', true), prevented(button, 'Enter', false),
+    prevented(button, ' ', true), prevented(button, 'Tab', true)];
+  const onStop = protectedKeys(stop);
+  stream.close();
+  await flushSummary();
+  const close = control('close');
+  const onClose = protectedKeys(close);
+  close.click();
+  const expected = [true, false, false, false];
+  assert.deepEqual({ onStop, onClose, onLauncher: protectedKeys(launcher) },
+    { onStop: expected, onClose: expected, onLauncher: expected });
+  assert.equal(prevented(outside, 'Enter', true), false);
+});
+
+for (const finish of ['complete', 'stop']) {
+  test(`summary ${finish} hands focused Stop to Close, then back to the launcher`, async t => {
+    const { start, control, launcher, focused } = summaryFixture(t);
+    const { stop, stream } = await start();
+    stop.focus();
+    if (finish === 'stop') stop.click();
+    else stream.close();
+    await flushSummary();
+    const close = control('close');
+    assert.equal(control('text').textContent, 'Stream result');
+    focused(close);
+    close.click();
+    assert.ok(!control('overlay'));
+    focused(launcher);
+  });
+}
+
+for (const text of ['', 'Partial']) {
+  test(`summary reader failure ${text ? 'retains partial output' : 'removes empty output'} and restores focus`, async t => {
+    const { start, control, focused, launcher } = summaryFixture(t);
+    const { stop, stream } = await start(text);
+    stop.focus();
+    stream.error(new Error('synthetic stream failure'));
+    await flushSummary();
+    assert.equal(launcher.disabled, false);
+    if (text) {
+      assert.equal(control('text').textContent, text);
+      focused(control('close'));
+      control('close').click();
+    }
+    assert.ok(!control('overlay'));
+    focused(launcher);
+  });
+}
+
+test('summary Stop keeps partial output and focus if underlying cancellation rejects', async t => {
+  const cancel = t.mock.fn(async () => { throw new Error('synthetic cancellation failure'); });
+  const { start, control, focused, launcher } = summaryFixture(t, false, cancel);
+  const { stop } = await start('Partial');
+  stop.focus();
+  stop.click();
+  await flushSummary();
+  assert.equal(cancel.mock.callCount(), 1);
+  assert.equal(control('text').textContent, 'Partial');
+  focused(control('close'));
+  control('close').click();
+  focused(launcher);
+});
+
+test('summary without tokens returns focus to the enabled launcher', async t => {
+  const { start, control, launcher, focused } = summaryFixture(t);
+  const { stop } = await start('');
+  stop.focus();
+  stop.click();
+  await flushSummary();
+  assert.ok(!control('overlay'));
+  assert.equal(launcher.disabled, false);
+  focused(launcher);
+});
+
+test('summary completion and dismissal leave unrelated focus alone', async t => {
+  const { start, control, outside, focused } = summaryFixture(t);
+  const { stop, stream } = await start();
+  stop.focus();
+  outside.focus();
+  stream.close();
+  await flushSummary();
+  focused(outside);
+  control('close').click();
+  focused(outside);
+  const empty = await start('');
+  outside.focus();
+  empty.stream.close();
+  await flushSummary();
+  focused(outside);
+  assert.ok(!control('overlay'));
+});
+
+test('late stream completion after teardown cannot return focus or reopen summary', async t => {
+  const { start, control, outside, focused, panel } = summaryFixture(t);
+  const { stop, stream } = await start();
+  stop.focus();
+  panel.destroy();
+  outside.focus();
+  stream.close();
+  await flushSummary();
+  focused(outside);
+  assert.ok(!control('overlay'));
+});
+
+test('summary fallback Close restores its launcher but never targets a hidden launcher', async t => {
+  const { start, launcher, focused } = summaryFixture(t, true);
+  const close = await start();
+  close.focus();
+  close.click();
+  focused(launcher);
+  const next = await start();
+  next.focus();
+  launcher.hidden = true;
+  const focus = t.mock.method(launcher, 'focus');
+  next.click();
+  assert.equal(focus.mock.callCount(), 0);
+});
+
+for (const fallback of [false, true]) {
+  test(`stale ${fallback ? 'fallback' : 'stream'} Close cannot dismiss a newer summary`, async t => {
+    const { start, control, launcher, focused } = summaryFixture(t, fallback);
+    const finish = async () => {
+      const result = await start();
+      if (fallback) return result;
+      result.stream.close();
+      await flushSummary();
+      return control('close');
+    };
+    const stale = await finish();
+    launcher.click();
+    const current = await finish();
+    current.focus();
+    stale.click();
+    focused(current);
+    assert.ok(control('close') === current);
+    assert.ok(launcher.classList.contains('panel-ai-btn--active'));
+    launcher.click();
+    assert.ok(!control('overlay'));
+  });
+}
 
 for (const transition of ['show', 'foreground']) {
   test(`${transition} drains isolate failure, do not retry on duplicate transitions, and recover on next request`, (t) => {

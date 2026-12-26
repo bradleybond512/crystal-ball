@@ -134,6 +134,31 @@ export interface HomeShellOptions {
   commitPostureMove?: (move: SurvivalMove) => void;
 }
 
+function isVisible(element: HTMLElement): boolean {
+  if (!element.isConnected || element.closest('[hidden], [inert], [aria-hidden="true"], .closing')) return false;
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+  }
+  return true;
+}
+
+function deferToHelp(): boolean {
+  const help = [...document.querySelectorAll<HTMLElement>('.help-overlay')].find(element => isVisible(element));
+  if (!help) return false;
+
+  const active = document.activeElement;
+  if (active !== document.body && !active?.closest('.cmdk-v2-overlay[hidden]')) return true;
+  const owners = document.querySelectorAll<HTMLElement>(
+    '.cmdk-v2-overlay, .setup-wizard-overlay, .digest-overlay, .corr-overlay, .country-brief-overlay.active, '
+    + '#unifiedSettingsModal.active, #savedPlaceModal.active, [role="dialog"][aria-labelledby="cb-welcome-title"]',
+  );
+  if ([...owners].some(element => isVisible(element))) return true;
+  const close = help.querySelector<HTMLElement>('.help-close:not(:disabled)');
+  if (close && isVisible(close)) close.focus({ preventScroll: true });
+  return true;
+}
+
 function matchingGhostControl(from: HTMLElement | null, to: HTMLElement | null): HTMLButtonElement | undefined {
   const focused = document.activeElement?.closest<HTMLButtonElement>('.cb-ghost-notice button[data-action]');
   if (!focused || !from?.contains(focused) || !to) return undefined;
@@ -193,7 +218,7 @@ export class HomeShellOverlay {
   };
 
   private readonly onKeydown = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && !e.defaultPrevented && this.visible && !this.focusHost?.isOpen()) this.hide();
+    if (e.key === 'Escape' && !e.defaultPrevented && this.visible && !this.focusHost?.isOpen() && !this.dossier?.isOpen()) this.hide();
   };
 
   constructor(options: HomeShellOptions) {
@@ -353,9 +378,9 @@ export class HomeShellOverlay {
     this.root = root;
   }
 
-  private openBriefingDossier(situationId: string): void {
+  private openBriefingDossier(situationId: string, source: HTMLElement): void {
     const subject = this.resolveSituation(situationId);
-    if (subject) this.dossier?.open(subject);
+    if (subject) this.dossier?.open(subject, this.briefingLauncher(source));
   }
 
   private resolveSituation(id: unknown): SituationDescriptor | undefined {
@@ -535,6 +560,7 @@ export class HomeShellOverlay {
       weight: 1,
       action: () => {
         if (!this.resolveSituation(active.id)) return;
+        if (deferToHelp()) return;
         document.dispatchEvent(new CustomEvent('cb:open-dossier', { detail: { situationId: active.id } }));
       },
     });
@@ -543,6 +569,22 @@ export class HomeShellOverlay {
 
   private renderBriefing(view: BriefingView): void {
     this.contextBandsEl?.replaceChildren(...view.bands.map((b) => renderBand(b)));
+  }
+
+  private briefingLauncher(source: HTMLElement): (() => HTMLElement | null) | undefined {
+    if (!source.matches('button.hs-band-link') || !this.contextBandsEl?.contains(source)) return;
+    const { situationId, bandKind } = source.dataset;
+    const matches = () => {
+      if (!this.contextBandsEl) return [];
+      const rows = this.contextBandsEl.querySelectorAll<HTMLElement>('button.hs-band-link');
+      return [...rows].filter(row => row.dataset.situationId === situationId && row.dataset.bandKind === bandKind);
+    };
+    const wasUnique = matches().length === 1;
+    return () => {
+      const current = matches();
+      if (current.includes(source)) return source;
+      return wasUnique && current.length === 1 ? current[0]! : null;
+    };
   }
 
   private buildDeckView(now: number): DeckCardView[] {
@@ -953,9 +995,9 @@ export class HomeShellOverlay {
       this.openInFocus('storm-posture');
       return;
     }
-    const situationId = target.closest<HTMLElement>('[data-situation-id]')?.dataset.situationId;
-    if (situationId !== undefined) {
-      this.openBriefingDossier(situationId);
+    const source = target.closest<HTMLElement>('[data-situation-id]');
+    if (source?.dataset.situationId !== undefined) {
+      this.openBriefingDossier(source.dataset.situationId, source);
       return;
     }
     const key = target.closest<HTMLElement>('[data-panel-key]')?.dataset.panelKey;
@@ -1079,6 +1121,7 @@ function renderBand(b: BriefingBandView): HTMLElement {
       line.className = 'hs-band-line hs-band-link';
       line.textContent = entry.text;
       line.dataset.situationId = entry.situationId;
+      line.dataset.bandKind = b.kind;
       band.append(line);
     } else {
       band.append(el('div', 'hs-band-line', entry.text));

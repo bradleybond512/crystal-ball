@@ -632,6 +632,59 @@ test('foreground palette preserves a saved-place draft and map-pick state until 
   }
 });
 
+for (const [region, name] of [['topical', 'MIT Tech Review'], ['intel', 'Chatham House']] as const) {
+  test(`Sources shows and bulk toggles each ${region} name once across feeds`, t => {
+    const feeds = dependencies['@/config/feeds'] as Record<string, unknown>;
+    const original = { ...feeds };
+    t.after(() => { Object.assign(feeds, original); });
+    Object.assign(feeds, {
+      FEEDS: {
+        tech: [{ name: 'MIT Tech Review' }, { name: 'Alpha' }],
+        research: [{ name: 'MIT Tech Review' }],
+      },
+      INTEL_SOURCES: [{ name: 'Chatham House' }, { name: 'Alpha' }, { name: 'Chatham House' }],
+      SOURCE_REGION_MAP: {
+        topical: { feedKeys: ['tech', 'research'], labelKey: 'Topical' },
+        intel: { feedKeys: [], labelKey: 'Intel' },
+      },
+    });
+    const calls: Array<[string[], boolean]> = [];
+    const disabled = new Set<string>();
+    const { settings, overlay } = mount({
+      getDisabledSources: () => disabled,
+      getAllSourceNames: () => ['Alpha', 'Chatham House', 'MIT Tech Review'],
+      setSourcesEnabled(names: string[], enabled: boolean) {
+        calls.push([names, enabled]);
+        for (const source of names) {
+          if (enabled) disabled.delete(source);
+          else disabled.add(source);
+        }
+      },
+    });
+    settings.open('sources');
+    overlay.querySelector<HTMLButtonElement>(`[data-region="${region}"]`)!.click();
+    const rows = () => [...overlay.querySelectorAll<HTMLElement>('.source-toggle-item')].map(row => row.dataset.source);
+    const counter = () => overlay.querySelector('#usSourcesCounter')?.textContent;
+    assert.equal(counter(), '3/3 enabled');
+    const before = rows();
+    overlay.querySelector<HTMLButtonElement>('.sources-select-none')!.click();
+    assert.equal(counter(), '1/3 enabled');
+    const filter = browser.document.querySelector<typeof browser.HTMLInputElement.prototype>('.sources-search input')!;
+    filter.value = name.toLowerCase();
+    filter.dispatchEvent(new browser.Event('input', { bubbles: true }));
+    overlay.querySelector<HTMLButtonElement>('.sources-select-all')!.click();
+    assert.deepEqual({ before, filtered: rows(), calls }, {
+      before: ['Alpha', name], filtered: [name], calls: [[['Alpha', name], false], [[name], true]],
+    });
+    assert.equal(counter(), '2/3 enabled');
+    const otherRegion = region === 'topical' ? 'intel' : 'topical';
+    overlay.querySelector<HTMLButtonElement>(`[data-region="${otherRegion}"]`)!.click();
+    assert.deepEqual(rows(), ['Alpha', otherRegion === 'intel' ? 'Chatham House' : 'MIT Tech Review']);
+    assert.equal(overlay.querySelector('[data-source="Alpha"]')?.classList.contains('active'), false);
+    assert.equal(counter(), '2/3 enabled');
+  });
+}
+
 test('credential wizard gets first use of Tab and Escape above Settings', () => {
   const { settings, overlay } = mount();
   settings.open();

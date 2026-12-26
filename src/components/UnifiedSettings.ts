@@ -1569,7 +1569,7 @@ export class UnifiedSettings {
  }
  if (sources.length > 0) {
   
- map.set(regionKey, [...sources].sort((a, b) => a.localeCompare(b)));
+ map.set(regionKey, [...new Set(sources)].sort((a, b) => a.localeCompare(b)));
  }
  }
 

@@ -146,9 +146,6 @@ export function buildDesktopLayout(ctx: AppContext): string {
  <div class="region-selector" style="display:none"></div>
  </div>
  <div class="header-right">
- <button class="search-btn" id="searchBtn" style="display:none"><kbd>⌘K</kbd> ${t('header.search')}</button>
- <button class="theme-toggle-btn" id="headerThemeToggle" style="display:none" title="${t('header.toggleTheme')}">${buildThemeIcon()}</button>
- ${SITE_VARIANT === 'happy' ? '<button class="tv-mode-btn" id="tvModeBtn" style="display:none"></button>' : ''}
  <span style="display:none"></span>
  </div>
  </div>

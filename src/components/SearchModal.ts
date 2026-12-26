@@ -88,12 +88,14 @@ export class SearchModal {
   private recentSearches: string[] = [];
   private onSelect?: (result: SearchResult) => void;
   private onCommand?: (command: Command) => void;
+  private onCancel?: () => void;
   private placeholder: string;
   private activePanelIds = new Set<string>();
 
   constructor(container: HTMLElement, options?: SearchModalOptions) {
  this.container = container;
- this.placeholder = options?.placeholder || t('modals.search.placeholder');
+ const placeholder = options?.placeholder ?? '';
+ this.placeholder = placeholder.length ? placeholder : t('modals.search.placeholder');
  this.loadRecentSearches();
   }
 
@@ -118,14 +120,16 @@ export class SearchModal {
  this.activePanelIds = new Set(panelIds);
   }
 
-  public open(): void {
+  public open(onCancel?: () => void): void {
  if (this.overlay) return;
+ this.onCancel = onCancel;
  this.createModal();
  this.input?.focus();
  this.showRecentOrEmpty();
   }
 
   public close(): void {
+ this.onCancel = undefined;
  if (this.overlay) {
  this.overlay.remove();
  this.overlay = null;
@@ -135,6 +139,13 @@ export class SearchModal {
  this.commandResults = [];
  this.selectedIndex = 0;
  }
+  }
+
+  private cancel(): void {
+ const active = document.activeElement;
+ const onCancel = active === document.body || this.overlay?.contains(active) ? this.onCancel : undefined;
+ this.close();
+ if (!this.overlay && document.activeElement === document.body) onCancel?.();
   }
 
   public isOpen(): boolean {
@@ -161,7 +172,7 @@ export class SearchModal {
  `;
 
  this.overlay.addEventListener('click', (e) => {
- if (e.target === this.overlay) this.close();
+ if (e.target === this.overlay) this.cancel();
  });
 
  this.input = this.overlay.querySelector('.search-input');
@@ -181,35 +192,24 @@ export class SearchModal {
  const panelId = cmd.id.slice(6);
  if (!this.activePanelIds.has(panelId)) continue;
  }
- for (const keyword of cmd.keywords) {
- if (keyword.includes(query) || (keyword.length >= 3 && query.includes(keyword))) {
- const isExact = keyword === query;
- const isPrefix = keyword.startsWith(query);
- matched.push({ command: cmd, score: isExact ? 3 : (isPrefix ? 2 : 1) });
- break;
+ const keyword = cmd.keywords.find(word => word.includes(query) || (word.length >= 3 && query.includes(word)));
+ if (keyword === undefined) continue;
+ let score = 1;
+ if (keyword === query) score = 3;
+ else if (keyword.startsWith(query)) score = 2;
+ matched.push({ command: cmd, score });
  }
- }
- }
- return matched.sort((a, b) => b.score - a.score).slice(0, MAX_COMMANDS);
+ matched.sort((a, b) => b.score - a.score);
+ return matched.slice(0, MAX_COMMANDS);
   }
 
-  private handleSearch(): void {
- const query = this.input?.value.trim().toLowerCase() || '';
-
- if (!query) {
- this.commandResults = [];
- this.showRecentOrEmpty();
- return;
- }
-
- this.commandResults = this.matchCommands(query);
-
+  private groupMatches(query: string) {
  const byType = new Map<SearchResultType, (SearchResult & { _score: number })[]>();
 
  for (const source of this.sources) {
  for (const item of source.items) {
  const titleLower = item.title.toLowerCase();
- const subtitleLower = item.subtitle?.toLowerCase() || '';
+ const subtitleLower = item.subtitle?.toLowerCase() ?? '';
 
  if (titleLower.includes(query) || subtitleLower.includes(query)) {
  const isPrefix = titleLower.startsWith(query) || subtitleLower.startsWith(query);
@@ -228,6 +228,21 @@ export class SearchModal {
  }
  }
 
+ return byType;
+  }
+
+  private handleSearch(): void {
+ const query = this.input?.value.trim().toLowerCase() ?? '';
+
+ if (!query) {
+ this.commandResults = [];
+ this.showRecentOrEmpty();
+ return;
+ }
+
+ this.commandResults = this.matchCommands(query);
+
+ const byType = this.groupMatches(query);
  const priority: SearchResultType[] = [
  'news', 'prediction', 'market', 'earthquake', 'outage',
  'conflict', 'hotspot', 'place', 'country',
@@ -237,9 +252,11 @@ export class SearchModal {
 
  this.results = [];
  for (const type of priority) {
- const matches = byType.get(type) || [];
+ const matches = byType.get(type) ?? [];
  matches.sort((a, b) => b._score - a._score);
- const limit = type === 'news' ? 6 : (type === 'country' || type === 'place' ? 4 : 3);
+ let limit = 3;
+ if (type === 'news') limit = 6;
+ else if (type === 'country' || type === 'place') limit = 4;
  this.results.push(...matches.slice(0, limit));
  if (this.results.length >= MAX_RESULTS) break;
  }
@@ -302,7 +319,12 @@ export class SearchModal {
  { icon: '\u2699\uFE0F', key: 'commands.tips.settings', example: 'dark mode' },
  ];
 
- const shuffled = tips.sort(() => Math.random() - 0.5).slice(0, 4);
+ const random = window.crypto.getRandomValues(new Uint32Array(tips.length));
+ for (let i = tips.length - 1; i > 0; i--) {
+ const j = random[i]! % (i + 1);
+ [tips[i], tips[j]] = [tips[j]!, tips[i]!];
+ }
+ const shuffled = tips.slice(0, 4);
 
  let html = `<div class="search-section-header">${t('modals.search.empty')}</div>`;
  shuffled.forEach((tip, i) => {
@@ -320,7 +342,7 @@ export class SearchModal {
 
  this.resultsList.querySelectorAll('.tip-item').forEach((el) => {
  el.addEventListener('click', () => {
- const example = (el as HTMLElement).dataset.tipExample || '';
+ const example = (el as HTMLElement).dataset.tipExample ?? '';
  if (this.input) {
  this.input.value = example;
  this.handleSearch();
@@ -336,7 +358,7 @@ export class SearchModal {
   private renderResults(): void {
  if (!this.resultsList) return;
 
- if (this.commandResults.length === 0 && this.results.length === 0) {
+ if (this.totalResultCount === 0) {
  this.resultsList.innerHTML = `
  <div class="search-empty">
  <div class="search-empty-icon">\u2205</div>
@@ -412,23 +434,26 @@ export class SearchModal {
 
  this.resultsList.querySelectorAll('.search-result-item').forEach((el) => {
  el.addEventListener('click', () => {
- const index = Number.parseInt((el as HTMLElement).dataset.index || '0');
+ const value = (el as HTMLElement).dataset.index ?? '';
+ const index = Number.parseInt(value.length ? value : '0');
  this.selectResult(index);
  });
  });
   }
 
   private highlightMatch(text: string): string {
- const query = this.input?.value.trim() || '';
+ const query = this.input?.value.trim() ?? '';
  const escapedText = escapeHtml(text);
  if (!query) return escapedText;
 
  const escapedQuery = escapeHtml(query);
- const regex = new RegExp(`(${escapedQuery.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)})`, 'gi');
+ const pattern = escapedQuery.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+ const regex = new RegExp(`(${pattern})`, 'gi');
  return escapedText.replace(regex, '<mark>$1</mark>');
   }
 
   private handleKeydown(e: KeyboardEvent): void {
+ if (e.currentTarget !== this.input) return;
  switch (e.key) {
  case 'ArrowDown': {
  e.preventDefault();
@@ -442,12 +467,13 @@ export class SearchModal {
  }
  case 'Enter': {
  e.preventDefault();
+ if (e.repeat && this.onCancel) return;
  this.selectResult(this.selectedIndex);
  break;
  }
  case 'Escape': {
  e.preventDefault();
- this.close();
+ this.cancel();
  break;
  }
  }
@@ -495,7 +521,7 @@ export class SearchModal {
  const result = this.results[entityIndex];
  if (!result) return;
 
- this.saveRecentSearch(this.input?.value.trim() || '');
+ this.saveRecentSearch(this.input?.value.trim() ?? '');
  this.close();
  this.onSelect?.(result);
   }
@@ -503,7 +529,8 @@ export class SearchModal {
   private loadRecentSearches(): void {
  try {
  const stored = localStorage.getItem(RECENT_SEARCHES_KEY);
- this.recentSearches = stored ? JSON.parse(stored) : [];
+ const recent: unknown = stored ? JSON.parse(stored) : [];
+ this.recentSearches = Array.isArray(recent) && recent.every(term => typeof term === 'string') ? recent : [];
  } catch {
  this.recentSearches = [];
  }

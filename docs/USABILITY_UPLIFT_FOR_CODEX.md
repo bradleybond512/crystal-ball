@@ -2080,6 +2080,15 @@ Evidence: [Candidate #2128](https://github.com/bradleybond512/crystal-ball/pull/
 Exit condition: In a signed Mac build with isolated fixtures, verify keyboard and VoiceOver announcements, explicit pinning once, dismissal and pointer parity after resizing. Native behavior is not yet verified; use no live feeds.
 Review after: 2026-12-27
 
+### UX-170 — Keep keyboard focus after Deck edits
+
+Moving a card keeps focus on its move control. Unpinning focuses a neighboring card title or the Deck title. Moves at the edge leave saved preferences unchanged.
+
+Status: MONITOR
+Evidence: [#2084](https://github.com/bradleybond512/crystal-ball/pull/2084) passed 11 offline Chromium keyboard cases with simulated preference writes.
+Exit condition: On a signed Mac with VoiceOver, move and unpin cards in an isolated Deck. Check focus after each edit, boundary actions and held Enter.
+Review after: 2026-12-28
+
 ### UX-184 — Keep Home dossier navigation on the requested situation
 
 When a briefing or command points to an expired situation, skip navigation. Preserve exact current and recent matches and the default active dossier when no ID was requested.
@@ -2731,6 +2740,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-085 | Refresh Emergency Readiness at expiry | DONE | [#2003](https://github.com/bradleybond512/crystal-ball/pull/2003) covers receipt expiry at projection, timer crossings, late wakes, foreground recovery, replacement and cleanup. |
 | UX-160 | Keep keyboard focus inside the Library | MONITOR | [Candidate #2130](https://github.com/bradleybond512/crystal-ball/pull/2130) tests offline traversal and redraw focus; packaged macOS and full Help/palette integration remain open. |
 | UX-169 | Choose a Home panel with the keyboard | MONITOR | [Candidate #2128](https://github.com/bradleybond512/crystal-ball/pull/2128) verifies synthetic keyboard and pointer selection, dismissal and focus behavior. Signed macOS acceptance remains open. |
+| UX-170 | Keep keyboard focus after Deck edits | MONITOR | [#2084](https://github.com/bradleybond512/crystal-ball/pull/2084) retains the active move control, focuses a title after removal and skips unchanged writes. Signed Mac and VoiceOver verification remain open. |
 | UX-184 | Keep Home dossier navigation on the requested situation | MONITOR | [#2100](https://github.com/bradleybond512/crystal-ball/pull/2100) ignores expired targets and retains exact matches and open-active requests. |
 | UX-122 | Restore displacement tabs and country map actions | DONE | [#2033](https://github.com/bradleybond512/crystal-ball/pull/2033) covers deferred and repeated renders, keyboard actions and missing coordinates. |
 | UX-141 | Keep typing and application zoom shortcuts out of globe zoom | MONITOR | [#2120](https://github.com/bradleybond512/crystal-ball/pull/2120) checks editors, composition, canceled keys, modifiers and repeat zoom. Installed macOS acceptance remains open. |

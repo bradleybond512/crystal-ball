@@ -81,6 +81,7 @@ export class SearchModal {
   private overlay: HTMLElement | null = null;
   private input: HTMLInputElement | null = null;
   private resultsList: HTMLElement | null = null;
+  private resultsObserver: ResizeObserver | null = null;
   private sources: SearchableSource[] = [];
   private results: SearchResult[] = [];
   private commandResults: CommandResult[] = [];
@@ -130,6 +131,8 @@ export class SearchModal {
 
   public close(): void {
  this.onCancel = undefined;
+ this.resultsObserver?.disconnect();
+ this.resultsObserver = null;
  if (this.overlay) {
  this.overlay.remove();
  this.overlay = null;
@@ -182,6 +185,25 @@ export class SearchModal {
  this.input?.addEventListener('keydown', (e) => this.handleKeydown(e));
 
  this.container.append(this.overlay);
+ const list = this.resultsList;
+ if (list && typeof ResizeObserver !== 'undefined') {
+ this.resultsObserver = new ResizeObserver(() => this.revealAfterResize(list));
+ this.resultsObserver.observe(list);
+ }
+  }
+
+  private revealAfterResize(list: HTMLElement): void {
+ if (list !== this.resultsList || !list.isConnected || document.activeElement !== this.input) return;
+ const selected = list.querySelector('.search-result-item.selected');
+ if (!selected) return;
+ const bounds = list.getBoundingClientRect();
+ const row = selected.getBoundingClientRect();
+ if (bounds.height <= 0 || row.height <= 0) return;
+ if (row.top < bounds.top || row.height > bounds.height) {
+ list.scrollTop += Math.floor(row.top - bounds.top);
+ } else if (row.bottom > bounds.bottom) {
+ list.scrollTop += Math.ceil(row.bottom - bounds.bottom);
+ }
   }
 
   private matchCommands(query: string): CommandResult[] {
@@ -233,6 +255,8 @@ export class SearchModal {
 
   private handleSearch(): void {
  const query = this.input?.value.trim().toLowerCase() ?? '';
+ this.selectedIndex = 0;
+ if (this.resultsList) this.resultsList.scrollTop = 0;
 
  if (!query) {
  this.commandResults = [];
@@ -263,7 +287,6 @@ export class SearchModal {
  this.results = this.results.slice(0, MAX_RESULTS);
 
  trackSearchUsed(query.length, this.results.length + this.commandResults.length);
- this.selectedIndex = 0;
  this.renderResults();
   }
 

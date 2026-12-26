@@ -283,6 +283,105 @@ test('unmount() removes the overlay from the DOM', () => {
   assert.equal(panel.element().isConnected, false);
 });
 
+function paletteOverHelp(t: import('node:test').TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const help = document.createElement('div');
+  help.className = 'help-overlay';
+  help.innerHTML = '<button class="help-close">Close</button><div class="help-body" tabindex="0"></div>';
+  const close = help.querySelector<HTMLButtonElement>('button')!;
+  const body = help.querySelector<HTMLElement>('.help-body')!;
+  const outside = document.createElement('button');
+  document.body.append(help, outside);
+  const { panel, counts } = buildPanel();
+  t.after(() => { panel.unmount(); help.remove(); outside.remove(); close.remove(); });
+  const input = panel.element().querySelector('input')!;
+  function open(from: HTMLElement) {
+    from.focus();
+    panel.show();
+    t.mock.timers.tick(0);
+    assert.equal(document.activeElement === input, true);
+  }
+  return { panel, counts, help, close, body, outside, input, open };
+}
+
+test('canceling the palette restores the original Help control without scrolling it', t => {
+  const { panel, counts, close, body, input, open } = paletteOverHelp(t);
+  for (const opener of [close, body]) {
+    for (const cancel of ['Escape', 'backdrop', 'toggle']) {
+      open(opener);
+      panel.show();
+      t.mock.timers.tick(0);
+      const focus = t.mock.method(opener, 'focus');
+      if (cancel === 'Escape') input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      if (cancel === 'toggle') panel.toggle();
+      if (cancel === 'backdrop') { input.blur(); panel.element().click(); }
+      assert.equal(panel.isVisible(), false, cancel);
+      assert.equal(document.activeElement === opener, true, cancel);
+      assert.equal(focus.mock.callCount(), 1);
+      assert.equal(focus.mock.calls[0]!.arguments[0]?.preventScroll, true);
+      focus.mock.restore();
+    }
+  }
+  assert.deepEqual(counts(), { a: 0, b: 0, c: 0 });
+});
+
+test('early cancellation keeps Help focused and later sessions never reclaim stale focus', t => {
+  const { panel, close, outside, open } = paletteOverHelp(t);
+  close.focus();
+  panel.show(); panel.toggle();
+  t.mock.timers.tick(5);
+  assert.equal(document.activeElement === close, true);
+  open(close);
+  outside.focus();
+  panel.hide();
+  assert.equal(document.activeElement === outside, true);
+  const oldFocus = t.mock.method(close, 'focus');
+  outside.blur();
+  panel.hide();
+  assert.equal(oldFocus.mock.callCount(), 0, 'a second hide cannot revive the previous opener');
+  open(outside);
+  panel.hide();
+  assert.equal(oldFocus.mock.callCount(), 0);
+  assert.equal(document.activeElement === outside, false, 'non-Help launchers keep the existing behavior');
+});
+
+test('closing the palette skips unavailable Help controls and controls moved out of Help', t => {
+  const { panel, close, help, open } = paletteOverHelp(t);
+  for (const state of ['hidden', 'inert', 'aria-hidden', 'closing', 'display', 'visibility', 'disabled', 'removed', 'moved']) {
+    open(close);
+    const focus = t.mock.method(close, 'focus');
+    if (state === 'disabled') close.disabled = true;
+    else if (state === 'removed') close.remove();
+    else if (state === 'moved') document.body.append(close);
+    else if (state === 'closing') help.classList.add('closing');
+    else if (state === 'display') help.style.display = 'none';
+    else if (state === 'visibility') help.style.visibility = 'hidden';
+    else help.setAttribute(state, 'true');
+    panel.hide();
+    assert.equal(focus.mock.callCount(), 0, state);
+    focus.mock.restore();
+    help.prepend(close);
+    close.disabled = false;
+    help.classList.remove('closing');
+    help.removeAttribute('style');
+    help.removeAttribute(state);
+  }
+});
+
+test('executing a command and unmounting never return focus to Help, even transiently', t => {
+  const { panel, close, open, counts } = paletteOverHelp(t);
+  open(close);
+  const focus = t.mock.method(close, 'focus');
+  panel.handleKey({ key: 'Enter' });
+  assert.deepEqual(counts(), { a: 0, b: 0, c: 1 });
+  assert.equal(focus.mock.callCount(), 0);
+  open(close);
+  focus.mock.resetCalls();
+  panel.unmount();
+  t.mock.timers.tick(5);
+  assert.equal(focus.mock.callCount(), 0);
+});
+
 test('selection hides palette before action and its pending focus cannot steal the destination', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const registry = createCommandRegistry();
@@ -1196,4 +1295,182 @@ test('a refreshed situation command keeps its existing activation policy', t => 
   h.press('Enter');
   assert.deepEqual(h.events, [1]);
   assert.equal(h.panel.isVisible(), false);
+});
+
+for (const outcome of ['Escape', 'fresh place'] as const) {
+  test(`stale place refresh over Help preserves the opener until ${outcome}`, t => {
+    const h = placeFixture(t);
+    h.panel.hide();
+    const help = document.createElement('div');
+    help.className = 'help-overlay';
+    help.innerHTML = '<button class="help-close">Close</button><div class="help-body" tabindex="0"></div>';
+    document.body.append(help);
+    t.after(() => help.remove());
+    const opener = help.querySelector<HTMLElement>(outcome === 'Escape' ? '.help-body' : '.help-close')!;
+    opener.focus();
+    h.panel.show();
+    h.input.value = 'saved place';
+    h.input.dispatchEvent(new Event('input', { bubbles: true }));
+    t.mock.timers.tick(50);
+    assert.ok(document.activeElement === h.input);
+    let returned = 0;
+    opener.addEventListener('focus', () => returned++);
+    const stale = h.row()!;
+    stale.focus();
+    h.replace([{ ...h.original, lat: 14, lon: 82 }, h.other]);
+    stale.dispatchEvent(new KeyboardEvent('keydown', { key: '1', ctrlKey: true, bubbles: true, cancelable: true }));
+    assert.deepEqual(h.events, []);
+    assert.equal(stale.isConnected, false);
+    assert.equal(h.input.value, 'saved place');
+    assert.equal(h.panel.isVisible(), true);
+    assert.ok(h.press('1', { ctrlKey: true, repeat: true }).defaultPrevented);
+    assert.deepEqual(h.events, []);
+    assert.equal(returned, 0);
+    if (outcome === 'Escape') {
+      h.press('Escape');
+      assert.equal(returned, 1, 'stale place must not discard the Help opener');
+      assert.ok(document.activeElement === opener);
+      assert.deepEqual(h.events, []);
+    } else {
+      h.press('Enter');
+      assert.deepEqual(h.events, [['cb:focus-place', { placeId: 'a', lat: 14, lon: 82 }, false]]);
+      assert.equal(returned, 0, 'accepted place must not refocus Help, even transiently');
+    }
+    assert.equal(h.panel.isVisible(), false);
+  });
+}
+
+for (const scope of ['alerts', 'situations'] as const) {
+  test(`canceling Search ${scope} over Help returns to the launcher only at final dismissal`, t => {
+    const h = localSearchFixture(t);
+    const help = document.createElement('div');
+    help.className = 'help-overlay';
+    help.innerHTML = '<button class="help-close">Close</button>';
+    document.body.append(help);
+    t.after(() => help.remove());
+    const close = help.querySelector('button')!;
+    close.focus();
+    let returns = 0;
+    close.addEventListener('focus', () => returns++);
+    h.enter(scope, scope === 'alerts' ? 'Enter' : 'click');
+    assert.equal(returns, 0);
+    if (scope === 'situations') {
+      h.root.querySelector<HTMLButtonElement>('.cmdk-v2-back')!.click();
+      t.mock.timers.tick(0);
+      assert.ok(document.activeElement === h.input);
+      assert.equal(returns, 0);
+    }
+    h.press('Escape');
+    assert.equal(returns, 1);
+    assert.ok(document.activeElement === close);
+  });
+}
+
+for (const handoff of ['remount', 'new Help control', 'external focus'] as const) {
+  test(`a scoped handoff respects ${handoff}`, t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const help = document.createElement('div');
+    help.className = 'help-overlay';
+    help.innerHTML = '<button class="help-close">Close</button><div class="help-body" tabindex="0"></div>';
+    const close = help.querySelector('button')!;
+    const body = help.querySelector<HTMLElement>('.help-body')!;
+    const outside = document.createElement('button');
+    const registry = createCommandRegistry();
+    const panel = new CommandPalettePanel({ registry, readSearchTitles: () => [] });
+    document.body.append(help, outside);
+    panel.mount(document.body);
+    t.after(() => { panel.unmount(); help.remove(); outside.remove(); });
+    const scope = () => document.dispatchEvent(new CustomEvent('cb:palette-search-scope', { detail: { scope: 'alerts' } }));
+    registry.register({ id: 'scope', title: 'Search', category: 'search', keywords: [], action: scope });
+    registry.register({
+      id: 'outer', title: 'Open nested search', category: 'search', keywords: [],
+      action() {
+        if (handoff === 'remount') {
+          panel.unmount();
+          panel.mount(document.body);
+        }
+        if (handoff === 'new Help control') {
+          body.focus();
+          panel.show();
+          panel.element().querySelector<HTMLButtonElement>('[data-command-id="scope"]')!.click();
+        } else scope();
+      },
+    });
+    close.focus();
+    let returns = 0;
+    close.addEventListener('focus', () => returns++);
+    panel.show();
+    t.mock.timers.tick(0);
+    panel.element().querySelector<HTMLButtonElement>('[data-command-id="outer"]')!.click();
+    assert.ok(panel.element().querySelector('.cmdk-v2-back'));
+    assert.ok(document.activeElement === panel.element().querySelector('input'));
+    if (handoff === 'external focus') outside.focus();
+    panel.hide();
+    assert.equal(returns, 0);
+    if (handoff === 'new Help control') assert.ok(document.activeElement === body);
+    if (handoff === 'external focus') assert.ok(document.activeElement === outside);
+  });
+}
+
+test('switching scopes directly while a palette is open retains Help until cancellation', t => {
+  const h = localSearchFixture(t);
+  const help = document.createElement('div');
+  help.className = 'help-overlay';
+  help.innerHTML = '<button class="help-close">Close</button>';
+  document.body.append(help);
+  t.after(() => help.remove());
+  const close = help.querySelector('button')!;
+  close.focus();
+  let returns = 0;
+  close.addEventListener('focus', () => returns++);
+  h.panel.show();
+  t.mock.timers.tick(0);
+  for (const scope of ['alerts', 'situations']) {
+    document.dispatchEvent(new CustomEvent('cb:palette-search-scope', { detail: { scope } }));
+    assert.ok(document.activeElement === h.input);
+    assert.equal(returns, 0);
+  }
+  h.press('Escape');
+  assert.equal(returns, 1);
+  assert.ok(document.activeElement === close);
+});
+
+test('running a command after leaving scoped search never returns to Help', t => {
+  const h = localSearchFixture(t);
+  const help = document.createElement('div');
+  help.className = 'help-overlay';
+  help.innerHTML = '<button class="help-close">Close</button>';
+  document.body.append(help);
+  t.after(() => help.remove());
+  const close = help.querySelector('button')!;
+  close.focus();
+  let returns = 0;
+  close.addEventListener('focus', () => returns++);
+  h.enter('alerts');
+  h.root.querySelector<HTMLButtonElement>('.cmdk-v2-back')!.click();
+  h.type('River [4]');
+  h.press('Enter');
+  t.mock.timers.tick(100);
+  assert.equal(h.actions(), 1);
+  assert.equal(h.panel.isVisible(), false);
+  assert.equal(returns, 0);
+});
+
+test('Escape from focused Back restores Help even when clearing the scope removes Back', t => {
+  const h = localSearchFixture(t);
+  const help = document.createElement('div');
+  help.className = 'help-overlay';
+  help.innerHTML = '<button class="help-close">Close</button>';
+  document.body.append(help);
+  t.after(() => help.remove());
+  const close = help.querySelector('button')!;
+  close.focus();
+  h.enter('alerts');
+  const back = h.root.querySelector<HTMLButtonElement>('.cmdk-v2-back')!;
+  back.focus();
+  assert.ok(document.activeElement === back);
+  back.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  assert.equal(back.isConnected, false);
+  assert.equal(h.panel.isVisible(), false);
+  assert.ok(document.activeElement === close);
 });

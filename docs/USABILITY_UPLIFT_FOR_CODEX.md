@@ -1586,6 +1586,15 @@ Evidence: [#2066](https://github.com/bradleybond512/crystal-ball/pull/2066) chec
 Exit condition: In a signed Mac build using simulated commands, Tab to a result and Retry. Verify Escape closes only the palette above Settings, numbered shortcuts stay in the palette and Enter still activates the focused button.
 Review after: 2026-12-28
 
+### UX-156 — Return keyboard focus to Help after canceling the palette
+
+With the Help focus repair applied, dismissing the command palette can leave focus on the page behind Help. Restore the previous Help control only on cancellation. Preserve command destinations, external focus, teardown and scroll position.
+
+Status: MONITOR
+Evidence: [#2069](https://github.com/bradleybond512/crystal-ball/pull/2069) checks cancellation, command execution and teardown with Help open.
+Exit condition: In a signed Mac build, open the palette from Help Close and from the scrolled shortcut list. Cancel with Escape and verify focus and scroll position. Confirm a second Escape dismisses Help. Repeat with VoiceOver.
+Review after: 2026-12-28
+
 ### UX-069 — Align auto-PR messaging with the actual publication path
 
 Status: DONE
@@ -2533,6 +2542,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-152 | Return focus to a visible control after exiting Ghost Mode | MONITOR | [#2065](https://github.com/bradleybond512/crystal-ball/pull/2065) checks collapsed desktop exit focus, toolbar fallback and held keys after focus transfers. |
 | UX-151 | Keep keyboard focus out of the collapsed sidebar | MONITOR | [#2064](https://github.com/bradleybond512/crystal-ball/pull/2064) checks keyboard focus, session restore, Settings dismissal after collapse, toggling and teardown. |
 | UX-153 | Keep Escape and numbered shortcuts inside palette results | MONITOR | [#2066](https://github.com/bradleybond512/crystal-ball/pull/2066) checks Escape and numbered shortcuts from results and Retry. |
+| UX-156 | Return keyboard focus to Help after canceling the palette | MONITOR | [#2069](https://github.com/bradleybond512/crystal-ball/pull/2069) checks cancellation, command execution and teardown with Help open. |
 | UX-069 | Auto-PR workflow warning | DONE | #1925 and [hosted acceptance](validation/UX-069-HOSTED-ACCEPTANCE.md) in #1962. Two draft pushes preserved explicit publication and protected closeout. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Merged #1903](https://github.com/bradleybond512/crystal-ball/pull/1903). [Seven scheduled jobs](https://github.com/bradleybond512/crystal-ball/actions/runs/48355993531) and [mixed selection](https://github.com/bradleybond512/crystal-ball/actions/runs/49058070654) passed at the revisions above. [December 16 full sweep](https://github.com/bradleybond512/crystal-ball/actions/runs/49782046207) passed. [Evidence update #1969](https://github.com/bradleybond512/crystal-ball/pull/1969). Broader browser scheduling remains open. |
 | UX-129 | Hide the Classic map legend when its layer is off | DONE | [#2038](https://github.com/bradleybond512/crystal-ball/pull/2038) checks the layer switch and Home suppression. |

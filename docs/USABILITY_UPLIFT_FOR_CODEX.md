@@ -2268,6 +2268,10 @@ Evidence: [#2152](https://github.com/bradleybond512/crystal-ball/pull/2152) chec
 Exit condition: On a signed Mac using offline fixtures, run both commands by keyboard and pointer from Home and Classic. Verify that VoiceOver announces the scope and match count. Confirm disabled panels stay unavailable, Back restores commands and Escape clears the search.
 Review after: 2026-12-28
 
+### UX-223 — Keep focus in the command palette after search settles
+
+Open the ordinary palette and wait for a search with no results. Tab or Shift+Tab can reach a covered control and Enter can activate it. Check both ends with results too. Preserve native traversal between rows and access to scrolling content.
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -2527,6 +2531,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-105 | Open 4D timeline events with the keyboard | DONE | [#2024](https://github.com/bradleybond512/crystal-ball/pull/2024) covers chronological navigation, bounded Tab stops, visible focus and activation through refresh. |
 | UX-106 | Restore keyboard focus after globe searches | DONE | [#2025](https://github.com/bradleybond512/crystal-ball/pull/2025) covers returning to search after keyboard activation while preserving pointer behavior and unrelated focus. |
 | UX-205 | Search local alerts and active situations from the command palette | MONITOR | [#2152](https://github.com/bradleybond512/crystal-ball/pull/2152) checks local title search and cleanup. Signed Mac and VoiceOver verification remain open. |
+| UX-223 | Keep focus in the command palette after search settles | IN PROGRESS | Check settled Tab boundaries and covered controls offline. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

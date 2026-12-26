@@ -153,12 +153,66 @@ for (const status of ['planned', 'in_progress', 'done', 'skipped'] as const) {
     const h = mountBand(t);
     const current = snapshot();
     const recommended = HomePostureBand.select(current, NOW).move!;
+    h.band.update(current, NOW);
+    h.root.querySelector<HTMLButtonElement>('[data-storm-move]')!.focus();
     current.plan.committed.push({ moveId: recommended.id, status, committedAtMs: NOW });
     h.band.update(current, NOW);
+    assert.equal(document.activeElement?.textContent, 'Evidence and plan');
+    assert.equal(h.evidence(), 0);
     assert.match(h.root.querySelector('.hs-posture-move-title')!.textContent!, new RegExp(recommended.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.match(h.root.textContent!, new RegExp(`Plan status: ${status}`));
     assert.equal(h.root.querySelector('[data-storm-move]'), null);
     assert.deepEqual(h.commits, []);
+  });
+}
+
+test('only a disappearing focused Commit moves focus to Evidence', (t) => {
+  const h = mountBand(t);
+  const outside = document.createElement('button');
+  document.body.append(outside);
+  for (const next of [undefined, null, snapshot(50, 0, 95), snapshot(0, 0, 0)]) {
+    h.band.update(snapshot(), NOW);
+    const commit = h.root.querySelector<HTMLButtonElement>('[data-storm-move]')!;
+    commit.focus();
+    h.band.update(next, NOW);
+    assert.equal(commit.hidden, true);
+    assert.equal(document.activeElement?.textContent, 'Evidence and plan');
+    outside.focus();
+    h.band.update(next, NOW);
+    h.band.update(snapshot(), NOW);
+    h.band.update(next, NOW);
+    assert.equal(document.activeElement === outside, true);
+  }
+  assert.equal(h.evidence(), 0);
+  assert.deepEqual(h.commits, []);
+});
+
+test('hidden and inert Home surfaces do not reclaim focus', (t) => {
+  const h = mountBand(t);
+  for (const attribute of ['hidden', 'inert', 'aria-hidden']) {
+    h.band.update(snapshot(), NOW);
+    h.root.querySelector<HTMLButtonElement>('[data-storm-move]')!.focus();
+    h.root.setAttribute(attribute, 'true');
+    h.band.update(null, NOW);
+    assert.notEqual(document.activeElement?.textContent, 'Evidence and plan');
+    h.root.removeAttribute(attribute);
+  }
+});
+
+for (const label of ['Commit', 'Evidence and plan']) {
+  test(`${label} ignores held activation keys and releases the guard on destroy`, (t) => {
+    const h = mountBand(t);
+    h.band.update(snapshot(), NOW);
+    const button = [...h.root.querySelectorAll('button')].find(button => button.textContent === label)!;
+    const press = (key: string, repeat: boolean) =>
+      button.dispatchEvent(new KeyboardEvent('keydown', { key, repeat, cancelable: true }));
+    for (const key of ['Enter', ' ']) {
+      assert.equal(press(key, true), false, 'a held activation must be canceled');
+      assert.equal(press(key, false), true, 'fresh activation remains native');
+    }
+    assert.equal(press('Tab', true), true);
+    h.band.destroy();
+    assert.equal(press(' ', true), true);
   });
 }
 

@@ -2502,6 +2502,15 @@ Evidence: [#2147](https://github.com/bradleybond512/crystal-ball/pull/2147) chec
 Exit condition: On a signed Mac, open Help, select Toggle Analyst HUD from the palette and verify VoiceOver and keyboard focus stay on Help. Dismiss Help and verify the command opens the HUD in Classic.
 Review after: 2026-12-28
 
+### UX-201 — Keep the Analyst HUD visible over Home
+
+Offline Chromium on 7e483b48 hit the Home map instead of the HUD Close button after opening by keyboard, command palette or session restore. Verify pointer access and keyboard dismissal with Home open. Preserve Classic layout, notification policy, preferences and foreground dialogs.
+
+Status: MONITOR
+Evidence: [#2148](https://github.com/bradleybond512/crystal-ball/pull/2148) checks that the HUD Close button receives pointer hits, Escape dismisses the HUD and keyboard focus returns to the launcher.
+Exit condition: On a signed Mac with simulated services, open the Analyst HUD from Home by shortcut and palette, then restore an open session. Check Close, keyboard navigation and VoiceOver in Home and Classic. Verify foreground dialogs remain above the HUD.
+Review after: 2026-12-28
+
 ### UX-202 — Keep foreground keyboard events out of the Analyst HUD
 
 Open Library or the command palette above the Analyst HUD and press Escape. Offline Chromium on 7e483b48 closed both layers. Tab also moved into the covered HUD from Library, the palette, Settings and the setup wizard. Keep keyboard control with the foreground dialog and return it to the HUD when the dialog closes.
@@ -2751,6 +2760,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-154 | Keep keyboard navigation inside the shortcut reference | MONITOR | [#2067](https://github.com/bradleybond512/crystal-ball/pull/2067) checks keyboard scrolling, pointer focus on the heading and backdrop, dialog ownership and restoration. |
 | UX-199 | Identify the SIGINT legend as an event key | MONITOR | [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) checks the event heading and swatch-to-point color matches with offline fixtures. Packaged Mac legend and large-text verification remain open. |
 | UX-200 | Keep the Analyst HUD from taking focus behind Help | MONITOR | [#2147](https://github.com/bradleybond512/crystal-ball/pull/2147) checks HUD admission and Help focus after command selection. |
+| UX-201 | Keep the Analyst HUD visible over Home | MONITOR | [#2148](https://github.com/bradleybond512/crystal-ball/pull/2148) checks keyboard and pointer access in Home and Classic. |
 | UX-202 | Keep foreground keyboard events out of the Analyst HUD | MONITOR | [#2149](https://github.com/bradleybond512/crystal-ball/pull/2149) checks foreground Tab and Escape handling. |
 | UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 | UX-190 | Keep panel methodology disclosures in sync | MONITOR | [Candidate #2108](https://github.com/bradleybond512/crystal-ball/pull/2108) adds focused synthetic regression coverage; hosted checks and installed macOS VoiceOver acceptance remain open. |

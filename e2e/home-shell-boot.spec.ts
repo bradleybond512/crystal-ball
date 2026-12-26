@@ -383,3 +383,69 @@ test('Home posture browser controls retain focus and commit only the current sel
   expect(await openings()).toEqual(['storm-posture']);
   expect(await page.evaluate(() => Reflect.get(window, 'postureBrowserFixture').commits)).toEqual([newId]);
 });
+
+test.describe('Analyst HUD layering', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  for (const view of ['Classic', 'Home']) {
+    for (const dismiss of ['Close', 'Escape']) {
+      test(`${view} keeps the Analyst HUD reachable until ${dismiss}`, async ({ page, context, baseURL }) => {
+        const origin = new URL(baseURL!).origin;
+        await context.route('**/*', route => {
+          const url = new URL(route.request().url());
+          if (url.origin === origin && !url.pathname.startsWith('/api/')) return route.continue();
+          return route.abort('internetdisconnected');
+        });
+        await context.routeWebSocket('**/*', socket => socket.close());
+        await page.route('**/__home-hud-fixture', route => route.fulfill({
+          contentType: 'text/html',
+          body: `<!doctype html><html><head>
+            <link rel="stylesheet" href="/src/styles/base-layer.css">
+            <link rel="stylesheet" href="/src/styles/home-shell.css">
+          </head><body class="is-desktop-macos"><button id="classic">Classic</button></body></html>`,
+        }));
+        await page.goto('/__home-hud-fixture');
+        await page.evaluate(async showHome => {
+          const [{ installShortcuts }, { AnalystHUD }, { HomeShellOverlay }] = await Promise.all([
+            import('/src/services/keyboard/shortcut-bootstrap.ts'),
+            import('/src/components/AnalystHUD.ts'),
+            import('/src/components/HomeShellOverlay.ts'),
+          ]);
+          installShortcuts({ isDesktopApp: true });
+          new AnalystHUD().mount(document.body);
+          const shell = new HomeShellOverlay({
+            getPanel: () => undefined, ensurePanel: async () => null,
+            contextualSnapshotSource: { get: () => null, hydrate: async () => {}, subscribe: () => () => {} },
+          });
+          shell.mount(document.body);
+          if (showHome) shell.show();
+        }, view === 'Home');
+
+        const home = page.locator('.home-shell');
+        const invoker = page.locator(view === 'Home' ? '.home-shell-cmdk' : '#classic');
+        const hud = page.getByRole('dialog', { name: 'Analyst HUD' });
+        await expect(home).toBeVisible({ visible: view === 'Home' });
+        await invoker.focus();
+        await expect(invoker).toBeFocused();
+        await page.keyboard.press('Meta+Shift+A');
+        await expect(hud).toBeFocused();
+        const close = hud.getByRole('button', { name: 'Close', exact: true });
+        await expect(close).toBeVisible();
+        expect(await close.evaluate(button => {
+          const rect = button.getBoundingClientRect();
+          return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+        }), 'HUD Close must receive pointer hits').toBe(true);
+        if (dismiss === 'Close') {
+          await close.click();
+        } else {
+          await page.keyboard.press('Tab');
+          await expect(hud.locator(':focus')).toHaveCount(1);
+          await page.keyboard.press('Escape');
+        }
+        await expect(hud).toBeHidden();
+        await expect(home).toBeVisible({ visible: view === 'Home' });
+        await expect(invoker).toBeFocused();
+      });
+    }
+  }
+});

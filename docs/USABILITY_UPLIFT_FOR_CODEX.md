@@ -2703,6 +2703,10 @@ Keep an empty or failed ranking result visible after the panel becomes active ag
 
 Show usable stock and commodity prices including zero, render missing changes neutrally and preserve error states when prices are unavailable. Confirm sector and commodity updates still run with synthetic quotes. This standard UI repair leaves provider data, caches and analysis unchanged.
 
+### UX-196 — Keep stale sector readings out of the heatmap
+
+Retire queued sector cells on errors, including direct rate-limit messages, and accept only finite changes while retaining zero. Verify delayed display, focus-independent recovery and freshness with synthetic sectors. Keep provider requests, credential gates and other panels unchanged.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -2944,6 +2948,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-191 | Preserve keyboard focus when summary controls disappear | MONITOR | [#2109](https://github.com/bradleybond512/crystal-ball/pull/2109) covers Stop, Close, empty streams, fallback results and stale controls. Signed Mac and VoiceOver checks remain open. |
 | UX-194 | Keep Tech Readiness progress from replacing errors | DONE | [#2112](https://github.com/bradleybond512/crystal-ball/pull/2112) covers empty rankings, failures, deferred display and retry behavior. |
 | UX-195 | Keep partial market quotes from interrupting other panels | DONE | [#2113](https://github.com/bradleybond512/crystal-ball/pull/2113) covers partial quotes, missing changes, zero prices, queued rows, direct commodity rate-limit errors and Finnhub status. |
+| UX-196 | Keep stale sector readings out of the heatmap | DONE | [#2114](https://github.com/bradleybond512/crystal-ball/pull/2114) covers finite changes, deferred display, direct rate-limit errors and identical retries. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

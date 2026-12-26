@@ -2021,6 +2021,15 @@ Evidence: [#2103](https://github.com/bradleybond512/crystal-ball/pull/2103) cove
 Exit condition: In a signed Mac build, select a snapshot and collapse playback. Confirm that the toolbar and VoiceOver report historical playback until Live or Close in English, Russian and Arabic.
 Review after: 2026-12-28
 
+### UX-188 — Keep playback aligned with the selected time
+
+Reopening playback can show a different snapshot than the dashboard. Match the selected timestamp exactly, ignore late responses and clearly mark unavailable selections without silently switching to Live.
+
+Status: MONITOR
+Evidence: [#2104](https://github.com/bradleybond512/crystal-ball/pull/2104) covers exact-time refresh, late responses, unavailable snapshots and explicit recovery.
+Exit condition: On a signed Mac with VoiceOver, use simulated data. Reopen the timeline after a catalog change. Check missing and delayed entries, Live and Close.
+Review after: 2026-12-28
+
 ### UX-123 — Prevent the palette from running an obsolete search result
 
 Resolve pending searches before keyboard selection and discard stale pointer actions and delayed resets.
@@ -2705,6 +2714,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-185 | Keep desktop playback controls reachable | MONITOR | [#2101](https://github.com/bradleybond512/crystal-ball/pull/2101) covers the status bar, map controls, scrolling and warnings in both directions and sidebar states. Signed Mac verification remains open. |
 | UX-186 | Keep keyboard focus on playback dots | MONITOR | [#2102](https://github.com/bradleybond512/crystal-ball/pull/2102) covers keyboard selection, automatic advancement, sparse dots, Live and held Enter. |
 | UX-187 | Identify historical playback in the desktop toolbar | MONITOR | [#2103](https://github.com/bradleybond512/crystal-ball/pull/2103) covers visible and accessible status on selection, collapse and return to Live in English, Russian and Arabic. Signed Mac verification remains open. |
+| UX-188 | Keep playback aligned with the selected time | MONITOR | [#2104](https://github.com/bradleybond512/crystal-ball/pull/2104) covers exact-time refresh, late responses, unavailable snapshots and explicit recovery. |
 | UX-123 | Prevent the palette from running an obsolete search result | DONE | [#2034](https://github.com/bradleybond512/crystal-ball/pull/2034) covers immediate keyboard actions, stale clicks, composition and reopening. |
 | UX-083 | Make Markets scrollable by keyboard | DONE | [#2001](https://github.com/bradleybond512/crystal-ball/pull/2001) verified Tab entry and exit, scrolling, focus retention and the axe scroll check in Chromium and WebKit with synthetic quotes. |
 | UX-084 | Keep Lifelines evidence expiry updates on time | DONE | [#2002](https://github.com/bradleybond512/crystal-ball/pull/2002) covers early and late timers, evidence priority, replacement and private repaint. |

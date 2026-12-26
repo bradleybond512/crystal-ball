@@ -107,6 +107,15 @@ body.is-desktop-macos .mac-shell {
   min-height: 0;
 }
 
+body.is-desktop-macos:has(> .eew-status-bar) {
+  --below-eew: calc(var(--eew-bar-h) + var(--mac-toolbar-height));
+  --below-banners: calc(var(--below-eew) + var(--notification-stack-h));
+}
+
+body.is-desktop-macos:has(> .eew-status-bar) #app > .mac-shell {
+  margin-top: var(--eew-bar-h);
+}
+
 /* ── Sidebar ────────────────────────────────────────────────── */
 body.is-desktop-macos .mac-sidebar {
   width: var(--mac-sidebar-width);
@@ -936,6 +945,32 @@ body.is-desktop-macos .mac-content {
 
 [data-theme="light"] body.is-desktop-macos .mac-content-toolbar {
   background: rgba(242, 242, 247, 0.85);
+}
+
+/* The toolbar owns the stacking context above the map controls. */
+body.is-desktop-macos .mac-content-toolbar:has(> .playback-control > .playback-panel:not(.hidden)) {
+  --z-desktop-playback: 501;
+  z-index: var(--z-desktop-playback);
+}
+
+body.is-desktop-macos:has(.cb-summary-strip:not([hidden])) {
+  --playback-summary-h: var(--cb-summary-strip-h);
+}
+
+body.is-desktop-macos:not(.has-triage-bar):has(> :is(.entity-heat-rail, .related-strip):not([hidden])),
+body.is-desktop-macos:has(> .just-in-rail:not([hidden]) > .just-in-row) {
+  --playback-rail-h: calc(3lh + 64px);
+}
+
+body.is-desktop-macos .mac-content-toolbar > .playback-control > .playback-panel {
+  --playback-clearance: calc(var(--notification-stack-h) + var(--playback-summary-h, 0px) + var(--playback-rail-h, 0px));
+  right: auto;
+  inset-inline-start: 0;
+  margin-top: calc(8px + var(--playback-clearance));
+  max-height: calc(100dvh - var(--below-eew) - var(--playback-clearance) - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-app-region: no-drag;
 }
 
 .mac-toolbar-title {

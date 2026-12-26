@@ -53,6 +53,7 @@ import { dataFreshness } from '@/services/data-freshness';
 import { mlWorker } from '@/services/ml-worker';
 import { UnifiedSettings } from '@/components/UnifiedSettings';
 import { t } from '@/services/i18n';
+import { isTypingTarget } from '@/services/keyboard/shortcut-registry';
 import { TvModeController } from '@/services/tv-mode';
 
 export interface EventHandlerCallbacks {
@@ -63,6 +64,20 @@ export interface EventHandlerCallbacks {
   loadDataForLayer: (layer: string) => void;
   waitForAisData: () => void;
   syncDataFreshnessWithLayers: () => void;
+}
+
+function hasSettingsShortcutOwner(): boolean {
+  const owners = document.querySelectorAll<HTMLElement>(
+    '[role="dialog"], #unifiedSettingsModal.active, .analyst-hud, .library-overlay, .search-overlay, .corr-overlay, .country-brief-overlay.active',
+  );
+  return [...owners].some(owner => {
+    if (owner.closest('[hidden], [inert], [aria-hidden="true"], .closing')) return false;
+    for (let node: HTMLElement | null = owner; node; node = node.parentElement) {
+      const style = window.getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+    }
+    return true;
+  });
 }
 
 export class EventHandlerManager implements AppModule {
@@ -428,12 +443,13 @@ export class EventHandlerManager implements AppModule {
  e.preventDefault();
  if (!e.repeat) this._toggleSidebar();
  }
- // Cmd+, — open settings
- if (e.metaKey && e.key === ',' && !e.shiftKey && !e.altKey) {
- const active = document.activeElement;
- if (active?.tagName === 'INPUT' || active?.tagName === 'TEXTAREA') return;
+ // Native Settings is owned by the desktop menu. The HUD handles its own preferences.
+ if (!this.ctx.isDesktopApp && e.metaKey && e.key === ',' && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+ const settings = this.ctx.unifiedSettings;
+ if (!settings || e.defaultPrevented || e.repeat || e.isComposing
+ || isTypingTarget(e.target) || isTypingTarget(document.activeElement) || hasSettingsShortcutOwner()) return;
  e.preventDefault();
- (document.querySelector('#unifiedSettingsMount .mac-sidebar-footer-btn') as HTMLElement)?.click();
+ settings.open();
  }
  };
  document.addEventListener('keydown', this.boundKeydownHandler);

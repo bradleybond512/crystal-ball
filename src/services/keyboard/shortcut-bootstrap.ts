@@ -104,7 +104,11 @@ export function installShortcuts(options: ShortcutBootstrapOptions = {}): Bootst
       group: 'Navigation',
       display: '⌘⇧O',
       chord: parseChord('Cmd+Shift+O'),
-      run: () => document.dispatchEvent(new CustomEvent('cb:toggle-home-shell')),
+      run: () => {
+        const settings = document.querySelector<HTMLElement>('#unifiedSettingsModal.active');
+        if (settings && isVisibleOwner(settings)) return;
+        document.dispatchEvent(new CustomEvent('cb:toggle-home-shell'));
+      },
     });
   }
 

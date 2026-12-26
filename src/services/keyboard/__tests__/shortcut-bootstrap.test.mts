@@ -231,3 +231,35 @@ test('reinstall/destroy remove complete listeners, observers and queued repaint 
   assert.ok(observers.every((observer) => !observer.connected));
   assert.equal(getActiveRegistry(), null);
 });
+
+for (const modifier of ['metaKey', 'ctrlKey']) {
+  test(`visible Settings consumes ${modifier}+Shift+O without switching the workspace`, () => {
+    const toggles = count('cb:toggle-home-shell');
+    handles = installShortcuts({ isDesktopApp: true });
+    const press = () => key({ key: 'O', shiftKey: true, [modifier]: true });
+    const modal = document.createElement('div');
+    modal.id = 'unifiedSettingsModal';
+    document.body.append(modal);
+    const outside = button();
+    assert.equal(press().defaultPrevented, true);
+    assert.equal(toggles(), 1);
+    modal.classList.add('active');
+    const close = button(modal);
+    assert.equal(press().defaultPrevented, true);
+    assert.equal(toggles(), 1);
+    assert.ok(document.activeElement === close);
+    const input = document.createElement('input');
+    modal.append(input);
+    input.focus();
+    assert.equal(press().defaultPrevented, false);
+    assert.equal(toggles(), 1);
+    outside.focus();
+    modal.hidden = true;
+    press();
+    assert.equal(toggles(), 2);
+    modal.hidden = false;
+    modal.classList.remove('active');
+    press();
+    assert.equal(toggles(), 3);
+  });
+}

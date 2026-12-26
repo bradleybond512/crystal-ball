@@ -304,6 +304,7 @@ export class CommandPalettePanel {
       this.renderMatches(this.scope);
       return;
     }
+    this.list.scrollTop = 0;
     this.results = this.registry.search(this.filteredQuery, this.maxVisible);
     if (this.cursor >= this.results.length) {
       this.cursor = Math.max(0, this.results.length - 1);
@@ -340,6 +341,20 @@ export class CommandPalettePanel {
         this.list.append(this.makeRow(entry.command, idx));
         row += 1;
       }
+    }
+    this.revealSelection();
+  }
+
+  private revealSelection(): void {
+    const active = this.list.querySelector('.cmdk-v2-row.is-active');
+    if (!active) return;
+    const list = this.list.getBoundingClientRect();
+    if (!list.height) return;
+    const row = active.getBoundingClientRect();
+    if (row.top < list.top || row.height > list.height) {
+      this.list.scrollTop += Math.floor(row.top - list.top);
+    } else if (row.bottom > list.bottom) {
+      this.list.scrollTop += Math.ceil(row.bottom - list.bottom);
     }
   }
 

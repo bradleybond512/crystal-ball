@@ -193,7 +193,7 @@ export class HomeShellOverlay {
   };
 
   private readonly onKeydown = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && !e.defaultPrevented && this.visible) this.hide();
+    if (e.key === 'Escape' && !e.defaultPrevented && this.visible && !this.focusHost?.isOpen()) this.hide();
   };
 
   constructor(options: HomeShellOptions) {
@@ -229,11 +229,15 @@ export class HomeShellOverlay {
     const viewport = el('section', 'home-shell-viewport');
 
     const topbar = el('header', 'home-shell-topbar');
+    const library = button('home-shell-library', 'library', '📚 Library');
+    library.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && event.repeat && !event.isComposing && !event.defaultPrevented) event.preventDefault();
+    });
     topbar.append(
       el('span', 'home-shell-brand', '🔮 Crystal Ball'),
       button('home-shell-cmdk', 'cmdk', '⌘K — panels, places, situations…'),
       el('span', 'home-shell-topbar-spacer'),
-      button('home-shell-library', 'library', '📚 Library'),
+      library,
       button('home-shell-diagnostics', 'diagnostics', 'Diagnostics'),
       button('home-shell-exit', 'exit', 'Classic view ⎋'),
     );
@@ -320,10 +324,12 @@ export class HomeShellOverlay {
     document.addEventListener('cb:open-dossier', this._onOpenDossier);
 
     this._onOpenPanel = (e: Event) => {
-      const panelKey = (e as CustomEvent<{ panelKey?: string }>).detail?.panelKey;
+      const detail = (e as CustomEvent<{ panelKey?: string; source?: string }>).detail;
+      const panelKey = detail?.panelKey;
       if (!panelKey) return;
       if (this.visible) {
-        this.openInFocus(panelKey);
+        const opener = detail.source === 'library' ? topbar.querySelector<HTMLElement>('.home-shell-library') : null;
+        this.openInFocus(panelKey, opener);
       } else {
         document.dispatchEvent(new CustomEvent('cb:navigate-panel', { detail: { panelKey } }));
       }
@@ -910,8 +916,8 @@ export class HomeShellOverlay {
   /** Open a panel in the focus host; on failure (disabled/unknown panel)
    *  fall back to the classic path so the user still sees its existing
    *  disabled-panel toast instead of a silent no-op. */
-  private openInFocus(panelId: string): void {
-    void this.focusHost?.open(panelId).then((ok) => {
+  private openInFocus(panelId: string, opener?: HTMLElement | null): void {
+    void this.focusHost?.open(panelId, opener).then((ok) => {
       if (!ok) {
         this.hide();
         document.dispatchEvent(new CustomEvent('cb:navigate-panel', { detail: { panelKey: panelId } }));

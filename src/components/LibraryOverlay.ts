@@ -278,7 +278,7 @@ export class LibraryOverlay {
   private activatePanel(panelKey: string): void {
     this.hide();
     if (document.body.classList.contains('home-shell-active')) {
-      document.dispatchEvent(new CustomEvent('cb:open-panel', { detail: { panelKey } }));
+      document.dispatchEvent(new CustomEvent('cb:open-panel', { detail: { panelKey, source: 'library' } }));
     } else {
       document.dispatchEvent(new CustomEvent('cb:navigate-panel', { detail: { panelKey } }));
     }

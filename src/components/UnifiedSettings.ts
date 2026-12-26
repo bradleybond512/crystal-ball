@@ -172,6 +172,9 @@ export class UnifiedSettings {
 
  this.overlay.addEventListener('focusin', (event) => {
  this.focusedControl = event.target instanceof HTMLElement ? event.target : null;
+ if (this.focusedControl?.matches('.unified-settings-region-pill')) {
+ this.focusedControl.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+ }
  });
  this.focusObserver = new MutationObserver(() => {
  if (!this.focusedControl || this.isUsableFocusTarget(this.focusedControl)) return;
@@ -212,7 +215,7 @@ export class UnifiedSettings {
  this.panelFilter = '';
  const searchInput = this.overlay.querySelector<HTMLInputElement>('.panels-search input');
  if (searchInput) searchInput.value = '';
- this.renderPanelCategoryPills();
+ this.renderPanelCategoryPills(panelCatPill);
  this.renderPanelsTab();
  return;
  }
@@ -258,7 +261,7 @@ export class UnifiedSettings {
  this.sourceFilter = '';
  const searchInput = this.overlay.querySelector<HTMLInputElement>('.sources-search input');
  if (searchInput) searchInput.value = '';
- this.renderRegionPills();
+ this.selectFilterPill(pill);
  this.renderSourcesGrid();
  this.updateSourcesCounter();
  return;
@@ -1464,14 +1467,34 @@ export class UnifiedSettings {
  return this.getVisiblePanelEntries().map(([key]) => key);
   }
 
-  private renderPanelCategoryPills(): void {
+  private selectFilterPill(selected: HTMLElement): void {
+ const bar = selected.closest('.unified-settings-region-bar');
+ if (!bar) return;
+ for (const pill of bar.querySelectorAll('.unified-settings-region-pill')) {
+ const active = pill === selected;
+ pill.classList.toggle('active', active);
+ pill.setAttribute('aria-pressed', String(active));
+ }
+  }
+
+  private renderPanelCategoryPills(selected?: HTMLElement): void {
  const bar = this.overlay.querySelector('#usPanelCatBar');
  if (!bar) return;
 
  const categories = this.getAvailablePanelCategories();
+ const pills = [...bar.querySelectorAll<HTMLElement>('[data-panel-cat]')];
+ if (selected && pills.length === categories.length && pills.every((pill, i) => pill.dataset.panelCat === categories[i]?.key)) {
+ this.selectFilterPill(selected);
+ return;
+ }
+ const focusedKey = pills.find(pill => pill === document.activeElement)?.dataset.panelCat;
  bar.innerHTML = categories.map(c =>
- `<button class="unified-settings-region-pill${this.activePanelCategory === c.key ? ' active' : ''}" data-panel-cat="${c.key}">${escapeHtml(c.label)}</button>`
+ `<button type="button" aria-pressed="${this.activePanelCategory === c.key}" class="unified-settings-region-pill${this.activePanelCategory === c.key ? ' active' : ''}" data-panel-cat="${c.key}">${escapeHtml(c.label)}</button>`
  ).join('');
+ if (focusedKey) {
+ const next = [...bar.querySelectorAll<HTMLElement>('[data-panel-cat]')].find(pill => pill.dataset.panelCat === focusedKey);
+ next?.focus({ preventScroll: true });
+ }
   }
 
   private renderPlacesTab(): void {
@@ -1599,7 +1622,7 @@ export class UnifiedSettings {
 
  const regions = this.getAvailableRegions();
  bar.innerHTML = regions.map(r =>
- `<button class="unified-settings-region-pill${this.activeSourceRegion === r.key ? ' active' : ''}" data-region="${r.key}">${escapeHtml(r.label)}</button>`
+ `<button type="button" aria-pressed="${this.activeSourceRegion === r.key}" class="unified-settings-region-pill${this.activeSourceRegion === r.key ? ' active' : ''}" data-region="${r.key}">${escapeHtml(r.label)}</button>`
  ).join('');
   }
 

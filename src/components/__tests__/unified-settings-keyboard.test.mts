@@ -554,6 +554,121 @@ function mountPalette() {
   };
 }
 
+for (const kind of ['panel', 'source'] as const) {
+  function mountPills(t: import('node:test').TestContext) {
+    const panels = dependencies['@/config/panels'] as Record<string, unknown>;
+    const feeds = dependencies['@/config/feeds'] as Record<string, unknown>;
+    const originalPanels = { ...panels };
+    const originalFeeds = { ...feeds };
+    t.after(() => {
+      Object.assign(panels, originalPanels);
+      Object.assign(feeds, originalFeeds);
+    });
+    const names = ['Alpha', 'Bravo', 'Charlie'];
+    const grouped = names.slice(0, 2);
+    panels.PANEL_CATEGORY_MAP = {
+      extra: { labelKey: 'Extra', panelKeys: ['Delta'] },
+      alerts: { labelKey: 'Alerts', panelKeys: grouped },
+      more: { labelKey: 'More', panelKeys: ['Charlie'] },
+    };
+    feeds.FEEDS = { us: grouped.map(name => ({ name })), more: [{ name: 'Charlie' }] };
+    feeds.SOURCE_REGION_MAP = {
+      us: { labelKey: 'US', feedKeys: ['us'] },
+      more: { labelKey: 'More', feedKeys: ['more'] },
+    };
+    const calls: unknown[] = [];
+    const { settings, overlay } = mount({
+      getPanelSettings: () => Object.fromEntries(names.map(name => [name, { name, enabled: true }])),
+      getAllSourceNames: () => names,
+      togglePanel: () => calls.push('panel'),
+      toggleSource: () => calls.push('source'),
+      setPanelsEnabled: (keys: string[], enabled: boolean) => calls.push([keys, enabled]),
+      setSourcesEnabled: () => calls.push('all sources'),
+    });
+    const tab = kind === 'panel' ? 'panels' : 'sources';
+    settings.open(tab);
+    const attribute = kind === 'panel' ? 'data-panel-cat' : 'data-region';
+    const choice = kind === 'panel' ? 'alerts' : 'us';
+    const pill = (value: string) => overlay.querySelector<HTMLButtonElement>(`button[${attribute}="${value}"]`)!;
+    const rows = () => [...overlay.querySelectorAll<HTMLElement>(`.${kind}-toggle-item`)].map(row => row.dataset[kind]);
+    const input = browser.document.querySelector<typeof browser.HTMLInputElement.prototype>(`.${tab}-search input`)!;
+    return { settings, tab, names, grouped, choice, pill, rows, input, calls, overlay } as const;
+  }
+
+  test(`Settings ${kind} filters announce the single active choice on open, change and reopen`, t => {
+    const { settings, tab, choice, pill, calls, overlay } = mountPills(t);
+    const other = kind === 'panel' ? 'data-region' : 'data-panel-cat';
+    function check(current: string) {
+      for (const name of ['all', choice, 'more']) {
+        assert.equal(pill(name).classList.contains('active'), name === current);
+        assert.equal(pill(name).getAttribute('aria-pressed'), String(name === current));
+        assert.equal(pill(name).type, 'button');
+      }
+      assert.equal(overlay.querySelector(`[${other}="all"]`)?.getAttribute('aria-pressed'), 'true');
+    }
+    check('all');
+    pill(choice).click();
+    check(choice);
+    settings.close();
+    settings.open(tab);
+    check(choice);
+    pill('all').click();
+    check('all');
+    assert.deepEqual(calls, []);
+  });
+
+  test(`Settings ${kind} filters retain focus and clear search even when reselected`, async t => {
+    const { names, grouped, choice, pill, rows, input, calls } = mountPills(t);
+    for (const value of [choice, choice, 'all']) {
+      input.focus();
+      input.value = 'bravo';
+      input.dispatchEvent(new browser.Event('input', { bubbles: true }));
+      assert.deepEqual(rows(), ['Bravo']);
+      const button = pill(value);
+      button.focus();
+      button.click();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      assert.equal(input.value, '');
+      assert.deepEqual(rows(), value === 'all' ? names : grouped);
+      assert.ok(button === pill(value));
+      assert.ok(document.activeElement === pill(value), `focus stays on ${value}`);
+      assert.deepEqual(calls, []);
+    }
+  });
+
+  test(`Settings ${kind} scrolls an intermediate filter into view on focus before activation`, t => {
+    const { pill, choice, names, rows, calls } = mountPills(t);
+    const middle = pill(choice);
+    assert.ok(middle.previousElementSibling && middle.nextElementSibling);
+    const scroll = t.mock.method(middle, 'scrollIntoView', () => {});
+    middle.focus();
+    assert.deepEqual(scroll.mock.calls.map(call => call.arguments), [[{ block: 'nearest', inline: 'nearest' }]]);
+    assert.equal(pill('all').getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(rows(), names);
+    assert.deepEqual(calls, []);
+  });
+
+  if (kind === 'panel') {
+    test('Settings keeps a surviving category focused and never widens a vanished category to All', t => {
+      const { names, grouped, choice, pill, rows, overlay, calls } = mountPills(t);
+      pill(choice).focus();
+      names.push('Delta');
+      pill(choice).click();
+      assert.ok(pill('extra'));
+      assert.ok(document.activeElement === pill(choice));
+      assert.equal(pill(choice).getAttribute('aria-pressed'), 'true');
+      assert.deepEqual(rows(), grouped);
+      names.splice(0, grouped.length);
+      pill(choice).click();
+      assert.ok(!pill(choice));
+      assert.equal(pill('all').getAttribute('aria-pressed'), 'false');
+      assert.deepEqual(rows(), []);
+      overlay.querySelector<HTMLButtonElement>('.panels-select-none')!.click();
+      assert.deepEqual(calls, [[[], false]]);
+    });
+  }
+}
+
 test('foreground palette owns Escape and Tab above Settings, including its delayed-focus interval', async () => {
   const palette = mountPalette();
   const { settings, overlay } = mount();

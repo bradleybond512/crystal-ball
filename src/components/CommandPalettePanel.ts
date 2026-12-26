@@ -405,6 +405,13 @@ export class CommandPalettePanel {
     if (this.scope || !this.mounted || !this.visible || !this.overlay.isConnected || this.catalogState !== 'ready') return;
     const result = this.flatResultsInRenderOrder()[idx];
     if (!result) return;
+    if (result.command.id.startsWith('place:') && !this.registry.getAll().includes(result.command)) {
+      this.refilter();
+      if (document.activeElement === document.body || this.overlay.contains(document.activeElement)) {
+        this.input.focus({ preventScroll: true });
+      }
+      return;
+    }
     this.hide();
     try {
       result.command.action();

@@ -1020,3 +1020,180 @@ test('held activation cannot run a command but repeated arrows still navigate', 
   assert.equal(a + b + c, 1);
   panel.unmount();
 });
+
+const { installPlaceCommands } = await import('../place-commands.ts');
+
+function placeFixture(t: import('node:test').TestContext, lazy = false) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const registry = createCommandRegistry();
+  const panel = lazy ? new DeferredCatalogPanel(registry) : new CommandPalettePanel({ registry });
+  const original = { id: 'a', name: 'Alpha', lat: 0, lon: 0, primary: true };
+  const other = { id: 'b', name: 'Bravo', lat: -12, lon: 28, primary: false };
+  let places = [original, other];
+  let sync!: () => void;
+  const events: unknown[] = [];
+  const uninstall = installPlaceCommands(registry, {
+    getPlaces: () => places,
+    subscribe(listener) { sync = listener; return () => {}; },
+    dispatch(name, detail) { events.push([name, detail, panel.isVisible()]); },
+  });
+  panel.mount(document.body);
+  t.after(() => { panel.unmount(); uninstall(); });
+  panel.show();
+  const input = panel.element().querySelector<HTMLInputElement>('input')!;
+  input.value = 'saved place';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  t.mock.timers.tick(50);
+  const row = () => panel.element().querySelector<HTMLButtonElement>('.cmdk-v2-row.is-active');
+  if (!lazy) assert.equal(row()?.dataset.commandId, 'place:a');
+  function press(key: string, options: KeyboardEventInit = {}) {
+    assert.ok(document.activeElement === input);
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options });
+    document.activeElement.dispatchEvent(event);
+    return event;
+  }
+  return {
+    panel, registry, input, row, events, original, other, press,
+    replace(next: typeof places) { places = next; sync(); },
+  };
+}
+
+for (const [label, key, modifier] of [
+  ['Enter', 'Enter', {}], ['Cmd+1', '1', { metaKey: true }], ['Ctrl+1', '1', { ctrlKey: true }],
+] as const) {
+  test(`${label} requires a new activation after a saved place moves under the same name and id`, t => {
+    const h = placeFixture(t);
+    h.replace([{ ...h.original, lat: 14, lon: 82 }, h.other]);
+    assert.ok(h.press(key, modifier).defaultPrevented);
+    assert.deepEqual(h.events, []);
+    assert.equal(h.panel.isVisible(), true);
+    assert.equal(h.input.value, 'saved place');
+    assert.ok(document.activeElement === h.input);
+    assert.ok(h.press(key, { ...modifier, repeat: true }).defaultPrevented);
+    assert.deepEqual(h.events, []);
+    h.press(key, modifier);
+    assert.deepEqual(h.events, [['cb:focus-place', { placeId: 'a', lat: 14, lon: 82 }, false]]);
+  });
+}
+
+test('deleting a place invalidates its nested click target without activating the next place', t => {
+  const h = placeFixture(t);
+  const stale = h.row()!;
+  stale.focus();
+  h.replace([h.other]);
+  stale.querySelector<HTMLElement>('.cmdk-v2-title')!.click();
+  assert.deepEqual(h.events, []);
+  assert.equal(h.panel.isVisible(), true);
+  assert.ok(document.activeElement === h.input);
+  assert.equal(h.row()?.dataset.commandId, 'place:b');
+  assert.equal(stale.isConnected, false);
+  stale.click();
+  assert.deepEqual(h.events, []);
+  h.row()!.click();
+  assert.deepEqual(h.events, [['cb:focus-place', { placeId: 'b', lat: -12, lon: 28 }, false]]);
+});
+
+test('a move between pointer down and click cannot dispatch either destination', t => {
+  const h = placeFixture(t);
+  const stale = h.row()!;
+  stale.dispatchEvent(new Event('mousedown', { bubbles: true, cancelable: true }));
+  stale.focus();
+  h.replace([{ ...h.original, lat: 14, lon: 82 }, h.other]);
+  stale.click();
+  assert.deepEqual(h.events, []);
+  assert.ok(h.panel.isVisible());
+  assert.ok(document.activeElement === h.input);
+  assert.equal(stale.isConnected, false);
+  h.row()!.click();
+  assert.deepEqual(h.events, [['cb:focus-place', { placeId: 'a', lat: 14, lon: 82 }, false]]);
+});
+
+test('refreshing stale saved places preserves focus outside the palette', t => {
+  const h = placeFixture(t);
+  const outside = document.createElement('button');
+  document.body.append(outside);
+  t.after(() => outside.remove());
+  const stale = h.row()!;
+  h.replace([h.other]);
+  outside.focus();
+  stale.click();
+  assert.deepEqual(h.events, []);
+  assert.ok(h.panel.isVisible());
+  assert.equal(h.row()?.dataset.commandId, 'place:b');
+  assert.ok(document.activeElement === outside);
+});
+
+test('removing every place leaves a no-match query open', t => {
+  const h = placeFixture(t);
+  h.replace([]);
+  h.press('Enter');
+  assert.deepEqual(h.events, []);
+  assert.equal(h.panel.isVisible(), true);
+  assert.equal(h.input.value, 'saved place');
+  assert.ok(h.row() === null);
+  assert.ok(h.panel.element().querySelector('.cmdk-v2-empty'));
+});
+
+test('unrelated registry additions do not block a live saved place at zero coordinates', t => {
+  const h = placeFixture(t);
+  h.registry.register({ id: 'other', title: 'Help', category: 'action', keywords: [], action: () => h.events.push('other') });
+  h.press('Enter');
+  assert.deepEqual(h.events, [['cb:focus-place', { placeId: 'a', lat: 0, lon: 0 }, false]]);
+});
+
+test('an identical saved place re-registration requires a fresh activation', t => {
+  const h = placeFixture(t);
+  h.replace([{ ...h.original }, h.other]);
+  h.press('Enter');
+  assert.deepEqual(h.events, []);
+  assert.ok(h.panel.isVisible());
+  h.press('Enter');
+  assert.deepEqual(h.events, [['cb:focus-place', { placeId: 'a', lat: 0, lon: 0 }, false]]);
+});
+
+test('a stale second saved place cannot run its replacement even under the same visible name', t => {
+  const h = placeFixture(t);
+  h.press('ArrowDown');
+  assert.equal(h.row()?.dataset.commandId, 'place:b');
+  h.replace([h.original, { ...h.other, id: 'c' }]);
+  h.press('Enter');
+  assert.deepEqual(h.events, []);
+  assert.ok(h.panel.isVisible());
+  assert.equal(h.panel.element().querySelectorAll('[data-command-id="place:c"]').length, 1);
+  h.press('2', { ctrlKey: true });
+  assert.deepEqual(h.events, [['cb:focus-place', { placeId: 'c', lat: -12, lon: 28 }, false]]);
+});
+
+test('catalog admission renders the latest saved place and guards subsequent changes', async t => {
+  const h = placeFixture(t, true);
+  assert.ok(h.panel instanceof DeferredCatalogPanel);
+  assert.ok(h.row() === null);
+  h.replace([h.other]);
+  h.press('Enter');
+  assert.deepEqual(h.events, []);
+  await h.panel.resolveCatalog();
+  assert.equal(h.row()?.dataset.commandId, 'place:b');
+  h.replace([h.original]);
+  h.press('Enter');
+  assert.deepEqual(h.events, []);
+  assert.equal(h.row()?.dataset.commandId, 'place:a');
+  h.press('Enter');
+  assert.deepEqual(h.events, [['cb:focus-place', { placeId: 'a', lat: 0, lon: 0 }, false]]);
+});
+
+test('a refreshed situation command keeps its existing activation policy', t => {
+  const h = placeFixture(t);
+  const register = (version: number) => h.registry.register({
+    id: 'situation:one', title: 'Test situation', category: 'navigation', keywords: [],
+    action: () => { h.events.push(version); },
+  });
+  register(1);
+  h.input.value = 'Test situation';
+  h.input.dispatchEvent(new Event('input', { bubbles: true }));
+  t.mock.timers.tick(50);
+  assert.equal(h.row()?.dataset.commandId, 'situation:one');
+  register(2);
+  h.press('Enter');
+  assert.deepEqual(h.events, [1]);
+  assert.equal(h.panel.isVisible(), false);
+});

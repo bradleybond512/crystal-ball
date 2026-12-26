@@ -30,6 +30,7 @@ async function mount(page: Page) {
     const { createCommandRegistry } = await import('/src/services/command-palette/command-registry.ts');
     const { paletteCaptureNet } = await import('/src/services/keyboard/shortcut-bootstrap.ts');
     const registry = createCommandRegistry();
+    Object.assign(window, { paletteRegistry: registry });
     registry.register({ id: 'keyboard-fixture', title: 'Keyboard fixture command', category: 'action', keywords: [], action: () => {} });
     const palette = new CommandPalettePanel({
       registry,
@@ -692,6 +693,75 @@ for (const home of [false, true]) {
       expect(await events()).toEqual({ offsets: [0, 300000, 0], exits: 2 });
     });
   }
+}
+
+for (const size of [{ width: 1200, height: 720 }, { width: 600, height: 360 }]) {
+  test(`Command palette arrow navigation reveals grouped results at ${size.width}px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mountLayeredSurfaces(page, true);
+    await page.evaluate(() => {
+      const { paletteRegistry: registry } = window as unknown as {
+        paletteRegistry: import('../src/services/command-palette/command-registry').CommandRegistry;
+      };
+      registry.clear();
+      for (const category of ['navigation', 'panel', 'action', 'search'] as const) {
+        for (const index of [1, 2]) {
+          const id = `${category}-${index}`;
+          registry.register({
+            id, category, title: `Command ${id}`, subtitle: 'Keyboard navigation fixture', keywords: [],
+            action: () => { document.body.dataset.executed = id; },
+          });
+        }
+      }
+    });
+    const before = await scrollSnapshot(page);
+    expect(before.home).toBeGreaterThan(0);
+    const input = page.locator('.cmdk-v2-input');
+    const list = page.locator('.cmdk-v2-list');
+    const rows = list.locator('.cmdk-v2-row');
+    const checkSelection = async (index: number) => {
+      await expect(input).toBeFocused();
+      const selected = rows.nth(index);
+      await expect(selected).toHaveAttribute('aria-selected', 'true');
+      const bounds = await selected.evaluate(row => {
+        const frame = row.parentElement!.getBoundingClientRect();
+        const box = row.getBoundingClientRect();
+        return { top: box.top - frame.top, bottom: frame.bottom - box.bottom };
+      });
+      expect(bounds.top).toBeGreaterThanOrEqual(-0.5);
+      expect(bounds.bottom).toBeGreaterThanOrEqual(-0.5);
+      await expectHit(page, '.cmdk-v2-row.is-active');
+      expect(await scrollSnapshot(page)).toEqual(before);
+    };
+    const down = async () => {
+      for (let index = 1; index < 8; index++) {
+        await page.keyboard.press('ArrowDown');
+        await checkSelection(index);
+      }
+      expect(await list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    };
+    await page.keyboard.press('Meta+k');
+    await expect(rows).toHaveCount(8);
+    await expect(list.locator('.cmdk-v2-section')).toHaveCount(4);
+    await checkSelection(0);
+    await down();
+    for (let index = 6; index >= 0; index--) {
+      await page.keyboard.press('ArrowUp');
+      await checkSelection(index);
+    }
+    await down();
+    await input.fill('Command');
+    await checkSelection(0);
+    expect(await list.evaluate(el => el.scrollTop)).toBe(0);
+    await down();
+    await page.keyboard.press('Enter');
+    await expect(input).toBeHidden();
+    await expect(page.locator('body')).toHaveAttribute('data-executed', 'search-2');
+    await page.keyboard.press('Meta+k');
+    await expect(input).toHaveValue('');
+    await checkSelection(0);
+    expect(await list.evaluate(el => el.scrollTop)).toBe(0);
+  });
 }
 
 for (const size of [{ width: 2048, height: 1111 }, { width: 640, height: 360 }]) {

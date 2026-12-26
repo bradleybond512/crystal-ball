@@ -1763,6 +1763,9 @@
   "tests/quota-governor-gates.test.mjs": [
     "test:quota-ui"
   ],
+  "e2e/sector-contrast.spec.ts": [
+    "test:e2e:ci-wiring"
+  ],
   "e2e/quota-budgets.spec.ts": [
     "test:e2e:ci-wiring"
   ],

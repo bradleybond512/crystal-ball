@@ -74,10 +74,13 @@ export class HelpOverlay {
   };
 
   private readonly onOverlayKeyDown = (e: KeyboardEvent): void => {
-    if (!this.visible || e.defaultPrevented || e.isComposing || (e.key !== 'Escape' && e.key !== 'Tab')) return;
+    if (!this.visible || e.defaultPrevented || e.isComposing) return;
+    const repeatClose = e.key === 'Enter' && e.repeat && e.target === this.closeButton;
+    if (!repeatClose && e.key !== 'Escape' && e.key !== 'Tab') return;
     if (e.key === 'Tab' && (e.ctrlKey || e.metaKey || e.altKey)) return;
     if (hasKeyboardOwner()) return;
     e.preventDefault();
+    if (repeatClose) return;
     e.stopPropagation();
     if (e.key === 'Escape' && e.repeat) return;
     if (e.key === 'Escape') this.hide();

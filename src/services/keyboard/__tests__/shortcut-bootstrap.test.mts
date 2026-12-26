@@ -332,7 +332,22 @@ test('Help does not redirect root focus while another dialog owns the keyboard',
 });
 
 test('Help close button, backdrop and toggle return focus to the current launcher', () => {
-  const { help, overlay, close } = helpFixture();
+  const { help, launcher, overlay, close, body } = helpFixture();
+  help.show();
+  const bubbled = count('keydown');
+  assert.equal(key({ key: 'Enter', repeat: true }).defaultPrevented, true);
+  assert.equal(key({ key: 'Enter', repeat: true }).defaultPrevented, true);
+  assert.equal(bubbled(), 2);
+  assert.equal(overlay.hidden, false);
+  assert.ok(document.activeElement === close);
+  assert.equal(key({ key: 'Enter', repeat: true, isComposing: true }).defaultPrevented, false);
+  assert.equal(key({ key: ' ', repeat: true }).defaultPrevented, false);
+  body.focus();
+  assert.equal(key({ key: 'Enter', repeat: true }).defaultPrevented, false);
+  close.focus();
+  assert.equal(key({ key: 'Enter' }).defaultPrevented, false);
+  close.click();
+  assert.ok(document.activeElement === launcher);
   for (const dismiss of [() => close.click(), () => overlay.click(), () => help.toggle()]) {
     const opener = button();
     help.show();

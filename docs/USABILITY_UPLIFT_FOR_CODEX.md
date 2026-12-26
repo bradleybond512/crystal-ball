@@ -2412,6 +2412,15 @@ Evidence: [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) chec
 Exit condition: In the identified signed Mac build, verify that the Classic map legend shows the event caption and the three matching swatches using offline fixtures. Repeat with increased text size and check that the caption and swatches remain readable without overlap.
 Review after: 2026-12-27
 
+### UX-200 — Keep the Analyst HUD from taking focus behind Help
+
+Open Help, open the command palette and select Toggle Analyst HUD. Offline Chromium on 435ade8e focused the covered HUD and left focus on the page after Escape. Keep Help in control until dismissed. Preserve normal HUD toggling, startup restoration and saved preferences.
+
+Status: MONITOR
+Evidence: [#2147](https://github.com/bradleybond512/crystal-ball/pull/2147) checks HUD admission, focus recovery and duplicate toggles using simulated services.
+Exit condition: On a signed Mac, open Help, select Toggle Analyst HUD from the palette and verify VoiceOver and keyboard focus stay on Help. Dismiss Help and verify the command opens the HUD in Classic.
+Review after: 2026-12-28
+
 ### UX-107 — Keep globe layers and Auto-Follow reachable outside 4D
 
 Keep the time controls above the layer bar and allow native scrolling without moving the camera. Preserve compact Auto-Follow controls and 4D behavior.
@@ -2642,6 +2651,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-217 | Keep Classic Search from opening behind Home and Library editors | MONITOR | [#2163](https://github.com/bradleybond512/crystal-ball/pull/2163) checks editor focus, selection and shortcut routing with active and inactive overlays. Signed Mac and VoiceOver verification remain open. |
 | UX-154 | Keep keyboard navigation inside the shortcut reference | MONITOR | [#2067](https://github.com/bradleybond512/crystal-ball/pull/2067) checks keyboard scrolling, pointer focus on the heading and backdrop, dialog ownership and restoration. |
 | UX-199 | Identify the SIGINT legend as an event key | MONITOR | [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) checks the event heading and swatch-to-point color matches with offline fixtures. Packaged Mac legend and large-text verification remain open. |
+| UX-200 | Keep the Analyst HUD from taking focus behind Help | MONITOR | [#2147](https://github.com/bradleybond512/crystal-ball/pull/2147) checks HUD admission and Help focus after command selection. |
 | UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 | UX-190 | Keep panel methodology disclosures in sync | MONITOR | [Candidate #2108](https://github.com/bradleybond512/crystal-ball/pull/2108) adds focused synthetic regression coverage; hosted checks and installed macOS VoiceOver acceptance remain open. |
 

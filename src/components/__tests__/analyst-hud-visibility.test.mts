@@ -40,6 +40,123 @@ function rootOf(hud: unknown): HTMLElement {
   return (hud as { root: HTMLElement }).root;
 }
 
+function hudKeyFixture(t: import('node:test').TestContext, ownerClass: string) {
+  localStorage.setItem(OPEN_KEY, '1');
+  const hud = new AnalystHUD();
+  hud.mount(document.body);
+  const root = rootOf(hud);
+  const container = document.createElement('div');
+  const owner = document.createElement('div');
+  owner.className = ownerClass;
+  if (ownerClass === 'modal-overlay active') owner.id = 'unifiedSettingsModal';
+  const control = document.createElement('button');
+  owner.append(control);
+  container.append(owner);
+  document.body.append(container);
+  t.after(() => {
+    container.remove();
+    hud.destroy();
+    localStorage.removeItem(OPEN_KEY);
+  });
+
+  // happy-dom has no layout. Give the real HUD trap two rendered controls.
+  const first = root.querySelector<HTMLButtonElement>('.analyst-hud-settings-btn-inline')!;
+  const last = root.querySelector<HTMLButtonElement>('.analyst-hud-close')!;
+  for (const control of root.querySelectorAll('button, input, select, textarea, a, [tabindex], summary')) {
+    Object.defineProperty(control, 'offsetParent', { value: control === first || control === last ? root : null });
+  }
+  control.focus();
+  return { root, owner, container, control, first, last };
+}
+
+function pressHudKey(key: string, shiftKey = false) {
+  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, shiftKey });
+  document.activeElement!.dispatchEvent(event);
+  return event;
+}
+
+test('HUD ignores the Escape that already dismissed the palette and handles the next Escape', t => {
+  const { owner, control, root } = hudKeyFixture(t, 'cmdk-v2-overlay');
+  control.addEventListener('keydown', event => {
+    event.preventDefault();
+    owner.hidden = true;
+    root.focus();
+  }, { once: true });
+  assert.equal(pressHudKey('Escape').defaultPrevented, true);
+  assert.equal(owner.hidden, true);
+  assert.equal(root.hidden, false, 'consumed Escape must not also dismiss the HUD');
+  assert.equal(localStorage.getItem(OPEN_KEY), '1');
+  assert.equal(pressHudKey('Escape').defaultPrevented, true);
+  assert.equal(root.hidden, true);
+  assert.equal(localStorage.getItem(OPEN_KEY), '0');
+});
+
+for (const ownerClass of ['modal-overlay active', 'setup-wizard-overlay', 'library-overlay', 'cmdk-v2-overlay', 'search-overlay']) {
+  test(`HUD leaves Tab and Shift+Tab to ${ownerClass} even when focus falls to body`, t => {
+    const { control, root } = hudKeyFixture(t, ownerClass);
+    for (const target of [control, document.body]) {
+      if (target === document.body) control.blur();
+      assert.equal(document.activeElement === target, true);
+      for (const reverse of [false, true]) {
+        assert.equal(pressHudKey('Tab', reverse).defaultPrevented, false, 'HUD must not trap foreground Tab');
+        assert.equal(document.activeElement === target, true, 'HUD must not steal focus');
+      }
+    }
+    assert.equal(root.hidden, false);
+  });
+
+  test(`HUD leaves unconsumed Escape to visible ${ownerClass}`, t => {
+    const { root, control } = hudKeyFixture(t, ownerClass);
+    assert.equal(pressHudKey('Escape').defaultPrevented, false);
+    assert.equal(root.hidden, false);
+    assert.equal(document.activeElement === control, true);
+    assert.equal(localStorage.getItem(OPEN_KEY), '1');
+  });
+}
+
+for (const state of ['hidden', 'under a hidden ancestor', 'dismissed', 'behind Home']) {
+  test(`HUD keeps Tab and Escape when Classic Search is ${state}`, t => {
+    const { root, owner, container, first, last } = hudKeyFixture(t, 'search-overlay');
+    if (state === 'hidden') owner.hidden = true;
+    if (state === 'under a hidden ancestor') container.style.display = 'none';
+    if (state === 'dismissed') owner.remove();
+    if (state === 'behind Home') {
+      const home = document.createElement('div');
+      home.className = 'home-shell';
+      document.body.classList.add('home-shell-active');
+      document.body.append(home);
+      t.after(() => {
+        document.body.classList.remove('home-shell-active');
+        home.remove();
+      });
+    }
+    root.focus();
+    assert.equal(pressHudKey('Tab').defaultPrevented, true);
+    assert.ok(document.activeElement === first);
+    assert.equal(pressHudKey('Tab', true).defaultPrevented, true);
+    assert.ok(document.activeElement === last);
+    assert.equal(pressHudKey('Escape').defaultPrevented, true);
+    assert.equal(root.hidden, true);
+    assert.equal(localStorage.getItem(OPEN_KEY), '0');
+  });
+}
+
+for (const state of ['hidden', 'inert', 'display:none', 'closing']) {
+  test(`HUD regains Tab and Escape when the Library ancestor is ${state}`, t => {
+    const { root, container, first, last } = hudKeyFixture(t, 'library-overlay');
+    if (state === 'display:none') container.style.display = 'none';
+    else if (state === 'closing') container.classList.add('closing');
+    else container.setAttribute(state, '');
+    root.focus();
+    assert.equal(pressHudKey('Tab').defaultPrevented, true);
+    assert.equal(document.activeElement === first, true);
+    assert.equal(pressHudKey('Tab', true).defaultPrevented, true);
+    assert.equal(document.activeElement === last, true);
+    assert.equal(pressHudKey('Escape').defaultPrevented, true);
+    assert.equal(root.hidden, true);
+  });
+}
+
 test('formatScrubberLabel: live snapshot shows "now", not "now ago"', () => {
   assert.equal(formatScrubberLabel(0, 120, 120), 'now · 120/120');
   assert.equal(formatScrubberLabel(null, 1, 1), 'now · 1/1');

@@ -6,6 +6,8 @@ const ONBOARDING_KEY = 'cb:onboarding-complete';
 const WELCOME_BACKDROP_Z_INDEX = 100_000;
 const WELCOME_TITLE_ID = 'cb-welcome-title';
 
+const preserveFocus = (event: PointerEvent) => event.preventDefault();
+
 const INTERESTS = [
   'Geopolitical',
   'Weather',
@@ -125,9 +127,18 @@ export class WelcomeFlow {
     this.modal.classList.add('closing');
     this.backdrop.classList.add('closing');
 
-    this.backdrop.addEventListener('animationend', () => this.backdrop.remove(), { once: true });
+    if (this.step === 2) {
+      this.modal.inert = true;
+      this.backdrop.addEventListener('pointerdown', preserveFocus);
+    }
+    const removeBackdrop = () => {
+      this.backdrop.removeEventListener('pointerdown', preserveFocus);
+      this.backdrop.removeEventListener('animationend', removeBackdrop);
+      this.backdrop.remove();
+    };
+    this.backdrop.addEventListener('animationend', removeBackdrop, { once: true });
     // Fallback if reduced-motion or animation doesn't fire
-    setTimeout(() => this.backdrop.remove(), 500);
+    setTimeout(removeBackdrop, 500);
     this.restoreFocus?.focus();
     this.restoreFocus = null;
   }
@@ -461,6 +472,7 @@ export class WelcomeFlow {
     settingsBtn.style.flex = '1';
     settingsBtn.style.padding = 'var(--space-3) var(--space-4)';
     settingsBtn.addEventListener('click', () => {
+      if (this.completed || !settingsBtn.isConnected) return;
       this.complete();
       document.dispatchEvent(new CustomEvent('wm:open-settings'));
     });

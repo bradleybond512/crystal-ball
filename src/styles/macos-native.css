@@ -1000,6 +1000,11 @@ body.is-desktop-macos .mac-content-toolbar > .playback-control > .playback-panel
   color: var(--mac-secondary-label);
 }
 
+body.is-desktop-macos:not(.playback-mode) .mac-toolbar-status .mac-toolbar-playback,
+body.is-desktop-macos.playback-mode .mac-toolbar-status .mac-toolbar-live {
+  display: none;
+}
+
 .mac-toolbar-status .status-dot {
   width: 7px;
   height: 7px;

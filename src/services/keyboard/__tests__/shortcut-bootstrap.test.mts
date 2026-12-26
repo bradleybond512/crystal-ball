@@ -112,7 +112,8 @@ for (const modifier of ['metaKey', 'ctrlKey']) {
     assert.equal(toggles(), 1);
     assert.equal(key({ ...chord, repeat: true }).defaultPrevented, false);
     assert.equal(key({ ...chord, isComposing: true }).defaultPrevented, false);
-    target.addEventListener('keydown', event => event.preventDefault(), { once: true });
+    assert.equal(document.activeElement === overlay.querySelector('.help-close'), true);
+    document.activeElement!.addEventListener('keydown', event => event.preventDefault(), { once: true });
     assert.equal(key(chord).defaultPrevented, true);
     assert.equal(toggles(), 1);
     assert.equal(overlay.hidden, false);
@@ -263,3 +264,229 @@ for (const modifier of ['metaKey', 'ctrlKey']) {
     assert.equal(toggles(), 3);
   });
 }
+
+function helpFixture() {
+  handles = installShortcuts({ isDesktopApp: true });
+  const help = new HelpOverlay(handles.registry);
+  const launcher = button();
+  help.mount(document.body);
+  cleanups.push(() => help.destroy());
+  const overlay = document.querySelector<HTMLElement>('.help-overlay')!;
+  const close = overlay.querySelector<HTMLButtonElement>('.help-close')!;
+  const body = overlay.querySelector<HTMLElement>('.help-body')!;
+  return { help, launcher, overlay, close, body };
+}
+
+test('Help focuses Close, retains the original opener on repeated show and restores it on Escape', () => {
+  const { help, launcher, overlay, close, body } = helpFixture();
+  help.show();
+  assert.equal(document.activeElement === close, true);
+  help.show();
+  const bubbled = count('keydown');
+  for (const target of [close, body]) {
+    assert.equal(key({ key: 'Escape', repeat: true }).defaultPrevented, true);
+    assert.equal(overlay.hidden, false);
+    assert.ok(document.activeElement === target);
+    assert.equal(key({ key: 'Tab', repeat: true }).defaultPrevented, true);
+    assert.ok(document.activeElement === (target === close ? body : close));
+  }
+  assert.equal(bubbled(), 0);
+  assert.equal(key({ key: 'Escape' }).defaultPrevented, true);
+  assert.equal(overlay.hidden, true);
+  assert.equal(document.activeElement === launcher, true);
+});
+
+test('Help redirects root focus to Close without intercepting the shortcut list or changing the launcher', t => {
+  const { help, launcher, overlay, close, body } = helpFixture();
+  help.show();
+  assert.equal(overlay.getAttribute('tabindex'), '-1');
+  const focus = t.mock.method(close, 'focus');
+  body.focus();
+  assert.ok(document.activeElement === body);
+  overlay.focus();
+  assert.ok(document.activeElement === close);
+  assert.deepEqual(focus.mock.calls.map(call => call.arguments), [[{ preventScroll: true }]]);
+  assert.equal(key({ key: 'Escape' }).defaultPrevented, true);
+  assert.equal(overlay.hidden, true);
+  assert.ok(document.activeElement === launcher);
+  overlay.dispatchEvent(new browser.FocusEvent('focus'));
+  assert.equal(focus.mock.callCount(), 1, 'hidden Help ignores delayed root focus');
+});
+
+test('Help does not redirect root focus while another dialog owns the keyboard', t => {
+  const { help, overlay, close } = helpFixture();
+  help.show();
+  const palette = document.createElement('div');
+  palette.className = 'cmdk-v2-overlay';
+  document.body.append(palette);
+  button(palette);
+  const focus = t.mock.method(close, 'focus');
+  overlay.focus();
+  assert.equal(focus.mock.callCount(), 0);
+  assert.equal(key({ key: 'Escape' }).defaultPrevented, false);
+  assert.equal(overlay.hidden, false);
+  palette.hidden = true;
+  overlay.blur();
+  overlay.focus();
+  assert.ok(document.activeElement === close);
+});
+
+test('Help close button, backdrop and toggle return focus to the current launcher', () => {
+  const { help, overlay, close } = helpFixture();
+  for (const dismiss of [() => close.click(), () => overlay.click(), () => help.toggle()]) {
+    const opener = button();
+    help.show();
+    dismiss();
+    assert.equal(overlay.hidden, true);
+    assert.equal(document.activeElement === opener, true);
+  }
+});
+
+test('Help never tries to restore a removed, disabled or inert launcher', t => {
+  const { help, launcher, close } = helpFixture();
+  for (const state of ['disabled', 'inert', 'removed']) {
+    launcher.focus();
+    help.show();
+    assert.equal(document.activeElement === close, true);
+    const focus = t.mock.method(launcher, 'focus');
+    if (state === 'removed') launcher.remove();
+    else launcher.setAttribute(state, '');
+    help.hide();
+    assert.equal(focus.mock.callCount(), 0, state);
+    focus.mock.restore();
+    launcher.removeAttribute(state);
+  }
+});
+
+test('Help teardown does not steal newer focus or handle keys after removal', () => {
+  const { help, overlay } = helpFixture();
+  help.show();
+  const other = button();
+  help.destroy();
+  assert.equal(overlay.isConnected, false);
+  assert.equal(document.activeElement === other, true);
+  assert.equal(key({ key: 'Tab' }).defaultPrevented, false);
+  assert.equal(key({ key: 'Escape' }).defaultPrevented, false);
+});
+
+test('Help releases its root focus and keyboard handlers on every teardown and supports remount', t => {
+  const added = t.mock.method(browser.HTMLElement.prototype, 'addEventListener').mock;
+  const removed = t.mock.method(browser.HTMLElement.prototype, 'removeEventListener').mock;
+  const { help, launcher, overlay, close, body } = helpFixture();
+  const capture = (options?: boolean | EventListenerOptions) =>
+    typeof options === 'boolean' ? options : Boolean(options?.capture);
+  for (const remount of [false, true]) {
+    if (remount) help.mount(document.body);
+    help.show();
+    overlay.focus();
+    assert.ok(document.activeElement === close);
+    assert.equal(key({ key: 'Tab' }).defaultPrevented, true);
+    assert.ok(document.activeElement === body);
+    removed.resetCalls();
+    help.destroy();
+    assert.ok(document.activeElement === launcher);
+    for (const type of ['focus', 'keydown']) {
+      const listeners = added.calls.filter(call => call.this === overlay && call.arguments[0] === type);
+      assert.ok(listeners.length > 0, type);
+      for (const { arguments: [, callback, options] } of listeners) {
+        assert.ok(removed.calls.some(call => call.this === overlay && call.arguments[0] === type
+          && call.arguments[1] === callback && capture(call.arguments[2]) === capture(options)), type);
+      }
+    }
+    help.destroy();
+    overlay.dispatchEvent(new browser.FocusEvent('focus'));
+    assert.equal(key({ key: 'Tab' }, overlay).defaultPrevented, false);
+    assert.ok(document.activeElement === launcher);
+    added.resetCalls();
+  }
+});
+
+test('both Tab directions cycle through the scrollable shortcut list and Escape closes from it', () => {
+  const { help, launcher, overlay, close, body } = helpFixture();
+  help.show();
+  assert.equal(overlay.getAttribute('role'), 'dialog');
+  assert.equal(overlay.getAttribute('aria-label'), 'Keyboard shortcuts');
+  assert.equal(overlay.hasAttribute('aria-modal'), false);
+  assert.equal(body.tabIndex, 0);
+  assert.equal(body.getAttribute('role'), 'region');
+  assert.equal(body.getAttribute('aria-label'), 'Shortcut list');
+  for (const shiftKey of [false, true]) {
+    assert.equal(key({ key: 'Tab', shiftKey }).defaultPrevented, true);
+    assert.equal(document.activeElement === body, true);
+    for (const name of ['ArrowDown', 'PageDown', 'End']) {
+      assert.equal(key({ key: name }).defaultPrevented, false, name);
+    }
+    assert.equal(key({ key: 'Tab', shiftKey }).defaultPrevented, true);
+    assert.equal(document.activeElement === close, true);
+  }
+  key({ key: 'Tab' });
+  assert.equal(key({ key: 'Escape' }).defaultPrevented, true);
+  assert.equal(overlay.hidden, true);
+  assert.equal(document.activeElement === launcher, true);
+});
+
+test('composing and canceled keys leave Help open and focused until teardown', () => {
+  const { help, launcher, overlay, close } = helpFixture();
+  help.show();
+  for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+    for (const shiftKey of [false, true]) {
+      assert.equal(key({ key: 'Tab', [modifier]: true, shiftKey }).defaultPrevented, false, modifier);
+      assert.equal(overlay.hidden, false);
+      assert.equal(document.activeElement === close, true);
+    }
+  }
+  for (const name of ['Tab', 'Escape']) {
+    assert.equal(key({ key: name, isComposing: true }).defaultPrevented, false);
+    close.addEventListener('keydown', event => event.preventDefault(), { once: true });
+    key({ key: name });
+    assert.equal(overlay.hidden, false);
+    assert.equal(document.activeElement === close, true);
+  }
+  help.destroy();
+  assert.equal(document.activeElement === launcher, true);
+});
+
+test('Help defers to visible foreground dialogs and ignores their hidden ancestors', () => {
+  const { help, overlay, close } = helpFixture();
+  for (const markup of [
+    '<div id="unifiedSettingsModal" class="active"></div>',
+    '<div role="dialog" aria-labelledby="cb-welcome-title"></div>',
+    '<div class="cmdk-v2-overlay"></div>',
+    '<div class="analyst-hud"></div>',
+    '<div class="setup-wizard-overlay"></div>',
+    '<div class="library-overlay"></div>',
+    '<div id="savedPlaceModal" class="active"></div>',
+    '<div class="hs-focus--open"></div>',
+    '<div class="hs-dossier--open"></div>',
+  ]) {
+    const host = document.createElement('div');
+    host.innerHTML = markup;
+    document.body.append(host);
+    const active = button(host.firstElementChild as HTMLElement);
+    help.show();
+    assert.equal(overlay.hidden, true, markup);
+    assert.equal(document.activeElement === active, true, markup);
+    host.hidden = true;
+    button();
+    help.show();
+    assert.equal(document.activeElement === close, true, markup);
+    host.hidden = false;
+    assert.equal(key({ key: 'Escape' }).defaultPrevented, false, markup);
+    assert.equal(overlay.hidden, false, markup);
+    help.hide();
+    host.remove();
+  }
+});
+
+test('inactive, closing, inert or visually hidden owners allow Help to open', () => {
+  const { help, close } = helpFixture();
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="unifiedSettingsModal"></div>
+    <div class="closing"><div class="library-overlay"></div></div>
+    <div inert><div class="analyst-hud"></div></div>
+    <div aria-hidden="true"><div class="cmdk-v2-overlay"></div></div>
+    <div style="display:none"><div class="setup-wizard-overlay"></div></div>
+    <div style="visibility:hidden"><div role="dialog" aria-labelledby="cb-welcome-title"></div></div>`);
+  help.show();
+  assert.equal(document.activeElement === close, true);
+});

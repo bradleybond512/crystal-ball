@@ -378,6 +378,10 @@ export class SearchModal {
  return this.commandResults.length + this.results.length;
   }
 
+  private get selectableCount(): number {
+ return this.input?.value.trim() === '' ? this.recentSearches.length : this.totalResultCount;
+  }
+
   private renderResults(): void {
  if (!this.resultsList) return;
 
@@ -503,7 +507,7 @@ export class SearchModal {
   }
 
   private moveSelection(delta: number): void {
- const max = this.totalResultCount || this.recentSearches.length;
+ const max = this.selectableCount;
  if (max === 0) return;
 
  this.selectedIndex = (this.selectedIndex + delta + max) % max;
@@ -522,7 +526,8 @@ export class SearchModal {
   }
 
   private selectResult(index: number): void {
- if (this.totalResultCount === 0 && this.recentSearches.length > 0) {
+ if (index < 0 || index >= this.selectableCount) return;
+ if (this.totalResultCount === 0) {
  const term = this.recentSearches[index];
  if (term && this.input) {
  this.input.value = term;

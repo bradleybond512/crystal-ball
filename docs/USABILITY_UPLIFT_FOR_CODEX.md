@@ -2340,6 +2340,15 @@ Evidence: [#2160](https://github.com/bradleybond512/crystal-ball/pull/2160) chec
 Exit condition: Verify Classic Search in the signed Mac build with VoiceOver. In a short window, navigate to the last entry, confirm it remains visible above the footer and activate it. Repeat after resizing.
 Review after: 2026-12-28
 
+### UX-215 — Keep hidden recents inactive when Classic Search has no matches
+
+With saved history, pressing Enter twice on an unmatched query could recall and then activate a hidden search. Keep the query unchanged until the user edits it. Clearing the field makes recent searches available again.
+
+Status: MONITOR
+Evidence: [#2161](https://github.com/bradleybond512/crystal-ball/pull/2161) checks two fresh Enter presses with and without arrow navigation, using synthetic history. Blank and whitespace-only searches still allow visible recent terms to load.
+Exit condition: In a signed Mac build with VoiceOver, enter an unmatched query and press Enter twice. Repeat after pressing each arrow key. Confirm the query and focus stay in place and no command runs. Clear the field and verify that a visible recent search can still be selected and run.
+Review after: 2026-12-28
+
 ### UX-199 — Identify the SIGINT legend as an event key
 
 Label the three map swatches as event types so readers can distinguish them from the separate cluster score colors. Verify the rendered key offline. Keep map placement, visibility, sources and scoring unchanged.
@@ -2571,6 +2580,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-211 | Return focus to Classic Search after cancellation | MONITOR | [#2158](https://github.com/bradleybond512/crystal-ball/pull/2158) covers Escape and backdrop dismissal. Signed Mac and VoiceOver checks remain open. |
 | UX-212 | Keep Classic Search and the command palette from opening together | MONITOR | [#2159](https://github.com/bradleybond512/crystal-ball/pull/2159) covers both search surfaces. Signed Mac and VoiceOver checks remain open. |
 | UX-214 | Keep Classic Search results visible in short windows | MONITOR | #2160 tests compact and desktop layouts. Signed Mac and VoiceOver checks pending. |
+| UX-215 | Keep hidden recents inactive when Classic Search has no matches | MONITOR | [#2161](https://github.com/bradleybond512/crystal-ball/pull/2161) checks unmatched queries and visible history. Signed Mac and VoiceOver verification remain open. |
 | UX-199 | Identify the SIGINT legend as an event key | MONITOR | [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) checks the event heading and swatch-to-point color matches with offline fixtures. Packaged Mac legend and large-text verification remain open. |
 | UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 | UX-190 | Keep panel methodology disclosures in sync | MONITOR | [Candidate #2108](https://github.com/bradleybond512/crystal-ball/pull/2108) adds focused synthetic regression coverage; hosted checks and installed macOS VoiceOver acceptance remain open. |

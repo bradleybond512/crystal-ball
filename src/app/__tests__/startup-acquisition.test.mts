@@ -70,6 +70,53 @@ function fixture(variant = 'full', overrides: Record<string, unknown> = {}) {
 
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
 
+test('hydrated heatmap labels match refreshed sectors by symbol while unknown labels and order survive', async () => {
+  const configured = [{ symbol: 'XLK', name: 'Technology' }, { symbol: 'XLF', name: 'Finance' }];
+  const hydrated = [
+    { symbol: 'XLF', name: 'XLF', change: 0 },
+    { symbol: 'OTHER', name: 'XLK', change: 0.25 },
+    { symbol: 'XLK', name: 'Old label', change: -1 },
+  ];
+  const cache = new Map([['sectors', { sectors: hydrated }]]);
+  const renders: unknown[][] = [];
+  const stop = new Error('Stop before independent fusion requests');
+  let sectorRequests = 0;
+  const { loader, ctx } = fixture('full', {
+    '@/config': {
+      SITE_VARIANT: 'full', MARKET_SYMBOLS: [{ symbol: 'stocks' }], COMMODITIES: [{ symbol: 'goods' }], SECTORS: configured,
+    },
+    '@/services/offline-alert-cache': {
+      withOfflineCache: async (_key: string, get: () => Promise<unknown>) => ({ data: await get() }),
+    },
+    '@/services/bootstrap': { getHydratedData(key: string) {
+      const data = cache.get(key);
+      cache.delete(key);
+      return data;
+    } },
+    '@/services': {
+      fetchMultipleStocks: async (symbols: typeof configured) => {
+        if (symbols[0]?.symbol !== 'XLK') return { data: [{ price: 1 }] };
+        sectorRequests++;
+        return { data: symbols.map(s => ({ ...s, change: s.symbol === 'XLK' ? -1 : 0 })) };
+      },
+      fetchCrypto: async () => [{ price: 1 }],
+    },
+    '@/services/market/coingecko-fetch': { fetchCoingeckoPrices: async () => { throw stop; } },
+  });
+  Object.assign(ctx.panels, {
+    markets: { renderMarkets() {} }, heatmap: { renderHeatmap: (rows: unknown[]) => renders.push(rows) },
+    commodities: { renderCommodities() {} }, crypto: { renderCrypto() {} },
+  });
+  const tech = { name: 'Technology', change: -1 };
+  const finance = { name: 'Finance', change: 0 };
+  await assert.rejects(loader.loadMarkets(), error => error === stop);
+  assert.equal(sectorRequests, 0);
+  assert.deepEqual(renders, [[finance, { name: 'XLK', change: 0.25 }, tech]]);
+  await assert.rejects(loader.loadMarkets(), error => error === stop);
+  assert.equal(sectorRequests, 1);
+  assert.deepEqual(renders.slice(1), [[tech, finance]]);
+});
+
 function acapsFixture(fetchAcapsCrises: () => Promise<unknown[]>) {
   const { loader, ctx } = fixture('full', { '@/services/acaps': { fetchAcapsCrises } });
   const updates: unknown[][] = [];

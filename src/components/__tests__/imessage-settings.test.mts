@@ -427,3 +427,21 @@ for (const code of ['persistence_failed', 'unavailable']) {
     assert.equal(calls.filter(call => call[0] === 'send').length, 0);
   });
 }
+
+test('desktop iMessage checkbox uses the visible routing title and explanation', async () => {
+  mount(); await flush();
+  const checkbox = el('us-imessage-enabled');
+  assert.equal(checkbox.type, 'checkbox');
+  const row = checkbox.closest('.imessage-row')!;
+  const title = row.querySelector<HTMLElement>('.ai-flow-toggle-label')!;
+  const description = row.querySelector<HTMLElement>('.ai-flow-toggle-desc')!;
+  assert.equal(title.textContent, 'Route critical alerts to iMessage');
+  assert.match(description.textContent!, /Save and confirm before enabling a destination\. Turning off takes effect immediately\./);
+  for (const [attribute, target] of [['aria-labelledby', title], ['aria-describedby', description]] as const) {
+    assert.ok(target.id, `${attribute} target needs an ID`);
+    assert.equal(checkbox.getAttribute(attribute), target.id);
+    assert.equal(document.querySelectorAll(`[id="${target.id}"]`).length, 1);
+    assert.equal(target.closest('[hidden], [aria-hidden="true"]'), null);
+  }
+  assert.equal(calls.length, 0);
+});

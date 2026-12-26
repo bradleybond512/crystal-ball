@@ -15363,6 +15363,17 @@ body:has(> #unifiedSettingsModal.active) .home-shell-scroll {
   transition: transform 0.2s, background 0.2s;
 }
 
+/* The zero-height input sits at the top of the 18px slider. Allow 5px for the ring and rounding. */
+#unifiedSettingsModal .ai-flow-switch input {
+  margin: 0;
+  scroll-margin-block: 5px 23px;
+}
+
+#unifiedSettingsModal .ai-flow-switch input:focus-visible + .ai-flow-slider {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .ai-flow-switch input:checked + .ai-flow-slider {
   background: var(--mac-green, #32d74b);
 }

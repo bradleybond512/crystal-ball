@@ -358,6 +358,239 @@ test('the explicit Open panel action mounts a no-report panel in the focus host'
   shell.destroy();
 });
 
+async function focusHost() {
+  installDom();
+  const { PanelFocusHost } = await import('../PanelFocusHost.ts');
+  const home = document.createElement('main');
+  const library = document.createElement('button');
+  library.className = 'home-shell-library';
+  const other = document.createElement('button');
+  const grid = document.createElement('div');
+  const panel = document.createElement('section');
+  panel.className = 'span-2';
+  const action = document.createElement('button');
+  panel.append(action);
+  grid.append(panel);
+  home.append(library, other);
+  document.body.append(home, grid);
+  const classic: string[] = [];
+  const wait = deferred<void>();
+  const host = new PanelFocusHost({
+    ensurePanel: async (id) => {
+      if (id === 'pending') await wait.promise;
+      return { getElement: () => panel };
+    },
+    onOpenClassic: (id) => classic.push(id),
+  });
+  host.mount(home);
+  const frame = home.querySelector<HTMLElement>('.hs-focus')!;
+  const escape = () => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  return { host, home, grid, panel, action, library, other, frame, classic, wait, escape };
+}
+
+test('Library focuses a named non-action panel frame and dismissal returns to its launcher', async () => {
+  const { host, home, grid, panel, action, library, frame, escape } = await focusHost();
+  assert.ok(frame.hasAttribute('inert'));
+  const search = document.createElement('input');
+  const overlay = document.createElement('div');
+  overlay.className = 'library-overlay';
+  overlay.append(search);
+  document.body.append(overlay);
+  for (const via of ['Escape', 'Close', 'scrim']) {
+    overlay.hidden = false;
+    search.focus();
+    overlay.hidden = true;
+    assert.ok(await host.open('comms-plan', library));
+    assert.equal(frame.hasAttribute('inert'), false);
+    assert.equal(frame.getAttribute('tabindex'), '-1');
+    assert.equal(frame.getAttribute('aria-label'), 'Tactical Comms');
+    assert.ok(document.activeElement === frame);
+    assert.ok(frame.contains(panel));
+    assert.equal(panel.classList.contains('span-2'), false);
+    action.focus();
+    if (via === 'Escape') assert.ok(escape());
+    else if (via === 'Close') frame.querySelector<HTMLButtonElement>('[data-action="close"]')!.click();
+    else home.querySelector<HTMLElement>('.hs-focus-scrim')!.click();
+    assert.ok(document.activeElement === library, via);
+    assert.ok(frame.hasAttribute('inert'));
+    assert.ok(grid.firstElementChild === panel && panel.classList.contains('span-2'));
+  }
+  host.destroy();
+});
+
+test('a delayed Library panel respects a newer focus owner and yields Escape to higher overlays', async () => {
+  const { host, library, other, frame, wait, escape } = await focusHost();
+  const opening = host.open('pending', library);
+  other.focus();
+  wait.resolve();
+  await opening;
+  assert.ok(document.activeElement === other);
+  assert.ok(host.isOpen());
+  host.close();
+  library.focus();
+  await host.open('comms-plan', library);
+  assert.ok(document.activeElement === frame);
+  const overlay = document.createElement('div');
+  document.body.append(overlay);
+  for (const owner of ['help-overlay', 'cmdk-v2-overlay', 'library-overlay', 'setup-wizard-overlay', 'analyst-hud']) {
+    overlay.className = owner;
+    assert.equal(escape(), false, owner);
+    assert.ok(host.isOpen());
+  }
+  overlay.tabIndex = -1;
+  overlay.focus();
+  assert.ok(document.activeElement === overlay);
+  assert.equal(escape(), false, 'the focused HUD owns Escape');
+  assert.ok(host.isOpen() && document.activeElement === overlay);
+  overlay.hidden = true;
+  frame.focus();
+  assert.ok(escape());
+  assert.equal(host.isOpen(), false);
+  assert.ok(document.activeElement === library);
+  await host.open('comms-plan', library);
+  assert.ok(document.activeElement === frame);
+  other.focus();
+  frame.querySelector<HTMLButtonElement>('[data-action="close"]')!.click();
+  assert.ok(document.activeElement === other);
+  host.destroy();
+
+  const late = await focusHost();
+  document.body.classList.add('home-shell-active');
+  late.home.className = 'home-shell';
+  const { HelpOverlay } = await import('../HelpOverlay.ts');
+  const { createShortcutRegistry } = await import('../../services/keyboard/shortcut-registry.ts');
+  const help = new HelpOverlay(createShortcutRegistry());
+  help.mount(document.body);
+  late.library.focus();
+  const pending = late.host.open('pending', late.library);
+  help.show();
+  const dialog = document.querySelector<HTMLElement>('.help-overlay')!;
+  const close = dialog.querySelector<HTMLButtonElement>('.help-close')!;
+  assert.ok(document.activeElement === close);
+  late.wait.resolve();
+  assert.ok(await pending);
+  assert.ok(late.host.isOpen() && document.activeElement === close);
+  const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+  close.dispatchEvent(tab);
+  assert.ok(tab.defaultPrevented);
+  assert.ok(document.activeElement === dialog.querySelector('.help-body'));
+  dialog.focus();
+  assert.ok(document.activeElement === close);
+  assert.ok(late.escape());
+  assert.ok(dialog.hidden && late.host.isOpen());
+  help.show();
+  assert.equal(dialog.hidden, true);
+  assert.ok(late.escape());
+  assert.equal(late.host.isOpen(), false);
+  help.destroy();
+  late.host.destroy();
+  await checkCountryBriefEscape();
+});
+
+async function checkCountryBriefEscape() {
+  installDom();
+  const { HomeShellOverlay } = await import('../HomeShellOverlay.ts');
+  const parent = document.createElement('main');
+  const panel = document.createElement('section');
+  document.body.append(parent, panel);
+  const shell = new HomeShellOverlay({
+    getPanel: () => undefined,
+    ensurePanel: async () => ({ getElement: () => panel }),
+  });
+  shell.mount(parent);
+  const { CountryBriefPage } = await import('../CountryBriefPage.ts');
+  const brief = new CountryBriefPage();
+  shell.show();
+  document.dispatchEvent(new CustomEvent('cb:open-panel', { detail: { panelKey: 'live-news', source: 'library' } }));
+  await flushAsync();
+  assert.ok(parent.querySelector('.hs-focus--open'));
+  brief.showLoading();
+  const escape = () => document.body.dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'Escape', bubbles: true, cancelable: true,
+  }));
+  assert.ok(brief.isVisible());
+  escape();
+  assert.equal(brief.isVisible(), false);
+  assert.equal(parent.querySelector('.hs-focus')?.classList.contains('hs-focus--open'), true);
+  assert.ok(shell.isVisible());
+  escape();
+  assert.equal(parent.querySelector('.hs-focus')?.classList.contains('hs-focus--open'), false);
+  assert.ok(shell.isVisible());
+  escape();
+  assert.equal(shell.isVisible(), false);
+  shell.destroy();
+}
+
+test('visible Help blocks delayed focus and focus moved by a resize listener survives dismissal', async () => {
+  const { host, library, other, wait, escape } = await focusHost();
+  const opening = host.open('pending', library);
+  const help = document.createElement('div');
+  help.className = 'help-overlay';
+  document.body.append(help);
+  wait.resolve();
+  await opening;
+  assert.ok(document.activeElement === document.body);
+  help.hidden = true;
+  assert.ok(escape());
+  assert.ok(document.activeElement === document.body);
+  await host.open('comms-plan', library);
+  window.addEventListener('resize', () => other.focus(), { once: true });
+  assert.ok(escape());
+  assert.ok(document.activeElement === other);
+  host.destroy();
+});
+
+test('superseded Library work cannot redirect a later non-Library panel or reopen after teardown', async () => {
+  for (const destroy of [false, true]) {
+    const { host, library, frame, wait, escape } = await focusHost();
+    const opening = host.open('pending', library);
+    if (destroy) host.destroy();
+    else await host.open('comms-plan');
+    wait.resolve();
+    await opening;
+    assert.ok(document.activeElement === document.body);
+    assert.equal(frame.isConnected, !destroy);
+    assert.equal(host.isOpen(), !destroy);
+    assert.equal(escape(), !destroy);
+    assert.ok(document.activeElement === document.body);
+    host.destroy();
+  }
+});
+
+test('classic navigation, programmatic close and destruction never refocus Library', async () => {
+  const { host, library, frame, classic } = await focusHost();
+  let returns = 0;
+  library.addEventListener('focus', () => { returns++; });
+  for (const via of ['classic', 'close', 'destroy']) {
+    await host.open('comms-plan', library);
+    assert.ok(document.activeElement === frame);
+    if (via === 'classic') frame.querySelector<HTMLButtonElement>('[data-action="classic"]')!.click();
+    else if (via === 'close') host.close();
+    else host.destroy();
+    assert.equal(returns, 0, via);
+    assert.equal(host.isOpen(), false);
+    frame.blur();
+  }
+  assert.deepEqual(classic, ['comms-plan']);
+});
+
+test('a hidden, inert, disabled or detached Library launcher cannot receive focus on dismissal', async () => {
+  for (const state of ['hidden', 'inert', 'disabled', 'detached']) {
+    const { host, library, frame, escape } = await focusHost();
+    await host.open('comms-plan', library);
+    assert.ok(document.activeElement === frame);
+    if (state === 'detached') library.remove();
+    else library.setAttribute(state, '');
+    assert.ok(escape());
+    assert.ok(document.activeElement !== library, state);
+    host.destroy();
+  }
+});
+
 test('contextual projection stays behind a dynamic production boundary', async () => {
   const source = await readFile(new URL('../HomeShellOverlay.ts', import.meta.url), 'utf8');
 

@@ -30,15 +30,14 @@ export class PanelFocusHost {
   private panelId: string | null = null;
   private openState = false;
   private openEpoch = 0;
+  private returnTarget: HTMLElement | null = null;
   private strippedClasses: string[] = [];
   private readonly opts: PanelFocusHostOptions;
 
   private readonly onKeydown = (e: KeyboardEvent): void => {
-    if (document.querySelector('.cmdk-v2-overlay:not([hidden])')) return;
-    if (document.querySelector('.library-overlay:not([hidden])')) return;
-    if (e.key === 'Escape' && !e.defaultPrevented && this.openState) {
+    if (e.key === 'Escape' && !e.defaultPrevented && this.openState && !hasHigherOwner()) {
       e.preventDefault();
-      this.close();
+      this.dismiss();
     }
   };
 
@@ -49,9 +48,11 @@ export class PanelFocusHost {
   mount(parent: HTMLElement): void {
     if (this.frame) return;
     this.scrim = el('div', 'hs-focus-scrim');
-    this.scrim.addEventListener('click', () => this.close());
+    this.scrim.addEventListener('click', () => this.dismiss());
 
     const frame = el('section', 'hs-focus');
+    frame.tabIndex = -1;
+    frame.setAttribute('inert', '');
     this.headerEl = el('header', 'hs-focus-header');
     this.bodyEl = el('div', 'hs-focus-body');
     frame.append(this.headerEl, this.bodyEl);
@@ -61,7 +62,7 @@ export class PanelFocusHost {
     this.frame = frame;
   }
 
-  async open(panelId: string): Promise<boolean> {
+  async open(panelId: string, returnTarget?: HTMLElement | null): Promise<boolean> {
     if (!this.frame || !this.scrim || !this.bodyEl) return false;
     if (this.openState) this.close();
     // Epoch guard: a second open() or a close() during the lazy-mount await
@@ -86,17 +87,40 @@ export class PanelFocusHost {
     this.bodyEl.replaceChildren(panelEl);
 
     this.openState = true;
+    this.frame.removeAttribute('inert');
     this.frame.classList.add('hs-focus--open');
     this.scrim.classList.add('hs-focus-scrim--open');
     document.addEventListener('keydown', this.onKeydown, true);
     window.dispatchEvent(new Event('resize'));
+    if (epoch === this.openEpoch && returnTarget) this.focusFromLibrary(returnTarget);
     return true;
+  }
+
+  private focusFromLibrary(target: HTMLElement): void {
+    if (!this.frame || !available(this.frame) || hasHigherOwner()) return;
+    const active = document.activeElement;
+    if (active !== document.body && active !== target && !active?.closest('.library-overlay[hidden]')) return;
+    this.returnTarget = target;
+    this.frame.focus({ preventScroll: true });
+  }
+
+  private dismiss(): void {
+    const target = this.returnTarget;
+    const epoch = this.openEpoch + 1;
+    const owned = document.activeElement === document.body || this.frame?.contains(document.activeElement);
+    this.close();
+    if (!owned || !target || this.openEpoch !== epoch || !available(target) || hasHigherOwner()) return;
+    if (document.activeElement === document.body || this.frame?.contains(document.activeElement)) {
+      target.focus({ preventScroll: true });
+    }
   }
 
   close(): void {
     this.openEpoch++;
+    this.returnTarget = null;
     if (!this.openState) return;
     this.openState = false;
+    this.frame?.setAttribute('inert', '');
     this.restorePanel();
     this.frame?.classList.remove('hs-focus--open');
     this.scrim?.classList.remove('hs-focus-scrim--open');
@@ -139,6 +163,7 @@ export class PanelFocusHost {
     if (!this.headerEl) return;
     const meta = PANEL_METADATA[panelId];
     const title = DEFAULT_PANELS[panelId]?.name ?? panelId;
+    this.frame?.setAttribute('aria-label', title);
     const domainLabel = meta ? LIBRARY_DOMAIN_LABELS[meta.domain] : '';
     const actions = el('div', 'hs-focus-actions');
     actions.append(button('classic', 'Open in classic'), button('close', 'Close ⎋'));
@@ -150,7 +175,7 @@ export class PanelFocusHost {
     const target = e.target as HTMLElement;
     const action = target.closest<HTMLElement>('.hs-focus-actions [data-action]')?.dataset.action;
     if (action === 'close') {
-      this.close();
+      this.dismiss();
       return;
     }
     if (action === 'classic' && this.panelId) {
@@ -159,6 +184,23 @@ export class PanelFocusHost {
       this.opts.onOpenClassic(id);
     }
   }
+}
+
+function available(element: HTMLElement): boolean {
+  if (!element.isConnected || element.matches(':disabled') || element.closest('[hidden], [inert], [aria-hidden="true"], .closing')) return false;
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+  }
+  return true;
+}
+
+function hasHigherOwner(): boolean {
+  const owners = document.querySelectorAll<HTMLElement>(
+    '.cmdk-v2-overlay, .library-overlay, .help-overlay, .setup-wizard-overlay, .digest-overlay, .corr-overlay, '
+    + '.analyst-hud, .country-brief-overlay.active, [role="dialog"][aria-labelledby="cb-welcome-title"]',
+  );
+  return [...owners].some(owner => available(owner));
 }
 
 function el(tag: string, className?: string, text?: string): HTMLElement {

@@ -16,12 +16,15 @@ function isAvailable(element: HTMLElement): boolean {
   return true;
 }
 
-function hasKeyboardOwner(): boolean {
+function hasKeyboardOwner(helpVisible = false): boolean {
   const owners = document.querySelectorAll<HTMLElement>(
     '#unifiedSettingsModal.active, #savedPlaceModal.active, .setup-wizard-overlay, .cmdk-v2-overlay, '
     + '.library-overlay, .hs-focus--open, .hs-dossier--open, .analyst-hud, [role="dialog"][aria-labelledby="cb-welcome-title"]',
   );
-  return [...owners].some(owner => isAvailable(owner));
+  return [...owners].some(owner => {
+    if (helpVisible && owner.matches('body.home-shell-active > .home-shell > .hs-focus.hs-focus--open')) return false;
+    return isAvailable(owner);
+  });
 }
 
 export class HelpOverlay {
@@ -70,7 +73,7 @@ export class HelpOverlay {
   }
 
   private readonly onOverlayFocus = (e: FocusEvent): void => {
-    if (e.target === this.overlay && this.visible && !hasKeyboardOwner()) this.closeButton.focus({ preventScroll: true });
+    if (e.target === this.overlay && this.visible && !hasKeyboardOwner(this.visible)) this.closeButton.focus({ preventScroll: true });
   };
 
   private readonly onOverlayKeyDown = (e: KeyboardEvent): void => {
@@ -78,7 +81,7 @@ export class HelpOverlay {
     const repeatClose = e.key === 'Enter' && e.repeat && e.target === this.closeButton;
     if (!repeatClose && e.key !== 'Escape' && e.key !== 'Tab') return;
     if (e.key === 'Tab' && (e.ctrlKey || e.metaKey || e.altKey)) return;
-    if (hasKeyboardOwner()) return;
+    if (hasKeyboardOwner(this.visible)) return;
     e.preventDefault();
     if (repeatClose) return;
     e.stopPropagation();

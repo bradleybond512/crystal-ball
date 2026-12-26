@@ -1604,6 +1604,15 @@ Evidence: [#2075](https://github.com/bradleybond512/crystal-ball/pull/2075) chec
 Exit condition: Verify on a signed Mac with VoiceOver that N, F, L and bookmark shortcuts leave the globe unchanged while Help is open, Space scrolls the focused list and shortcuts resume after dismissal.
 Review after: 2026-12-28
 
+### UX-164 — Keep keyboard focus with panels opened from the Library
+
+After a Library result opens in Home, direct keyboard focus to the panel frame and return it to the Library button on dismissal. Keep closed controls out of keyboard navigation. Preserve newer focus, classic routing, and unrelated panel requests.
+
+Status: MONITOR
+Evidence: [#2078](https://github.com/bradleybond512/crystal-ball/pull/2078) focuses the named panel frame and returns to the Home Library button on dismissal.
+Exit condition: Open Tactical Comms from Library in a signed Mac build. Verify keyboard entry, Tab and VoiceOver. With the Analyst HUD on top, Escape should dismiss only the HUD, then the panel and restore Library focus.
+Review after: 2026-12-28
+
 ### UX-069 — Align auto-PR messaging with the actual publication path
 
 Status: DONE
@@ -2607,6 +2616,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-153 | Keep Escape and numbered shortcuts inside palette results | MONITOR | [#2066](https://github.com/bradleybond512/crystal-ball/pull/2066) checks Escape and numbered shortcuts from results and Retry. |
 | UX-156 | Return keyboard focus to Help after canceling the palette | MONITOR | [#2069](https://github.com/bradleybond512/crystal-ball/pull/2069) checks cancellation, command execution and teardown with Help open. |
 | UX-158 | Pause globe shortcuts while Help is open | MONITOR | [#2075](https://github.com/bradleybond512/crystal-ball/pull/2075) suspends globe view shortcuts while Help is visible. Separate camera movement handlers stay unchanged. |
+| UX-164 | Keep keyboard focus with panels opened from the Library | MONITOR | [#2078](https://github.com/bradleybond512/crystal-ball/pull/2078) focuses the named panel frame and returns to the Home Library button on dismissal. |
 | UX-069 | Auto-PR workflow warning | DONE | #1925 and [hosted acceptance](validation/UX-069-HOSTED-ACCEPTANCE.md) in #1962. Two draft pushes preserved explicit publication and protected closeout. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Merged #1903](https://github.com/bradleybond512/crystal-ball/pull/1903). [Seven scheduled jobs](https://github.com/bradleybond512/crystal-ball/actions/runs/48355993531) and [mixed selection](https://github.com/bradleybond512/crystal-ball/actions/runs/49058070654) passed at the revisions above. [December 16 full sweep](https://github.com/bradleybond512/crystal-ball/actions/runs/49782046207) passed. [Evidence update #1969](https://github.com/bradleybond512/crystal-ball/pull/1969). Broader browser scheduling remains open. |
 | UX-129 | Hide the Classic map legend when its layer is off | DONE | [#2038](https://github.com/bradleybond512/crystal-ball/pull/2038) checks the layer switch and Home suppression. |

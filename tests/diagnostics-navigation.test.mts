@@ -371,6 +371,234 @@ test('actual Library projection keeps specialists in More/search and their direc
   assert.deepEqual(parseDeckPins(JSON.stringify(pins), new Set(Object.keys(DEFAULT_PANELS))), pins, 'existing specialist pins survive');
 });
 
+async function searchShortcuts(t: import('node:test').TestContext) {
+  const { CommandPalettePanel } = await import('../src/components/CommandPalettePanel.ts');
+  const { createCommandRegistry } = await import('../src/services/command-palette/command-registry.ts');
+  const registry = createCommandRegistry();
+  registry.register({ id: 'local', title: 'Local', category: 'action', keywords: [], action: () => assert.fail() });
+  const panel = new CommandPalettePanel({ registry });
+  panel.mount(document.body);
+  const button = document.createElement('button');
+  const editor = document.createElement('input');
+  document.body.append(button, editor);
+  const dependencies: Record<string, unknown> = {
+    '@/config': { SITE_VARIANT: 'happy' },
+    '@/config/commands': { COMMANDS: [] },
+    '@/services/i18n': { t: (key: string) => key },
+    '@/services/country-instability': { calculateCII: () => [], TIER1_COUNTRIES: {} },
+    '@/services/saved-places': { getSavedPlaces: () => [] },
+    '@/services/analytics': { trackSearchUsed() {} },
+    '@/utils/sanitize': { escapeHtml },
+  };
+  function load(file: string) {
+    const exports = {};
+    const compiled = ts.transpileModule(source(file).replace(/import\.meta\.env/g, 'viteEnv'), {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+    }).outputText;
+    vm.runInNewContext(compiled, {
+      document, window, HTMLElement, Element, Node, localStorage, viteEnv: {}, exports,
+      require: (id: string) => dependencies[id] ?? {},
+    });
+    return exports;
+  }
+  dependencies['@/components'] = load('src/components/SearchModal.ts');
+  const { SearchManager } = load('src/app/search-manager.ts') as typeof import('../src/app/search-manager.ts');
+  const ctx = {
+    container: document.body, panels: {}, allNews: [], latestMarkets: [], latestPredictions: [],
+  } as unknown as import('../src/app/app-context.ts').AppContext;
+  const manager = new SearchManager(ctx, { openCountryBriefByCode: () => assert.fail() });
+  const indexed = t.mock.method(manager, 'updateSearchIndex');
+  const toggle = t.mock.fn(() => panel.toggle());
+  document.addEventListener('cb:toggle-cmdk', toggle);
+  const handles = installShortcuts();
+  manager.init();
+  const modal = ctx.searchModal!;
+  t.after(() => {
+    manager.destroy(); handles.destroy();
+    document.removeEventListener('cb:toggle-cmdk', toggle);
+    panel.unmount(); modal.close();
+  });
+  const key = (modifier: 'metaKey' | 'ctrlKey', target = document.activeElement!, options = {}, canceled = false) => {
+    const event = new browser.KeyboardEvent('keydown', { key: 'k', [modifier]: true, bubbles: true, cancelable: true, ...options });
+    if (canceled) event.preventDefault();
+    target.dispatchEvent(event as unknown as Event);
+    return event.defaultPrevented;
+  };
+  const counts = () => [toggle.mock.callCount(), indexed.mock.callCount()];
+  return { button, editor, panel, modal, handles, manager, key, counts };
+}
+
+for (const order of ['registry first', 'Classic first']) {
+  test(`held search shortcuts suppress browser defaults without changing ownership (${order})`, async t => {
+    const { button, modal, panel, key, counts } = await searchShortcuts(t);
+    if (order === 'Classic first') {
+      const replacement = installShortcuts();
+      t.after(() => replacement.destroy());
+    }
+    const held = (target: HTMLElement) => {
+      target.focus();
+      for (const modifier of ['metaKey', 'ctrlKey'] as const) {
+        assert.equal(key(modifier, target, { repeat: true }), true, modifier + ' ' + target.className);
+        assert.ok(document.activeElement === target);
+        assert.deepEqual(counts(), [0, 0]);
+      }
+    };
+    held(button);
+    assert.ok(!modal.isOpen() && !panel.isVisible());
+    modal.open();
+    held(document.querySelector<HTMLInputElement>('.search-input')!);
+    assert.ok(modal.isOpen() && !panel.isVisible());
+    modal.close();
+    panel.show();
+    held(panel.element().querySelector('input')!);
+    held(panel.element().querySelector('button')!);
+    assert.ok(panel.isVisible() && !modal.isOpen());
+  });
+}
+
+test('reinstalling the registry after Classic Search still leaves Control+K with a single owner', async t => {
+  const { button, modal, panel, key, counts } = await searchShortcuts(t);
+  const replacement = installShortcuts();
+  t.after(() => replacement.destroy());
+  button.focus();
+  assert.ok(key('ctrlKey'));
+  assert.ok(modal.isOpen() && !panel.isVisible());
+  assert.deepEqual(counts(), [0, 1]);
+  assert.ok(key('ctrlKey'));
+  assert.ok(!modal.isOpen() && !panel.isVisible());
+  button.focus();
+  assert.ok(key('metaKey'));
+  assert.ok(panel.isVisible() && !modal.isOpen());
+  panel.element().querySelector('button')!.focus();
+  assert.ok(key('ctrlKey'));
+  assert.ok(!modal.isOpen() && !panel.isVisible());
+  assert.deepEqual(counts(), [2, 1]);
+});
+
+const inactiveRoots = [
+  ['hidden', ''], ['inert', ''], ['aria-hidden', 'true'], ['class', 'closing'],
+  ['style', 'display:none'], ['style', 'visibility:hidden'],
+] as const;
+
+for (const modifier of ['metaKey', 'ctrlKey'] as const) {
+  test(`${modifier}+K opens only the palette and protects its query until a fresh row toggle`, async t => {
+    const { button, panel, modal, key, counts } = await searchShortcuts(t);
+    button.focus();
+    assert.ok(key(modifier));
+    assert.deepEqual(counts(), [1, 0]);
+    assert.ok(panel.isVisible() && !modal.isOpen());
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const input = panel.element().querySelector('input')!;
+    assert.ok(document.activeElement === input);
+    input.value = 'Local';
+    input.dispatchEvent(new browser.Event('input', { bubbles: true }) as unknown as Event);
+    for (const repeat of [false, true]) {
+      assert.ok(key(modifier, input, { repeat }));
+      assert.ok(document.activeElement === input && panel.isVisible() && !modal.isOpen());
+      assert.equal(input.value, 'Local');
+      assert.deepEqual(counts(), [1, 0]);
+    }
+    const row = panel.element().querySelector('button')!;
+    row.focus();
+    assert.ok(key(modifier, row, { repeat: true }));
+    assert.ok(document.activeElement === row && panel.isVisible());
+    assert.deepEqual(counts(), [1, 0]);
+    assert.ok(key(modifier));
+    assert.deepEqual(counts(), [2, 0]);
+    assert.ok(!panel.isVisible() && !modal.isOpen());
+  });
+
+  test(`${modifier}+K dismisses visible Classic Search from outside its input without toggling the palette`, async t => {
+    const { button, modal, panel, key, counts } = await searchShortcuts(t);
+    for (const target of ['body', 'button', 'results']) {
+      modal.open();
+      const results = document.querySelector<HTMLElement>('.search-results')!;
+      results.tabIndex = 0;
+      if (target === 'body') document.querySelector<HTMLInputElement>('.search-input')!.blur();
+      else (target === 'results' ? results : button).focus();
+      assert.ok(document.activeElement === (target === 'body' ? document.body : target === 'results' ? results : button));
+      assert.ok(key(modifier));
+      assert.deepEqual(counts(), [0, 0], target);
+      assert.ok(!panel.isVisible() && !modal.isOpen());
+    }
+  });
+
+  test(`${modifier}+K ignores inactive Classic Search roots`, async t => {
+    const { button, modal, panel, key, counts } = await searchShortcuts(t);
+    let toggles = 0;
+    for (const [attr, value] of inactiveRoots) {
+      modal.open();
+      const host = document.createElement('div');
+      document.body.append(host);
+      host.append(document.querySelector('.search-overlay')!);
+      host.setAttribute(attr, value);
+      button.focus();
+      assert.ok(key(modifier));
+      assert.ok(panel.isVisible(), attr + value);
+      assert.deepEqual(counts(), [++toggles, 0]);
+      panel.hide();
+      modal.close();
+      host.remove();
+    }
+  });
+
+  test(`${modifier}+K permits Classic Search when an ancestor hides the palette`, async t => {
+    const { editor, modal, panel, key, counts } = await searchShortcuts(t);
+    let indexed = 0;
+    for (const [attr, value] of inactiveRoots) {
+      const host = document.createElement('div');
+      document.body.append(host);
+      host.append(panel.element());
+      host.setAttribute(attr, value);
+      panel.show();
+      editor.focus();
+      assert.ok(key(modifier));
+      assert.ok(modal.isOpen(), attr + value);
+      assert.deepEqual(counts(), [0, ++indexed]);
+      modal.close();
+      panel.hide();
+      document.body.append(panel.element());
+      host.remove();
+    }
+  });
+
+  test(`${modifier}+K ignores prior cancellation, repeats and composition without indexing`, async t => {
+    const { button, editor, modal, panel, key, counts } = await searchShortcuts(t);
+    for (const target of [button, editor]) {
+      target.focus();
+      key(modifier, target, {}, true);
+      key(modifier, target, { repeat: true });
+      key(modifier, target, { isComposing: true });
+      assert.deepEqual(counts(), [0, 0], target.tagName);
+      assert.ok(!modal.isOpen() && !panel.isVisible());
+    }
+  });
+
+  test(`${modifier}+K preserves ordinary typing and standalone Classic Search with no active palette`, async t => {
+    const { button, editor, modal, panel, handles, manager, key, counts } = await searchShortcuts(t);
+    let indexed = 0;
+    for (const mode of ['typing', 'hidden', 'unmounted']) {
+      if (mode === 'hidden') handles.destroy();
+      if (mode === 'unmounted') panel.unmount();
+      (mode === 'typing' ? editor : button).focus();
+      assert.ok(key(modifier));
+      assert.ok(modal.isOpen() && !panel.isVisible());
+      assert.ok(document.activeElement?.classList.contains('search-input'));
+      assert.ok(key(modifier, document.activeElement!, { repeat: true }));
+      key(modifier, document.activeElement!, { isComposing: true });
+      key(modifier, document.activeElement!, {}, true);
+      assert.ok(modal.isOpen());
+      assert.ok(key(modifier));
+      assert.ok(!modal.isOpen());
+      assert.deepEqual(counts(), [0, ++indexed]);
+    }
+    manager.destroy();
+    button.focus();
+    assert.equal(key(modifier), false);
+    assert.deepEqual(counts(), [0, indexed]);
+  });
+}
+
 test('collapsed toolbar opens the current Settings once and releases retired buttons', t => {
   const desktop = new Window();
   t.after(() => desktop.happyDOM.abort());

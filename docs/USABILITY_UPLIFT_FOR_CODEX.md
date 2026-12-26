@@ -2163,6 +2163,15 @@ Evidence: [#2074](https://github.com/bradleybond512/crystal-ball/pull/2074) refr
 Exit condition: On a signed Mac with VoiceOver, use simulated data. Filter panels, leave the tab and change preferences in another window. Return and check counts and bulk scope.
 Review after: 2026-12-28
 
+### UX-162 — Keep disabled sources in sync across windows
+
+When another window changes source preferences, refresh the current selection and invalidate stale news without writing the update back. Skip unchanged bulk writes. Preserve filtering, existing storage format and refresh policy. Simultaneous writes and quota handling remain separate.
+
+Status: MONITOR
+Evidence: [#2077](https://github.com/bradleybond512/crystal-ball/pull/2077) updates source choices after another window changes preferences and skips unchanged bulk writes.
+Exit condition: On a signed Mac with VoiceOver, use simulated data. Check two windows with synthetic preferences and verify that receiving changes causes no echo write.
+Review after: 2026-12-28
+
 ### UX-089 — Release the status panel on workspace teardown
 
 Detach the status callback and release its panel before disposing of settings. Keep active workspace updates intact and verify partial setup, repeated teardown and replacement with offline fixtures.
@@ -2788,6 +2797,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-120 | Keep Settings filters focused and visible during selection | MONITOR | [#2072](https://github.com/bradleybond512/crystal-ball/pull/2072) checks filter selection, keyboard focus and search resets. |
 | UX-119 | Make individual panel and source controls keyboard accessible | MONITOR | [#2073](https://github.com/bradleybond512/crystal-ball/pull/2073) checks individual toggles, directional navigation and focus recovery. |
 | UX-157 | Refresh panel selections when returning to Settings | MONITOR | [#2074](https://github.com/bradleybond512/crystal-ball/pull/2074) refreshes hidden panel choices once on return, keeping search and bulk actions aligned. |
+| UX-162 | Keep disabled sources in sync across windows | MONITOR | [#2077](https://github.com/bradleybond512/crystal-ball/pull/2077) updates source choices after another window changes preferences and skips unchanged bulk writes. |
 | UX-089 | Release the status panel on workspace teardown | DONE | [#2007](https://github.com/bradleybond512/crystal-ball/pull/2007) verifies single disposal, stale callback isolation, partial setup, shared ticker lifetime and Settings focus. |
 | UX-090 | Stop updating saved places in destroyed Settings panels | DONE | [#2008](https://github.com/bradleybond512/crystal-ball/pull/2008) verifies detached Places stops updating, other subscribers remain live and replacement focus and open state survive repeated teardown. |
 | UX-140 | Handle each globe wheel event once | MONITOR | [#2050](https://github.com/bradleybond512/crystal-ball/pull/2050) checks simulated wheel ownership, scrollable controls, cancellation and zoom limits. Native Mac input verification remains open. |

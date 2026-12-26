@@ -1660,6 +1660,20 @@ export class UnifiedSettings {
  return sources;
   }
 
+  public refreshSourceToggles(): void {
+ if (!this.overlay.classList.contains('active')) return;
+ const disabled = this.config.getDisabledSources();
+ for (const row of this.overlay.querySelectorAll<HTMLElement>('#usSourceToggles .source-toggle-item[data-source]')) {
+ const enabled = !disabled.has(row.dataset.source!);
+ if (row.classList.contains('active') === enabled) continue;
+ row.classList.toggle('active', enabled);
+ if (row.hasAttribute('aria-pressed')) row.setAttribute('aria-pressed', String(enabled));
+ const check = row.querySelector('.source-toggle-checkbox');
+ if (check) check.textContent = enabled ? '✓' : '';
+ }
+ this.updateSourcesCounter();
+  }
+
   private renderRegionPills(): void {
  const bar = this.overlay.querySelector('#usRegionBar');
  if (!bar) return;

@@ -90,6 +90,8 @@ export class GlobeSeismicWaves {
   private currentOverlays: GlobeSeismicOverlay[] = [];
   private entitiesByKey = new Map<string, Entity>();
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private issued = 0;
+  private appliedThrough = 0;
 
   constructor(viewer: Viewer) {
     this.viewer = viewer;
@@ -144,6 +146,7 @@ export class GlobeSeismicWaves {
   }
 
   private stopPolling(): void {
+    this.appliedThrough = this.issued;
     if (this.pollTimer !== null) {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
@@ -151,12 +154,15 @@ export class GlobeSeismicWaves {
   }
 
   private async fetchAndApply(): Promise<void> {
+    const sequence = ++this.issued;
     try {
       const res = await fetch(ENDPOINT);
       if (!res.ok) return;
       const body = (await res.json()) as { overlays?: GlobeSeismicOverlay[] };
       if (!body || !Array.isArray(body.overlays)) return;
+      if (sequence <= this.appliedThrough) return;
       this.applyOverlays(body.overlays);
+      this.appliedThrough = Math.max(this.appliedThrough, sequence);
     } catch { /* silent — best effort */ }
   }
 

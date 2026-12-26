@@ -705,6 +705,7 @@ export class GodsVisionView {
  this.cleanupHandlers.push(
  addListener(document, 'keydown', (e: Event) => {
  if (!this.active) return;
+ if (document.querySelector('.help-overlay:not([hidden])')) return;
  const ke = e as KeyboardEvent;
  const saveBookmarkShortcut = (ke.metaKey || ke.ctrlKey) && ke.key >= '1' && ke.key <= '5';
  if (ke.target instanceof Element && ke.target.matches('input.ge-search-input')

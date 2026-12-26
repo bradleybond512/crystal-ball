@@ -2376,6 +2376,15 @@ Evidence: [#2159](https://github.com/bradleybond512/crystal-ball/pull/2159) chec
 Exit condition: In a signed Mac build, try Command+K and Control+K from the workspace and from each search. Verify only one search opens, palette text and focus survive a second shortcut in the input, and Classic Search dismisses without opening the palette. Repeat with VoiceOver.
 Review after: 2026-12-28
 
+### UX-213 — Keep keyboard focus inside Classic Search
+
+Tab and Shift+Tab move between the search input and results when the list scrolls. When all results fit, focus stays on the input. Returning to the input brings the selected row back into view. Selecting a recent search or tip returns focus to the input.
+
+Status: MONITOR
+Evidence: [#2164](https://github.com/bradleybond512/crystal-ball/pull/2164) checks keyboard navigation, continued scrolling after End, cancellation, and focus after dismissing Settings or Help.
+Exit condition: On a signed Mac with VoiceOver, check both Tab directions on short and long lists. Press End and immediately return to the input. Confirm the selected result is visible, the HUD stays inactive and Escape dismisses only Search.
+Review after: 2026-12-28
+
 ### UX-214 — Keep Classic Search results visible in short windows
 
 Offline Chromium on 6d8a03c3 placed the selected last row below the viewport at 600×360 and 800×480. Let the list scroll within the space left by the header and footer.
@@ -2674,6 +2683,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-210 | Open Settings with Command+Comma on the web | MONITOR | [#2157](https://github.com/bradleybond512/crystal-ball/pull/2157) covers all four web variants. Mac browser and native verification remain open. |
 | UX-211 | Return focus to Classic Search after cancellation | MONITOR | [#2158](https://github.com/bradleybond512/crystal-ball/pull/2158) covers Escape and backdrop dismissal. Signed Mac and VoiceOver checks remain open. |
 | UX-212 | Keep Classic Search and the command palette from opening together | MONITOR | [#2159](https://github.com/bradleybond512/crystal-ball/pull/2159) covers both search surfaces. Signed Mac and VoiceOver checks remain open. |
+| UX-213 | Keep keyboard focus inside Classic Search | MONITOR | [#2164](https://github.com/bradleybond512/crystal-ball/pull/2164) checks focus, scrolling and dismissal. Signed Mac and VoiceOver checks remain open. |
 | UX-214 | Keep Classic Search results visible in short windows | MONITOR | #2160 tests compact and desktop layouts. Signed Mac and VoiceOver checks pending. |
 | UX-215 | Keep hidden recents inactive when Classic Search has no matches | MONITOR | [#2161](https://github.com/bradleybond512/crystal-ball/pull/2161) checks unmatched queries and visible history. Signed Mac and VoiceOver verification remain open. |
 | UX-216 | Keep the Home shortcut from covering Classic Search | MONITOR | [#2162](https://github.com/bradleybond512/crystal-ball/pull/2162) checks the Home shortcut with visible and dismissed search overlays. Signed Mac and VoiceOver verification remain open. |

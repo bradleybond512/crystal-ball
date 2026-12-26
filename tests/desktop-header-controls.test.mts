@@ -377,6 +377,195 @@ test('Classic Search still hydrates visible blank and whitespace history before 
   assert.equal(trackSearchUsed.mock.callCount(), 2);
 });
 
+function openClassicSearch(t: TestContext, overflow = true, recent = ['river', 'delta']) {
+  const fixture = mountSearch(t, true, recent);
+  fixture.button.click();
+  const { input, overlay } = fixture.controls();
+  const { window } = fixture;
+  const list = overlay.querySelector('.search-results');
+  assert.ok(list instanceof window.HTMLElement);
+  Object.defineProperties(list, {
+    clientHeight: { value: 96 },
+    scrollHeight: { value: overflow ? 420 : 96 },
+  });
+  function press(target: InstanceType<typeof window.HTMLElement>, name: string,
+    options: ConstructorParameters<typeof window.KeyboardEvent>[1] = {}, canceled = false) {
+    const event = new window.KeyboardEvent('keydown', {
+      key: name, bubbles: true, cancelable: true, ...options,
+    });
+    if (canceled) event.preventDefault();
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  return { ...fixture, input, list, press };
+}
+
+test('Classic Search keeps both Tab directions on the input when results fit', t => {
+  const { input, document, press, key, modal, button } = openClassicSearch(t, false);
+  for (const shiftKey of [false, true]) {
+    assert.ok(press(input, 'Tab', { shiftKey }));
+    assert.ok(document.activeElement === input);
+  }
+  assert.ok(key(input, 'Escape', true));
+  assert.ok(modal.isOpen() && document.activeElement === input);
+  assert.ok(key(input, 'Escape'));
+  assert.ok(!modal.isOpen() && document.activeElement === button);
+});
+
+test('Classic Search cycles both Tab directions through overflow and reveals the same selection on return', t => {
+  const { input, document, list, key, window, press } = openClassicSearch(t);
+  key(input, 'ArrowDown');
+  const selected = list.querySelector('.recent.selected');
+  assert.ok(selected);
+  assert.equal(selected.getAttribute('data-recent'), 'delta');
+  list.getBoundingClientRect = () => new window.DOMRect(0, 50, 200, 96);
+  selected.getBoundingClientRect = () => new window.DOMRect(0, 100 - list.scrollTop, 200, 30);
+  for (const shiftKey of [false, true]) {
+    assert.ok(press(input, 'Tab', { shiftKey }));
+    assert.ok(document.activeElement === list);
+    assert.equal(list.tabIndex, 0);
+    list.scrollTop = 180;
+    assert.ok(press(list, 'Tab', { shiftKey }));
+    assert.ok(document.activeElement === input);
+    assert.equal(list.tabIndex, -1);
+    assert.equal(input.value, '');
+    assert.ok(list.querySelector('.recent.selected') === selected);
+    assert.ok(selected.getBoundingClientRect().top >= list.getBoundingClientRect().top);
+  }
+  assert.ok(key(input, 'Tab'));
+  input.focus();
+  assert.equal(list.tabIndex, -1);
+  key(input, 'Enter');
+  assert.equal(input.value, 'delta');
+});
+
+test('Classic Search list keeps scroll keys native, shields underlying actions and dismisses only on fresh Escape', t => {
+  const { input, list, document, key, press, button, modal, window, controls } = openClassicSearch(t);
+  const leaked: string[] = [];
+  document.addEventListener('keydown', event => { if (event instanceof window.KeyboardEvent) leaked.push(event.key); });
+  assert.ok(key(input, 'Tab'));
+  assert.ok(document.activeElement === list);
+  for (const name of ['ArrowDown', 'ArrowUp', 'Enter']) assert.equal(key(list, name), false);
+  assert.equal(leaked.length, 0);
+  for (const name of ['g', ' ', 'PageDown', 'End']) assert.equal(key(list, name), false);
+  assert.equal(press(list, 'G', { shiftKey: true }), false);
+  assert.equal(press(list, 'ArrowDown', { metaKey: true }), false);
+  assert.equal(press(list, 'ArrowUp', { altKey: true }), false);
+  assert.equal(press(list, 'Enter', { ctrlKey: true }), false);
+  assert.equal(leaked.length, 0, 'plain and list navigation keys must stay in Search');
+  assert.equal(press(list, '/', { ctrlKey: true }), false);
+  assert.equal(press(list, '/', { metaKey: true }), false);
+  assert.equal(press(list, 'g', { altKey: true }), false);
+  assert.equal(leaked.join(''), '//g');
+  assert.equal(input.value, '');
+  assert.equal(list.querySelector('.recent.selected')?.getAttribute('data-recent'), 'river');
+  assert.ok(key(list, 'Escape', true));
+  assert.ok(modal.isOpen() && document.activeElement === list);
+  assert.ok(key(list, 'Escape'));
+  assert.ok(!modal.isOpen() && document.activeElement === button);
+  assert.ok(!leaked.includes('Escape'));
+
+  button.click();
+  const reopened = controls().overlay.querySelector('.search-results');
+  assert.ok(reopened instanceof window.HTMLElement);
+  reopened.tabIndex = 0;
+  reopened.focus();
+  assert.ok(press(reopened, 'k', { ctrlKey: true }));
+  assert.equal(leaked.at(-1), 'k');
+  assert.ok(!modal.isOpen());
+});
+
+test('Classic Search ignores modified Tab, composition and prior keyboard cancellation', t => {
+  const { input, list, document, modal, press } = openClassicSearch(t);
+  for (const target of [input, list]) {
+    target.focus();
+    for (const options of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+      assert.equal(press(target, 'Tab', options), false);
+    }
+    for (const name of ['Tab', 'Escape', 'Enter', 'ArrowDown']) {
+      assert.equal(press(target, name, { isComposing: true }), false);
+      press(target, name, {}, true);
+      assert.ok(modal.isOpen() && document.activeElement === target);
+      assert.equal(input.value, '');
+      assert.equal(list.querySelector('.recent.selected')?.getAttribute('data-recent'), 'river');
+    }
+  }
+});
+
+for (const recent of [true, false]) {
+  test(`Classic Search ${recent ? 'recent' : 'tip'} clicks return to editing and stale controls leave a reopened query alone`, t => {
+    const { input, list, window, document, button, modal, key, controls, other, trackSearchUsed } =
+      openClassicSearch(t, true, recent ? ['river'] : []);
+    const row = list.querySelector(recent ? '.recent' : '.tip-item');
+    assert.ok(row instanceof window.HTMLElement);
+    const term = recent ? 'river' : row.dataset.tipExample;
+    if (recent) input.blur();
+    else {
+      assert.ok(key(input, 'Tab'));
+      assert.ok(document.activeElement === list);
+    }
+    row.click();
+    assert.equal(input.value, term);
+    assert.ok(document.activeElement === input);
+    assert.equal(list.tabIndex, -1);
+    input.value = 'invoke';
+    input.dispatchEvent(new window.Event('input'));
+    const command = list.querySelector('.command-item');
+    assert.ok(command instanceof window.HTMLElement);
+    modal.close();
+    button.click();
+    const current = controls();
+    current.input.value = 'invoke';
+    current.input.dispatchEvent(new window.Event('input'));
+    const count = trackSearchUsed.mock.callCount();
+    key(list, 'Tab');
+    key(list, 'Escape');
+    key(input, 'Tab');
+    input.dispatchEvent(new window.Event('input'));
+    row.click();
+    command.click();
+    assert.equal(current.input.value, 'invoke');
+    assert.equal(trackSearchUsed.mock.callCount(), count);
+    assert.ok(modal.isOpen() && document.activeElement === current.input);
+    current.input.value = '';
+    current.input.dispatchEvent(new window.Event('input'));
+    const fresh = current.overlay.querySelector(recent ? '.recent' : '.tip-item');
+    assert.ok(fresh instanceof window.HTMLElement);
+    other.focus();
+    fresh.click();
+    assert.ok(document.activeElement === other);
+  });
+}
+
+test('Classic Search reveals selection during residual keyboard scrolling but yields to new interaction or timeout', t => {
+  const { list, window, key, input, other, document } = openClassicSearch(t);
+  let now = 100;
+  Object.defineProperty(window, 'performance', { value: { now: () => now } });
+  const selected = list.querySelector('.recent.selected');
+  assert.ok(selected);
+  list.getBoundingClientRect = () => new window.DOMRect(0, 0, 200, 96);
+  selected.getBoundingClientRect = () => new window.DOMRect(0, -list.scrollTop, 200, 24);
+  function scroll() {
+    list.scrollTop = 180;
+    list.dispatchEvent(new window.Event('scroll'));
+    return list.scrollTop;
+  }
+  for (const action of ['wheel', 'pointerdown', 'blur', 'timeout']) {
+    key(input, 'Tab');
+    assert.ok(document.activeElement === list);
+    assert.equal(key(list, 'End'), false);
+    key(list, 'Tab');
+    assert.ok(document.activeElement === input);
+    now += 80;
+    assert.equal(scroll(), 0);
+    if (action === 'timeout') now += 1000;
+    else if (action === 'blur') { other.focus(); input.focus(); }
+    else list.dispatchEvent(new window.Event(action));
+    assert.equal(scroll(), 180, action);
+    assert.ok(document.activeElement === input);
+  }
+});
+
 test('Classic Search ignores malformed history and shows four distinct usable tips', t => {
   const { window, document, load, dependencies } = mount(t);
   dependencies['@/config/commands'] = { COMMANDS: [] };

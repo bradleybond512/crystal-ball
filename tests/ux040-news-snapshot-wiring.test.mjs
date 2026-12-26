@@ -29,8 +29,14 @@ test('one app-owned snapshot reaches existing panels and is invalidated before m
 test('both source setting mutations synchronously notify scope invalidation', () => {
  const start = events.indexOf(' getDisabledSources: () => this.ctx.disabledSources,');
  const body = events.slice(start, events.indexOf(' getAllSourceNames:', start));
- assert.equal((body.match(/this\.ctx\.newsSnapshot\.getSnapshot\(\)/g) ?? []).length, 2);
- assert.equal((body.match(/newsSnapshot\.getSnapshot\(\);\n saveToStorage/g) ?? []).length, 2);
+ assert.match(body, /toggleSource: \(name: string\) => this\.setSourcesEnabled\(\[name\], this\.ctx\.disabledSources\.has\(name\)\)/);
+ assert.match(body, /setSourcesEnabled: \(names, enabled\) => this\.setSourcesEnabled\(names, enabled\)/);
+ const apply = events.slice(events.indexOf('  private setSourcesEnabled('), events.indexOf('  private setupEventListeners('));
+ assert.match(apply, /this\.updateDisabledSources\(next\);\n if \(!changed \|\| !this\.pendingDisabledFeeds\.size\) return;\n saveToStorage\(STORAGE_KEYS\.disabledFeeds, \[\.\.\.next\]\);/);
+ assert.match(apply, /saveToStorage\(STORAGE_KEYS\.disabledFeeds, \[\.\.\.next\]\);\s*(?:\/\/[^\n]*\n\s*)?this\.readDisabledFeeds\(\);/);
+ const update = events.slice(events.indexOf('  private updateDisabledSources('), events.indexOf('  private syncDisabledFeeds('));
+ assert.match(update, /this\.ctx\.disabledSources = next;\n this\.ctx\.newsSnapshot\.getSnapshot\(\);/);
+ assert.doesNotMatch(apply + update, /\bawait\b/);
 });
 
 

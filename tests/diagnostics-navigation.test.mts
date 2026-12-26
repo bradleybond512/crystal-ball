@@ -735,7 +735,7 @@ test('collapsed toolbar opens the current Settings once and releases retired but
   document.body.classList.add('is-desktop-macos');
   const prototype = methods('src/app/event-handlers.ts', 'EventHandlerManager', [
     '_initSidebarCollapse', 'destroy',
-  ], { document, localStorage });
+  ], { document, localStorage, window: desktop });
   const calls: string[] = [];
   const settings = (name: string) => ({ open: () => calls.push(name), destroy() {} });
   const subject = Object.assign(Object.create(prototype), {

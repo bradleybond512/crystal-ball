@@ -49,6 +49,14 @@ function isVisibleOwner(root: HTMLElement): boolean {
   return true;
 }
 
+function canTogglePalette(event: KeyboardEventLike): boolean {
+  if (event.defaultPrevented || event.repeat || event.isComposing) return false;
+  for (const search of document.querySelectorAll<HTMLElement>('.search-overlay')) {
+    if (isVisibleOwner(search)) return false;
+  }
+  return true;
+}
+
 /** Only the migrated feature toggles observe this foreground-action policy. */
 function canRunFeature(event: KeyboardEventLike, action: 'hud' | 'ghost' | 'globe'): boolean {
   if (event.defaultPrevented || event.repeat || event.isComposing || isTypingTarget(document.activeElement)) return false;
@@ -82,6 +90,7 @@ export function installShortcuts(options: ShortcutBootstrapOptions = {}): Bootst
     group: 'Navigation',
     display: '⌘K',
     chord: parseChord('Cmd+K'),
+    canRun: canTogglePalette,
     run: () => document.dispatchEvent(new CustomEvent('cb:toggle-cmdk')),
   });
   reg.register({
@@ -242,7 +251,7 @@ export function getActiveRegistry(): ShortcutRegistry | null {
  * before any element handler, so the palette always opens. Exported for tests.
  */
 export function paletteCaptureNet(e: KeyboardEvent): void {
-  if (e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'k' || e.key === 'K') && !isTypingTarget(e.target)) {
+  if (e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'k' || e.key === 'K') && !isTypingTarget(e.target) && canTogglePalette(e)) {
     e.preventDefault();
     e.stopImmediatePropagation(); // we handle it — don't let the bubble listener toggle it twice
     document.dispatchEvent(new CustomEvent('cb:toggle-cmdk'));

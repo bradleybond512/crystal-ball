@@ -72,13 +72,21 @@ export class MarketPanel extends Panel {
   }
 }
 
-export class HeatmapPanel extends Panel {
+abstract class MarketGridPanel extends Panel {
+  public override showError(message?: string): void {
+ if (this.signal.aborted) return;
+ this.discardPendingContent();
+ super.showError(message);
+  }
+}
+
+export class HeatmapPanel extends MarketGridPanel {
   constructor() {
  super({ id: 'heatmap', title: t('panels.heatmap') });
   }
 
   public renderHeatmap(data: { name: string; change: number | null }[]): void {
- const validData = data.filter((d) => d.change !== null);
+ const validData = data.filter((sector): sector is { name: string; change: number } => Number.isFinite(sector.change));
 
  if (validData.length === 0) {
  this.showError(t('common.failedSectorData'));
@@ -90,9 +98,9 @@ export class HeatmapPanel extends Panel {
  validData
  .map(
  (sector) => `
- <div class="heatmap-cell ${getHeatmapClass(sector.change!)}">
+ <div class="heatmap-cell ${getHeatmapClass(sector.change)}">
  <div class="sector-name">${escapeHtml(sector.name)}</div>
- <div class="sector-change ${getChangeClass(sector.change!)}">${formatChange(sector.change!)}</div>
+ <div class="sector-change ${getChangeClass(sector.change)}">${formatChange(sector.change)}</div>
  </div>
  `
  )
@@ -103,15 +111,9 @@ export class HeatmapPanel extends Panel {
   }
 }
 
-export class CommoditiesPanel extends Panel {
+export class CommoditiesPanel extends MarketGridPanel {
   constructor() {
  super({ id: 'commodities', title: t('panels.commodities') });
-  }
-
-  public override showError(message?: string): void {
- if (this.signal.aborted) return;
- this.discardPendingContent();
- super.showError(message);
   }
 
   public renderCommodities(data: { display: string; price: number | null; change: number | null; sparkline?: number[] }[]): void {

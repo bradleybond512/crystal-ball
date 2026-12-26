@@ -369,6 +369,10 @@ export class AnalystHUD {
     // when focus sits inside an input (scrubber slider, settings toggles).
     if (e.key === 'Escape' || e.key === 'Tab') {
       if (e.defaultPrevented || hasHigherOwner()) return;
+      if (e.key === 'Escape' && e.repeat) {
+        e.preventDefault();
+        return;
+      }
       this.handleGlobalKey(e);
       return;
     }

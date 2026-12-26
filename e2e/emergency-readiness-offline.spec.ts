@@ -564,3 +564,76 @@ test.describe('Library keyboard', () => {
     await expect(page.locator('.library-overlay')).toBeHidden();
   });
 });
+
+test.describe('Home dossier', () => {
+  test.skip((process.env.VITE_VARIANT || process.env.SITE_VARIANT || 'full') !== 'full',
+    'The real Home Shell flow uses the full variant');
+
+  test('Dossier header and Ask remain reachable after compact resize', async ({ page, baseURL }) => {
+    if (!baseURL) throw new Error('Loopback baseURL required');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openFromHome(page, baseURL);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.library-overlay')).toBeHidden();
+    await page.evaluate(async () => {
+      const path = '/src/services/insights/insights-state.ts';
+      const mod = await import(/* @vite-ignore */ path);
+      const id = 'e2e-sit';
+      const title = 'E2E synthetic storm';
+      mod.setRecentEvents([{
+        eventId: id, description: title, domain: 'weather', severity: 90, at: Date.now(),
+        location: { latitude: 41.6, longitude: -86.7 },
+      }]);
+      mod.setActiveSituation({ id, title, category: 'severe_weather', severityScore: 90, confidence: 'high' });
+      document.dispatchEvent(new CustomEvent('cb:open-dossier', { detail: { situationId: id } }));
+    });
+    const drawer = page.locator('.hs-dossier');
+    await expect(drawer).toHaveClass(/hs-dossier--open/);
+    await expect(drawer.locator('.hs-dossier-badge')).toHaveText('ACT SOON · HIGH CONF');
+    const button = (action: string) => drawer.locator(`.hs-dossier-actions button[data-action="${action}"]`);
+    const reachable = async (control: ReturnType<typeof button>) => {
+      await expect(control).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => control.evaluate(node => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return node.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      }), { message: `Pointer must reach ${control} at its center` }).toBe(true);
+    };
+    const header = async () => {
+      await reachable(button('share'));
+      await reachable(button('close'));
+    };
+    await header();
+    await page.setViewportSize({ width: 640, height: 360 });
+    await header();
+    await page.setViewportSize({ width: 320, height: 240 });
+    await header();
+    const rail = drawer.locator('.hs-dossier-rail');
+    const main = drawer.locator('.hs-dossier-main');
+    await expect(rail).toBeVisible();
+    await expect(main).toBeVisible();
+    const railBox = await rail.boundingBox();
+    const mainBox = await main.boundingBox();
+    expect(railBox && mainBox && (railBox.y + railBox.height <= mainBox.y
+      || mainBox.y + mainBox.height <= railBox.y)).toBe(true);
+    const ask = drawer.locator('.hs-dossier-ask input');
+    await ask.scrollIntoViewIfNeeded();
+    await reachable(ask);
+    await expect.poll(() => drawer.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+    await page.keyboard.press('Escape');
+    await expect(drawer).not.toHaveClass(/hs-dossier--open/);
+    await page.evaluate(() => document.dispatchEvent(
+      new CustomEvent('cb:open-dossier', { detail: { situationId: 'e2e-sit' } }),
+    ));
+    await expect(drawer).toHaveClass(/hs-dossier--open/);
+    expect(await drawer.evaluate(node => node.scrollTop)).toBe(0);
+    await header();
+    await ask.scrollIntoViewIfNeeded();
+    await reachable(ask);
+    await button('close').scrollIntoViewIfNeeded();
+    await header();
+    await button('close').click();
+    await expect(drawer).not.toHaveClass(/hs-dossier--open/);
+    await expect(page.locator('.home-shell')).toBeVisible();
+    await expect(page.locator('body')).toHaveClass(/home-shell-active/);
+  });
+});

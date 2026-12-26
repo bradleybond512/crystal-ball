@@ -93,6 +93,7 @@ export class SituationDossier {
     this.subject = subject;
     this.showAllRunnersUp = false;
     this.refresh();
+    this.drawer.scrollTop = 0;
     // Only register the keydown listener and apply CSS classes the first time.
     // If open() is called while already open (e.g. user taps a different
     // briefing row), subject + content update above but we must not add a

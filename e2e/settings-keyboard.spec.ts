@@ -426,6 +426,100 @@ async function expectHit(page: Page, selector: string) {
   }), `${selector} owns its pointer target`).toBe(true);
 }
 
+async function openClassicSearch(page: Page) {
+  await page.evaluate(async () => {
+    const { SearchModal } = await import('/src/components/SearchModal.ts');
+    const recent = Array.from({ length: 8 }, (_, i) => i === 7 ? 'Qxzv' : `Previous ${i}`);
+    localStorage.setItem('crystalball_recent_searches', JSON.stringify(recent));
+    const search = new SearchModal(document.body);
+    for (const [type, count] of [['news', 6], ['market', 3], ['country', 4]] as const) {
+      search.registerSource(type, Array.from({ length: count }, (_, i) => ({
+        id: `${type}-${i}`, title: `Qxzv ${type} ${i}`, subtitle: 'Qxzv sample', data: {},
+      })));
+    }
+    search.setOnSelect(({ id }) => { document.body.dataset.selected = id; });
+    search.open();
+  });
+  const input = page.locator('.search-input');
+  const selected = page.locator('.search-result-item.selected');
+  const list = page.locator('.search-results');
+  const assertReachable = async () => {
+    await expect(input).toBeFocused();
+    for (const selector of ['.search-input', '.search-result-item.selected', '.search-footer']) {
+      await expectHit(page, selector);
+      await expect(page.locator(selector)).toBeInViewport({ ratio: 1 });
+    }
+    expect(await page.evaluate(() => [document.scrollingElement!, document.querySelector('.search-overlay')!,
+      document.querySelector('.search-modal')!].map(el => el.scrollTop))).toEqual([0, 0, 0]);
+  };
+  return { input, selected, list, assertReachable };
+}
+
+for (const [width, height] of [[600, 360], [800, 480], [1200, 720]] as const) {
+  for (const kind of ['recents', 'results']) {
+    test(`Classic Search keeps selected ${kind} and footer visible at ${width}×${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const { input, selected, list, assertReachable } = await openClassicSearch(page);
+      if (kind === 'recents') {
+        await page.keyboard.press('ArrowUp');
+        await expect(selected).toHaveAttribute('data-recent', 'Qxzv');
+        await assertReachable();
+        await page.keyboard.press('Enter');
+        await expect(input).toHaveValue('Qxzv');
+        await expect(list.locator('.search-result-item')).toHaveCount(13);
+        await expect(selected).toContainText('Qxzv news 0');
+        await assertReachable();
+        await page.keyboard.press('ArrowUp');
+        await expect(selected).toContainText('Qxzv country 3');
+        await input.fill('Qxzv sample');
+        await expect(list.locator('.search-result-item')).toHaveCount(13);
+        await expect(selected).toContainText('Qxzv news 0');
+        await assertReachable();
+        await page.keyboard.press('ArrowUp');
+        await expect(selected).toContainText('Qxzv country 3');
+        await input.clear();
+        await expect(selected).toHaveAttribute('data-recent', 'Previous 0');
+        await assertReachable();
+        return;
+      }
+      await input.fill('Qxzv');
+      await expect(list.locator('.search-result-item')).toHaveCount(13);
+      await page.keyboard.press('ArrowUp');
+      await expect(selected).toContainText('Qxzv country 3');
+      await assertReachable();
+      const bottom = await list.evaluate(el => el.scrollTop);
+      expect(bottom).toBeGreaterThan(0);
+      await page.keyboard.press('ArrowDown');
+      await expect(selected).toContainText('Qxzv news 0');
+      await assertReachable();
+      expect(await list.evaluate(el => el.scrollTop)).toBeLessThan(bottom);
+      await page.keyboard.press('ArrowUp');
+      await assertReachable();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('.search-overlay')).toHaveCount(0);
+      await expect(page.locator('body')).toHaveAttribute('data-selected', 'country-3');
+    });
+  }
+}
+
+test('Classic Search keeps the selected last result visible as the window shrinks', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 720 });
+  const { input, selected, assertReachable } = await openClassicSearch(page);
+  await input.fill('Qxzv');
+  await page.keyboard.press('ArrowUp');
+  await expect(selected).toContainText('Qxzv country 3');
+  await assertReachable();
+  for (const size of [{ width: 900, height: 540 }, { width: 600, height: 360 }]) {
+    await page.setViewportSize(size);
+    await expect(selected).toBeInViewport({ ratio: 1 });
+    await expect(selected).toContainText('Qxzv country 3');
+    await assertReachable();
+  }
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.search-overlay')).toHaveCount(0);
+  await expect(page.locator('body')).toHaveAttribute('data-selected', 'country-3');
+});
+
 async function scrollSnapshot(page: Page) {
   return page.evaluate(() => ({
     root: document.scrollingElement!.scrollTop,

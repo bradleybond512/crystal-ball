@@ -86,6 +86,7 @@ export class EventHandlerManager implements AppModule {
   private _mapResizeMouseMove: ((e: MouseEvent) => void) | null = null;
   private _mapResizeMouseUp: (() => void) | null = null;
   private _panelViewObserver: IntersectionObserver | null = null;
+  private _unbindSidebar: (() => void) | null = null;
   private idleTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private snapshotIntervalId: ReturnType<typeof setInterval> | null = null;
   private clockIntervalId: ReturnType<typeof setInterval> | null = null;
@@ -186,6 +187,8 @@ export class EventHandlerManager implements AppModule {
  clearInterval(this.clockIntervalId);
  this.clockIntervalId = null;
  }
+ this._unbindSidebar?.();
+ this._unbindSidebar = null;
  if (this._mapResizeMouseMove) {
  document.removeEventListener('mousemove', this._mapResizeMouseMove);
  this._mapResizeMouseMove = null;
@@ -423,7 +426,7 @@ export class EventHandlerManager implements AppModule {
  const active = document.activeElement;
  if (active?.tagName === 'INPUT' || active?.tagName === 'TEXTAREA') return;
  e.preventDefault();
- this._toggleSidebar();
+ if (!e.repeat) this._toggleSidebar();
  }
  // Cmd+, — open settings
  if (e.metaKey && e.key === ',' && !e.shiftKey && !e.altKey) {
@@ -439,24 +442,55 @@ export class EventHandlerManager implements AppModule {
  this._initSidebarCollapse();
   }
 
-  private _toggleSidebar(): void {
- const collapsed = document.body.classList.toggle('sidebar-collapsed');
- localStorage.setItem('crystalball-sidebar-collapsed', collapsed ? '1' : '0');
+  private _setSidebarCollapsed(collapsed: boolean): void {
+ const sidebar = document.querySelector<HTMLElement>('.mac-sidebar');
  const btn = document.getElementById('sidebarCollapseBtn');
- if (btn) btn.title = collapsed ? String.raw`Show sidebar (⌘\)` : String.raw`Hide sidebar (⌘\)`;
+ const active = document.activeElement;
+ if (collapsed ? sidebar?.contains(active) : active?.closest('#toolbarSidebarOverflow, #sidebarExpandTab')) {
+ btn?.focus({ preventScroll: true });
+ }
+ document.body.classList.toggle('sidebar-collapsed', collapsed);
+ if (sidebar) sidebar.inert = collapsed;
+ if (btn) {
+ btn.setAttribute('aria-expanded', String(!collapsed));
+ btn.title = collapsed ? String.raw`Show sidebar (⌘\)` : String.raw`Hide sidebar (⌘\)`;
+ }
+  }
+
+  private _toggleSidebar(persist = true): void {
+ const collapsed = !document.body.classList.contains('sidebar-collapsed');
+ this._setSidebarCollapsed(collapsed);
+ if (persist) localStorage.setItem('crystalball-sidebar-collapsed', collapsed ? '1' : '0');
   }
 
   private _initSidebarCollapse(): void {
- // Restore persisted state
- if (localStorage.getItem('crystalball-sidebar-collapsed') === '1') {
+ this._unbindSidebar?.();
+ this._unbindSidebar = null;
+ const onKeyDown = (event: KeyboardEvent) => {
+ if (event.repeat && event.key === 'Enter') event.preventDefault();
+ };
+ const collapsed = localStorage.getItem('crystalball-sidebar-collapsed') === '1';
+ if (document.querySelector('.mac-sidebar')) {
+ this._setSidebarCollapsed(collapsed);
+ const toggle = document.getElementById('sidebarCollapseBtn');
+ const expand = document.getElementById('sidebarExpandTab');
+ const onClick = () => this._toggleSidebar();
+ const onPalette = () => this._toggleSidebar(false);
+ toggle?.addEventListener('click', onClick);
+ expand?.addEventListener('click', onClick);
+ toggle?.addEventListener('keydown', onKeyDown);
+ expand?.addEventListener('keydown', onKeyDown);
+ document.addEventListener('cb:toggle-sidebar', onPalette);
+ this._unbindSidebar = () => {
+ toggle?.removeEventListener('click', onClick);
+ expand?.removeEventListener('click', onClick);
+ toggle?.removeEventListener('keydown', onKeyDown);
+ expand?.removeEventListener('keydown', onKeyDown);
+ document.removeEventListener('cb:toggle-sidebar', onPalette);
+ };
+ } else if (collapsed) {
  document.body.classList.add('sidebar-collapsed');
  }
-
- // Collapse button inside sidebar footer
- document.getElementById('sidebarCollapseBtn')?.addEventListener('click', () => this._toggleSidebar());
-
- // Floating expand tab (visible only when collapsed)
- document.getElementById('sidebarExpandTab')?.addEventListener('click', () => this._toggleSidebar());
 
  // Toolbar overflow — Settings button
  this._unbindToolbarSettings?.();
@@ -465,7 +499,11 @@ export class EventHandlerManager implements AppModule {
  if (this.ctx.isDesktopApp && toolbarSettings) {
  const openSettings = () => this.ctx.unifiedSettings?.open();
  toolbarSettings.addEventListener('click', openSettings);
- this._unbindToolbarSettings = () => toolbarSettings.removeEventListener('click', openSettings);
+ toolbarSettings.addEventListener('keydown', onKeyDown);
+ this._unbindToolbarSettings = () => {
+ toolbarSettings.removeEventListener('click', openSettings);
+ toolbarSettings.removeEventListener('keydown', onKeyDown);
+ };
  }
 
  // Toolbar overflow — Theme button

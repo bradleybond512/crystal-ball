@@ -1568,6 +1568,15 @@ Evidence: [#2065](https://github.com/bradleybond512/crystal-ball/pull/2065) chec
 Exit condition: On a signed Mac build with an offline fixture, exit Ghost Mode using Enter and Space in both text directions. Verify VoiceOver and keyboard focus return to visible controls in Home and in expanded and collapsed desktop layouts.
 Review after: 2026-12-28
 
+### UX-151 — Keep keyboard focus out of the collapsed sidebar
+
+Offline Chromium reproduced Tab reaching hidden panels after collapse and on startup. Return focus to the toggle when its current owner disappears, keep the collapsed sidebar inert and expose the expanded state. Preserve unrelated focus, shortcuts and saved preferences.
+
+Status: MONITOR
+Evidence: [#2064](https://github.com/bradleybond512/crystal-ball/pull/2064) checks keyboard focus, session restore, Settings dismissal after collapse, toggling and teardown. Held keys must not reverse sidebar toggles or reopen Settings.
+Exit condition: On a signed Mac build, collapse the sidebar with the keyboard and restore a collapsed session. Check Tab, Shift-Tab and VoiceOver navigation, the expanded state and focus after reopening. Open Settings from the sidebar, collapse with Command+Backslash, then press Escape and verify focus returns to the toolbar Settings button.
+Review after: 2026-12-28
+
 ### UX-069 — Align auto-PR messaging with the actual publication path
 
 Status: DONE
@@ -2387,6 +2396,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-149 | Keep RTL desktop navigation clickable under warnings | MONITOR | [#2062](https://github.com/bradleybond512/crystal-ball/pull/2062) checks warning placement in both directions with the sidebar expanded and collapsed. |
 | UX-150 | Restore visible desktop Search, Theme and TV controls | MONITOR | [#2063](https://github.com/bradleybond512/crystal-ball/pull/2063) exercises Search, Theme and Happy TV through visible controls. |
 | UX-152 | Return focus to a visible control after exiting Ghost Mode | MONITOR | [#2065](https://github.com/bradleybond512/crystal-ball/pull/2065) checks collapsed desktop exit focus, toolbar fallback and held keys after focus transfers. |
+| UX-151 | Keep keyboard focus out of the collapsed sidebar | MONITOR | [#2064](https://github.com/bradleybond512/crystal-ball/pull/2064) checks keyboard focus, session restore, Settings dismissal after collapse, toggling and teardown. |
 | UX-069 | Auto-PR workflow warning | DONE | #1925 and [hosted acceptance](validation/UX-069-HOSTED-ACCEPTANCE.md) in #1962. Two draft pushes preserved explicit publication and protected closeout. |
 | UX-070 | Design dependency and scheduled test coverage | MONITOR — HIGH ASSURANCE | [Merged #1903](https://github.com/bradleybond512/crystal-ball/pull/1903). [Seven scheduled jobs](https://github.com/bradleybond512/crystal-ball/actions/runs/48355993531) and [mixed selection](https://github.com/bradleybond512/crystal-ball/actions/runs/49058070654) passed at the revisions above. [December 16 full sweep](https://github.com/bradleybond512/crystal-ball/actions/runs/49782046207) passed. [Evidence update #1969](https://github.com/bradleybond512/crystal-ball/pull/1969). Broader browser scheduling remains open. |
 | UX-129 | Hide the Classic map legend when its layer is off | DONE | [#2038](https://github.com/bradleybond512/crystal-ball/pull/2038) checks the layer switch and Home suppression. |

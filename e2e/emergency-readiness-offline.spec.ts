@@ -686,7 +686,7 @@ test.describe('Home reverse keyboard navigation', () => {
     }
   }
 
-  async function checkClassicControls(page: Page, controls: string[], status: string) {
+  async function checkClassicControls(page: Page, controls: string[], status: string, seeded = false) {
     const command = page.locator('.home-shell-cmdk');
     await command.focus();
     await expect(command).toBeFocused();
@@ -706,6 +706,10 @@ test.describe('Home reverse keyboard navigation', () => {
     await playback.focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.playback-time')).toBeVisible();
+    if (seeded) {
+      await expect(page.locator('.mac-content-toolbar .playback-dot')).toBeVisible();
+      await expect(page.locator('.playback-slider')).toBeEnabled();
+    }
     // Check the first frame too. Classic controls can transition visibility for 200ms.
     expect(await page.evaluate(selectors => {
       document.dispatchEvent(new CustomEvent('cb:toggle-home-shell'));
@@ -756,6 +760,8 @@ test.describe('Home reverse keyboard navigation', () => {
       ]);
       const { initI18n } = await import('/src/services/i18n.ts');
       await initI18n();
+      const { saveSnapshot } = await import('/src/services/storage.ts');
+      await saveSnapshot({ timestamp: Date.now() - 60000, events: [], predictions: [], marketPrices: {}, hotspotLevels: {} });
       Object.assign(window, { __APP_VERSION__: 'offline' });
       document.querySelector('#app')!.innerHTML = buildDesktopLayout({
         isDesktopApp: true, panelSettings: DEFAULT_PANELS, updateState: null,
@@ -774,7 +780,7 @@ test.describe('Home reverse keyboard navigation', () => {
     }
     await checkClassicControls(page, [
       '.mac-sidebar .mac-sidebar-panel-item[data-panel-key="insights"]', '#lowPowerBtn', '#regionSelect', '#sidebarCollapseBtn', '#mapPinBtn',
-    ], '.mac-content-toolbar .mac-toolbar-status');
+    ], '.mac-content-toolbar .mac-toolbar-status', true);
     const panel = page.locator('.mac-content-toolbar .playback-panel');
     expect(await panel.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
     await checkReverseNavigation(page);

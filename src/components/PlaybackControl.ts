@@ -5,7 +5,9 @@ import { escapeHtml } from '@/utils/sanitize';
 
 export class PlaybackControl {
   private element: HTMLElement;
-  private isPlaybackMode = false;
+  private selectedTimestamp: number | null = null;
+  private selectedNarrative: ReturnType<typeof buildReplayNarrative> | null = null;
+  private loadGeneration = 0;
   private snapshots: DashboardSnapshot[] = [];
   private currentIndex = 0;
   private isPlaying = false;
@@ -27,7 +29,7 @@ export class PlaybackControl {
  <div class="playback-slider-container">
  <div class="playback-dots"></div>
  <input type="range" class="playback-slider" min="0" max="0" value="0">
- <div class="playback-time">${t('components.playback.live')}</div>
+ <div class="playback-time" role="status">${t('components.playback.live')}</div>
  </div>
  <div class="playback-narrative">
  <div class="playback-narrative-title">Replay idle</div>
@@ -57,6 +59,7 @@ export class PlaybackControl {
  toggle.addEventListener('click', () => {
  panel.classList.toggle('hidden');
  if (panel.classList.contains('hidden')) {
+ this.loadGeneration++;
  this.stopPlayback();
  } else {
  void this.loadSnapshots();
@@ -69,6 +72,7 @@ export class PlaybackControl {
  });
 
  slider.addEventListener('input', () => {
+ if (slider.disabled) return;
  this.stopPlayback();
  this.currentIndex = Number.parseInt(slider.value, 10);
  this.loadSnapshot(this.currentIndex);
@@ -97,17 +101,48 @@ export class PlaybackControl {
   }
 
   private async loadSnapshots(): Promise<void> {
- this.snapshots = await getSnapshots();
- this.snapshots.sort((a, b) => a.timestamp - b.timestamp);
+ const generation = ++this.loadGeneration;
+ this.snapshots = [];
+ this.currentIndex = 0;
+ this.updateNavigation();
+ this.element.querySelector('.playback-dots')!.replaceChildren();
+ this.updateTimeDisplay(t('common.loading'));
+ this.renderNarrative(true);
 
- const slider = this.element.querySelector('.playback-slider') as HTMLInputElement;
- slider.max = String(Math.max(0, this.snapshots.length - 1));
- slider.value = slider.max;
- this.currentIndex = Math.max(0, this.snapshots.length - 1);
+ let snapshots: DashboardSnapshot[];
+ try {
+ snapshots = await getSnapshots();
+ } catch {
+ if (generation !== this.loadGeneration) return;
+ this.updateTimeDisplay(t('common.failedToLoad'));
+ return;
+ }
+ if (generation !== this.loadGeneration) return;
+ snapshots.sort((a, b) => a.timestamp - b.timestamp);
+ const index = this.selectedTimestamp === null
+ ? Math.max(0, snapshots.length - 1)
+ : snapshots.findIndex(snapshot => snapshot.timestamp === this.selectedTimestamp);
+ if (index < 0) {
+ this.updateTimeDisplay(t('common.noDataAvailable'));
+ return;
+ }
 
+ this.snapshots = snapshots;
+ this.currentIndex = index;
+ this.updateNavigation();
  this.renderDots();
  this.updateTimeDisplay();
  this.renderNarrative();
+  }
+
+  private updateNavigation(): void {
+ const slider = this.element.querySelector('.playback-slider') as HTMLInputElement;
+ slider.max = String(Math.max(0, this.snapshots.length - 1));
+ slider.value = String(this.currentIndex);
+ slider.disabled = this.snapshots.length === 0;
+ this.element.querySelectorAll<HTMLButtonElement>('.playback-btn:not(.playback-live)').forEach(btn => {
+ btn.disabled = slider.disabled;
+ });
   }
 
   private loadSnapshot(index: number): void {
@@ -122,7 +157,8 @@ export class PlaybackControl {
  return;
  }
 
- this.isPlaybackMode = true;
+ this.selectedTimestamp = snapshot.timestamp;
+ this.selectedNarrative = buildReplayNarrative(snapshot.watchlistSummary, this.snapshots[index - 1]?.watchlistSummary, snapshot.timestamp);
  this.updateTimeDisplay();
  this.updateActiveDot();
  this.renderNarrative();
@@ -133,8 +169,10 @@ export class PlaybackControl {
   }
 
   private goLive(): void {
+ this.loadGeneration++;
  this.stopPlayback();
- this.isPlaybackMode = false;
+ this.selectedTimestamp = null;
+ this.selectedNarrative = null;
  this.currentIndex = Math.max(0, this.snapshots.length - 1);
 
  const slider = this.element.querySelector('.playback-slider') as HTMLInputElement;
@@ -150,6 +188,7 @@ export class PlaybackControl {
   }
 
   private handleAction(action: string): void {
+ if (action !== 'live' && this.snapshots.length === 0) return;
  switch (action) {
  case 'start': {
  this.currentIndex = 0;
@@ -256,49 +295,53 @@ export class PlaybackControl {
  `).join('');
   }
 
-  private renderNarrative(): void {
+  private renderNarrative(pending = false): void {
  const titleEl = this.element.querySelector('.playback-narrative-title');
  const summaryEl = this.element.querySelector('.playback-narrative-summary');
  const bulletsEl = this.element.querySelector('.playback-narrative-bullets');
  if (!titleEl || !summaryEl || !bulletsEl) return;
 
- if (!this.isPlaybackMode || this.snapshots.length === 0) {
+ const container = this.element.querySelector('.playback-narrative')!;
+ container.removeAttribute('data-severity');
+ if (pending) {
+ titleEl.textContent = '';
+ summaryEl.textContent = '';
+ bulletsEl.replaceChildren();
+ return;
+ }
+ if (!this.selectedNarrative) {
  titleEl.textContent = 'Replay idle';
  summaryEl.textContent = 'Move the timeline to replay saved watchlist and escalation state.';
  bulletsEl.innerHTML = '';
  return;
  }
 
- const current = this.snapshots[this.currentIndex];
- const previous = this.currentIndex > 0 ? this.snapshots[this.currentIndex - 1] : null;
- const narrative = buildReplayNarrative(current?.watchlistSummary, previous?.watchlistSummary, current?.timestamp);
+ const narrative = this.selectedNarrative;
 
  titleEl.textContent = narrative.headline;
  summaryEl.textContent = narrative.summary;
  bulletsEl.innerHTML = narrative.bullets.map((bullet) => `<div class="playback-bullet">${escapeHtml(bullet)}</div>`).join('');
- (this.element.querySelector('.playback-narrative') as HTMLElement | null)?.setAttribute('data-severity', narrative.severity);
+ container.setAttribute('data-severity', narrative.severity);
   }
 
-  private updateTimeDisplay(): void {
+  private updateTimeDisplay(status?: string): void {
  const display = this.element.querySelector('.playback-time')!;
 
- if (!this.isPlaybackMode || this.snapshots.length === 0) {
- display.textContent = t('components.playback.live');
+ if (this.selectedTimestamp === null) {
+ display.textContent = status ?? t('components.playback.live');
  display.classList.remove('historical');
  return;
  }
 
- const snapshot = this.snapshots[this.currentIndex];
- if (snapshot) {
- const date = new Date(snapshot.timestamp);
- display.textContent = date.toLocaleString('en-US', {
+ const date = new Date(this.selectedTimestamp);
+ const time = date.toLocaleString('en-US', {
  month: 'short',
  day: 'numeric',
  hour: '2-digit',
  minute: '2-digit',
  });
+ display.textContent = status ? `${time} · ${status}` : time;
  display.classList.add('historical');
- }
   }
 
   public onSnapshot(callback: (snapshot: DashboardSnapshot | null) => void): void {
@@ -310,6 +353,6 @@ export class PlaybackControl {
   }
 
   public isInPlaybackMode(): boolean {
- return this.isPlaybackMode;
+ return this.selectedTimestamp !== null;
   }
 }

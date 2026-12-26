@@ -1,5 +1,68 @@
 import { expect, test } from '@playwright/test';
 
+for (const language of ['en', 'ru', 'ar']) test(`desktop toolbar reports playback until Live or Close (${language})`, async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1200, height: 720 });
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    return url.origin === baseURL && !url.pathname.startsWith('/api/') ? route.continue() : route.abort();
+  });
+  await page.goto('/tests/runtime-harness.html');
+  await page.addStyleTag({ url: '/src/styles/main.css' });
+  await page.addStyleTag({ url: '/src/styles/window-chrome.css' });
+  const labels = await page.evaluate(async locale => {
+    const load = (path: string) => import(/* @vite-ignore */ path);
+    localStorage.setItem('i18nextLng', locale);
+    const { initI18n, t } = await load('/src/services/i18n.ts');
+    await initI18n();
+    const { getMode, setMode } = await load('/src/services/mode-manager.ts');
+    const { buildDesktopLayout } = await load('/src/app/layout/html.ts');
+    const { EventHandlerManager } = await load('/src/app/event-handlers.ts');
+    const { saveSnapshot } = await load('/src/services/storage.ts');
+    setMode(locale === 'en' ? null : 'ghost');
+    document.body.className = 'is-desktop-macos';
+    document.body.dataset.appMode = getMode() ?? '';
+    document.body.innerHTML = `<div id="app">${buildDesktopLayout({ isDesktopApp: true, panelSettings: {}, updateState: null })}</div>`;
+    const handlers = new EventHandlerManager({
+      container: document.querySelector('#app'), panels: {}, newsPanels: {},
+    }, { loadAllData: async () => {} });
+    handlers.startHeaderClock();
+    handlers.setupPlaybackControl();
+    await saveSnapshot({ timestamp: Date.now() - 60000, events: [], predictions: [], marketPrices: {}, hotspotLevels: {} });
+    return { live: t('header.live'), historical: t('components.playback.historicalPlayback') };
+  }, language);
+
+  await expect(page.locator('html')).toHaveAttribute('lang', language);
+  const status = page.locator('.mac-toolbar-status');
+  const check = async (historical: boolean) => {
+    const expected = historical ? labels.historical : labels.live;
+    await expect(status).toBeVisible();
+    await expect(status).toHaveRole('status');
+    expect((await status.innerText()).trim()).toBe(expected);
+    const accessible = await status.ariaSnapshot();
+    expect(accessible).toContain(expected);
+    expect(accessible).not.toContain(historical ? labels.live : labels.historical);
+    await expect(page.locator('.mac-content-toolbar #headerClock')).toHaveText(/UTC$/);
+    await expect(page.locator('body')).toHaveAttribute('data-app-mode', language === 'en' ? '' : 'ghost');
+  };
+  const toggle = page.locator('.playback-toggle');
+  const dot = page.locator('.playback-dot');
+  await check(false);
+  await toggle.click();
+  await dot.press('Enter');
+  await check(true);
+  await toggle.click();
+  await expect(page.locator('.playback-panel')).toBeHidden();
+  await check(true);
+  await toggle.click();
+  await expect(dot).toBeVisible();
+  await page.locator('.playback-live').press('Enter');
+  await check(false);
+  await dot.press('Enter');
+  await check(true);
+  await page.locator('.playback-close').press('Enter');
+  await check(false);
+});
+
 test('fixed alert chrome stays clear of web header controls', async ({ page }) => {
   await page.goto('/tests/runtime-harness.html');
   await page.evaluate(async () => {

@@ -217,9 +217,10 @@ export function buildDesktopLayout(ctx: AppContext): string {
  <span class="mac-toolbar-title" data-tauri-drag-region>
  ${toolbarTitle}<span class="mac-toolbar-version">v${__APP_VERSION__}${BETA_MODE ? ' β' : ''}</span>
  </span>
- <div class="mac-toolbar-status">
- <span class="status-dot"></span>
- <span>${t('header.live')}</span>
+ <div class="mac-toolbar-status" role="status" aria-atomic="true">
+ <span class="status-dot" aria-hidden="true"></span>
+ <span class="mac-toolbar-live">${t('header.live')}</span>
+ <span class="mac-toolbar-playback">${t('components.playback.historicalPlayback')}</span>
  </div>
  <div class="mac-toolbar-spacer" data-tauri-drag-region></div>
  <div class="region-selector">

@@ -966,6 +966,104 @@ test('the 10-second shell refresh marks a snapshot stale after time crosses the 
   shell.destroy();
 });
 
+async function briefingFixture() {
+  installDom();
+  const { HomeShellOverlay } = await import('../HomeShellOverlay.ts');
+  const shell = new HomeShellOverlay({
+    getPanel: () => undefined,
+    ensurePanel: async () => undefined,
+    contextualProjection: READY_CONTEXTUAL_PROJECTION,
+    contextualSnapshotSource: { get: () => null, subscribe: () => () => {}, hydrate: async () => {} },
+  });
+  shell.mount(document.body);
+  shell.show();
+  type Briefing = import('../../services/home-shell/briefing-view.ts').BriefingView;
+  const renderer = shell as unknown as { renderBriefing(view: Briefing): void };
+  const render = (ids: string[], revision: number) => {
+    renderer.renderBriefing({
+      generatedAt: CONTEXT_NOW + 10_000 * revision,
+      bands: [
+        {
+          kind: 'personal', tone: 'info', label: 'Personal', headline: 'Nearby',
+          entries: [{ situationId: 'storm', text: 'Local storm' }], evidenceNote: 'Local evidence',
+        },
+        {
+          kind: 'changed', tone: 'info', label: 'What changed', headline: 'Changes',
+          entries: [{ text: `Update ${revision}` }], evidenceNote: 'Change log',
+        },
+        {
+          kind: 'critical', tone: revision ? 'critical' : 'info', label: 'Worldwide',
+          headline: `Situation report ${revision}`, evidenceNote: `Coverage ${revision}`,
+          entries: ids.map(situationId => ({ situationId, text: `${situationId} ${revision}` })),
+        },
+      ],
+    });
+  };
+  const bands = () => document.querySelectorAll<HTMLElement>('.hs-band');
+  const worldwide = () => bands()[2]!;
+  render(['storm', 'wind'], 0);
+  const row = worldwide().querySelector<HTMLButtonElement>('button')!;
+  row.focus();
+  return { shell, render, bands, worldwide, row };
+}
+
+test('briefing refresh keeps the active button connected while its position, tone and text change', async t => {
+  const { shell, render, bands, worldwide, row } = await briefingFixture();
+  t.after(() => shell.destroy());
+  let blurs = 0;
+  row.addEventListener('blur', () => { blurs++; });
+  render(['storm', 'wind'], 0);
+  assert.ok(document.activeElement === row && row.isConnected);
+  render(['wind', 'storm', 'rain'], 1);
+  assert.ok(document.activeElement === row && worldwide().querySelectorAll('button')[1] === row);
+  assert.deepEqual([...worldwide().querySelectorAll('.hs-band-line')].map(el => el.textContent),
+    ['wind 1', 'storm 1', 'rain 1']);
+  assert.ok(worldwide().classList.contains('hs-tone-critical'));
+  assert.equal(worldwide().querySelector('.hs-band-headline')?.textContent, 'Situation report 1');
+  assert.equal(worldwide().querySelector('.hs-band-stale')?.textContent, 'Coverage 1');
+  assert.equal(bands()[1]?.querySelector('.hs-band-line')?.textContent, 'Update 1');
+  render(['storm'], 2);
+  assert.ok(document.activeElement === row && worldwide().querySelector('button') === row);
+  assert.equal(row.textContent, 'storm 2');
+  assert.equal(blurs, 0);
+  const state = await import('../../services/insights/insights-state.ts');
+  const previous = state.getRecentEvents();
+  t.after(() => state.setRecentEvents(previous));
+  state.setRecentEvents([{ eventId: 'storm', description: 'Storm dossier', domain: 'weather', severity: 90, at: CONTEXT_NOW }]);
+  row.click();
+  assert.ok(document.querySelector('.hs-dossier--open'));
+  assert.equal(document.querySelector('.hs-dossier--open .hs-dossier-title')?.textContent, 'Storm dossier');
+});
+
+test('a retired briefing row never redirects focus to the same situation in another band or a new occupant', async t => {
+  const { shell, render, bands, worldwide, row } = await briefingFixture();
+  t.after(() => shell.destroy());
+  render(['wind'], 1);
+  assert.equal(row.isConnected, false);
+  assert.equal(bands()[0]?.querySelector('button')?.dataset.situationId, 'storm');
+  assert.equal(worldwide().querySelector('button')?.dataset.situationId, 'wind');
+  assert.equal(document.activeElement?.matches('.hs-band-link'), false);
+  row.click();
+  assert.equal(document.querySelector('.hs-dossier--open'), null);
+  const library = document.querySelector<HTMLButtonElement>('.home-shell-library')!;
+  library.focus();
+  render(['storm', 'wind'], 2);
+  assert.ok(document.activeElement === library);
+});
+
+test('ambiguous old or new briefing rows lose focus instead of guessing which button to keep', async t => {
+  const { shell, render, worldwide, row } = await briefingFixture();
+  t.after(() => shell.destroy());
+  render(['storm', 'storm'], 1);
+  assert.equal(row.isConnected, false);
+  const duplicate = worldwide().querySelector<HTMLButtonElement>('button')!;
+  duplicate.focus();
+  render(['storm'], 2);
+  assert.equal(duplicate.isConnected, false);
+  assert.equal(document.activeElement?.matches('.hs-band-link'), false);
+  assert.equal(worldwide().querySelector('button')?.textContent, 'storm 2');
+});
+
 test('hide and destroy invalidate a pending contextual hydration completion', async () => {
   const happyWindow = installDom();
   const { HomeShellOverlay } = await import('../HomeShellOverlay.ts');

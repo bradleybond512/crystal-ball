@@ -19,14 +19,23 @@ import {
 import { slog } from '@/services/structured-log';
 
 const MAX_VISIBLE = 8;
+const SEARCH_LABELS = {
+  alerts: 'Search alerts · filtered Alert Inbox titles',
+  situations: 'Search situations · active situation names',
+};
+type SearchScope = keyof typeof SEARCH_LABELS;
 type BuiltinCatalogModule = typeof import('@/services/command-palette/built-in-commands');
 
 interface PaletteKey {
   key: string;
   metaKey?: boolean;
   ctrlKey?: boolean;
+  altKey?: boolean;
+  shiftKey?: boolean;
   isComposing?: boolean;
+  repeat?: boolean;
   preventDefault?: () => void;
+  stopPropagation?: () => void;
 }
 
 const CATEGORY_BADGE: Record<PaletteCategory, string> = {
@@ -43,6 +52,7 @@ export interface CommandPalettePanelOptions {
   maxVisible?: number;
   /** Load the standard catalog on first show; custom registries stay ready by default. */
   lazyBuiltins?: boolean;
+  readSearchTitles?: (scope: SearchScope) => readonly string[] | null;
 }
 
 export class CommandPalettePanel {
@@ -57,6 +67,11 @@ export class CommandPalettePanel {
   private cursor = 0;
   private visible = false;
   private readonly maxVisible: number;
+  private readonly readSearchTitles: CommandPalettePanelOptions['readSearchTitles'];
+  private scope: SearchScope | null = null;
+  private readonly heading = document.createElement('div');
+  private readonly back = document.createElement('button');
+  private readonly status = document.createElement('div');
   private mounted = false;
   private mountGeneration = 0;
   private catalogState: 'idle' | 'loading' | 'ready' | 'failed';
@@ -65,6 +80,7 @@ export class CommandPalettePanel {
   constructor(opts: CommandPalettePanelOptions = {}) {
     this.registry = opts.registry ?? getCommandRegistry();
     this.maxVisible = opts.maxVisible ?? MAX_VISIBLE;
+    this.readSearchTitles = opts.readSearchTitles ?? (opts.lazyBuiltins ? () => null : undefined);
     this.catalogState = opts.lazyBuiltins ? 'idle' : 'ready';
 
     this.overlay = document.createElement('div');
@@ -78,21 +94,33 @@ export class CommandPalettePanel {
 
     this.input = document.createElement('input');
     this.input.className = 'cmdk-v2-input';
+    this.input.autocomplete = 'off';
+    this.input.spellcheck = false;
     this.input.placeholder = 'Search commands…';
     this.input.setAttribute('aria-label', 'Command palette search');
-    // Debounce: 420+ commands × 5 keyword fields = ~189 k char comparisons per
-    // keystroke. 50 ms coalesces fast typing without perceptible lag.
-    this.input.addEventListener('input', () => {
-      if (!this.visible) return;
-      this.cancelFilter();
-      this.filterTimer = setTimeout(() => this.refilter(), 50);
-    });
+    this.input.addEventListener('input', this.queueFilter);
+    this.input.addEventListener('compositionstart', () => { if (this.scope) this.cancelFilter(); });
+    this.input.addEventListener('compositionend', event => { if (this.scope) this.queueFilter(event); });
     this.input.addEventListener('keydown', e => this.onKeyDown(e));
 
     this.list = document.createElement('div');
     this.list.className = 'cmdk-v2-list';
     this.list.setAttribute('role', 'listbox');
 
+    this.heading.className = 'cmdk-v2-scope';
+    this.back.className = 'cmdk-v2-back';
+    this.back.type = 'button';
+    this.back.textContent = 'Back to commands';
+    this.back.addEventListener('click', () => {
+      if (!this.scope || !this.visible || !this.overlay.isConnected) return;
+      this.show();
+      this.input.focus();
+    });
+    this.list.addEventListener('keydown', this.onScopedControlKey);
+    this.back.addEventListener('keydown', this.onScopedControlKey);
+    this.status.className = 'cmdk-v2-status';
+    this.status.dir = 'auto';
+    this.status.setAttribute('role', 'status');
     panel.append(this.input, this.list);
     this.overlay.append(panel);
     this.overlay.addEventListener('click', e => {
@@ -105,10 +133,12 @@ export class CommandPalettePanel {
     if (!this.mounted) this.mountGeneration++;
     this.mounted = true;
     parent.append(this.overlay);
+    if (this.readSearchTitles) document.addEventListener('cb:palette-search-scope', this.onScope);
   }
 
   /** Remove the overlay from the DOM. */
   unmount(): void {
+    document.removeEventListener('cb:palette-search-scope', this.onScope);
     this.hide();
     this.mounted = false;
     this.mountGeneration++;
@@ -129,6 +159,7 @@ export class CommandPalettePanel {
 
   show(): void {
     if (!this.mounted || !this.overlay.isConnected) return;
+    this.clearScope();
     if (this.focusTimer !== null) clearTimeout(this.focusTimer);
     this.visible = true;
     this.overlay.hidden = false;
@@ -149,6 +180,85 @@ export class CommandPalettePanel {
     this.focusTimer = null;
     this.visible = false;
     this.overlay.hidden = true;
+    this.clearScope();
+  }
+
+  private readonly onScope = (event: Event): void => {
+    if (!this.mounted || !this.overlay.isConnected || !(event instanceof CustomEvent)) return;
+    const scope = (event as CustomEvent<{ scope?: unknown }>).detail?.scope;
+    if (scope !== 'alerts' && scope !== 'situations') return;
+    this.hide();
+    this.scope = scope;
+    this.visible = true;
+    this.overlay.hidden = false;
+    this.overlay.setAttribute('aria-busy', 'false');
+    this.input.value = '';
+    this.results = [];
+    const label = SEARCH_LABELS[scope];
+    this.input.placeholder = label;
+    this.input.setAttribute('aria-label', label);
+    this.heading.textContent = label;
+    this.heading.append(this.back);
+    this.input.before(this.heading);
+    this.list.before(this.status);
+    this.list.setAttribute('role', 'list');
+    this.list.setAttribute('aria-label', label);
+    this.list.tabIndex = -1;
+    this.refilter();
+    this.input.focus();
+  };
+
+  private clearScope(): void {
+    if (!this.scope) return;
+    this.scope = null;
+    this.heading.remove();
+    this.status.remove();
+    this.status.textContent = '';
+    this.list.replaceChildren();
+    this.list.setAttribute('role', 'listbox');
+    this.list.removeAttribute('aria-label');
+    this.list.removeAttribute('tabindex');
+    this.input.value = '';
+    this.filteredQuery = '';
+    this.input.placeholder = 'Search commands…';
+    this.input.setAttribute('aria-label', 'Command palette search');
+  }
+
+  private renderMatches(scope: SearchScope): void {
+    this.list.replaceChildren();
+    this.list.scrollTop = 0;
+    const query = this.input.value.trim().toLowerCase();
+    if (!query) {
+      this.status.textContent = 'Type to search.';
+      return;
+    }
+    let titles: readonly string[] | null;
+    try {
+      titles = this.readSearchTitles?.(scope) ?? null;
+    } catch {
+      titles = null;
+    }
+    if (!Array.isArray(titles)) {
+      this.status.textContent = 'Search unavailable.';
+      return;
+    }
+    let count = 0;
+    for (const title of titles) {
+      if (typeof title !== 'string' || !title.toLowerCase().includes(query)) continue;
+      count++;
+      if (count > this.maxVisible) continue;
+      const row = document.createElement('div');
+      row.className = 'cmdk-v2-match';
+      row.setAttribute('role', 'listitem');
+      row.textContent = title;
+      this.list.append(row);
+    }
+    const noun = count === 1 ? 'match' : 'matches';
+    if (count > this.maxVisible) {
+      this.status.textContent = `${this.maxVisible} of ${count} ${noun} shown. Refine your search.`;
+      return;
+    }
+    this.status.textContent = count ? `${count} ${noun} shown.` : 'No matches.';
   }
 
   /**
@@ -159,6 +269,15 @@ export class CommandPalettePanel {
   handleKey(event: PaletteKey): boolean {
     return this.onKeyDown(event);
   }
+
+  // Debounce: 420+ commands × 5 keyword fields = ~189 k char comparisons per
+  // keystroke. 50 ms coalesces fast typing without perceptible lag.
+  private readonly queueFilter = (event: Event): void => {
+    if (!this.visible) return;
+    this.cancelFilter();
+    if (this.scope && 'isComposing' in event && event.isComposing) return;
+    this.filterTimer = setTimeout(() => this.refilter(), 50);
+  };
 
   private cancelFilter(): void {
     if (this.filterTimer !== null) clearTimeout(this.filterTimer);
@@ -174,6 +293,10 @@ export class CommandPalettePanel {
     this.cancelFilter();
     if (!this.mounted || !this.overlay.isConnected) return;
     this.filteredQuery = this.input.value;
+    if (this.scope) {
+      this.renderMatches(this.scope);
+      return;
+    }
     this.results = this.registry.search(this.filteredQuery, this.maxVisible);
     if (this.cursor >= this.results.length) {
       this.cursor = Math.max(0, this.results.length - 1);
@@ -257,7 +380,7 @@ export class CommandPalettePanel {
   }
 
   private runAt(idx: number): void {
-    if (!this.mounted || !this.visible || !this.overlay.isConnected || this.catalogState !== 'ready') return;
+    if (this.scope || !this.mounted || !this.visible || !this.overlay.isConnected || this.catalogState !== 'ready') return;
     const result = this.flatResultsInRenderOrder()[idx];
     if (!result) return;
     this.hide();
@@ -290,7 +413,7 @@ export class CommandPalettePanel {
       this.catalogLoad = null;
       this.catalogState = 'ready';
       this.overlay.setAttribute('aria-busy', 'false');
-      if (this.visible) this.refilter();
+      if (this.visible && !this.scope) this.refilter();
     }, (error: unknown) => this.failCatalogLoad(generation, pending, error));
   }
 
@@ -305,7 +428,7 @@ export class CommandPalettePanel {
     this.catalogState = 'failed';
     this.overlay.setAttribute('aria-busy', 'false');
     slog('error', 'palette', 'Builtin catalog failed to load', { fields: { error: String(error).slice(0, 200) } });
-    if (this.visible) this.refilter();
+    if (this.visible && !this.scope) this.refilter();
   }
 
   private renderCatalogStatus(): void {
@@ -324,7 +447,7 @@ export class CommandPalettePanel {
     retry.dataset.action = 'retry-builtin-catalog';
     retry.textContent = 'Retry';
     retry.addEventListener('click', () => {
-      if (!this.mounted || !this.visible || !this.overlay.isConnected) return;
+      if (!this.mounted || !this.visible || !this.overlay.isConnected || !this.list.contains(retry)) return;
       this.beginBuiltinCatalogLoad();
       this.refilter();
       this.input.focus();
@@ -347,14 +470,54 @@ export class CommandPalettePanel {
     return out;
   }
 
+  private readonly onScopedControlKey = (event: KeyboardEvent): void => {
+    if (!this.scope) return;
+    // Keep native button activation and list scrolling out of the underlying HUD.
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown'
+      || (event.currentTarget === this.back && event.key === 'Enter')) {
+      event.stopPropagation();
+      return;
+    }
+    this.onKeyDown(event);
+  };
+
+  private onSearchKey(e: PaletteKey, numbered: boolean): boolean {
+    const tab = e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey;
+    if (!tab && !numbered && e.key !== 'Enter') return false;
+    e.preventDefault?.();
+    e.stopPropagation?.();
+    if (tab) {
+      const stops: HTMLElement[] = [this.input, this.back];
+      if (this.list.scrollHeight > this.list.clientHeight) stops.push(this.list);
+      const current = stops.indexOf(document.activeElement as HTMLElement);
+      stops[(current + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
+    }
+    if (e.key === 'Enter') this.refilter();
+    return true;
+  }
+
   private onKeyDown(e: PaletteKey): boolean {
-    if (!this.visible || e.isComposing) return false;
+    if (!this.visible) return false;
+    if (e.isComposing) {
+      if (this.scope) e.stopPropagation?.();
+      return false;
+    }
     if (e.key === 'Escape') {
       e.preventDefault?.();
+      if (this.scope) e.stopPropagation?.();
       this.hide();
       return true;
     }
     const numbered = (e.metaKey === true || e.ctrlKey === true) && /^[1-9]$/.test(e.key);
+    if (this.scope) return this.onSearchKey(e, numbered);
+    return this.onCommandKey(e, numbered);
+  }
+
+  private onCommandKey(e: PaletteKey, numbered: boolean): boolean {
+    if (e.repeat && (e.key === 'Enter' || numbered)) {
+      e.preventDefault?.();
+      return true;
+    }
     if (!numbered && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return false;
     if (this.needsRefilter()) this.refilter();
     if (e.key === 'ArrowDown') {

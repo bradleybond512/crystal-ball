@@ -1575,7 +1575,19 @@ export class PanelLayoutManager implements AppModule {
  };
  document.addEventListener('cb:map-focus', this._onMapFocus);
  this.cmdkPanel?.unmount();
- this.cmdkPanel = new CommandPalettePanel({ lazyBuiltins: true });
+ this.cmdkPanel = new CommandPalettePanel({
+   lazyBuiltins: true,
+   readSearchTitles: scope => {
+     const key = scope === 'alerts' ? 'unified-alert-inbox' : 'situations';
+     if (this.ctx.panelSettings[key]?.enabled !== true) return null;
+     const panel = this.ctx.panels[key];
+     const ExpectedPanel = scope === 'alerts' ? UnifiedAlertInboxPanel : SituationStorePanel;
+     if (!(panel instanceof ExpectedPanel)) return null;
+     const element = panel.getElement();
+     if (element.hidden || element.classList.contains('hidden')) return null;
+     return panel.searchTitles();
+   },
+ });
  this.cmdkPanel.mount(document.body);
  if (this._onCmdkToggle) document.removeEventListener('cb:toggle-cmdk', this._onCmdkToggle);
  this._onCmdkToggle = () => this.cmdkPanel?.toggle();

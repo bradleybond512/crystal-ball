@@ -1131,6 +1131,7 @@
  "infoTooltip": "<strong>Giám sát Bất thường Khí hậu</strong> Độ lệch nhiệt độ và lượng mưa so với cơ sở 30 ngày. Dữ liệu từ Open-Meteo (phân tích ERA5).<ul><li><strong>Cực đoan</strong>: >5°C hoặc >80mm/ngày lệch</li><li><strong>Trung bình</strong>: >3°C hoặc >40mm/ngày lệch</li></ul>Giám sát 15 vùng xung đột/thiên tai."
  },
  "newsPanel": {
+ "playbackNotice": "Bảng này không theo thời điểm phát lại. Tin tức có thể được cập nhật.",
  "close": "Đóng",
  "summarize": "Tóm tắt bảng này",
  "generatingSummary": "Đang tạo tóm tắt...",

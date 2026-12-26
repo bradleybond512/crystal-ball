@@ -809,6 +809,7 @@
  "infoTooltip": "<strong>Monitor de anomalías climáticas</strong> Desviaciones de temperatura y precipitación con respecto a la línea base de 30 días. Datos de Open-Meteo (reanálisis ERA5).<ul><li><strong>Extremo</strong>: >5°C o >80mm/día de desviación</li><li><strong>Moderado</strong>: >3°C o >40mm/día de desviación</li></ul>Monitorea 15 zonas propensas a conflictos/desastres."
  },
  "newsPanel": {
+ "playbackNotice": "Este panel no sigue la reproducción. Las noticias pueden actualizarse.",
  "close": "Cerca",
  "summarize": "Resumir este panel",
  "generatingSummary": "Generando resumen...",

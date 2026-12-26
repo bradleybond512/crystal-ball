@@ -1131,6 +1131,7 @@
  "infoTooltip": "<strong>Iklim Anomali Izleme</strong> 30 gunluk temel degerden sicaklik ve yagis sapmalari. Veri: Open-Meteo (ERA5 reanaliz).<ul><li><strong>Asiri</strong>: >5 derece veya >80mm/gun sapma</li><li><strong>Orta</strong>: >3 derece veya >40mm/gun sapma</li></ul>15 catisma/afete yatkin bolgeyi izler."
  },
  "newsPanel": {
+ "playbackNotice": "Bu panel oynatma zamanını takip etmez. Haberler güncellenebilir.",
  "close": "Kapat",
  "summarize": "Bu paneli ozetle",
  "generatingSummary": "Ozet hazirlaniyor...",

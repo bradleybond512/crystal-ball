@@ -572,6 +572,7 @@
  "infoTooltip": "<strong>Climate Anomaly Monitor</strong> Temperatur- och nederbördsavvikelser från 30-dagars baslinje. Data från Open-Meteo (ERA5-omanalys).<ul><li><strong>Extrem</strong>: >5°C eller >80 mm/dag avvikelse</li><li><strong>Måttlig</strong>: >3°C eller >40mm/dag avvikelse </li>__ eller störst_5__m/dag-avvikelse </li>__ eller högst </ul>__pron. zoner."
  },
  "newsPanel": {
+ "playbackNotice": "Panelen följer inte uppspelningen. Nyheter kan uppdateras.",
  "close": "Nära",
  "summarize": "Sammanfatta denna panel",
  "generatingSummary": "Genererar sammanfattning...",

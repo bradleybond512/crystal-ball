@@ -141,6 +141,12 @@ export class WelcomeFlow {
   }
 
   private handleKeydown(event: KeyboardEvent): void {
+    if ((event.key === 'Enter' || event.key === ' ')
+      && event.target instanceof HTMLButtonElement && event.target.dataset.action === 'use-location'
+      && (event.repeat || event.target.getAttribute('aria-disabled') === 'true')) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       this.complete();
@@ -225,6 +231,7 @@ export class WelcomeFlow {
     gpsBtn.textContent = 'Use My Location';
     gpsBtn.style.width = '100%';
     gpsBtn.style.padding = 'var(--space-3) var(--space-4)';
+    gpsBtn.dataset.action = 'use-location';
     gpsBtn.addEventListener('click', () => this.requestLocation(gpsBtn));
 
     const skipLink = document.createElement('button');
@@ -246,9 +253,10 @@ export class WelcomeFlow {
   }
 
   private requestLocation(btn: HTMLButtonElement): void {
+    if (btn.getAttribute('aria-disabled') === 'true') return;
     const originalText = btn.textContent;
     btn.textContent = 'Locating...';
-    btn.disabled = true;
+    btn.setAttribute('aria-disabled', 'true');
 
     void locationService.getLocation({ timeoutMs: 8000 })
       .then((fix) => {
@@ -259,7 +267,7 @@ export class WelcomeFlow {
       .catch(() => {
         if (this.completed) return;
         btn.textContent = originalText;
-        btn.disabled = false;
+        btn.removeAttribute('aria-disabled');
       });
   }
 

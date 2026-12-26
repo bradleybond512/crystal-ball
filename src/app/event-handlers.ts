@@ -183,6 +183,7 @@ export class EventHandlerManager implements AppModule {
  document.removeEventListener('visibilitychange', this.boundVisibilityHandler);
  this.boundVisibilityHandler = null;
  }
+ window.removeEventListener('storage', this.boundDisabledFeedsHandler);
  if (this.boundDesktopExternalLinkHandler) {
  document.removeEventListener('click', this.boundDesktopExternalLinkHandler, true);
  this.boundDesktopExternalLinkHandler = null;
@@ -281,6 +282,72 @@ export class EventHandlerManager implements AppModule {
  this.unbindSearch = unbind;
   }
 
+  private readonly boundDisabledFeedsHandler = (event: StorageEvent): void => {
+ if (event.key !== STORAGE_KEYS.disabledFeeds && event.key !== null) return;
+ this.syncDisabledFeeds(event);
+  };
+
+  private readonly pendingDisabledFeeds = new Map<string, boolean>();
+
+  private readDisabledFeeds(event?: StorageEvent): Set<string> | undefined {
+ try {
+ const storage = window.localStorage;
+ if (event && event.storageArea !== storage) return;
+ // A later write may already have superseded this queued event.
+ const raw = storage.getItem(STORAGE_KEYS.disabledFeeds);
+ const names: unknown = raw === null ? [] : JSON.parse(raw);
+ if (!Array.isArray(names) || !names.every(name => typeof name === 'string')) return;
+ const stored = new Set<string>(names);
+ for (const [name, disabled] of this.pendingDisabledFeeds) {
+ if (stored.has(name) === disabled) this.pendingDisabledFeeds.delete(name);
+ }
+ return stored;
+ } catch {
+ return;
+ }
+  }
+
+  private updateDisabledSources(next: Set<string>): boolean {
+ const current = this.ctx.disabledSources;
+ if (current.size === next.size && [...next].every(name => current.has(name))) return false;
+ this.ctx.disabledSources = next;
+ this.ctx.newsSnapshot.getSnapshot();
+ return true;
+  }
+
+  private withPendingFeeds(stored: Set<string>): Set<string> {
+ const next = new Set(stored);
+ for (const [name, disabled] of this.pendingDisabledFeeds) {
+ if (disabled) next.add(name);
+ else next.delete(name);
+ }
+ return next;
+  }
+
+  private syncDisabledFeeds(event?: StorageEvent): void {
+ const stored = this.readDisabledFeeds(event);
+ if (stored && this.updateDisabledSources(this.withPendingFeeds(stored))) this.ctx.unifiedSettings?.refreshSourceToggles();
+  }
+
+  private setSourcesEnabled(names: string[], enabled: boolean): void {
+ const stored = this.readDisabledFeeds();
+ const next = this.withPendingFeeds(stored ?? this.ctx.disabledSources);
+ let changed = false;
+ for (const name of names) {
+ if (next.has(name) !== enabled) continue;
+ changed = true;
+ if (enabled) next.delete(name);
+ else next.add(name);
+ if (stored?.has(name) === !enabled) this.pendingDisabledFeeds.delete(name);
+ else this.pendingDisabledFeeds.set(name, !enabled);
+ }
+ this.updateDisabledSources(next);
+ if (!changed || !this.pendingDisabledFeeds.size) return;
+ saveToStorage(STORAGE_KEYS.disabledFeeds, [...next]);
+ // The storage helper can silently drop a write. Retire only confirmed choices.
+ this.readDisabledFeeds();
+  }
+
   private setupEventListeners(): void {
  this.bindSearch();
 
@@ -299,6 +366,8 @@ export class EventHandlerManager implements AppModule {
 
  this.initDownloadDropdown();
 
+ window.addEventListener('storage', this.boundDisabledFeedsHandler);
+ this.syncDisabledFeeds();
  window.addEventListener('storage', (e) => {
  if (e.key === STORAGE_KEYS.panels && e.newValue) {
  try {
@@ -908,23 +977,8 @@ export class EventHandlerManager implements AppModule {
  this.applyPanelSettings();
  },
  getDisabledSources: () => this.ctx.disabledSources,
- toggleSource: (name: string) => {
- if (this.ctx.disabledSources.has(name)) {
- this.ctx.disabledSources.delete(name);
- } else {
- this.ctx.disabledSources.add(name);
- }
- this.ctx.newsSnapshot.getSnapshot();
- saveToStorage(STORAGE_KEYS.disabledFeeds, [...this.ctx.disabledSources]);
- },
- setSourcesEnabled: (names: string[], enabled: boolean) => {
- for (const name of names) {
- if (enabled) this.ctx.disabledSources.delete(name);
- else this.ctx.disabledSources.add(name);
- }
- this.ctx.newsSnapshot.getSnapshot();
- saveToStorage(STORAGE_KEYS.disabledFeeds, [...this.ctx.disabledSources]);
- },
+ toggleSource: (name: string) => this.setSourcesEnabled([name], this.ctx.disabledSources.has(name)),
+ setSourcesEnabled: (names, enabled) => this.setSourcesEnabled(names, enabled),
  getAllSourceNames: () => this.getAllSourceNames(),
  getLocalizedPanelName: (key: string, fallback: string) => this.getLocalizedPanelName(key, fallback),
  isDesktopApp: this.ctx.isDesktopApp,

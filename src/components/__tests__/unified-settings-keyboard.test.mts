@@ -430,6 +430,168 @@ for (const [opener, toolbar, expected] of [
   });
 }
 
+async function sourceSync(t: import('node:test').TestContext, beforeSetup?: string | null, dropFirstWrite = false) {
+  const { NewsSnapshot } = await import('../../services/news-snapshot.ts');
+  const newsSnapshot = new NewsSnapshot();
+  const names = ['Alpha News', 'Bravo News'];
+  const key = 'crystalball-disabled-feeds';
+  const writes: string[][] = [];
+  const ctx = {
+    container: document.body, panelSettings: {}, panels: {}, isDesktopApp: false,
+    newsSnapshot, disabledSources: new Set<string>(), unifiedSettings: null,
+  } as unknown as import('../../app/app-context.ts').AppContext;
+  if (beforeSetup === null) {
+    localStorage.setItem(key, '["Alpha News"]');
+    ctx.disabledSources.add('Alpha News');
+  }
+  newsSnapshot.bindScope(() => ({
+    scope: { variant: 'full', language: 'en', query: '', configSignature: 'fixture' },
+    sources: names.map(label => ({
+      sourceId: label, label, category: 'news', configuredUrl: 'https://fixture.invalid/',
+      enabled: !ctx.disabledSources.has(label),
+    })),
+  }));
+  const snapshotsAtWrite: (string[] | undefined)[] = [];
+  const snapshots: string[][] = [];
+  newsSnapshot.subscribe(view => snapshots.push(view.sources.filter(row => !row.enabled).map(row => row.label)));
+  const reads = t.mock.method(newsSnapshot, 'getSnapshot');
+  const modules: Record<string, unknown> = {
+    '@/components/UnifiedSettings': { UnifiedSettings },
+    '@/config': { STORAGE_KEYS: { disabledFeeds: key }, FEEDS: { news: names.map(name => ({ name })) }, INTEL_SOURCES: [] },
+    '@/services/app-activity': { onActivityChange: () => () => {} },
+    '@/utils': {
+      debounce: () => () => {},
+      saveToStorage(name: string, value: string[]) {
+        assert.equal(name, key);
+        snapshotsAtWrite.push(snapshots[snapshots.length - 1]);
+        writes.push([...value]);
+        if (dropFirstWrite && writes.length === 1) return;
+        localStorage.setItem(name, JSON.stringify(value));
+      },
+    },
+  };
+  const source = readFileSync(new URL('../../app/event-handlers.ts', import.meta.url), 'utf8');
+  const compiled = ts.transpileModule(source.replace(/import\.meta\.env/g, 'viteEnv'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const module = {} as typeof import('../../app/event-handlers.ts');
+  new Function('require', 'exports', 'viteEnv', compiled)((id: string) => modules[id] ?? {}, module, {});
+  const owner = new module.EventHandlerManager(ctx, {} as import('../../app/event-handlers.ts').EventHandlerCallbacks);
+  t.after(() => { owner.destroy(); newsSnapshot.destroy(); localStorage.removeItem(key); });
+  if (beforeSetup === null) deliver(null, browser.localStorage, null);
+  else if (beforeSetup !== undefined) deliver(beforeSetup);
+  owner.setupUnifiedSettings();
+  owner.init();
+  const settings = ctx.unifiedSettings!;
+  settings.open('sources');
+  const root = document.getElementById('unifiedSettingsModal')!;
+  const row = (name: string) => root.querySelector<HTMLElement>(`[data-source="${name} News"]`)!;
+  const count = () => root.querySelector('#usSourcesCounter')?.textContent;
+  function deliver(raw: string | null, area = browser.localStorage, eventKey: string | null = key, newValue = raw) {
+    if (raw === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, raw);
+    browser.dispatchEvent(new browser.StorageEvent('storage', { key: eventKey, storageArea: area, newValue }));
+  }
+  return { owner, settings, ctx, root, row, count, deliver, snapshots, snapshotsAtWrite, reads, writes, key };
+}
+
+test('delivered source preferences preserve the filtered view and later bulk writes retain other changes', async t => {
+  const { root, row, count, deliver, snapshots, reads, writes, key } = await sourceSync(t);
+  const filter = browser.document.querySelector<typeof browser.HTMLInputElement.prototype>('.sources-search input')!;
+  filter.focus();
+  filter.value = 'bravo';
+  filter.dispatchEvent(new browser.Event('input', { bubbles: true }));
+  const bravo = row('Bravo');
+  const none = root.querySelector<HTMLButtonElement>('.sources-select-none')!;
+  deliver('["Alpha News"]');
+  assert.ok(document.activeElement === filter);
+  assert.equal(filter.value, 'bravo');
+  assert.ok(!row('Alpha') && row('Bravo') === bravo);
+  assert.deepEqual(snapshots, [['Alpha News']]);
+  assert.deepEqual(writes, []);
+  none.click();
+  assert.deepEqual(writes.map(names => names.sort()), [['Alpha News', 'Bravo News']]);
+  assert.equal(count(), '0/2 enabled');
+  assert.deepEqual(snapshots.at(-1), ['Alpha News', 'Bravo News']);
+  const readCount = reads.mock.callCount();
+  none.click();
+  filter.value = 'no matches';
+  filter.dispatchEvent(new browser.Event('input', { bubbles: true }));
+  root.querySelector<HTMLButtonElement>('.sources-select-all')!.click();
+  assert.equal(writes.length, 1);
+  assert.equal(reads.mock.callCount(), readCount);
+  assert.deepEqual(JSON.parse(localStorage.getItem(key)!).sort(), ['Alpha News', 'Bravo News']);
+});
+
+test('remote source updates use current storage, retain focused rows and handle removals without echo', async t => {
+  const { row, count, deliver, snapshots, writes, key } = await sourceSync(t);
+  const alpha = row('Alpha');
+  alpha.tabIndex = 0;
+  alpha.setAttribute('aria-pressed', 'true');
+  alpha.focus();
+  deliver('["Alpha News"]', browser.localStorage, key, '["Bravo News"]');
+  assert.ok(row('Alpha') === alpha && document.activeElement === alpha);
+  assert.equal(alpha.classList.contains('active'), false);
+  assert.equal(alpha.getAttribute('aria-pressed'), 'false');
+  assert.equal(alpha.querySelector('.source-toggle-checkbox')?.textContent, '');
+  assert.equal(count(), '1/2 enabled');
+  deliver(null);
+  assert.equal(alpha.classList.contains('active'), true);
+  assert.equal(alpha.getAttribute('aria-pressed'), 'true');
+  assert.equal(alpha.querySelector('.source-toggle-checkbox')?.textContent, '✓');
+  assert.equal(count(), '2/2 enabled');
+  deliver('["Bravo News"]');
+  deliver(null, browser.localStorage, null);
+  assert.equal(count(), '2/2 enabled');
+  assert.deepEqual(snapshots, [['Alpha News'], [], ['Bravo News'], []]);
+  assert.deepEqual(writes, []);
+});
+
+test('source sync ignores malformed, unrelated and unchanged storage, then detaches on destroy', async t => {
+  const { owner, ctx, count, deliver, snapshots, reads, writes } = await sourceSync(t);
+  deliver('["Alpha News"]');
+  const readCount = reads.mock.callCount();
+  for (const raw of ['{', '{}', 'null', '"Alpha News"', '["Bravo News",null]', '["Alpha News","Alpha News"]']) deliver(raw);
+  deliver('[]', browser.sessionStorage);
+  deliver('[]', browser.localStorage, 'unrelated');
+  assert.equal(count(), '1/2 enabled');
+  assert.deepEqual(ctx.disabledSources, new Set(['Alpha News']));
+  assert.equal(reads.mock.callCount(), readCount);
+  owner.destroy();
+  deliver('["Bravo News"]');
+  assert.deepEqual(ctx.disabledSources, new Set(['Alpha News']));
+  assert.deepEqual(snapshots, [['Alpha News']]);
+  assert.deepEqual(writes, []);
+});
+
+test('closed Settings preserves unknown disabled source names across a later individual change', async t => {
+  const { settings, row, deliver, snapshots, writes } = await sourceSync(t);
+  settings.close();
+  const previous = row('Alpha');
+  deliver('["Alpha News","Retired","Alpha News"]');
+  assert.deepEqual(snapshots, [['Alpha News']]);
+  assert.deepEqual(writes, []);
+  assert.ok(previous.classList.contains('active'));
+  settings.open('sources');
+  assert.equal(row('Alpha').classList.contains('active'), false);
+  row('Alpha').click();
+  assert.deepEqual(writes, [['Retired']]);
+  assert.deepEqual(snapshots, [['Alpha News'], []]);
+});
+
+test('hidden Sources reflects updates on return without stealing focus or saving preferences', async t => {
+  const { root, row, count, deliver, writes } = await sourceSync(t);
+  root.querySelector<HTMLButtonElement>('[data-tab="panels"]')!.click();
+  const search = root.querySelector<HTMLInputElement>('.panels-search input')!;
+  search.focus();
+  deliver('["Alpha News"]');
+  assert.ok(document.activeElement === search);
+  root.querySelector<HTMLButtonElement>('[data-tab="sources"]')!.click();
+  assert.equal(row('Alpha').classList.contains('active'), false);
+  assert.equal(count(), '1/2 enabled');
+  assert.deepEqual(writes, []);
+});
+
 test('place callbacks run after Settings closes and preserve the Places tab', () => {
   const seen: boolean[] = [];
   const { settings, overlay } = mount({ openCreatePlace: () => seen.push(overlay.classList.contains('active')), openEditPlace: (id: string) => { assert.equal(id, 'place-1'); seen.push(overlay.classList.contains('active')); } });
@@ -1147,4 +1309,159 @@ test('Sources stays at zero with an empty catalog and retired preferences', () =
   assert.equal(overlay.querySelectorAll('.source-toggle-item').length, 0);
   assert.equal(overlay.querySelector('#usSourcesCounter')?.textContent, '0/0 enabled');
   assert.deepEqual(disabled, new Set(['Retired feed']));
+});
+
+for (const action of ['row', 'filtered None']) {
+  for (const timing of ['before setup', 'queued', 'queued same source']) {
+    test(`source preferences: ${action} respects a remote disable (${timing})`, async t => {
+      const same = timing === 'queued same source';
+      const remote = same ? '["Bravo News"]' : '["Alpha News"]';
+      const { root, row, count, ctx, key, writes, snapshots, snapshotsAtWrite } =
+        await sourceSync(t, timing === 'before setup' ? remote : undefined);
+      if (timing === 'before setup') {
+        assert.equal(count(), '1/2 enabled');
+        assert.equal(row('Alpha').getAttribute('aria-pressed'), 'false');
+        assert.deepEqual(snapshots, [['Alpha News']]);
+      }
+      const filter = browser.document.querySelector<typeof browser.HTMLInputElement.prototype>('.sources-search input')!;
+      filter.value = 'bravo';
+      filter.dispatchEvent(new browser.Event('input', { bubbles: true }));
+      assert.ok(!row('Alpha'));
+      assert.equal(row('Bravo').getAttribute('aria-pressed'), 'true');
+      if (timing !== 'before setup') localStorage.setItem(key, remote);
+      if (action === 'row') row('Bravo').click();
+      else root.querySelector<HTMLButtonElement>('.sources-select-none')!.click();
+
+      const expected = same ? ['Bravo News'] : ['Alpha News', 'Bravo News'];
+      assert.deepEqual(JSON.parse(localStorage.getItem(key)!).sort(), expected);
+      assert.deepEqual(ctx.disabledSources, new Set(expected));
+      assert.deepEqual(writes.map(names => names.sort()), same ? [] : [expected]);
+      assert.deepEqual(snapshotsAtWrite, same ? [] : [expected], 'news scope changes before persistence');
+      assert.deepEqual(snapshots[snapshots.length - 1], expected);
+      assert.equal(row('Bravo').getAttribute('aria-pressed'), 'false');
+      assert.equal(count(), same ? '1/2 enabled' : '0/2 enabled');
+      if (timing !== 'before setup') {
+        const published = snapshots.length;
+        browser.dispatchEvent(new browser.StorageEvent('storage', { key, storageArea: browser.localStorage, newValue: remote }));
+        assert.deepEqual(ctx.disabledSources, new Set(expected));
+        assert.equal(snapshots.length, published);
+        assert.equal(writes.length, same ? 0 : 1);
+      }
+    });
+  }
+}
+
+test('source preferences: a clear before listener setup removes the stale startup selection', async t => {
+  const { ctx, row, count, snapshots, writes, key } = await sourceSync(t, null);
+  assert.equal(localStorage.getItem(key), null);
+  assert.deepEqual(ctx.disabledSources, new Set());
+  assert.equal(row('Alpha').getAttribute('aria-pressed'), 'true');
+  assert.equal(count(), '2/2 enabled');
+  assert.deepEqual(snapshots, [[]]);
+  assert.deepEqual(writes, []);
+});
+
+test('source preferences: filtered All enables a remotely disabled source even when local memory is unchanged', async t => {
+  const { ctx, root, row, count, writes, key } = await sourceSync(t);
+  const filter = browser.document.querySelector<typeof browser.HTMLInputElement.prototype>('.sources-search input')!;
+  filter.value = 'bravo';
+  filter.dispatchEvent(new browser.Event('input', { bubbles: true }));
+  assert.ok(!row('Alpha'));
+  localStorage.setItem(key, '["Bravo News"]');
+  assert.deepEqual(ctx.disabledSources, new Set());
+  root.querySelector<HTMLButtonElement>('.sources-select-all')!.click();
+  assert.deepEqual(writes, [[]]);
+  assert.deepEqual(JSON.parse(localStorage.getItem(key)!), []);
+  assert.deepEqual(ctx.disabledSources, new Set());
+  assert.equal(row('Bravo').getAttribute('aria-pressed'), 'true');
+  assert.equal(count(), '2/2 enabled');
+});
+
+for (const action of ['row', 'filtered None']) {
+  for (const remote of ['none', 'queued', 'delivered']) {
+    test(`source preferences: ${action} retains a failed disable (remote change: ${remote})`, async t => {
+      const { ctx, root, row, key, writes, count, snapshotsAtWrite, deliver } = await sourceSync(t, undefined, true);
+      row('Alpha').click();
+      assert.equal(localStorage.getItem(key), null);
+      assert.equal(row('Alpha').getAttribute('aria-pressed'), 'false');
+      const unrelated = '["Retired"]';
+      if (remote === 'delivered') deliver(unrelated);
+      if (remote === 'queued') localStorage.setItem(key, unrelated);
+      assert.deepEqual(writes, [['Alpha News']], 'no automatic retry');
+      assert.equal(count(), '1/2 enabled');
+      if (action === 'row') row('Bravo').click();
+      else {
+        const filter = browser.document.querySelector<typeof browser.HTMLInputElement.prototype>('.sources-search input')!;
+        filter.value = 'bravo';
+        filter.dispatchEvent(new browser.Event('input', { bubbles: true }));
+        assert.ok(!row('Alpha'));
+        root.querySelector<HTMLButtonElement>('.sources-select-none')!.click();
+      }
+      const expected = ['Alpha News', 'Bravo News'];
+      if (remote !== 'none') expected.push('Retired');
+      assert.deepEqual(JSON.parse(localStorage.getItem(key)!).sort(), expected);
+      assert.deepEqual(ctx.disabledSources, new Set(expected));
+      assert.deepEqual(snapshotsAtWrite, [['Alpha News'], ['Alpha News', 'Bravo News']]);
+      assert.equal(count(), '0/2 enabled');
+      if (remote === 'queued') {
+        browser.dispatchEvent(new browser.StorageEvent('storage', { key, storageArea: browser.localStorage, newValue: unrelated }));
+        assert.deepEqual(ctx.disabledSources, new Set(expected));
+      }
+      deliver('["Bravo News"]');
+      assert.deepEqual(ctx.disabledSources, new Set(['Bravo News']));
+      assert.equal(writes.length, 2);
+    });
+  }
+}
+
+test('source preferences: a failed enable followed by a disable persists a same-size swap', async t => {
+  const { row, ctx, key, writes, snapshotsAtWrite } = await sourceSync(t, '["Alpha News"]', true);
+  row('Alpha').click();
+  assert.equal(localStorage.getItem(key), '["Alpha News"]');
+  assert.equal(row('Alpha').getAttribute('aria-pressed'), 'true');
+  row('Bravo').click();
+  assert.deepEqual(writes, [[], ['Bravo News']]);
+  assert.deepEqual(snapshotsAtWrite, [[], ['Bravo News']]);
+  assert.deepEqual(ctx.disabledSources, new Set(['Bravo News']));
+  assert.equal(localStorage.getItem(key), '["Bravo News"]');
+});
+
+test('source preferences: undoing a failed disable needs no write and leaves no pending edit', async t => {
+  const { row, count, key, writes, ctx } = await sourceSync(t, undefined, true);
+  row('Alpha').click();
+  row('Alpha').click();
+  assert.equal(count(), '2/2 enabled');
+  assert.deepEqual(writes, [['Alpha News']]);
+  assert.equal(localStorage.getItem(key), null);
+  row('Bravo').click();
+  assert.deepEqual(ctx.disabledSources, new Set(['Bravo News']));
+  assert.deepEqual(writes, [['Alpha News'], ['Bravo News']]);
+});
+
+test('source preferences: remote acknowledgement retires a failed edit before a later remote reversal', async t => {
+  const { row, count, writes, deliver, ctx } = await sourceSync(t, undefined, true);
+  row('Alpha').click();
+  deliver('["Alpha News"]');
+  assert.equal(count(), '1/2 enabled');
+  deliver('[]');
+  assert.equal(row('Alpha').getAttribute('aria-pressed'), 'true');
+  row('Bravo').click();
+  assert.deepEqual(ctx.disabledSources, new Set(['Bravo News']));
+  assert.deepEqual(writes, [['Alpha News'], ['Bravo News']]);
+});
+
+test('source preferences: filtered None on an already disabled pending row does not retry or republish', async t => {
+  const { row, root, reads, snapshots, writes, key } = await sourceSync(t, undefined, true);
+  row('Alpha').click();
+  const readCount = reads.mock.callCount();
+  const filter = browser.document.querySelector<typeof browser.HTMLInputElement.prototype>('.sources-search input')!;
+  filter.value = 'alpha';
+  filter.dispatchEvent(new browser.Event('input', { bubbles: true }));
+  assert.ok(!row('Bravo'));
+  root.querySelector<HTMLButtonElement>('.sources-select-none')!.click();
+  assert.deepEqual(writes, [['Alpha News']]);
+  assert.equal(localStorage.getItem(key), null);
+  assert.equal(reads.mock.callCount(), readCount);
+  assert.deepEqual(snapshots, [['Alpha News']]);
+  assert.equal(row('Alpha').getAttribute('aria-pressed'), 'false');
 });

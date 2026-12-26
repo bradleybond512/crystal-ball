@@ -456,6 +456,46 @@ for (const order of ['registry first', 'Classic first']) {
   });
 }
 
+for (const modifier of ['metaKey', 'ctrlKey'] as const) {
+  test(`Classic Search consumes ${modifier}+Shift+O outside its input until hidden or closed`, async t => {
+    const { button, modal, key, counts } = await searchShortcuts(t);
+    const toggle = t.mock.fn();
+    document.addEventListener('cb:toggle-home-shell', toggle);
+    t.after(() => document.removeEventListener('cb:toggle-home-shell', toggle));
+    const press = () => key(modifier, document.activeElement!, { key: 'O', shiftKey: true });
+    modal.registerSource('place', [{ id: 'river', title: 'River', data: {} }]);
+    modal.open();
+    const input = document.querySelector<HTMLInputElement>('.search-input')!;
+    const results = document.querySelector<HTMLElement>('.search-results')!;
+    input.value = 'river';
+    input.dispatchEvent(new browser.Event('input') as unknown as Event);
+    assert.ok(results.querySelector('.search-result-item.selected'));
+    assert.equal(press(), false, 'typing retains the original input policy');
+    assert.ok(document.activeElement === input);
+    results.tabIndex = 0;
+    results.focus();
+    for (const target of [results, document.body, button]) {
+      if (target === document.body) results.blur();
+      if (target === button) button.focus();
+      assert.ok(document.activeElement === target);
+      assert.equal(press(), true);
+      assert.equal(toggle.mock.callCount(), 0);
+      assert.ok(modal.isOpen() && document.activeElement === target);
+      assert.equal(input.value, 'river');
+      assert.deepEqual(counts(), [0, 0]);
+    }
+    const overlay = document.querySelector<HTMLElement>('.search-overlay')!;
+    overlay.hidden = true;
+    assert.ok(press());
+    assert.equal(toggle.mock.callCount(), 1);
+    overlay.hidden = false;
+    modal.close();
+    button.focus();
+    assert.ok(press());
+    assert.equal(toggle.mock.callCount(), 2);
+  });
+}
+
 test('reinstalling the registry after Classic Search still leaves Control+K with a single owner', async t => {
   const { button, modal, panel, key, counts } = await searchShortcuts(t);
   const replacement = installShortcuts();

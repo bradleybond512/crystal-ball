@@ -2354,6 +2354,15 @@ Evidence: [#2093](https://github.com/bradleybond512/crystal-ball/pull/2093) cove
 Exit condition: In a signed Mac build using isolated first-run state, open Welcome from its keyboard opener, activate Skip or Continue and immediately press Escape. Check that focus stays on the opener after both the transition and its timeout. Without Escape, confirm that the next step gets focus once. Do not reset actual onboarding data.
 Review after: 2026-12-27
 
+### UX-179 — Submit Welcome interests just once
+
+Repeated Continue presses during a transition can send duplicate selections and leave Welcome blank. Accept only the first submission from that step.
+
+Status: MONITOR
+Evidence: [#2094](https://github.com/bradleybond512/crystal-ball/pull/2094) prevents duplicate Continue submissions and an empty dialog.
+Exit condition: In a signed Mac build with an isolated first-run fixture and VoiceOver, skip location and activate Continue twice by pointer and keyboard. Confirm one submission, one usable Sources step and a working Escape key.
+Review after: 2026-12-28
+
 ### UX-100 — Align the NOW marker with the 4D time scale
 
 Center NOW on the same track coordinate used for events and dragging in both text directions. Keep zoom and playback behavior unchanged.
@@ -2846,6 +2855,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-177 | Retain keyboard focus while Welcome locates you | MONITOR | [#2092](https://github.com/bradleybond512/crystal-ball/pull/2092) keeps Escape and Tab available and blocks repeated requests while pending. Signed Mac and VoiceOver checks remain open. |
 | UX-180 | Require a fresh Enter press on the next Welcome step | MONITOR | [#2126](https://github.com/bradleybond512/crystal-ball/pull/2126) covers synthetic autorepeat and ordinary keyboard input; signed Mac acceptance is open. |
 | UX-178 | Keep focus outside a closing Welcome dialog | MONITOR | [#2093](https://github.com/bradleybond512/crystal-ball/pull/2093) discards delayed step changes after completion. |
+| UX-179 | Submit Welcome interests just once | MONITOR | [#2094](https://github.com/bradleybond512/crystal-ball/pull/2094) prevents duplicate Continue submissions and an empty dialog. Signed Mac and VoiceOver checks remain open. |
 | UX-100 | Align the NOW marker with the 4D time scale | DONE | [#2019](https://github.com/bradleybond512/crystal-ball/pull/2019) covers marker alignment, drag mapping and adjacent targets in both text directions. |
 | UX-147 | Stabilize the playback slider during dragging | MONITOR | [#2059](https://github.com/bradleybond512/crystal-ball/pull/2059) checks fixed pointer drags from latest and playing states in an offline Chromium fixture; packaged Mac verification remains open. |
 | UX-101 | Keep 4D events clickable during refresh | DONE | [#2020](https://github.com/bradleybond512/crystal-ball/pull/2020) covers held clicks during playback and refresh, updated tooltips and retiring replaced events. |

@@ -37,6 +37,8 @@ export class HomePostureBand {
     this.evidence.textContent = 'Evidence and plan';
     this.onEvidence = callbacks.openEvidence;
     this.evidence.addEventListener('click', this.onEvidence);
+    this.commit.addEventListener('keydown', preventRepeatedActivation);
+    this.evidence.addEventListener('keydown', preventRepeatedActivation);
     this.announcement.setAttribute('role', 'status');
     this.announcement.setAttribute('aria-live', 'polite');
     this.announcement.setAttribute('aria-atomic', 'true');
@@ -65,15 +67,20 @@ export class HomePostureBand {
 
   update(snapshot: WorldSnapshot | null | undefined, now: number): void {
     if (this.destroyed) return;
+    const hadCommitFocus = document.activeElement === this.commit && canFocus(this.commit);
     this.selectedMove = undefined;
-    if (!snapshot) {
+    if (snapshot) {
+      const selection = HomePostureBand.select(snapshot, now);
+      this.renderPosture(snapshot, selection);
+      this.renderAxes(snapshot, selection.board);
+      this.renderMove(snapshot, selection);
+    } else {
       this.renderUnavailable(snapshot === undefined);
-      return;
     }
-    const selection = HomePostureBand.select(snapshot, now);
-    this.renderPosture(snapshot, selection);
-    this.renderAxes(snapshot, selection.board);
-    this.renderMove(snapshot, selection);
+    if (hadCommitFocus && this.commit.hidden && canFocus(this.evidence)
+      && (document.activeElement === this.commit || document.activeElement === document.body)) {
+      this.evidence.focus({ preventScroll: true });
+    }
   }
 
   private renderUnavailable(pending: boolean): void {
@@ -156,6 +163,8 @@ export class HomePostureBand {
     this.destroyed = true;
     this.unbindMoves();
     this.evidence.removeEventListener('click', this.onEvidence);
+    this.commit.removeEventListener('keydown', preventRepeatedActivation);
+    this.evidence.removeEventListener('keydown', preventRepeatedActivation);
     this.selectedMove = undefined;
     this.commit.hidden = true;
     this.element.replaceChildren();
@@ -166,6 +175,19 @@ export class HomePostureBand {
     this.semanticKey = key;
     this.announcement.textContent = text;
   }
+}
+
+function canFocus(button: HTMLButtonElement): boolean {
+  if (!button.isConnected || button.matches(':disabled') || button.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+  for (let parent: HTMLElement | null = button; parent; parent = parent.parentElement) {
+    const style = window.getComputedStyle(parent);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+  }
+  return true;
+}
+
+function preventRepeatedActivation(event: KeyboardEvent): void {
+  if (event.repeat && (event.key === ' ' || event.key === 'Enter')) event.preventDefault();
 }
 
 function node(tag: string, className: string, text = ''): HTMLElement {

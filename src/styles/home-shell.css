@@ -585,12 +585,13 @@ body.is-desktop-macos .home-shell-ribbon {
 /* Floating raised-glass sheet, not a square full-height drawer. */
 .hs-dossier {
   position: absolute;
-  top: 10px;
+  top: max(10px, var(--hs-topbar-h, 48px));
   right: 10px;
   bottom: 10px;
   width: 60vw;
   max-width: 960px;
-  min-width: 480px;
+  min-width: min(480px, 100% - 20px);
+  overflow-wrap: anywhere;
   z-index: 2;
   background: var(--mat-solid-1);
   border: none;
@@ -617,6 +618,7 @@ body.is-desktop-macos .hs-dossier {
 
 .hs-dossier-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 14px 18px;
@@ -735,6 +737,31 @@ body.is-desktop-macos .hs-dossier {
   font-size: var(--text-xs);
   padding: 4px 11px;
   cursor: pointer;
+}
+
+@media (max-width: 500px), (max-height: 480px) {
+  .hs-dossier {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .hs-dossier-header,
+  .hs-dossier-body,
+  .hs-dossier-ask {
+    flex: none;
+  }
+
+  .hs-dossier-body { overflow: visible; }
+
+  .hs-dossier-actions {
+    order: -1;
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 500px) {
+  .hs-dossier-body { display: block; }
 }
 
 /* ── Panel focus host (Phase 4) ─────────────────────────────────── */

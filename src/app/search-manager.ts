@@ -22,6 +22,7 @@ import { STOCK_EXCHANGES, FINANCIAL_CENTERS, CENTRAL_BANKS, COMMODITY_HUBS } fro
 import { trackSearchResultSelected, trackCountrySelected } from '@/services/analytics';
 import { getSavedPlaces, type SavedPlace } from '@/services/saved-places';
 import { t } from '@/services/i18n';
+import { isTypingTarget } from '@/services/keyboard/shortcut-registry';
 import { saveToStorage, setTheme } from '@/utils';
 import { CountryIntelManager } from '@/app/country-intel';
 
@@ -29,7 +30,7 @@ export interface SearchManagerCallbacks {
   openCountryBriefByCode: (code: string, country: string) => void;
 }
 
-function isVisiblePalette(root: HTMLElement): boolean {
+function isVisibleOwner(root: HTMLElement): boolean {
   if (root.closest('[hidden], [inert], [aria-hidden="true"], .closing')) return false;
   for (let node: HTMLElement | null = root; node; node = node.parentElement) {
     const style = window.getComputedStyle(node);
@@ -238,18 +239,27 @@ export class SearchManager implements AppModule {
  this.boundKeydownHandler = (e: KeyboardEvent) => {
  if (!(e.metaKey || e.ctrlKey) || e.key !== 'k' || e.defaultPrevented || e.isComposing) return;
  for (const palette of document.querySelectorAll<HTMLElement>('.cmdk-v2-overlay')) {
- if (!isVisiblePalette(palette)) continue;
+ if (!isVisibleOwner(palette)) continue;
  if (e.repeat || e.target === palette.querySelector('.cmdk-v2-input')) e.preventDefault();
  return;
  }
+ if (e.repeat) {
  e.preventDefault();
- if (e.repeat) return;
+ return;
+ }
  if (this.ctx.searchModal?.isOpen()) {
+ e.preventDefault();
  this.ctx.searchModal.close();
- } else {
+ return;
+ }
+ for (const owner of document.querySelectorAll<HTMLElement>('body.home-shell-active > .home-shell, .library-overlay')) {
+ if (!isVisibleOwner(owner)) continue;
+ if (isTypingTarget(e.target)) e.preventDefault();
+ return;
+ }
+ e.preventDefault();
  this.updateSearchIndex();
  this.ctx.searchModal?.open();
- }
  };
  document.addEventListener('keydown', this.boundKeydownHandler);
   }

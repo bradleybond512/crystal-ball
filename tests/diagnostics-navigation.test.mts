@@ -401,6 +401,7 @@ async function searchShortcuts(t: import('node:test').TestContext) {
     });
     return exports;
   }
+  dependencies['@/services/keyboard/shortcut-registry'] = load('src/services/keyboard/shortcut-registry.ts');
   dependencies['@/components'] = load('src/components/SearchModal.ts');
   const { SearchManager } = load('src/app/search-manager.ts') as typeof import('../src/app/search-manager.ts');
   const ctx = {
@@ -611,6 +612,93 @@ for (const modifier of ['metaKey', 'ctrlKey'] as const) {
       key(modifier, target, { isComposing: true });
       assert.deepEqual(counts(), [0, 0], target.tagName);
       assert.ok(!modal.isOpen() && !panel.isVisible());
+    }
+  });
+
+  for (const surface of ['pin picker', 'dossier', 'Library']) {
+    test(`${modifier}+K preserves the ${surface} editor without opening a background search`, async t => {
+      const { button, modal, panel, key, counts } = await searchShortcuts(t);
+      const root = document.createElement('div');
+      root.className = surface === 'Library' ? 'library-overlay' : 'home-shell';
+      if (surface !== 'Library') document.body.classList.add('home-shell-active');
+      t.after(() => document.body.classList.remove('home-shell-active'));
+      if (surface === 'pin picker') root.innerHTML = '<div class="hs-pin-picker"><input class="hs-pin-input" role="combobox"></div>';
+      if (surface === 'dossier') root.innerHTML = '<aside class="hs-dossier hs-dossier--open"><div class="hs-dossier-ask"><input type="search"></div></aside>';
+      if (surface === 'Library') root.innerHTML = '<header class="library-topbar"><input type="search" class="library-search"></header>';
+      root.append(button);
+      document.body.append(root);
+      const input = root.querySelector('input')!;
+      input.value = 'river levels';
+      input.focus();
+      input.setSelectionRange(2, 7);
+      for (const repeat of [false, true]) {
+        assert.ok(key(modifier, input, { repeat }));
+        assert.deepEqual(counts(), [0, 0]);
+        assert.ok(document.activeElement === input && !modal.isOpen() && !panel.isVisible());
+        assert.equal(input.value, 'river levels');
+        assert.deepEqual([input.selectionStart, input.selectionEnd], [2, 7]);
+      }
+      button.focus();
+      assert.ok(key(modifier));
+      assert.ok(panel.isVisible() && !modal.isOpen());
+      assert.deepEqual(counts(), [1, 0]);
+    });
+  }
+
+  for (const rootClass of ['home-shell', 'library-overlay']) {
+    test(`${modifier}+K reaches the reinstalled palette registry from ${rootClass} buttons`, async t => {
+      const { button, editor, modal, panel, key, counts } = await searchShortcuts(t);
+      const replacement = installShortcuts();
+      t.after(() => replacement.destroy());
+      const root = document.createElement('div');
+      root.className = rootClass;
+      if (rootClass === 'home-shell') document.body.classList.add('home-shell-active');
+      t.after(() => document.body.classList.remove('home-shell-active'));
+      root.append(editor, button);
+      document.body.append(root);
+      editor.focus();
+      assert.ok(key(modifier));
+      assert.ok(document.activeElement === editor);
+      button.focus();
+      assert.ok(key(modifier, button, { repeat: true }));
+      assert.deepEqual(counts(), [0, 0]);
+      assert.ok(key(modifier));
+      assert.deepEqual(counts(), [1, 0]);
+      assert.ok(panel.isVisible() && !modal.isOpen());
+    });
+  }
+
+  test(`${modifier}+K routes outside editors to Classic Search only with inactive Home and Library`, async t => {
+    const { editor, modal, panel, key, counts } = await searchShortcuts(t);
+    t.after(() => document.body.classList.remove('home-shell-active'));
+    let indexed = 0;
+    function expectClassic() {
+      editor.focus();
+      assert.ok(key(modifier));
+      assert.ok(modal.isOpen() && !panel.isVisible());
+      assert.deepEqual(counts(), [0, ++indexed]);
+      modal.close();
+    }
+    for (const rootClass of ['home-shell', 'library-overlay']) {
+      const root = document.createElement('div');
+      root.className = rootClass;
+      document.body.append(root);
+      if (rootClass === 'home-shell') {
+        expectClassic();
+        document.body.classList.add('home-shell-active');
+      }
+      editor.focus();
+      assert.ok(key(modifier));
+      assert.ok(document.activeElement === editor && !modal.isOpen() && !panel.isVisible());
+      assert.deepEqual(counts(), [0, indexed]);
+      for (const [attr, value] of inactiveRoots) {
+        root.setAttribute(attr, attr === 'class' ? rootClass + ' ' + value : value);
+        expectClassic();
+        root.removeAttribute(attr);
+        root.className = rootClass;
+      }
+      root.remove();
+      document.body.classList.remove('home-shell-active');
     }
   });
 

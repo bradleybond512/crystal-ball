@@ -170,7 +170,37 @@ export class UnifiedSettings {
  }
  };
 
+ this.overlay.addEventListener('keydown', (event) => {
+   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.isComposing || event.defaultPrevented) return;
+   const active = event.target;
+   if (!(active instanceof HTMLElement) || !active.matches('button.panel-toggle-item, button.source-toggle-item')) return;
+   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+   if (document.querySelector('.setup-wizard-overlay, .cmdk-v2-overlay:not([hidden])')) return;
+   const group = active.parentElement;
+   if (!group) return;
+   const rows = [...group.querySelectorAll<HTMLElement>('button')];
+   const at = rows.indexOf(active);
+   let next = at;
+   switch (event.key) {
+     case 'ArrowLeft':
+     case 'ArrowRight': {
+       const rtl = getComputedStyle(group).direction === 'rtl';
+       next += (event.key === 'ArrowRight') === rtl ? -1 : 1;
+       break;
+     }
+     case 'ArrowUp': { next--; break; }
+     case 'ArrowDown': { next++; break; }
+     case 'Home': { next = 0; break; }
+     case 'End': { next = rows.length - 1; break; }
+   }
+   event.preventDefault();
+   rows[next]?.focus();
+ });
  this.overlay.addEventListener('focusin', (event) => {
+   const active = event.target;
+   if (active instanceof HTMLElement && active.matches('button.panel-toggle-item, button.source-toggle-item')) {
+      for (const row of active.parentElement?.querySelectorAll('button') ?? []) row.tabIndex = row === active ? 0 : -1;
+   }
  this.focusedControl = event.target instanceof HTMLElement ? event.target : null;
  if (this.focusedControl?.matches('.unified-settings-region-pill')) {
  this.focusedControl.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -842,7 +872,7 @@ export class UnifiedSettings {
  <div class="panels-search">
  <input type="text" placeholder="${t('header.filterPanels')}" value="${escapeHtml(this.panelFilter)}" />
  </div>
- <div class="panel-toggle-grid" id="usPanelToggles"></div>
+ <div class="panel-toggle-grid" role="toolbar" aria-label="${escapeHtml(t('header.tabPanels'))}" id="usPanelToggles"></div>
  <div class="sources-footer panels-footer">
  <span class="sources-counter panels-counter" id="usPanelsCounter"></span>
  <button class="panels-select-all">${t('common.selectAll')}</button>
@@ -856,7 +886,7 @@ export class UnifiedSettings {
  <div class="sources-search">
  <input type="text" placeholder="${t('header.filterSources')}" value="${escapeHtml(this.sourceFilter)}" />
  </div>
- <div class="sources-toggle-grid" id="usSourceToggles"></div>
+ <div class="sources-toggle-grid" role="toolbar" aria-label="${escapeHtml(t('header.tabSources'))}" id="usSourceToggles"></div>
  <div class="sources-footer">
  <span class="sources-counter" id="usSourcesCounter"></span>
  <button class="sources-select-all">${t('common.selectAll')}</button>
@@ -1542,14 +1572,19 @@ export class UnifiedSettings {
   private renderPanelsTab(): void {
  const container = this.overlay.querySelector('#usPanelToggles');
  if (!container) return;
+ const prior = container.querySelector<HTMLButtonElement>('button:focus')?.dataset.panel;
 
  const entries = this.getVisiblePanelEntries();
  container.innerHTML = entries.map(([key, panel]) => `
- <div class="panel-toggle-item ${panel.enabled ? 'active' : ''}" data-panel="${escapeHtml(key)}">
- <div class="panel-toggle-checkbox">${panel.enabled ? '✓' : ''}</div>
+ <button type="button" aria-pressed="${Boolean(panel.enabled)}" class="panel-toggle-item ${panel.enabled ? 'active' : ''}" data-panel="${escapeHtml(key)}">
+ <span aria-hidden="true" class="panel-toggle-checkbox">${panel.enabled ? '✓' : ''}</span>
  <span class="panel-toggle-label">${escapeHtml(this.config.getLocalizedPanelName(key, panel.name))}</span>
- </div>
+ </button>
  `).join('');
+ const rows = [...container.querySelectorAll('button')];
+ const selected = rows.find(row => row.dataset.panel === prior);
+ for (const row of rows) row.tabIndex = row === (selected ?? rows[0]) ? 0 : -1;
+ if (prior !== undefined && document.activeElement === document.body) (selected ?? this.overlay.querySelector<HTMLInputElement>('.panels-search input'))?.focus();
  this.updatePanelsCounter();
   }
 
@@ -1629,6 +1664,7 @@ export class UnifiedSettings {
   private renderSourcesGrid(): void {
  const container = this.overlay.querySelector('#usSourceToggles');
  if (!container) return;
+ const prior = container.querySelector<HTMLButtonElement>('button:focus')?.dataset.source;
 
  const sources = this.getVisibleSourceNames();
  const disabled = this.config.getDisabledSources();
@@ -1637,12 +1673,16 @@ export class UnifiedSettings {
  const isEnabled = !disabled.has(source);
  const escaped = escapeHtml(source);
  return `
- <div class="source-toggle-item ${isEnabled ? 'active' : ''}" data-source="${escaped}">
- <div class="source-toggle-checkbox">${isEnabled ? '✓' : ''}</div>
+ <button type="button" aria-pressed="${isEnabled}" class="source-toggle-item ${isEnabled ? 'active' : ''}" data-source="${escaped}">
+ <span aria-hidden="true" class="source-toggle-checkbox">${isEnabled ? '✓' : ''}</span>
  <span class="source-toggle-label">${escaped}</span>
- </div>
+ </button>
  `;
  }).join('');
+ const rows = [...container.querySelectorAll('button')];
+ const selected = rows.find(row => row.dataset.source === prior);
+ for (const row of rows) row.tabIndex = row === (selected ?? rows[0]) ? 0 : -1;
+ if (prior !== undefined && document.activeElement === document.body) (selected ?? this.overlay.querySelector<HTMLInputElement>('.sources-search input'))?.focus();
   }
 
   private updateSourcesCounter(): void {

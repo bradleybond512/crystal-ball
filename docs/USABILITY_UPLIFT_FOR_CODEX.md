@@ -2686,6 +2686,15 @@ Evidence: [#2123](https://github.com/bradleybond512/crystal-ball/pull/2123) cove
 Exit condition: In the identified installed macOS build, populate each hub panel from synthetic data while hidden, clear the list, then reveal the panel and wait through the update timer. Verify the empty message, zero count, matching panel diagnostics and no old links. Restore the identical list and confirm a map action fires exactly once.
 Review after: 2026-12-27
 
+### UX-191 — Preserve keyboard focus when summary controls disappear
+
+Keep keyboard users in the same panel when Stop becomes Close. Return focus to the summary button when dismissing the result, unless focus already moved elsewhere.
+
+Status: MONITOR
+Evidence: [#2109](https://github.com/bradleybond512/crystal-ball/pull/2109) covers Stop, Close, empty streams, fallback results and stale controls.
+Exit condition: In a signed Mac build with VoiceOver and synthetic summaries, verify focus from Stop to Close and back to the launcher. Check empty streams, fallback results and unrelated focus.
+Review after: 2026-12-28
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -2924,6 +2933,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-202 | Keep foreground keyboard events out of the Analyst HUD | MONITOR | [#2149](https://github.com/bradleybond512/crystal-ball/pull/2149) checks foreground Tab and Escape handling. |
 | UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 | UX-190 | Keep panel methodology disclosures in sync | MONITOR | [Candidate #2108](https://github.com/bradleybond512/crystal-ball/pull/2108) adds focused synthetic regression coverage; hosted checks and installed macOS VoiceOver acceptance remain open. |
+| UX-191 | Preserve keyboard focus when summary controls disappear | MONITOR | [#2109](https://github.com/bradleybond512/crystal-ball/pull/2109) covers Stop, Close, empty streams, fallback results and stale controls. Signed Mac and VoiceOver checks remain open. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

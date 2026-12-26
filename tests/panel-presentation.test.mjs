@@ -70,6 +70,7 @@ function harness(t, { hidden = false, io = true, populated = false, summary } = 
     'src/services/intelligence/domain-dependency.ts': {
       getDomainDependencyGraph: () => new Proxy({}, { get: (_, name) => forbidden(`dependency graph ${String(name)}`) }),
     },
+    'src/services/economic.ts': { getTechReadinessRankings: forbidden('rankings') },
     'src/services/correlation/learned-rules.ts': { LEARNED_RULE_PREFIX: 'learned:' },
   };
   const modules = new Map();
@@ -235,6 +236,141 @@ for (const name of ['AlertFatigueDashboardPanel', 'CorrelationMapPanel']) {
     h.visibility(false);
     assert.equal(h.builds.length, before, 'destroyed panel must not execute captured or pending work');
   });
+}
+
+function readiness(t) {
+  const h = harness(t);
+  const first = Promise.withResolvers();
+  const score = {
+    country: 'GBR', countryName: 'Fixture', rank: 1, score: 65,
+    components: { internet: 70, mobile: 50, broadband: 60, rdSpend: 80 },
+  };
+  const rankings = t.mock.fn(async () => [score]);
+  rankings.mock.mockImplementationOnce(() => first.promise);
+  h.load('src/services/economic.ts').getTechReadinessRankings = rankings;
+  const { createPanelHealthRegistry } = h.load('src/services/diagnostics/panel-health-registry.ts');
+  const registry = createPanelHealthRegistry({ now: () => h.ClockDate.now() });
+  h.load('src/services/diagnostics/diagnostics-state.ts').getPanelHealthRegistry = () => registry;
+  const health = () => registry.get('tech-readiness');
+  const panel = h.mount(h.load('src/components/TechReadinessPanel.ts').TechReadinessPanel);
+  const root = panel.getElement();
+  const fresh = spy(panel, 'markFresh');
+  const io = h.observers[0];
+  return { h, first, score, rankings, health, panel, root, fresh, io };
+}
+
+test('Tech Readiness: an expired ranking count clears while refreshing and stays clear after failure', async t => {
+  const { h, first, score, rankings, panel, root, io } = readiness(t);
+  io.emit(true);
+  const old = panel.refresh();
+  first.resolve([score]);
+  await old;
+  h.settle();
+  const count = () => root.querySelector('.panel-count')?.textContent;
+  assert.equal(count(), '1');
+  h.advance(6 * 60 * 60 * 1000);
+  const next = Promise.withResolvers();
+  rankings.mock.mockImplementationOnce(() => next.promise);
+  const pending = panel.refresh();
+  h.settle();
+  const progressCount = count();
+  next.reject(new Error('Synthetic unavailable'));
+  await pending;
+  h.settle();
+  assert.equal(root.querySelector('.error-message')?.textContent, 'common.failedTechReadiness');
+  assert.deepEqual([progressCount, count()], ['0', '0']);
+});
+
+test('Tech Readiness: a previous offscreen result cannot replace an error six hours later', async t => {
+  const { h, first, score, rankings, health, panel, root, fresh, io } = readiness(t);
+  io.emit(false);
+  const old = panel.refresh();
+  first.resolve([score]);
+  await old;
+  h.settle();
+  assert.ok(!root.querySelector('.readiness-name'));
+  h.advance(6 * 60 * 60 * 1000);
+  rankings.mock.mockImplementationOnce(async () => []);
+  await panel.refresh();
+  io.emit(true);
+  h.settle();
+  assert.equal(root.querySelector('.error-message')?.textContent, 'common.noDataAvailable');
+  assert.ok(!root.querySelector('.readiness-name'));
+  assert.equal(fresh.length, 0);
+  assert.equal(health().lastError, 'common.noDataAvailable');
+});
+
+for (const outcome of ['success', 'reject']) {
+  test(`Tech Readiness: late ${outcome} after destruction cannot update a retired panel`, async t => {
+    const { h, first, panel, score, rankings } = readiness(t);
+    const errors = spy(panel, 'showError');
+    const pending = panel.refresh();
+    const counts = spy(panel, 'setCount');
+    const signal = panel.signal;
+    panel.destroy();
+    assert.equal(signal.aborted, true);
+    if (outcome === 'success') first.resolve([score]);
+    else first.reject(new Error('Synthetic late error'));
+    await pending;
+    h.settle();
+    assert.equal(errors.length, 0);
+    assert.equal(counts.length, 0);
+    await panel.refresh();
+    assert.equal(rankings.mock.callCount(), 1);
+  });
+}
+
+for (const stage of ['fast', 'slow', 'offscreen']) {
+  for (const outcome of ['empty', 'reject']) {
+    test(`Tech Readiness: ${stage} ${outcome} survives pending progress and permits retry`, async t => {
+      const { h, first, score, rankings, health, panel, root, fresh, io } = readiness(t);
+      io.emit(stage !== 'offscreen');
+      const pending = panel.refresh();
+      await panel.refresh();
+      assert.equal(rankings.mock.callCount(), 1, 'coalesce concurrent requests');
+      if (stage === 'slow') {
+        h.settle();
+        assert.equal(root.querySelector('.tech-fetch-title')?.textContent, 'components.techReadiness.fetchingData');
+        assert.equal(root.querySelectorAll('.tech-indicator-item').length, 4);
+        assert.equal(health().lastDataUpdateAt, undefined);
+        assert.notEqual(health().status, 'healthy');
+        assert.equal(fresh.length, 0);
+      }
+
+      if (outcome === 'empty') first.resolve([]);
+      else first.reject(new Error('Synthetic unavailable'));
+      await pending;
+      const expected = outcome === 'empty' ? 'common.noDataAvailable' : 'common.failedTechReadiness';
+      assert.equal(root.querySelector('.error-message')?.textContent, expected);
+      if (stage === 'offscreen') io.emit(true);
+      h.settle();
+      assert.equal(root.querySelector('.error-message')?.textContent, expected);
+      assert.ok(!root.querySelector('.tech-fetch-progress'));
+      assert.equal(health().lastError, expected);
+      assert.equal(health().status, 'failing');
+      assert.equal(health().lastDataUpdateAt, undefined);
+      assert.equal(fresh.length, 0);
+
+      await panel.refresh();
+      h.settle();
+      assert.equal(root.querySelector('.readiness-name')?.textContent, score.countryName);
+      assert.equal(root.querySelector('.panel-count')?.textContent, '1');
+      assert.equal(health().status, 'healthy');
+      assert.equal(health().lastError, undefined);
+      assert.equal(health().lastDataUpdateAt, NOW);
+      assert.equal(fresh.length, 1);
+      h.advance(6 * 60 * 60 * 1000 - 1);
+      await panel.refresh();
+      assert.equal(rankings.mock.callCount(), 2);
+      h.advance(1);
+      await panel.refresh();
+      h.settle();
+      assert.equal(rankings.mock.callCount(), 3);
+      assert.equal(fresh.length, 2);
+      assert.equal(health().lastDataUpdateAt, NOW + 6 * 60 * 60 * 1000);
+      assert.equal(root.querySelector('.readiness-name')?.textContent, score.countryName);
+    });
+  }
 }
 
 test('opt-in waits for first IO result, keeps only latest callback, and drains once on first true delivery', (t) => {

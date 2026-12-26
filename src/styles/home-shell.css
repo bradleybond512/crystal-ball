@@ -35,6 +35,33 @@ body.home-shell-active #panelsGrid {
   content-visibility: hidden;
 }
 
+/* A short window makes the covered Classic scroll container a tab stop. */
+body.home-shell-active #app > .main-content,
+body.home-shell-active #app > .mac-shell > .mac-content > .mac-content-body > .main-content,
+body.home-shell-active #app > .mac-shell > .mac-content > .mac-content-toolbar > .playback-control > .playback-panel {
+  overflow-y: hidden;
+}
+
+/* Preserve Classic hover and active colors without delaying focus on return. */
+body:not(.home-shell-active) #mapPinBtn,
+body:not(.home-shell-active) #app > .header :is(.copy-link-btn, .download-btn) {
+  transition-property: background-color, border-color, color;
+}
+
+/* Keep covered controls and the scrollable sidebar nav out of the tab order.
+   The toolbar and summary strip still expose their live status text. */
+body.home-shell-active :is(
+  #app > .header,
+  #app > .mac-shell > .mac-sidebar,
+  #app > .mac-shell > .mac-content > .mac-content-toolbar
+) :is(button, a[href], select, input, textarea, summary, [tabindex], [contenteditable="true"]),
+body.home-shell-active #app > .mac-shell > .mac-sidebar > .mac-sidebar-nav,
+body.home-shell-active #mapSection > .panel-header > #mapPinBtn,
+body.home-shell-active .cb-summary-strip :is(.cb-summary-strip-seg, .cb-summary-strip-chevron) {
+  visibility: hidden;
+  transition: none;
+}
+
 .home-shell-map {
   position: absolute;
   inset: 0;

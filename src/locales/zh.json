@@ -1131,6 +1131,7 @@
  "infoTooltip": "<strong>气候异常监测</strong>温度和降水相对于30天基线的偏差。数据来自Open-Meteo（ERA5再分析）。<ul><li><strong>极端</strong>：>5°C或>80mm/天偏差</li><li><strong>中等</strong>：>3°C或>40mm/天偏差</li></ul>监测15个冲突/灾害多发区域。"
  },
  "newsPanel": {
+ "playbackNotice": "此面板不跟随回放时间。新闻可能会更新。",
  "close": "关闭",
  "summarize": "总结此面板",
  "generatingSummary": "正在生成摘要...",

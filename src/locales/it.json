@@ -809,6 +809,7 @@
  "infoTooltip": "<strong>Monitor delle anomalie climatiche</strong> Deviazioni di temperatura e precipitazioni rispetto al riferimento di 30 giorni. Dati da Open-Meteo (rianalisi ERA5).<ul><li><strong>Estremo</strong>: deviazione >5°C o >80 mm/giorno</li><li><strong>Moderato</strong>: deviazione >3°C o >40 mm/giorno</li></ul>Monitor 15 zone soggette a conflitti/disastri."
  },
  "newsPanel": {
+ "playbackNotice": "Questo pannello non segue la riproduzione. Le notizie possono aggiornarsi.",
  "close": "Vicino",
  "summarize": "Riassumi questo pannello",
  "generatingSummary": "Generazione riassunto...",

@@ -1271,6 +1271,7 @@
  "infoTooltip": "<strong>Monitor klimatických anomálií</strong> Odchylky teploty a srážek od 30denního průměru. Data z Open-Meteo (reanlýza ERA5).<ul><li><strong>Extrémní</strong>: odchylka >5°C nebo >80mm/den</li><li><strong>Mírná</strong>: odchylka >3°C nebo >40mm/den</li></ul>Monitoruje 15 zón náchylných ke konfliktům/katastrofám."
  },
  "newsPanel": {
+ "playbackNotice": "Tento panel nesleduje čas přehrávání. Zprávy se mohou aktualizovat.",
  "close": "Zavřít",
  "summarize": "Shrnout tento panel",
  "generatingSummary": "Generuji souhrn...",

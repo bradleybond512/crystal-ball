@@ -991,10 +991,6 @@ export class EventHandlerManager implements AppModule {
   }
 
   restoreSnapshot(snapshot: DashboardSnapshot): void {
- for (const panel of Object.values(this.ctx.newsPanels)) {
- panel.showLoading();
- }
-
  const events = snapshot.events as ClusteredEvent[];
  this.ctx.latestClusters = events;
 

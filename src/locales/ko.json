@@ -1249,6 +1249,7 @@
  "infoTooltip": "<strong>기후 이상 모니터</strong> 30일 기준선 대비 기온 및 강수량 편차. Open-Meteo (ERA5 재분석) 데이터.<ul><li><strong>극심</strong>: >5°C 또는 >80mm/일 편차</li><li><strong>보통</strong>: >3°C 또는 >40mm/일 편차</li></ul>15개 분쟁/재해 취약 지역을 모니터링합니다."
  },
  "newsPanel": {
+ "playbackNotice": "이 패널은 재생 시점과 연동되지 않습니다. 뉴스가 업데이트될 수 있습니다.",
  "close": "닫기",
  "summarize": "이 패널 요약",
  "generatingSummary": "요약 생성 중...",

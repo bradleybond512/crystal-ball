@@ -51,6 +51,10 @@ export class NewsPanel extends Panel {
 
   constructor(id: string, title: string) {
  super({ id, title, showCount: true, trackActivity: true });
+ const notice = document.createElement('div');
+ notice.className = 'news-playback-notice';
+ notice.textContent = t('components.newsPanel.playbackNotice');
+ this.header.after(notice);
  this.createDeviationIndicator();
  this.createSummarizeButton();
  this.setupActivityTracking();

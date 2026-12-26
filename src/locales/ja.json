@@ -1131,6 +1131,7 @@
  "infoTooltip": "<strong>気候異常モニター</strong> 30日間ベースラインからの気温・降水量の偏差。Open-Meteo（ERA5再解析）のデータ。<ul><li><strong>極端</strong>: >5°Cまたは>80mm/日の偏差</li><li><strong>中程度</strong>: >3°Cまたは>40mm/日の偏差</li></ul>15の紛争/災害多発ゾーンを監視。"
  },
  "newsPanel": {
+ "playbackNotice": "このパネルは再生時刻に連動しません。ニュースは更新されることがあります。",
  "close": "閉じる",
  "summarize": "このパネルを要約",
  "generatingSummary": "要約を生成中...",

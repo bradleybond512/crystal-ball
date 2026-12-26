@@ -304,6 +304,7 @@ export class HomeShellOverlay {
     this.unmountImessageNotice = mountImessagePausedNotice(viewport);
 
     this.deckEl = el('section', 'home-shell-deck');
+    this.deckEl.addEventListener('keydown', this.onDeckKeydown);
     this.contextualEl = el('section', 'home-shell-contextual');
     this.contextualEl.setAttribute('aria-labelledby', 'home-shell-contextual-title');
     this.contextualEl.addEventListener('focusout', (event) => {
@@ -454,6 +455,7 @@ export class HomeShellOverlay {
     this.hide();
     this.unmountImessageNotice?.();
     this.unmountImessageNotice = null;
+    this.deckEl?.removeEventListener('keydown', this.onDeckKeydown);
     this.unmountGhostNotice?.();
     this.unmountGhostNotice = null;
     if (this._onOpenDossier) {
@@ -1028,16 +1030,8 @@ export class HomeShellOverlay {
       this.setPins(togglePin(this.pins, key)); // renderDeck rebuilds a fresh, empty picker
       return;
     }
-    if (action === 'unpin') {
-      this.setPins(togglePin(this.pins, key));
-      return;
-    }
-    if (action === 'move-left') {
-      this.setPins(movePin(this.pins, key, -1));
-      return;
-    }
-    if (action === 'move-right') {
-      this.setPins(movePin(this.pins, key, 1));
+    if (action === 'unpin' || action === 'move-left' || action === 'move-right') {
+      this.editDeck(target, key, action);
       return;
     }
     if (action === 'open') {
@@ -1046,6 +1040,38 @@ export class HomeShellOverlay {
     }
     if (action === 'context-open') {
       this.openInFocus(key);
+    }
+  }
+
+  private readonly onDeckKeydown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Enter' || !event.repeat || !(event.target instanceof HTMLElement)) return;
+    const action = event.target.dataset.action;
+    if (action === 'unpin' || action === 'move-left' || action === 'move-right') event.preventDefault();
+  };
+
+  private editDeck(target: HTMLElement, key: string, action: 'unpin' | 'move-left' | 'move-right'): void {
+    const source = target.closest('button[data-action]');
+    const index = this.pins.indexOf(key);
+    if (index === -1 || !source || !this.deckEl?.contains(source)) return;
+    const direction = action === 'move-left' ? -1 : 1;
+    const next = action === 'unpin' ? togglePin(this.pins, key) : movePin(this.pins, key, direction);
+    if (next[index] === key) return;
+    const restore = document.activeElement === source;
+    this.setPins(next);
+    if (!restore || !this.visible || document.activeElement !== document.body) return;
+
+    const focusKey = action === 'unpin' ? next[index] ?? next[index - 1] : key;
+    const cards = this.deckEl.querySelectorAll<HTMLElement>('.hs-card');
+    const card = [...cards].find(item => item.dataset.panelKey === focusKey);
+    if (action !== 'unpin') {
+      card?.querySelector<HTMLElement>(`button[data-action="${action}"]`)?.focus();
+      return;
+    }
+    const title = card?.querySelector<HTMLElement>('.hs-card-title')
+      ?? this.deckEl.querySelector<HTMLElement>('.hs-deck-header > span:first-child');
+    if (title) {
+      title.tabIndex = -1;
+      title.focus();
     }
   }
 

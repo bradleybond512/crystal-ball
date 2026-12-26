@@ -2707,6 +2707,10 @@ Show usable stock and commodity prices including zero, render missing changes ne
 
 Retire queued sector cells on errors, including direct rate-limit messages, and accept only finite changes while retaining zero. Verify delayed display, focus-independent recovery and freshness with synthetic sectors. Keep provider requests, credential gates and other panels unchanged.
 
+### UX-197 — Keep sector names stable across the first refresh
+
+Use configured names for known sector symbols when the heatmap starts from cached data. Preserve unknown labels, values and order. Compare initial and refreshed display with offline fixtures. This standard UI repair leaves acquisition, storage and analysis unchanged.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -2949,6 +2953,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-194 | Keep Tech Readiness progress from replacing errors | DONE | [#2112](https://github.com/bradleybond512/crystal-ball/pull/2112) covers empty rankings, failures, deferred display and retry behavior. |
 | UX-195 | Keep partial market quotes from interrupting other panels | DONE | [#2113](https://github.com/bradleybond512/crystal-ball/pull/2113) covers partial quotes, missing changes, zero prices, queued rows, direct commodity rate-limit errors and Finnhub status. |
 | UX-196 | Keep stale sector readings out of the heatmap | DONE | [#2114](https://github.com/bradleybond512/crystal-ball/pull/2114) covers finite changes, deferred display, direct rate-limit errors and identical retries. |
+| UX-197 | Keep sector names stable across the first refresh | DONE | [#2115](https://github.com/bradleybond512/crystal-ball/pull/2115) covers initial and refreshed sector names, order, zero values and unknown symbols. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

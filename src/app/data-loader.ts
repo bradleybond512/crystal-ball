@@ -1599,7 +1599,10 @@ export class DataLoaderManager implements AppModule {
 
  const hydratedSectors = getHydratedData('sectors') as GetSectorSummaryResponse | undefined;
  if (hydratedSectors?.sectors?.length) {
- const mapped = hydratedSectors.sectors.map((s) => ({ name: s.name, change: s.change }));
+ const mapped = hydratedSectors.sectors.map((s) => ({
+ name: SECTORS.find(sector => sector.symbol === s.symbol)?.name ?? s.name,
+ change: s.change,
+ }));
  (this.ctx.panels.heatmap as HeatmapPanel).renderHeatmap(mapped);
  } else {
  const sectorsResult = await fetchMultipleStocks(

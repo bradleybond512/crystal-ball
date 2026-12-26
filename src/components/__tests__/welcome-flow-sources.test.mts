@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
+import type { LocationFix } from '../../services/location.ts';
 import { RUNTIME_FEATURES } from '../../services/runtime-config.ts';
 
 function installDom(): Window {
@@ -259,11 +260,20 @@ test('Escape cancels onboarding effects from an outstanding location lookup', as
   const { locationService } = await import('../../services/location.ts');
   const { WelcomeFlow } = await import('../WelcomeFlow.ts');
   const originalGetLocation = locationService.getLocation.bind(locationService);
-  let resolveLocation!: (value: { lat: number; lon: number; timestamp: number; source: 'browser' }) => void;
-  const pendingLocation = new Promise<{ lat: number; lon: number; timestamp: number; source: 'browser' }>((resolve) => {
+  let resolveLocation!: (value: LocationFix) => void;
+  const pendingLocation = new Promise<LocationFix>((resolve) => {
     resolveLocation = resolve;
   });
-  locationService.getLocation = () => pendingLocation;
+  const requests: unknown[] = [];
+  locationService.getLocation = (options) => { requests.push(options); return pendingLocation; };
+  const trigger = document.createElement('button');
+  document.body.append(trigger);
+  trigger.focus();
+  function press(key: string, shiftKey = false) {
+    const event = new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, true);
+  }
   let locations = 0;
   let completions = 0;
 
@@ -273,12 +283,25 @@ test('Escape cancels onboarding effects from an outstanding location lookup', as
       onComplete: () => { completions += 1; },
     });
     flow.show();
-    const useLocation = [...happyWindow.document.querySelectorAll<HTMLButtonElement>('button')]
+    const useLocation = [...document.querySelectorAll('button')]
       .find((button) => button.textContent === 'Use My Location');
     assert.ok(useLocation);
     useLocation.click();
-    useLocation.dispatchEvent(new happyWindow.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    resolveLocation({ lat: 41.8, lon: -87.6, timestamp: Date.now(), source: 'browser' });
+    assert.equal(useLocation.disabled, false);
+    assert.equal(useLocation.getAttribute('aria-disabled'), 'true');
+    assert.equal(useLocation.textContent, 'Locating...');
+    assert.equal(document.activeElement === useLocation, true);
+    useLocation.click();
+    press('Enter');
+    press(' ');
+    assert.deepEqual(requests, [{ timeoutMs: 8000 }]);
+    press('Tab', true);
+    assert.equal(document.activeElement?.textContent, 'Skip for now');
+    press('Tab');
+    assert.equal(document.activeElement === useLocation, true);
+    press('Escape');
+    assert.equal(document.activeElement === trigger, true);
+    resolveLocation({ lat: 41.8, lon: -87.6, accuracy: 20, timestamp: Date.now(), source: 'browser' });
     await pendingLocation;
     await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -288,4 +311,45 @@ test('Escape cancels onboarding effects from an outstanding location lookup', as
     locationService.getLocation = originalGetLocation;
     happyWindow.document.body.replaceChildren();
   }
+});
+
+test('location denial restores retry without stealing Skip focus, then success advances once', async t => {
+  installDom();
+  document.body.classList.add('animations-paused');
+  t.after(() => { document.body.replaceChildren(); });
+  const { locationService, LocationRequestError } = await import('../../services/location.ts');
+  const { WelcomeFlow } = await import('../WelcomeFlow.ts');
+  let deny!: (error: Error) => void;
+  const pending = new Promise<LocationFix>((_, reject) => { deny = reject; });
+  const fix: LocationFix = { lat: 0, lon: 38, accuracy: 10, timestamp: Date.now(), source: 'browser' };
+  let requests = 0;
+  t.mock.method(locationService, 'getLocation', () => ++requests === 1 ? pending : Promise.resolve(fix));
+  const locations: number[][] = [];
+  const flow = new WelcomeFlow({ onLocationSet: (lat, lon) => locations.push([lat, lon]) });
+  flow.show();
+  const [useLocation, skip] = document.querySelectorAll('button');
+  assert.ok(useLocation && skip);
+  useLocation.click();
+  skip.focus();
+  deny(new LocationRequestError('denied'));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(document.activeElement === skip, true);
+  assert.equal(useLocation.textContent, 'Use My Location');
+  assert.notEqual(useLocation.getAttribute('aria-disabled'), 'true');
+  assert.equal(useLocation.disabled, false);
+  assert.deepEqual(locations, []);
+  useLocation.focus();
+  for (const key of ['Enter', ' ']) {
+    for (const repeat of [true, false]) {
+      const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+      document.activeElement!.dispatchEvent(event);
+      assert.equal(event.defaultPrevented, repeat, `only fresh ${key} presses may retry`);
+    }
+  }
+  useLocation.click();
+  useLocation.click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(requests, 2);
+  assert.deepEqual(locations, [[0, 38]]);
+  assert.equal(document.querySelector('h2')?.textContent, 'What interests you?');
 });

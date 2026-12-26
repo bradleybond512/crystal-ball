@@ -1837,6 +1837,30 @@
     },
     {
       "path": "src/styles/macos-native.css",
+      "kind": "css-token",
+      "anchor": "css > body.is-desktop-macos .mac-content-toolbar:has(> .playback-control > .playback-panel:not(.hidden)) > --z-desktop-playback",
+      "expression": "501",
+      "count": 1,
+      "bindings": [],
+      "classification": "dom",
+      "owner": "PlaybackControl / macOS toolbar",
+      "context": "The desktop toolbar defines the token while its playback panel is open.",
+      "rationale": "Keep playback above map controls at 500 and below application dialogs.",
+      "evidence": [
+        {
+          "path": "src/styles/macos-native.css",
+          "anchor": "css > body.is-desktop-macos .mac-content-toolbar:has(> .playback-control > .playback-panel:not(.hidden)) > --z-desktop-playback",
+          "fact": "Defines the open playback toolbar level as 501."
+        },
+        {
+          "path": "src/styles/main.css",
+          "anchor": "css > .deckgl-controls > z-index",
+          "fact": "The DeckGL map controls use level 500."
+        }
+      ]
+    },
+    {
+      "path": "src/styles/macos-native.css",
       "kind": "css-z-index",
       "anchor": "css > .godsvision-time-machine > z-index",
       "expression": "30",
@@ -1899,6 +1923,30 @@
           "path": "src/styles/main.css",
           "anchor": "css > #unifiedSettingsModal, #savedPlaceModal > z-index",
           "fact": "Settings uses the lower --z-modal-raised layer."
+        }
+      ]
+    },
+    {
+      "path": "src/styles/macos-native.css",
+      "kind": "css-z-index",
+      "anchor": "css > body.is-desktop-macos .mac-content-toolbar:has(> .playback-control > .playback-panel:not(.hidden)) > z-index",
+      "expression": "var(--z-desktop-playback)",
+      "count": 1,
+      "bindings": [],
+      "classification": "dom",
+      "owner": "PlaybackControl / macOS toolbar",
+      "context": "The desktop toolbar is a flex item whose backdrop filter creates a stacking context for the playback panel.",
+      "rationale": "Raise that context only while playback controls need to receive input over the map.",
+      "evidence": [
+        {
+          "path": "src/styles/macos-native.css",
+          "anchor": "css > body.is-desktop-macos .mac-content-toolbar:has(> .playback-control > .playback-panel:not(.hidden)) > z-index",
+          "fact": "The open toolbar consumes var(--z-desktop-playback)."
+        },
+        {
+          "path": "src/app/event-handlers.ts",
+          "anchor": "file",
+          "fact": "setupPlaybackControl inserts the control as the first child of the desktop toolbar."
         }
       ]
     },

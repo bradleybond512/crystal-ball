@@ -416,3 +416,160 @@ test('macOS alert chrome uses neutral material and amber stale-data hierarchy', 
   expect(mobileGeometry.bannerLeft).toBeLessThanOrEqual(8.5);
   expect(mobileGeometry.bannerRight).toBeLessThanOrEqual(mobileGeometry.viewportWidth);
 });
+
+for (const dir of ['ltr', 'rtl']) test(`desktop playback stays clickable above the map and below warnings (${dir})`, async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1200, height: 720 });
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    return url.origin === baseURL && !url.pathname.startsWith('/api/') ? route.continue() : route.abort();
+  });
+  await page.goto('/tests/runtime-harness.html');
+  await page.addStyleTag({ url: '/src/styles/main.css' });
+  await page.addStyleTag({ url: '/src/styles/window-chrome.css' });
+  await page.evaluate(async direction => {
+    const load = (path: string) => import(/* @vite-ignore */ path);
+    const { buildDesktopLayout } = await load('/src/app/layout/html.ts');
+    const { PlaybackControl } = await load('/src/components/PlaybackControl.ts');
+    const { NotificationStack } = await load('/src/components/NotificationStack.ts');
+    const { SummaryStrip } = await load('/src/components/SummaryStrip.ts');
+    const { DeckGLMap } = await load('/src/components/DeckGLMap.ts');
+    const { saveSnapshot } = await load('/src/services/storage.ts');
+    document.documentElement.dir = direction;
+    document.body.className = 'is-desktop-macos';
+    document.body.innerHTML = `
+      <div class="eew-status-bar eew-bar-red">
+        <button class="eew-bar-main" type="button"><span class="eew-bar-label">Synthetic alert</span></button>
+        <div class="eew-bar-drag-region"></div>
+      </div>
+      <div id="app">${buildDesktopLayout({ isDesktopApp: true, panelSettings: {}, updateState: null })}</div>`;
+    document.querySelector('.mac-content-toolbar')!.prepend(new PlaybackControl().getElement());
+    DeckGLMap.prototype.createControls.call({ container: document.querySelector('#mapContainer'), state: { view: 'global' } });
+    const grid = document.querySelector<HTMLElement>('#panelsGrid')!;
+    grid.style.minHeight = '1600px';
+    grid.before(new SummaryStrip({
+      subscribeStatus: () => () => {}, onStatusClick() {}, onAlertsClick() {}, onFreshnessClick() {}, onRegimeClick() {},
+    }).getElement());
+    new NotificationStack().mount();
+    for (const index of [0, 1]) {
+      await saveSnapshot({
+        timestamp: Date.now() - (2 - index) * 60000, events: [], marketPrices: {}, predictions: [], hotspotLevels: {},
+        watchlistSummary: {
+          criticalCount: 0, highCount: 0,
+          watchedCountries: Array.from({ length: 18 }, (_, i) => ({
+            code: String(i), name: `Fixture ${i}`, scenario: index ? 'new-scenario' : 'previous-scenario', severity: 'low', score: 1,
+          })),
+        },
+      });
+    }
+  }, dir);
+
+  const panel = page.locator('.playback-panel');
+  const toggle = page.locator('.playback-toggle');
+  const live = page.locator('.playback-live');
+  for (const collapsed of [false, true]) {
+    await page.evaluate(async value => {
+      document.body.classList.toggle('sidebar-collapsed', value);
+      document.querySelector('.main-content')!.scrollTop = 0;
+      document.querySelector('#cb-notification-stack')!.replaceChildren();
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      await Promise.all(document.querySelector('.mac-sidebar')!.getAnimations().map(a => a.finished));
+    }, collapsed);
+    expect(await toggle.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      return box.top >= document.querySelector('.eew-status-bar')!.getBoundingClientRect().bottom &&
+        node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    })).toBe(true);
+    await toggle.click();
+    await expect(panel.locator('.playback-dot')).toHaveCount(2);
+    const blocked = await panel.locator('button, input').evaluateAll(nodes => nodes.filter(node => {
+      const box = node.getBoundingClientRect();
+      return !node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    }).map(node => node.className));
+    expect(blocked).toEqual([]);
+    if (dir === 'rtl') {
+      expect(await panel.evaluate(node => {
+        const rect = document.querySelector('.deckgl-controls .zoom-in')!.getBoundingClientRect();
+        return node.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+      })).toBe(true);
+    }
+    await panel.locator('.playback-dot').last().click();
+    await expect(panel.locator('.playback-time')).toHaveClass(/historical/);
+    await page.evaluate(() => {
+      const warning = document.createElement('button');
+      warning.style.cssText = 'min-height:96px;pointer-events:auto';
+      warning.textContent = 'Synthetic warning';
+      document.querySelector('#cb-notification-stack')!.append(warning);
+      document.querySelector('.main-content')!.scrollTop = 700;
+    });
+    await expect.poll(() => panel.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      const content = document.querySelector('.mac-content')!.getBoundingClientRect();
+      const shelf = document.querySelector('#cb-notification-stack')!.getBoundingClientRect();
+      const summary = document.querySelector('.cb-summary-strip')!.getBoundingClientRect();
+      return box.left >= content.left && box.right <= content.right && box.bottom <= innerHeight &&
+        shelf.top >= document.querySelector('.mac-content-toolbar')!.getBoundingClientRect().bottom &&
+        summary.height > 0 && summary.top >= shelf.bottom - 1 &&
+        box.top >= summary.bottom && node.scrollHeight > node.clientHeight;
+    })).toBe(true);
+    await page.locator('.eew-bar-main').click();
+    await page.getByRole('button', { name: 'Synthetic warning' }).click();
+    const status = page.locator('.cb-summary-strip [data-seg="status"]');
+    await status.click();
+    const panelBounds = () => panel.evaluate(node => {
+      const { top, height } = node.getBoundingClientRect();
+      return { top, height };
+    });
+    const available = await panelBounds();
+    for (const rail of ['related', 'just-in']) {
+      await page.evaluate(kind => {
+        if (kind === 'related') {
+          document.body.insertAdjacentHTML('beforeend', `
+            <div class="entity-heat-rail"><button class="ehr-chip">Synthetic heat</button></div>
+            <div class="related-strip"><button class="rs-chip">Synthetic related</button></div>`);
+          const heat = document.querySelector('.entity-heat-rail')!.getBoundingClientRect();
+          document.querySelector<HTMLElement>('.related-strip')!.style.setProperty('--related-entity-clearance', `${heat.height + 8}px`);
+        } else {
+          const row = '<div class="just-in-row"><span class="just-in-title">Synthetic alert</span></div>';
+          document.body.insertAdjacentHTML('beforeend', `<div class="just-in-rail">${row.repeat(3)}</div>`);
+        }
+      }, rail);
+      const rails = page.locator('body > :is(.entity-heat-rail, .related-strip, .just-in-rail)');
+      await expect(rails).toHaveCount(rail === 'related' ? 2 : 1);
+      const bounds = await panelBounds();
+      expect(bounds.height).toBeLessThan(available.height);
+      expect(await rails.evaluateAll((nodes, top) => {
+        const shelf = document.querySelector('#cb-notification-stack')!.getBoundingClientRect();
+        return nodes.every(node => {
+          const box = node.getBoundingClientRect();
+          return box.height > 0 && box.top >= shelf.bottom && box.bottom <= top;
+        });
+      }, bounds.top)).toBe(true);
+      await status.click();
+      for (const action of await rails.locator('.ehr-chip, .rs-chip, .just-in-row').all()) await action.click();
+      await rails.evaluateAll(nodes => nodes.forEach(node => node.remove()));
+      await expect.poll(panelBounds).toEqual(available);
+    }
+    await panel.locator('.playback-close').scrollIntoViewIfNeeded();
+    await panel.hover();
+    await page.mouse.wheel(0, 2000);
+    await expect(live).toBeInViewport({ ratio: 1 });
+    await live.click();
+    await expect(panel.locator('.playback-time')).not.toHaveClass(/historical/);
+    const close = panel.locator('.playback-close');
+    await close.scrollIntoViewIfNeeded();
+    expect(await close.evaluate(node => {
+      const overlay = document.createElement('div');
+      overlay.className = 'status-overlay';
+      document.body.append(overlay);
+      const box = node.getBoundingClientRect();
+      const hit = () => document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      const statusOnTop = overlay.contains(hit());
+      overlay.hidden = true;
+      const playbackRestored = node.contains(hit());
+      overlay.remove();
+      return { statusOnTop, playbackRestored };
+    })).toEqual({ statusOnTop: true, playbackRestored: true });
+    await panel.locator('.playback-close').click();
+    await expect(panel).toBeHidden();
+  }
+});

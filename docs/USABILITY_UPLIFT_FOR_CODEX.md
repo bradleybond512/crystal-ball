@@ -2340,6 +2340,15 @@ Provide one Tab stop per populated lane, chronological arrow navigation and nati
 
 Return keyboard users to the empty search field after selecting a result. Preserve pointer selection and globe shortcuts.
 
+### UX-203 — Return keyboard focus to Home after dismissing the Analyst HUD
+
+After opening the HUD from the palette or restoring a session, Escape left focus on the page body in offline Chromium on 7e483b48. On dismissal, return to an available launcher or the Home command button. Preserve newer focus and navigation destinations. Leave Classic, saved preferences and notification behavior unchanged.
+
+Status: MONITOR
+Evidence: [#2150](https://github.com/bradleybond512/crystal-ball/pull/2150) covers Home launchers, hidden palette input, restored sessions and newer focus owners. Offline Chromium reproduced the lost focus on 7e483b48.
+Exit condition: In the signed Mac build, use VoiceOver to open the HUD from Home by shortcut, palette and session restore. Verify Escape and Close return to the launcher or Home command button and the next keyboard step reaches a visible control. Check that navigating to a panel keeps its destination.
+Review after: 2026-12-28
+
 ### UX-204 — Keep covered Classic controls out of Home keyboard navigation
 
 In offline Chromium, reverse traversal from the Home command button reached covered Classic controls after the adopted map. Keep the Classic header, sidebar, toolbar, map pin and summary controls out of keyboard navigation while Home is visible. Restore them on exit and preserve the live announcer and adopted map. Notification actions, EEW and closed dossier controls are separate.
@@ -2742,6 +2751,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-138 | Release flight controls when focus changes | MONITOR | [#2048](https://github.com/bradleybond512/crystal-ball/pull/2048) checks simulated focus loss, editing, drag and fresh input. Native Mac verification remains open. |
 | UX-105 | Open 4D timeline events with the keyboard | DONE | [#2024](https://github.com/bradleybond512/crystal-ball/pull/2024) covers chronological navigation, bounded Tab stops, visible focus and activation through refresh. |
 | UX-106 | Restore keyboard focus after globe searches | DONE | [#2025](https://github.com/bradleybond512/crystal-ball/pull/2025) covers returning to search after keyboard activation while preserving pointer behavior and unrelated focus. |
+| UX-203 | Return keyboard focus to Home after dismissing the Analyst HUD | MONITOR | [#2150](https://github.com/bradleybond512/crystal-ball/pull/2150) covers keyboard focus on dismissal. Signed Mac and VoiceOver checks remain open. |
 | UX-204 | Keep covered Classic controls out of Home keyboard navigation | MONITOR | [#2151](https://github.com/bradleybond512/crystal-ball/pull/2151) checks web and desktop keyboard traversal. Signed Mac and VoiceOver verification remain open. |
 | UX-205 | Search local alerts and active situations from the command palette | MONITOR | [#2152](https://github.com/bradleybond512/crystal-ball/pull/2152) checks local title search and cleanup. Signed Mac and VoiceOver verification remain open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |

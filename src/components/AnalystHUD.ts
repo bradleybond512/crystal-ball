@@ -150,6 +150,10 @@ function hasHigherOwner(): boolean {
   return [...owners].some(owner => isVisible(owner));
 }
 
+function activeHome(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('body.home-shell-active > .home-shell:not([hidden])');
+}
+
 export class AnalystHUD {
   private readonly root: HTMLElement;
   /** localStorage key for remembering the HUD's open/closed state across boots
@@ -384,7 +388,7 @@ export class AnalystHUD {
   private handleGlobalKey(e: KeyboardEvent): boolean {
     if (e.key === 'Escape') {
       if (this.settingsOpen) { this.settingsOpen = false; this.render(); }
-      else this.hide();
+      else this.dismiss();
       e.preventDefault();
       return true;
     }
@@ -449,7 +453,7 @@ export class AnalystHUD {
     else set.add(id);
   }
 
-  toggle(): void { if (this.visible) this.hide(); else this.show(); }
+  toggle(): void { if (this.visible) this.dismiss(); else this.show(); }
 
   /**
    * Coalesce repeat render() calls within the same frame. Multiple events
@@ -488,17 +492,50 @@ export class AnalystHUD {
   }
 
   hide(persist = true): void {
+    this.close(persist, 'hide');
+  }
+
+  private dismiss(): void {
+    this.close(true, 'dismiss');
+  }
+
+  private ownsReturnFocus(): boolean {
+    const active = document.activeElement;
+    if (active === document.body || this.root.contains(active)) return true;
+    const palette = active?.closest<HTMLElement>('.cmdk-v2-overlay');
+    return !!palette && !isVisible(palette);
+  }
+
+  private close(persist: boolean, reason: 'hide' | 'dismiss'): void {
     if (!this.visible) return;
+    const previous = this.previouslyFocused;
+    this.previouslyFocused = null;
+    const home = reason === 'dismiss' ? activeHome() : null;
+    const owned = reason === 'dismiss' && this.ownsReturnFocus();
     this.visible = false;
     if (persist) this.persistOpenState(false);
     this.lastVisibilityChangeAt = Date.now();
     this.root.hidden = true;
     document.dispatchEvent(new CustomEvent<{ visible: boolean }>('cb:analyst-hud-visibility', { detail: { visible: false } }));
-    // Restore focus to wherever the user was before opening.
-    if (this.previouslyFocused?.isConnected) {
-      this.previouslyFocused.focus({ preventScroll: true });
+    if (this.visible || !this.root.isConnected) return;
+    if (reason === 'dismiss' && (!owned || !this.ownsReturnFocus() || activeHome() !== home)) return;
+    if (!home) {
+      if (reason === 'dismiss' && previous?.closest('.home-shell')) return;
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+      return;
     }
-    this.previouslyFocused = null;
+    this.restoreHomeFocus(home, previous);
+  }
+
+  private restoreHomeFocus(home: HTMLElement, previous: HTMLElement | null): void {
+    if (hasHigherOwner() || !isVisible(home)) return;
+    const nested = home.querySelector<HTMLElement>('.hs-focus--open') ?? home.querySelector<HTMLElement>('.hs-dossier--open');
+    if (previous && (nested ?? home).contains(previous) && isVisible(previous) && !previous.matches(':disabled')) {
+      previous.focus({ preventScroll: true });
+    }
+    if (nested || !this.ownsReturnFocus()) return;
+    const command = home.querySelector<HTMLElement>('.home-shell-cmdk:not(:disabled)');
+    if (command && isVisible(command)) command.focus({ preventScroll: true });
   }
 
   // ── Rendering ─────────────────────────────────────────────────────────────
@@ -1389,9 +1426,9 @@ export class AnalystHUD {
   }
 
   private onRootClick(e: Event): void {
-    if (e.target === this.root) { this.hide(); return; }
+    if (e.target === this.root) { this.dismiss(); return; }
     const target = e.target as HTMLElement;
-    if (target.closest?.('.analyst-hud-close')) { this.hide(); return; }
+    if (target.closest?.('.analyst-hud-close')) { this.dismiss(); return; }
     const suggestion = agentSuggestionActionFrom(target);
     if (suggestion) {
       if (suggestion.action === 'confirm') confirmAgentSuggestion(suggestion.id);

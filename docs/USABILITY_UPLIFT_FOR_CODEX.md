@@ -2250,6 +2250,15 @@ Provide one Tab stop per populated lane, chronological arrow navigation and nati
 
 Return keyboard users to the empty search field after selecting a result. Preserve pointer selection and globe shortcuts.
 
+### UX-205 — Search local alerts and active situations from the command palette
+
+Search alerts and Search situations closed the palette without showing a destination in eight offline keyboard and pointer cases across Home and Classic. Offer local, read-only text search with explicit empty and unavailable states. Respect the Inbox filters and disabled panels. Keep queries out of storage and leave alert disposition, scoring and data collection unchanged.
+
+Status: MONITOR
+Evidence: [#2152](https://github.com/bradleybond512/crystal-ball/pull/2152) checks the two built-in search commands against local titles, Inbox filters, resolved situations, disabled panels and query cleanup. The original offline Home and Classic runs dispatched all eight actions without a destination. Browser checks also cover held Enter after Back, short windows and English counts in right-to-left layouts.
+Exit condition: On a signed Mac using offline fixtures, run both commands by keyboard and pointer from Home and Classic. Verify that VoiceOver announces the scope and match count. Confirm disabled panels stay unavailable, Back restores commands and Escape clears the search.
+Review after: 2026-12-28
+
 ### UX-199 — Identify the SIGINT legend as an event key
 
 Label the three map swatches as event types so readers can distinguish them from the separate cluster score colors. Verify the rendered key offline. Keep map placement, visibility, sources and scoring unchanged.
@@ -2471,6 +2480,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-138 | Release flight controls when focus changes | MONITOR | [#2048](https://github.com/bradleybond512/crystal-ball/pull/2048) checks simulated focus loss, editing, drag and fresh input. Native Mac verification remains open. |
 | UX-105 | Open 4D timeline events with the keyboard | DONE | [#2024](https://github.com/bradleybond512/crystal-ball/pull/2024) covers chronological navigation, bounded Tab stops, visible focus and activation through refresh. |
 | UX-106 | Restore keyboard focus after globe searches | DONE | [#2025](https://github.com/bradleybond512/crystal-ball/pull/2025) covers returning to search after keyboard activation while preserving pointer behavior and unrelated focus. |
+| UX-205 | Search local alerts and active situations from the command palette | MONITOR | [#2152](https://github.com/bradleybond512/crystal-ball/pull/2152) checks local title search and cleanup. Signed Mac and VoiceOver verification remain open. |
 | UX-199 | Identify the SIGINT legend as an event key | MONITOR | [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) checks the event heading and swatch-to-point color matches with offline fixtures. Packaged Mac legend and large-text verification remain open. |
 | UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 | UX-190 | Keep panel methodology disclosures in sync | MONITOR | [Candidate #2108](https://github.com/bradleybond512/crystal-ball/pull/2108) adds focused synthetic regression coverage; hosted checks and installed macOS VoiceOver acceptance remain open. |

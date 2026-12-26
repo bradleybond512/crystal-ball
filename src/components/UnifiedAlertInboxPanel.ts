@@ -146,7 +146,11 @@ export class UnifiedAlertInboxPanel extends Panel {
 
   // ── Filtering & Sorting ─────────────────────────────────────────────────
 
-  private getFilteredAlerts(): UnifiedAlert[] {
+  searchTitles(): string[] {
+    return this.matchingAlerts().map(alert => alert.title);
+  }
+
+  private matchingAlerts(): UnifiedAlert[] {
  let alerts = unifiedAlertStore.getAll();
 
  // Filter: show unread only
@@ -178,7 +182,11 @@ export class UnifiedAlertInboxPanel extends Panel {
  alerts = alerts.filter(a => a.distanceKm != null && a.distanceKm <= radiusKm);
  }
 
- // Sort
+ return alerts;
+  }
+
+  private getFilteredAlerts(): UnifiedAlert[] {
+ const alerts = this.matchingAlerts();
  switch (this.sortMode) {
  case 'relevance': {
  return scoreAndSort(alerts);

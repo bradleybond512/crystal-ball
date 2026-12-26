@@ -65,6 +65,10 @@ export class SituationStorePanel extends Panel {
     super.destroy();
   }
 
+  searchTitles(): string[] {
+    return getActive().map(situation => situation.name);
+  }
+
   private render(): void {
     const sorted = sortSituations(getActive());
     this.setCount(sorted.length);

@@ -34,21 +34,23 @@ export class TechReadinessPanel extends Panel {
   }
 
   public async refresh(): Promise<void> {
- if (this.loading) return;
+ if (this.loading || this.signal.aborted) return;
  if (Date.now() - this.lastFetch < this.REFRESH_INTERVAL && this.rankings.length > 0) {
  return;
  }
 
  this.loading = true;
- this.showFetchingState();
 
  try {
- this.rankings = await getTechReadinessRankings();
+ this.showFetchingState();
+ const rankings = await getTechReadinessRankings();
+ if (this.signal.aborted) return;
+ this.rankings = rankings;
  this.lastFetch = Date.now();
  this.setCount(this.rankings.length);
  this.render();
- } catch (error) {
- console.error('[TechReadinessPanel] Error fetching data:', error);
+ } catch {
+ if (this.signal.aborted) return;
  this.showError(t('common.failedTechReadiness'));
  } finally {
  this.loading = false;
@@ -56,7 +58,9 @@ export class TechReadinessPanel extends Panel {
   }
 
   private showFetchingState(): void {
- this.setContent(`
+ this.discardPendingContent();
+ this.setCount(0);
+ this.content.innerHTML = `
  <div class="tech-fetch-progress">
  <div class="tech-fetch-icon">
  <div class="tech-globe-ring"></div>
@@ -87,11 +91,12 @@ export class TechReadinessPanel extends Panel {
  </div>
  <div class="tech-fetch-note">${t('components.techReadiness.analyzingCountries')}</div>
  </div>
- `);
+ `;
+ this.invalidateContentCache();
   }
 
   private getFlag(countryCode: string): string {
- return COUNTRY_FLAGS[countryCode] || '🌐';
+ return COUNTRY_FLAGS[countryCode] ?? '🌐';
   }
 
   private getScoreClass(score: number): string {

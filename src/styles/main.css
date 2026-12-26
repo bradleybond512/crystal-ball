@@ -4217,7 +4217,7 @@ body.playback-mode .news-playback-notice ~ .panel-summary {
 
 body.playback-mode .panel.span-1:has(> .news-playback-notice) > .panel-header {
   flex-wrap: wrap;
-  padding-block: 2px;
+  padding-block: 0;
   padding-right: 20px;
 }
 
@@ -4231,13 +4231,14 @@ body.playback-mode .panel.span-1:has(> .news-playback-notice) > .panel-header .p
 }
 
 body.playback-mode .span-1 > .news-playback-notice {
+  padding-block: 1px;
   line-height: 1.2;
 }
 
 body.playback-mode .span-1 > .news-playback-notice ~ .panel-summary {
   flex-shrink: 1;
-  min-height: 26px;
-  margin-block: 2px;
+  min-height: 20px;
+  margin-block: 0;
   padding-block: 2px;
 }
 

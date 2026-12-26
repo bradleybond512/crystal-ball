@@ -1100,7 +1100,8 @@ async function checkPlaybackText(page: Page, selector: string) {
   expect(result.lines).toBeGreaterThanOrEqual(selector === '.item-title' ? 2 : 1);
 }
 
-for (const locale of ['ru', 'ar', 'pl']) test(`compact news keeps playback context and keyboard access (${locale})`, async ({ page, baseURL }) => {
+for (const variant of ['ru', 'ar', 'pl', 'pl wrapped']) test(`compact news keeps playback context and keyboard access (${variant})`, async ({ page, baseURL }) => {
+  const locale = variant === 'pl wrapped' ? 'pl' : variant;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     return url.origin === baseURL && !/^\/(api|rss|ws)\//.test(url.pathname) ? route.continue() : route.abort();
@@ -1134,12 +1135,22 @@ for (const locale of ['ru', 'ar', 'pl']) test(`compact news keeps playback conte
     await expect(page.locator('.panel-title')).toHaveText('Globalne wiadomości o startupach');
     await expect(page.locator('.panel-data-badge.live')).toBeVisible();
   }
+  if (variant === 'pl wrapped') {
+    await page.locator('.panel-title').evaluate(node => { node.style.maxWidth = '180px'; });
+  }
   const notice = page.locator('.news-playback-notice');
   await expect(notice).toBeHidden();
   await page.evaluate(() => document.body.classList.add('playback-mode'));
   await expect(notice).toHaveText(message);
+  if (variant === 'pl wrapped') {
+    expect(await page.locator('.panel-title').evaluate(node => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return new Set(Array.from(range.getClientRects(), rect => rect.top)).size;
+    }), 'Polish heading wraps to two lines').toBe(2);
+  }
   await expectHit(page, '.news-playback-notice');
-  if (locale !== 'pl') await checkPlaybackText(page, '.news-playback-notice');
+  await checkPlaybackText(page, '.news-playback-notice');
   await expect(page.locator('.panel')).toHaveCSS('width', '280px');
   await expect(page.locator('.panel')).toHaveCSS('height', '200px');
   expect(await page.locator('.panel-content').evaluate(node => {

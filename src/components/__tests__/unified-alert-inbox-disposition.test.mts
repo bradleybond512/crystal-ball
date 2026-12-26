@@ -125,3 +125,42 @@ test('a malformed stored source stays text and cannot inject a focusable control
   assert.equal(el.querySelectorAll('[data-poison],[data-evil]').length, 0);
   assert.equal(row.dataset.alertSource, item.source);
 });
+
+test('palette reads filtered inbox titles without scoring or changing dispositions', async t => {
+  const items = ['near', 'boundary', 'far', 'unknown', 'read'].map(warning);
+  Object.assign(items[0]!, { distanceKm: 0 });
+  Object.assign(items[1]!, { distanceKm: 50 * 1.60934, acknowledged: true, pinned: true });
+  Object.assign(items[2]!, { distanceKm: 50 * 1.60934 + 0.01 });
+  items[4]!.acknowledged = true;
+  const { panel, el } = await mount(t, items);
+  items[0]!.relevanceScore = 37.25;
+  const before = structuredClone(items);
+  assert.deepEqual(panel.searchTitles(), items.slice(0, 4).map(a => a.title));
+  assert.deepEqual(items, before);
+  t.after(() => {
+    localStorage.removeItem('wm-near-me-active');
+    localStorage.removeItem('wm-near-me-radius');
+  });
+  el.querySelector<HTMLButtonElement>('[data-near-me-toggle]')!.click();
+  await waitFor(() => !!el.querySelector('[data-near-me-radius="50"]'));
+  el.querySelector<HTMLButtonElement>('[data-near-me-radius="50"]')!.click();
+  assert.deepEqual(panel.searchTitles(), items.slice(0, 2).map(a => a.title));
+  el.querySelector<HTMLButtonElement>('[data-filter-sev="critical"]')!.click();
+  assert.deepEqual(panel.searchTitles(), []);
+});
+
+test('palette reads current active situation names only', async t => {
+  const store = await import('../../services/intelligence/situation-store.ts');
+  const { SituationStorePanel } = await import('../SituationStorePanel.ts');
+  store.__reset();
+  const panel = new SituationStorePanel();
+  t.after(() => { panel.destroy(); store.__reset(); });
+  const entry = store.createSituation({
+    name: 'Storm', status: 'active', severity: 'high', domain: 'natural',
+    observationIds: [], correlationIds: [], summary: 'Private details', tags: [],
+    confidence: 0.7, startedAt: Date.now(),
+  });
+  assert.deepEqual(panel.searchTitles(), ['Storm']);
+  store.resolveSituation(entry.id);
+  assert.deepEqual(panel.searchTitles(), []);
+});

@@ -596,3 +596,282 @@ test('editing back to the same text blocks clicks on rows from the previous sear
   h.panel.element().querySelector<HTMLElement>('.is-active .cmdk-v2-title')!.click();
   assert.deepEqual(h.calls, ['library']);
 });
+
+type LocalScope = 'alerts' | 'situations';
+
+function localSearchFixture(t: import('node:test').TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const registry = createCommandRegistry();
+  builtinCatalog.registerBuiltinCommands(registry, { panels: {} });
+  let actions = 0;
+  registry.register({ id: 'collision', category: 'action', title: 'River [4]', keywords: [], action: () => { actions++; } });
+  const titles: Record<LocalScope, readonly string[] | null> = {
+    alerts: ['Other', 'River [4] <b>warning</b>', 'River 4', 'RIVER [4] watch', 'River [4] extra'],
+    situations: ['River [4] disruption'],
+  };
+  const reads: LocalScope[] = [];
+  const events: unknown[] = [];
+  const record = (event: Event) => events.push((event as CustomEvent).detail);
+  document.addEventListener('cb:palette-search-scope', record);
+  const panel = new CommandPalettePanel({
+    registry, maxVisible: 2, readSearchTitles: (scope: LocalScope) => {
+      reads.push(scope);
+      return titles[scope];
+    },
+  });
+  panel.mount(document.body);
+  t.after(() => {
+    panel.unmount();
+    document.removeEventListener('cb:palette-search-scope', record);
+  });
+  const root = panel.element();
+  const input = root.querySelector<HTMLInputElement>('.cmdk-v2-input')!;
+  const type = (query: string) => {
+    input.value = query;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const press = (key: string, options: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options });
+    input.dispatchEvent(event);
+    return event;
+  };
+  const matches = () => [...root.querySelectorAll('.cmdk-v2-match')].map(row => row.textContent);
+  const status = () => root.querySelector('[role="status"]')?.textContent ?? '';
+  function enter(scope: LocalScope, via: 'Enter' | 'click' = 'Enter') {
+    panel.show();
+    t.mock.timers.tick(0);
+    type('Search ' + scope);
+    t.mock.timers.tick(50);
+    const row = root.querySelector<HTMLElement>(`[data-command-id="search:search-${scope}"] .cmdk-v2-title`)!;
+    assert.ok(row, 'the real scope command is available');
+    if (via === 'click') { row.closest('button')!.focus(); row.click(); }
+    else press('Enter');
+    assert.equal(panel.isVisible(), true, 'scope selection must leave a search destination');
+    assert.equal(input.value, '');
+    assert.ok(document.activeElement === input);
+    assert.match(input.getAttribute('aria-label') ?? '', scope === 'alerts' ? /filtered alert inbox/i : /active situation/i);
+    return row;
+  }
+  return { panel, root, input, titles, reads, events, type, press, matches, status, enter, actions: () => actions };
+}
+
+for (const scope of ['alerts', 'situations'] as const) {
+  for (const via of ['Enter', 'click'] as const) {
+    test(`${via} on Search ${scope} opens a local literal title search, without executable results`, t => {
+      const h = localSearchFixture(t);
+      const previous = h.enter(scope, via);
+      h.type('riVer [4]');
+      t.mock.timers.tick(50);
+      assert.deepEqual(h.matches(), scope === 'alerts'
+        ? ['River [4] <b>warning</b>', 'RIVER [4] watch'] : ['River [4] disruption']);
+      assert.equal(h.status(), scope === 'alerts' ? '2 of 3 matches shown. Refine your search.' : '1 match shown.');
+      assert.ok(!h.root.querySelector('.cmdk-v2-match b, [data-command-id], button.cmdk-v2-match'));
+      assert.deepEqual(h.panel.currentResults(), []);
+      previous.click();
+      h.root.querySelector<HTMLElement>('.cmdk-v2-match')!.click();
+      h.press('ArrowDown');
+      assert.ok(h.press('1', { metaKey: true }).defaultPrevented);
+      assert.ok(h.press('1', { ctrlKey: true }).defaultPrevented);
+      h.press('Enter');
+      assert.equal(h.actions(), 0);
+      assert.ok(h.panel.isVisible());
+      assert.deepEqual([...new Set(h.reads)], [scope]);
+      assert.deepEqual(h.events, [{ scope }]);
+    });
+  }
+}
+
+test('Enter rechecks live titles, including empty, disabled and unavailable sources, without executing a command', t => {
+  const h = localSearchFixture(t);
+  h.enter('alerts');
+  assert.match(h.status(), /type to search/i);
+  h.type('R');
+  h.input.dispatchEvent(new Event('compositionstart', { bubbles: true }));
+  h.input.value = 'Ri';
+  h.input.dispatchEvent(new happyWindow.InputEvent('input', { isComposing: true }) as unknown as Event);
+  t.mock.timers.tick(50);
+  assert.deepEqual(h.reads, [], 'a previous debounce must not expose intermediate composition text');
+  h.input.value = 'River';
+  h.input.dispatchEvent(new Event('compositionend', { bubbles: true }));
+  t.mock.timers.tick(50);
+  assert.equal(h.matches().length, 2, 'compositionend can commit text without a following input');
+  assert.equal(h.status(), '2 of 4 matches shown. Refine your search.');
+  h.titles.alerts = ['River update'];
+  assert.equal(h.press('Enter', { isComposing: true }).defaultPrevented, false);
+  assert.equal(h.matches().length, 2);
+  h.press('Enter');
+  assert.deepEqual(h.matches(), ['River update']);
+  assert.equal(h.status(), '1 match shown.');
+  h.titles.alerts = ['River update', 'River crossing'];
+  h.press('Enter');
+  assert.equal(h.status(), '2 matches shown.', 'an exact fit does not call for refinement');
+  h.titles.alerts = [];
+  h.press('Enter');
+  assert.deepEqual(h.matches(), []);
+  assert.equal(h.status(), 'No matches.');
+  h.titles.alerts = null;
+  h.press('Enter');
+  assert.match(h.status(), /search unavailable/i);
+  Object.defineProperty(h.titles, 'alerts', { get() { throw new Error('private source details'); } });
+  h.press('Enter');
+  assert.match(h.status(), /search unavailable/i);
+  assert.doesNotMatch(h.root.textContent ?? '', /private source details/);
+  assert.ok(h.panel.isVisible());
+  assert.equal(h.actions(), 0);
+});
+
+test('Tab reaches Back and returns to the search input, Back restores ordinary commands without a pending query', t => {
+  const h = localSearchFixture(t);
+  const label = h.input.getAttribute('aria-label');
+  h.enter('situations');
+  h.type('disruption');
+  const back = h.root.querySelector<HTMLButtonElement>('button.cmdk-v2-back')!;
+  assert.equal(back.textContent, 'Back to commands');
+  assert.ok(h.press('Tab').defaultPrevented);
+  assert.ok(document.activeElement === back);
+  t.mock.timers.tick(50);
+  assert.ok(document.activeElement === back, 'results should not replace a focused Back button');
+  back.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+  assert.ok(document.activeElement === h.input);
+  h.type('pending');
+  back.focus();
+  back.click();
+  t.mock.timers.tick(50);
+  assert.ok(document.activeElement === h.input);
+  assert.equal(h.input.getAttribute('aria-label'), label);
+  assert.equal(h.input.value, '');
+  assert.deepEqual(h.matches(), []);
+  assert.ok(h.root.querySelector('[data-command-id]'));
+  h.type('River [4]');
+  h.press('Enter');
+  assert.equal(h.actions(), 1);
+  assert.equal(h.panel.isVisible(), false);
+});
+
+test('overflowing read-only matches are keyboard scrollable and still own Escape and numbered keys', t => {
+  const h = localSearchFixture(t);
+  h.enter('alerts');
+  h.type('River');
+  t.mock.timers.tick(50);
+  const list = h.root.querySelector<HTMLElement>('.cmdk-v2-list')!;
+  Object.defineProperties(list, { scrollHeight: { value: 400 }, clientHeight: { value: 100 } });
+  const key = (key: string, options: KeyboardEventInit = {}) => document.activeElement!.dispatchEvent(
+    new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }),
+  );
+  const reachedDocument: string[] = [];
+  const observe = (event: KeyboardEvent) => { reachedDocument.push(event.key); };
+  document.addEventListener('keydown', observe);
+  t.after(() => document.removeEventListener('keydown', observe));
+  key('Tab');
+  assert.ok(document.activeElement === h.root.querySelector('button.cmdk-v2-back'));
+  for (const name of ['Enter', 'ArrowUp', 'ArrowDown']) {
+    assert.ok(key(name), `Back retains native ${name}`);
+  }
+  key('Tab');
+  assert.ok(document.activeElement === list);
+  for (const name of ['ArrowUp', 'ArrowDown']) {
+    assert.ok(key(name), `matches retain native ${name} scrolling`);
+  }
+  assert.deepEqual(reachedDocument, [], 'scoped keys must not reach the HUD keydown listener');
+  assert.ok(key('PageDown'), 'the browser can scroll the list');
+  assert.equal(key('1', { metaKey: true }), false);
+  assert.equal(h.actions(), 0);
+  key('Tab');
+  assert.ok(document.activeElement === h.input);
+  key('Tab', { shiftKey: true });
+  assert.ok(document.activeElement === list);
+  assert.equal(key('Escape'), false);
+  assert.equal(h.panel.isVisible(), false);
+});
+
+test('Escape from the scoped input or Back discards rendered and queued searches without storage writes', t => {
+  const h = localSearchFixture(t);
+  for (const name of ['localStorage', 'sessionStorage'] as const) {
+    const previous = Object.getOwnPropertyDescriptor(G, name);
+    Object.defineProperty(G, name, { value: happyWindow[name], configurable: true });
+    t.after(() => { if (previous) Object.defineProperty(G, name, previous); else delete G[name]; });
+  }
+  const writes = t.mock.method(happyWindow.Storage.prototype, 'setItem');
+  assert.equal(h.input.autocomplete, 'off');
+  for (const fromBack of [false, true]) {
+    h.enter('alerts');
+    h.type('watch');
+    t.mock.timers.tick(50);
+    assert.deepEqual(h.matches(), ['RIVER [4] watch']);
+    const before = h.reads.length;
+    h.type('private pending query');
+    if (fromBack) h.press('Tab');
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(event);
+    assert.ok(event.defaultPrevented);
+    assert.equal(h.panel.isVisible(), false);
+    t.mock.timers.tick(100);
+    assert.equal(h.reads.length, before);
+    assert.equal(h.input.value, '');
+    assert.deepEqual(h.matches(), []);
+    assert.equal(writes.mock.callCount(), 0);
+    assert.equal(happyWindow.localStorage.length, 0);
+    assert.equal(happyWindow.sessionStorage.length, 0);
+  }
+});
+
+test('scope events reject malformed details and cannot revive an unmounted palette', t => {
+  const h = localSearchFixture(t);
+  const send = (detail: unknown) => document.dispatchEvent(new CustomEvent('cb:palette-search-scope', { detail }));
+  for (const detail of [null, 'alerts', {}, { scope: ['alerts'] }, { scope: '__proto__' }]) {
+    send(detail);
+    assert.equal(h.panel.isVisible(), false);
+  }
+  h.panel.unmount();
+  send({ scope: 'alerts' });
+  assert.equal(h.panel.isVisible(), false);
+  assert.deepEqual(h.reads, []);
+  h.panel.mount(document.body);
+  send({ scope: 'situations' });
+  assert.ok(h.panel.isVisible());
+  assert.match(h.input.getAttribute('aria-label') ?? '', /active situation/i);
+});
+
+test('late catalog readiness cannot overwrite scoped search or present commands when the source is missing', async t => {
+  const panel = new DeferredCatalogPanel(createCommandRegistry());
+  t.after(() => panel.unmount());
+  panel.mount(document.body);
+  panel.show();
+  document.dispatchEvent(new CustomEvent('cb:palette-search-scope', { detail: { scope: 'alerts' } }));
+  const root = panel.element();
+  const input = root.querySelector<HTMLInputElement>('input')!;
+  input.value = 'Diagnostics';
+  panel.handleKey({ key: 'Enter' });
+  await panel.resolveCatalog();
+  assert.ok(panel.isVisible());
+  assert.equal(input.value, 'Diagnostics');
+  assert.match(root.querySelector('[role="status"]')?.textContent ?? '', /search unavailable/i);
+  assert.ok(!root.querySelector('[data-command-id]'));
+  root.querySelector<HTMLButtonElement>('button.cmdk-v2-back')!.click();
+  assert.ok(root.querySelector('[data-command-id]'));
+  panel.unmount();
+  panel.mount(document.body);
+  document.dispatchEvent(new CustomEvent('cb:palette-search-scope', { detail: { scope: 'situations' } }));
+  assert.ok(panel.isVisible());
+  assert.match(input.getAttribute('aria-label') ?? '', /active situation/i);
+});
+
+test('held activation cannot run a command but repeated arrows still navigate', () => {
+  const { panel, counts } = buildPanel();
+  panel.show();
+  for (const chord of [{ key: 'Enter' }, { key: '1', metaKey: true }, { key: '1', ctrlKey: true }]) {
+    let prevented = false;
+    panel.handleKey({ ...chord, repeat: true, preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, true);
+    assert.equal(panel.isVisible(), true);
+    assert.deepEqual(counts(), { a: 0, b: 0, c: 0 });
+  }
+  const active = () => panel.element().querySelector('.is-active')?.getAttribute('data-command-id');
+  const initial = active();
+  panel.handleKey({ key: 'ArrowDown', repeat: true });
+  assert.notEqual(active(), initial);
+  panel.handleKey({ key: 'Enter' });
+  const { a, b, c } = counts();
+  assert.equal(a + b + c, 1);
+  panel.unmount();
+});

@@ -31,7 +31,11 @@ async function mount(page: Page) {
     const { paletteCaptureNet } = await import('/src/services/keyboard/shortcut-bootstrap.ts');
     const registry = createCommandRegistry();
     registry.register({ id: 'keyboard-fixture', title: 'Keyboard fixture command', category: 'action', keywords: [], action: () => {} });
-    const palette = new CommandPalettePanel({ registry });
+    const palette = new CommandPalettePanel({
+      registry,
+      readSearchTitles: (scope: 'alerts' | 'situations') => Array.from({ length: 10 }, (_, index) =>
+        `${scope === 'alerts' ? 'River' : 'التنبيه'} ${index + 1}`),
+    });
     palette.mount(document.body);
     window.addEventListener('keydown', paletteCaptureNet, true);
     document.addEventListener('cb:toggle-cmdk', () => palette.toggle());
@@ -83,6 +87,85 @@ test('Settings owns browser Tab traversal at wide and narrow sizes', async ({ pa
     await expect(page.locator('#unifiedSettingsBtn')).toBeFocused();
   }
   expect(await page.evaluate(() => (window as unknown as { escaped: number }).escaped)).toBe(0);
+});
+
+for (const width of [320, 480]) {
+  test(`Compact scoped search keeps the final match reachable at ${width}px with larger text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 256 });
+    await page.addStyleTag({ content: '.cmdk-v2-panel, .cmdk-v2-input { font-size: 18px; }' });
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('cb:palette-search-scope', { detail: { scope: 'alerts' } })));
+    const input = page.locator('.cmdk-v2-input');
+    const back = page.getByRole('button', { name: 'Back to commands' });
+    const list = page.locator('.cmdk-v2-list');
+    const matches = list.getByRole('listitem');
+    await expect(input).toBeFocused();
+    await input.fill('River');
+    await expect(matches).toHaveCount(8);
+    await expect(page.locator('.cmdk-v2-status')).toHaveText('8 of 10 matches shown. Refine your search.');
+    for (const selector of ['.cmdk-v2-back', '.cmdk-v2-input', '.cmdk-v2-status', '.cmdk-v2-list']) {
+      await expect(page.locator(selector)).toBeInViewport({ ratio: 1 });
+      await expectHit(page, selector);
+    }
+    const fitsOneMatch = await matches.first().evaluate(match =>
+      match.parentElement!.clientHeight >= match.getBoundingClientRect().height);
+    expect(fitsOneMatch).toBe(true);
+    const readable = (index: number) => matches.nth(index).evaluate(match => {
+      const range = document.createRange();
+      range.selectNodeContents(match);
+      const text = range.getBoundingClientRect();
+      const frame = match.parentElement!.getBoundingClientRect();
+      return text.height > 0 && text.top >= frame.top - 1 && text.bottom <= frame.bottom + 1;
+    });
+    expect(await readable(0)).toBe(true);
+    await page.keyboard.press('Tab');
+    await expect(back).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(list).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(matches.last()).toHaveText('River 8');
+    await expect.poll(() => readable(7)).toBe(true);
+    await expect(list).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(back).toBeFocused();
+    await page.keyboard.down('Enter');
+    await expect(input).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('');
+    await expect(page.locator('.cmdk-v2-row')).toContainText('Keyboard fixture command');
+    await page.keyboard.press('Enter');
+    await expect(input).toBeHidden();
+  });
+}
+
+test('Scoped counts keep English word order in an RTL palette', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.evaluate(() => {
+    document.documentElement.dir = 'rtl';
+    document.dispatchEvent(new CustomEvent('cb:palette-search-scope', { detail: { scope: 'situations' } }));
+  });
+  const input = page.locator('.cmdk-v2-input');
+  const status = page.locator('.cmdk-v2-status');
+  await input.fill('التنبيه');
+  await expect(status).toHaveText('8 of 10 matches shown. Refine your search.');
+  const positions = await status.evaluate(el => {
+    const left = (start: number, end: number) => {
+      const range = document.createRange();
+      range.setStart(el.firstChild!, start);
+      range.setEnd(el.firstChild!, end);
+      return range.getBoundingClientRect().left;
+    };
+    return [left(0, 1), left(2, 4), left(5, 7)] as const;
+  });
+  expect(positions[0]).toBeLessThan(positions[1]);
+  expect(positions[1]).toBeLessThan(positions[2]);
+  await expect(input).toHaveCSS('direction', 'rtl');
+  await expect(page.locator('.cmdk-v2-match').first()).toHaveCSS('direction', 'rtl');
+  await input.fill('التنبيه 10');
+  await expect(status).toHaveText('1 match shown.');
+  await expect(status).toHaveCSS('direction', 'ltr');
+  await expect(input).toBeFocused();
 });
 
 test('CSS-hidden, inert and disabled controls cannot become wrap targets', async ({ page }) => {

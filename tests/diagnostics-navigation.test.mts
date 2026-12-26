@@ -477,10 +477,22 @@ test('the actual layout opts into deferred builtins while its live pending or fa
     && ts.isBinaryExpression(entry.expression) && ts.isNewExpression(entry.expression.right)
     && entry.expression.right.expression.getText(parsed) === 'CommandPalettePanel');
   assert.equal(assignments.length, 1, 'test executes the actual single palette constructor site');
-  const subject: { cmdkPanel?: InstanceType<typeof OwnedPalette> } = {};
+  class Inbox {
+    element = document.createElement('div');
+    getElement() { return this.element; }
+    searchTitles() { return ['Inbox title']; }
+  }
+  class Situations {
+    getElement() { return document.createElement('div'); }
+    searchTitles() { return ['Situation name']; }
+  }
+  const inbox = new Inbox();
+  const settings = { 'unified-alert-inbox': { enabled: true }, situations: { enabled: false } };
+  const ctx = { panelSettings: settings, panels: { 'unified-alert-inbox': inbox, situations: new Situations() } };
+  const subject: { ctx: typeof ctx; cmdkPanel?: InstanceType<typeof OwnedPalette> } = { ctx };
   vm.runInNewContext(ts.transpileModule(`function install() { ${assignments[0]!.getText(parsed)} }; install.call(subject);`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
-  }).outputText, { subject, CommandPalettePanel: OwnedPalette });
+  }).outputText, { subject, CommandPalettePanel: OwnedPalette, UnifiedAlertInboxPanel: Inbox, SituationStorePanel: Situations });
   const panel = subject.cmdkPanel!;
   t.after(() => panel.unmount());
   panel.mount(document.body);
@@ -514,5 +526,21 @@ test('the actual layout opts into deferred builtins while its live pending or fa
     const status = panel.element().querySelector('[role="status"]');
     assert.equal(status !== null, true, 'failed catalog keeps its foreground status visible');
     assert.match(status!.textContent!, /Commands unavailable/);
+    const search = (scope: string) => {
+      document.dispatchEvent(new browser.CustomEvent('cb:palette-search-scope', { detail: { scope } }));
+      const input = panel.element().querySelector('input')!;
+      input.value = 'i';
+      input.dispatchEvent(new browser.Event('input'));
+      panel.handleKey({ key: 'Enter' });
+      return Array.from(panel.element().querySelectorAll('.cmdk-v2-match'), row => row.textContent);
+    };
+    assert.deepEqual(search('alerts'), ['Inbox title']);
+    inbox.element.classList.add('hidden');
+    assert.deepEqual(search('alerts'), []);
+    assert.deepEqual(search('situations'), []);
+    ctx.panelSettings = { ...settings, situations: { enabled: true } };
+    assert.deepEqual(search('situations'), ['Situation name']);
+    Object.assign(ctx.panelSettings.situations, { enabled: 'false' });
+    assert.deepEqual(search('situations'), []);
   } finally { handles.destroy(); listeners.forEach((remove) => remove()); }
 });

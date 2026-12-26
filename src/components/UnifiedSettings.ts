@@ -127,6 +127,7 @@ export class UnifiedSettings {
   private sourceFilter = '';
   private activePanelCategory = 'all';
   private panelFilter = '';
+  private pendingPanelRefresh = false;
   private escapeHandler: (e: KeyboardEvent) => void;
   private previousFocus: HTMLElement | null = null;
   private focusedControl: HTMLElement | null = null;
@@ -682,7 +683,9 @@ export class UnifiedSettings {
   }
 
   public refreshPanelToggles(): void {
+ if (!this.overlay.classList.contains('active')) return;
  if (this.activeTab === 'panels') this.renderPanelsTab();
+ else this.pendingPanelRefresh = true;
   }
 
   private imessageDirty(): boolean {
@@ -923,6 +926,7 @@ export class UnifiedSettings {
  }
 
  // Populate dynamic sections after innerHTML is set
+ this.pendingPanelRefresh = false;
  this.renderPanelCategoryPills();
  this.renderPanelsTab();
  this.renderRegionPills();
@@ -945,6 +949,11 @@ export class UnifiedSettings {
  this._stopDebugAutoRefresh();
  }
  this.activeTab = tab;
+ if (tab === 'panels' && this.pendingPanelRefresh) {
+ this.pendingPanelRefresh = false;
+ this.renderPanelCategoryPills();
+ this.renderPanelsTab();
+ }
 
  // Update tab buttons
  this.overlay.querySelectorAll('.unified-settings-tab').forEach(el => {

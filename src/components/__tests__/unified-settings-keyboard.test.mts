@@ -509,6 +509,139 @@ test('repeated teardown leaves replacement Settings open and focused', () => {
   assert.equal(localStorage.getItem('wm-settings-open'), null);
 });
 
+test('Panels coalesces hidden changes and refreshes enabled flags and totals once on return', () => {
+  const panels = {
+    alpha: { name: 'Alpha', enabled: true },
+    bravo: { name: 'Bravo', enabled: false },
+  };
+  const labels: string[] = [];
+  const { settings, overlay } = mount({
+    getPanelSettings: () => panels,
+    getLocalizedPanelName(key: string, fallback: string) { labels.push(key); return fallback; },
+  });
+  settings.open('sources');
+  labels.length = 0;
+  const search = overlay.querySelector<HTMLInputElement>('.sources-search input')!;
+  search.focus();
+  panels.alpha.enabled = false;
+  panels.bravo.enabled = true;
+  settings.refreshPanelToggles();
+  panels.bravo.enabled = false;
+  settings.refreshPanelToggles();
+  assert.ok(document.activeElement === search);
+  assert.deepEqual(labels, []);
+  overlay.querySelector<HTMLButtonElement>('[data-tab="panels"]')!.click();
+  assert.deepEqual(labels, ['alpha', 'bravo']);
+  overlay.querySelector<HTMLButtonElement>('[data-tab="sources"]')!.click();
+  overlay.querySelector<HTMLButtonElement>('[data-tab="panels"]')!.click();
+  assert.deepEqual(labels, ['alpha', 'bravo']);
+  const active = [...overlay.querySelectorAll<HTMLElement>('.panel-toggle-item.active')];
+  assert.deepEqual(active.map(row => row.dataset.panel), []);
+  assert.equal(overlay.querySelector('#usPanelsCounter')?.textContent, '0/2 enabled');
+});
+
+test('visible Panels refreshes immediately, closed Settings defers changes and reopening clears pending updates', () => {
+  const panels = { alpha: { name: 'Alpha', enabled: true } };
+  const { settings, overlay, trigger } = mount({ getPanelSettings: () => panels });
+  const row = () => overlay.querySelector<HTMLElement>('[data-panel="alpha"]')!;
+  settings.open('panels');
+  panels.alpha.enabled = false;
+  settings.refreshPanelToggles();
+  assert.equal(row().classList.contains('active'), false);
+  settings.close();
+  const closedRow = row();
+  panels.alpha.enabled = true;
+  settings.refreshPanelToggles();
+  assert.ok(row() === closedRow);
+  assert.ok(document.activeElement === trigger);
+  settings.open('panels');
+  assert.equal(row().classList.contains('active'), true);
+  overlay.querySelector<HTMLButtonElement>('[data-tab="sources"]')!.click();
+  panels.alpha.enabled = false;
+  settings.refreshPanelToggles();
+  settings.close();
+  settings.open('sources');
+  const reopened = row();
+  assert.equal(reopened.classList.contains('active'), false);
+  overlay.querySelector<HTMLButtonElement>('[data-tab="panels"]')!.click();
+  assert.ok(row() === reopened);
+});
+
+test('returning to Panels retains category and search and shows every key the bulk action affects', t => {
+  const catalog = dependencies['@/config/panels'] as Record<string, unknown>;
+  const initial = catalog.PANEL_CATEGORY_MAP;
+  t.after(() => { catalog.PANEL_CATEGORY_MAP = initial; });
+  catalog.PANEL_CATEGORY_MAP = { weather: { labelKey: 'Weather', panelKeys: ['north', 'south', 'radar'] } };
+  const panels = new Map([
+    ['north', { name: 'North forecast', enabled: true }],
+    ['other', { name: 'Market forecast', enabled: true }],
+    ['radar', { name: 'Radar', enabled: true }],
+  ]);
+  const calls: Array<[string[], boolean]> = [];
+  const { settings, overlay } = mount({
+    getPanelSettings: () => Object.fromEntries(panels),
+    setPanelsEnabled(keys: string[], enabled: boolean) {
+      calls.push([keys, enabled]);
+      for (const key of keys) panels.get(key)!.enabled = enabled;
+    },
+  });
+  const rows = () => [...overlay.querySelectorAll<HTMLElement>('.panel-toggle-item')]
+    .map(row => [row.dataset.panel, row.classList.contains('active')]);
+  const search = () => browser.document.querySelector<typeof browser.HTMLInputElement.prototype>('.panels-search input')!;
+  settings.open('panels');
+  overlay.querySelector<HTMLButtonElement>('[data-panel-cat="weather"]')!.click();
+  search().value = 'forecast';
+  search().dispatchEvent(new browser.Event('input', { bubbles: true }));
+  assert.deepEqual(rows(), [['north', true]]);
+  overlay.querySelector<HTMLButtonElement>('[data-tab="sources"]')!.click();
+  panels.get('north')!.enabled = false;
+  panels.set('south', { name: 'South forecast', enabled: true });
+  settings.refreshPanelToggles();
+  overlay.querySelector<HTMLButtonElement>('[data-tab="panels"]')!.click();
+  assert.equal(search().value, 'forecast');
+  assert.ok(overlay.querySelector('[data-panel-cat="weather"].active'));
+  const shown = rows();
+  assert.equal(calls.length, 0);
+  overlay.querySelector<HTMLButtonElement>('.panels-select-none')!.click();
+  assert.deepEqual({ shown, calls }, {
+    shown: [['north', false], ['south', true]],
+    calls: [[['north', 'south'], false]],
+  });
+  assert.deepEqual(rows(), [['north', false], ['south', false]]);
+  assert.equal(panels.get('other')!.enabled, true);
+  assert.equal(panels.get('radar')!.enabled, true);
+  assert.equal(overlay.querySelector('#usPanelsCounter')?.textContent, '2/4 enabled');
+});
+
+test('a hidden refresh drops a vanished category without broadening its bulk scope', t => {
+  const catalog = dependencies['@/config/panels'] as Record<string, unknown>;
+  const initial = catalog.PANEL_CATEGORY_MAP;
+  t.after(() => { catalog.PANEL_CATEGORY_MAP = initial; });
+  catalog.PANEL_CATEGORY_MAP = { alerts: { labelKey: 'Alerts', panelKeys: ['alert'] } };
+  const panels = new Map([
+    ['alert', { name: 'Alert', enabled: true }],
+    ['other', { name: 'Other', enabled: true }],
+  ]);
+  const affected: string[] = [];
+  const { settings, overlay } = mount({
+    getPanelSettings: () => Object.fromEntries(panels),
+    setPanelsEnabled(keys: string[]) { affected.push(...keys); },
+  });
+  settings.open('panels');
+  overlay.querySelector<HTMLButtonElement>('[data-panel-cat="alerts"]')!.click();
+  overlay.querySelector<HTMLButtonElement>('[data-tab="sources"]')!.click();
+  panels.delete('alert');
+  settings.refreshPanelToggles();
+  overlay.querySelector<HTMLButtonElement>('[data-tab="panels"]')!.click();
+  assert.equal(overlay.querySelectorAll('[data-panel-cat="alerts"]').length, 0);
+  assert.equal(overlay.querySelectorAll('.panel-toggle-item').length, 0);
+  assert.ok(!overlay.querySelector('[data-panel-cat="all"].active'));
+  overlay.querySelector<HTMLButtonElement>('.panels-select-none')!.click();
+  assert.deepEqual(affected, []);
+  overlay.querySelector<HTMLButtonElement>('[data-panel-cat="all"]')!.click();
+  assert.equal(overlay.querySelector<HTMLElement>('.panel-toggle-item')?.dataset.panel, 'other');
+});
+
 test('saved places refresh closed and reopened Settings but leave destroyed Settings untouched', () => {
   const { settings, trigger, overlay } = mount();
   settings.open('places');

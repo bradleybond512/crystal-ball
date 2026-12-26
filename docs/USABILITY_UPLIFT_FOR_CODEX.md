@@ -2393,6 +2393,15 @@ Keep unchanged events under the pointer during timeline updates. Refresh their d
 
 Omit the planned terrain, 3D aircraft, entity graph, RF coverage and timeline buttons from the globe layer bar. Preserve preferences and keep supported layers available even when empty.
 
+### UX-111 — Keep globe alerts reachable as conditions change
+
+Globe refreshes can discard keyboard focus and short windows can hide alerts. Keep the focused alert reachable during reorder and resize, give users a stable destination when it expires, and let them scroll details without moving the globe or starting playback. Preserve alert ranking, data and camera behavior.
+
+Status: MONITOR
+Evidence: [#2070](https://github.com/bradleybond512/crystal-ball/pull/2070) checks refresh, reorder, retirement, resizing and scroll ownership.
+Exit condition: In a signed Mac build with VoiceOver and synthetic alerts, navigate the alert list and threat details at standard and enlarged text sizes. Check focus after reorder, retirement and resizing, plus scrolling without zoom or playback.
+Review after: 2026-12-28
+
 ### UX-143 — Keep navigation input on the visible map
 
 Status: MONITOR
@@ -2870,6 +2879,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-147 | Stabilize the playback slider during dragging | MONITOR | [#2059](https://github.com/bradleybond512/crystal-ball/pull/2059) checks fixed pointer drags from latest and playing states in an offline Chromium fixture; packaged Mac verification remains open. |
 | UX-101 | Keep 4D events clickable during refresh | DONE | [#2020](https://github.com/bradleybond512/crystal-ball/pull/2020) covers held clicks during playback and refresh, updated tooltips and retiring replaced events. |
 | UX-109 | Hide globe controls that have no effect | DONE | [#2052](https://github.com/bradleybond512/crystal-ball/pull/2052) checks all 37 supported controls, empty sources, saved preferences and remount. |
+| UX-111 | Keep globe alerts reachable as conditions change | MONITOR | [#2070](https://github.com/bradleybond512/crystal-ball/pull/2070) checks refresh, reorder, retirement, resizing and scroll ownership. Signed Mac verification remains open. |
 | UX-143 | Keep navigation input on the visible map | MONITOR | [#2121](https://github.com/bradleybond512/crystal-ball/pull/2121) covers simulated navigation visibility and input ownership. Installed macOS acceptance remains open. |
 | UX-102 | Stop interrupted 4D timeline drags | DONE | [#2021](https://github.com/bradleybond512/crystal-ball/pull/2021) covers release, interrupted drags, repeated starts and listener cleanup on teardown. |
 | UX-181 | Preserve Space activation while Entity Heat refreshes | MONITOR | [#2096](https://github.com/bradleybond512/crystal-ball/pull/2096) covers keyboard activation across simulated refreshes; packaged Mac verification remains open. |

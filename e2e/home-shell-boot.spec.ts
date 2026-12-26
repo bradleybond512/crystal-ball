@@ -317,23 +317,35 @@ test('Home posture browser controls retain focus and commit only the current sel
       const worst = axes.reduce((a, b) => a.level >= b.level ? a : b);
       return { version: 1, capturedAtMs: now,
         freshness: [{ domain: 'weather', fetchedAtMs: now - 60_000, ageMs: 60_000, ok: true }],
-        weatherAlerts: [], savedPlaces: [], plan: { committed: [] },
+        weatherAlerts: [], savedPlaces: [], plan: { committed: [] } as import('../src/services/survival/survival-types').SurvivalPlan,
         posture: { axes, overallLevel: worst.level, overallBand: worst.band, worstAxis: worst.axis,
           headline: 'Synthetic posture', capturedAtMs: now, staleInputs: [] },
       };
     };
     let current = makeSnapshot(50, 85);
     const commits: string[] = [];
+    const openings: string[] = [];
+    let publish: (() => void) | undefined;
+    const panel = document.createElement('section');
+    document.body.append(panel);
     const shell = new HomeShellOverlay({
       getPanel: () => undefined, now: () => now,
+      ensurePanel: async (id: string) => { openings.push(id); return { getElement: () => panel }; },
       contextualProjection: { kind: 'ready', build: buildContextualDeckView },
-      contextualSnapshotSource: { get: () => current, hydrate: async () => {}, subscribe: () => () => {} },
+      contextualSnapshotSource: {
+        get: () => current, hydrate: async () => {},
+        subscribe: (listener: () => void) => { publish = listener; return () => { publish = undefined; }; },
+      },
       postureBandLoader: async () => HomePostureBand,
-      commitPostureMove: (move) => commits.push(move.id),
+      commitPostureMove: (move: { id: string }) => {
+        commits.push(move.id);
+        current.plan = { committed: [{ moveId: move.id, committedAtMs: now, status: 'planned' }] };
+        publish!();
+      },
     });
     shell.mount(document.body); shell.show();
     Object.assign(window, { postureBrowserFixture: {
-      commits, changeSelection: () => { current = makeSnapshot(85, 0); },
+      commits, openings, changeSelection: () => { current = makeSnapshot(85, 0); },
       expectedId: () => HomePostureBand.select(current, now).move?.id,
     } });
   });
@@ -347,12 +359,27 @@ test('Home posture browser controls retain focus and commit only the current sel
   await commit.focus();
   await expect(commit).toBeFocused();
   await page.evaluate(() => Reflect.get(window, 'postureBrowserFixture').changeSelection());
-  await page.keyboard.press('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
   expect(await page.evaluate(() => Reflect.get(window, 'postureBrowserFixture').commits)).toEqual([]);
   await expect(commit).toBeFocused();
   const newId = await commit.getAttribute('data-storm-move');
   expect(newId).not.toBe(oldId);
   expect(newId).toBe(await page.evaluate(() => Reflect.get(window, 'postureBrowserFixture').expectedId()));
+  const evidence = posture.getByRole('button', { name: 'Evidence and plan' });
+  const openings = () => page.evaluate(() => Reflect.get(window, 'postureBrowserFixture').openings);
+  await page.keyboard.down('Enter');
+  await expect(commit).toBeHidden();
+  await expect(evidence).toBeFocused();
+  // A second down without keyup is a trusted repeat on the new focus target.
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  expect(await page.evaluate(() => Reflect.get(window, 'postureBrowserFixture').commits)).toEqual([newId]);
+  expect(await openings()).toEqual([]);
+  await expect(evidence).toBeFocused();
   await page.keyboard.press('Enter');
+  await expect(page.locator('.hs-focus')).toHaveClass(/hs-focus--open/);
+  expect(await openings()).toEqual(['storm-posture']);
   expect(await page.evaluate(() => Reflect.get(window, 'postureBrowserFixture').commits)).toEqual([newId]);
 });

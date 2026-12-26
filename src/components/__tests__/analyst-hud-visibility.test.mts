@@ -179,6 +179,170 @@ test('remember-last-state auto-open, then Esc closes it (Esc is armed)', () => {
   hud.destroy();
 });
 
+function homeReturnFixture(t: import('node:test').TestContext, source: 'palette' | 'restore' | 'launcher' | 'classic') {
+  const home = document.createElement('main');
+  home.className = 'home-shell';
+  const command = document.createElement('button');
+  command.className = 'home-shell-cmdk';
+  const library = document.createElement('button');
+  library.className = 'home-shell-library';
+  home.append(command, library);
+  const palette = document.createElement('div');
+  palette.className = 'cmdk-v2-overlay';
+  const input = document.createElement('input');
+  input.className = 'cmdk-v2-input';
+  palette.append(input);
+  palette.hidden = true;
+  const classic = document.createElement('button');
+  document.body.append(classic, palette);
+  const events: boolean[] = [];
+  const record = (event: Event) => events.push((event as CustomEvent).detail.visible);
+  document.addEventListener('cb:analyst-hud-visibility', record);
+  const hud = new AnalystHUD();
+  const root = rootOf(hud);
+  t.after(() => {
+    document.removeEventListener('cb:analyst-hud-visibility', record);
+    hud.destroy();
+    home.remove();
+    classic.remove();
+    palette.remove();
+    document.body.classList.remove('home-shell-active');
+    localStorage.removeItem(OPEN_KEY);
+  });
+
+  localStorage.setItem(OPEN_KEY, source === 'restore' ? '1' : '0');
+  assert.ok(document.activeElement === document.body);
+  hud.mount(document.body);
+  // Startup restores the HUD before the Home shell is mounted.
+  if (source === 'restore') assert.ok(document.activeElement === root);
+  document.body.append(home);
+  if (source === 'classic') home.hidden = true;
+  else document.body.classList.add('home-shell-active');
+  if (source === 'palette') {
+    palette.hidden = false;
+    input.focus();
+    palette.hidden = true;
+  } else if (source === 'launcher') library.focus();
+  else if (source === 'classic') classic.focus();
+  if (source !== 'restore') document.dispatchEvent(new CustomEvent('cb:toggle-analyst-hud'));
+  assert.ok(document.activeElement === root);
+  const dismiss = (via: 'Escape' | 'Close') => {
+    if (via === 'Escape') {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      root.dispatchEvent(event);
+      assert.ok(event.defaultPrevented);
+    } else root.querySelector<HTMLButtonElement>('.analyst-hud-close')!.click();
+    assert.equal(root.hidden, true);
+    assert.equal(localStorage.getItem(OPEN_KEY), '0');
+    assert.deepEqual(events, [true, false]);
+  };
+  return { home, command, library, classic, root, dismiss };
+}
+
+for (const source of ['palette', 'restore'] as const) {
+  for (const via of ['Escape', 'Close'] as const) {
+    test(`HUD ${via} returns focus to the Home command button after ${source}`, t => {
+      const { command, dismiss } = homeReturnFixture(t, source);
+      dismiss(via);
+      assert.ok(document.activeElement === command, 'Home command button must receive focus');
+    });
+  }
+}
+
+test('HUD dismissal prefers a usable Home launcher over the command button', t => {
+  const { library, dismiss } = homeReturnFixture(t, 'launcher');
+  dismiss('Escape');
+  assert.ok(document.activeElement === library);
+});
+
+test('HUD dismissal preserves a newer destination selected by a visibility listener', t => {
+  const { home, dismiss } = homeReturnFixture(t, 'launcher');
+  const destination = document.createElement('button');
+  home.append(destination);
+  document.addEventListener('cb:analyst-hud-visibility', () => destination.focus(), { once: true });
+  dismiss('Close');
+  assert.ok(document.activeElement === destination, 'newer focus must win over the previous launcher');
+});
+
+test('HUD dismissal preserves Classic focus when Home is inactive', t => {
+  const { classic, dismiss } = homeReturnFixture(t, 'classic');
+  dismiss('Escape');
+  assert.ok(document.activeElement === classic);
+});
+
+for (const state of ['inactive', 'hidden', 'disabled', 'inert', 'detached']) {
+  test(`HUD dismissal skips the Home command button when ${state}`, t => {
+    const { home, command, dismiss } = homeReturnFixture(t, 'restore');
+    if (state === 'inactive') document.body.classList.remove('home-shell-active');
+    if (state === 'hidden') home.hidden = true;
+    if (state === 'disabled') command.disabled = true;
+    if (state === 'inert') home.setAttribute('inert', '');
+    if (state === 'detached') command.remove();
+    const focus = t.mock.method(command, 'focus');
+    dismiss('Close');
+    assert.equal(focus.mock.callCount(), 0);
+  });
+}
+
+test('HUD dismissal preserves focus already moved outside the HUD', t => {
+  const { home, dismiss } = homeReturnFixture(t, 'launcher');
+  const destination = document.createElement('button');
+  home.append(destination);
+  destination.focus();
+  dismiss('Close');
+  assert.ok(document.activeElement === destination);
+});
+
+test('HUD dismissal skips a connected Classic launcher now covered by Home', t => {
+  const { home, classic, command, dismiss } = homeReturnFixture(t, 'classic');
+  home.hidden = false;
+  document.body.classList.add('home-shell-active');
+  const focus = t.mock.method(classic, 'focus');
+  dismiss('Escape');
+  assert.equal(focus.mock.callCount(), 0);
+  assert.ok(document.activeElement === command);
+});
+
+test('HUD dismissal leaves a now-hidden Home launcher alone after switching to Classic', t => {
+  const { home, library, command, dismiss } = homeReturnFixture(t, 'launcher');
+  home.hidden = true;
+  document.body.classList.remove('home-shell-active');
+  const focus = t.mock.method(library, 'focus');
+  dismiss('Escape');
+  assert.equal(focus.mock.callCount(), 0, 'hidden Home launcher must not receive focus');
+  assert.ok(document.activeElement !== command);
+});
+
+for (const owner of ['modal-overlay active', 'hs-focus--open', 'hs-dossier--open']) {
+  for (const source of ['restore', 'launcher'] as const) {
+    test(`HUD dismissal leaves focus recovery to ${owner} after ${source}`, t => {
+      const { home, library, command, dismiss } = homeReturnFixture(t, source);
+      const layer = document.createElement('div');
+      layer.className = owner;
+      if (owner === 'modal-overlay active') layer.id = 'unifiedSettingsModal';
+      home.append(layer);
+      dismiss('Close');
+      assert.ok(document.activeElement !== command);
+      assert.ok(document.activeElement !== library);
+    });
+  }
+}
+
+for (const attribute of ['data-evoi-panel', 'data-evidence-panel']) {
+  test(`HUD navigation through ${attribute} skips Home dismissal fallback`, t => {
+    const { root, command } = homeReturnFixture(t, 'restore');
+    const link = document.createElement('button');
+    link.setAttribute(attribute, 'weather');
+    root.append(link);
+    const panels: string[] = [];
+    document.addEventListener('cb:open-panel', e => panels.push((e as CustomEvent).detail.panelKey), { once: true });
+    link.click();
+    assert.deepEqual(panels, ['weather']);
+    assert.ok(root.hidden);
+    assert.ok(document.activeElement !== command);
+  });
+}
+
 test('egress disclosure does NOT re-open a HUD the user closed', () => {
   localStorage.setItem(OPEN_KEY, '0');
   const hud = new AnalystHUD();

@@ -15182,7 +15182,8 @@ body:has(> #unifiedSettingsModal.active) .home-shell-scroll {
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  padding: 8px 0;
+  padding: 8px 1px;
+  scroll-padding-inline: 2px;
   scrollbar-width: none;
 }
 
@@ -15203,6 +15204,14 @@ body:has(> #unifiedSettingsModal.active) .home-shell-scroll {
   cursor: pointer;
   white-space: nowrap;
   transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+#unifiedSettingsModal .unified-settings-region-wrapper:focus-within::after {
+  display: none;
+}
+
+#unifiedSettingsModal .unified-settings-region-pill:focus-visible {
+  outline-offset: -3px;
 }
 
 .unified-settings-region-pill:hover {

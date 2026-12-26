@@ -419,15 +419,6 @@ async function enterBeforeRender(page: Page, query: string): Promise<void> {
   }
 }
 
-async function activeKeyboardFocus(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const active = document.activeElement;
-    if (!active) return '(none)';
-    return active.tagName.toLowerCase() + (active.id ? '#' + active.id : '')
-      + (active.classList.length ? '.' + Array.from(active.classList).join('.') : '');
-  });
-}
-
 test.describe('Library keyboard', () => {
   test.skip((process.env.VITE_VARIANT || process.env.SITE_VARIANT || 'full') !== 'full',
     'The real Home Shell flow uses the full variant');
@@ -488,11 +479,31 @@ test.describe('Library keyboard', () => {
     await expect(safe).toBeEnabled();
     await expect(page.locator('.library-overlay')).toBeHidden();
     expect((await readReceipt(page)).events).toEqual([{ type: 'cb:open-panel', panelKey: 'comms-plan' }]);
-    const openFocus = await activeKeyboardFocus(page);
-    // Closing the focus host is a separate keyboard action; its focus policy is unchanged.
+    const host = page.locator('.hs-focus');
+    await expect(host).toBeFocused();
+    await expect(host).toHaveAccessibleName(/Tactical Comms/i);
+    await page.keyboard.press('Tab');
+    await expect(host.locator('.hs-focus-actions [data-action="classic"]')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.locator('.hs-focus--open')).toHaveCount(0);
-    console.log(`[Library keyboard] Focus after activation: ${openFocus}; after Escape: ${await activeKeyboardFocus(page)}.`);
+    await expect(page.locator('.home-shell-library')).toBeFocused();
+    await expect(host).toHaveJSProperty('inert', true);
+
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.library-search')).toBeFocused();
+    await enterBeforeRender(page, 'Tactical Comms');
+    await expect(host).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(host.locator('.hs-focus-actions [data-action="close"]')).toBeFocused();
+    await page.keyboard.down('Enter');
+    await expect(page.locator('.home-shell-library')).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(page.locator('.library-overlay')).toBeHidden();
+    await expect(page.locator('.home-shell-library')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.library-search')).toBeFocused();
   });
 
   test('Tab follows Library controls and wraps in both directions', async ({ page, baseURL }) => {

@@ -69,8 +69,8 @@ function hudKeyFixture(t: import('node:test').TestContext, ownerClass: string) {
   return { root, owner, container, control, first, last };
 }
 
-function pressHudKey(key: string, shiftKey = false) {
-  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, shiftKey });
+function pressHudKey(key: string, shiftKey = false, repeat = false) {
+  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, shiftKey, repeat });
   document.activeElement!.dispatchEvent(event);
   return event;
 }
@@ -314,4 +314,48 @@ test('hidden Help allows HUD opening and visible Help still allows closing after
   toggle();
   assert.equal(root.hidden, true);
   assert.deepEqual(events, [true, false]);
+});
+
+test('HUD ignores held Escape after a foreground dismissal to body, and still cycles repeated Tab', t => {
+  const { owner, control, root, first, last } = hudKeyFixture(t, 'cmdk-v2-overlay');
+  assert.equal(pressHudKey('Escape', false, true).defaultPrevented, false);
+  assert.ok(document.activeElement === control && !root.hidden);
+  control.addEventListener('keydown', event => {
+    event.preventDefault();
+    owner.remove();
+  }, { once: true });
+  assert.equal(pressHudKey('Escape').defaultPrevented, true);
+  assert.ok(document.activeElement === document.body && !root.hidden);
+  for (const target of [document.body, first]) {
+    assert.ok(document.activeElement === target);
+    assert.equal(pressHudKey('Escape', false, true).defaultPrevented, true);
+    assert.equal(root.hidden, false);
+    assert.equal(localStorage.getItem(OPEN_KEY), '1');
+    assert.ok(document.activeElement === target);
+    assert.equal(pressHudKey('Tab', target === first, true).defaultPrevented, true);
+  }
+  assert.ok(document.activeElement === last);
+  assert.equal(pressHudKey('Escape').defaultPrevented, true);
+  assert.equal(root.hidden, true);
+  assert.equal(localStorage.getItem(OPEN_KEY), '0');
+  assert.equal(pressHudKey('Escape', false, true).defaultPrevented, false);
+});
+
+test('HUD preferences and the HUD each require a fresh Escape to dismiss', t => {
+  const { owner, root, first } = hudKeyFixture(t, 'library-overlay');
+  owner.hidden = true;
+  first.click();
+  const close = root.querySelector<HTMLButtonElement>('.analyst-hud-settings-close')!;
+  close.focus();
+  assert.equal(pressHudKey('Escape', false, true).defaultPrevented, true);
+  assert.ok(close.isConnected && document.activeElement === close);
+  assert.equal(pressHudKey('Escape').defaultPrevented, true);
+  assert.equal(root.querySelector('.analyst-hud-settings'), null);
+  assert.equal(root.hidden, false);
+  assert.equal(pressHudKey('Escape', false, true).defaultPrevented, true);
+  assert.equal(root.hidden, false);
+  assert.equal(localStorage.getItem(OPEN_KEY), '1');
+  assert.equal(pressHudKey('Escape').defaultPrevented, true);
+  assert.equal(root.hidden, true);
+  assert.equal(localStorage.getItem(OPEN_KEY), '0');
 });

@@ -1931,6 +1931,15 @@ Evidence: [Candidate #2106](https://github.com/bradleybond512/crystal-ball/pull/
 Exit condition: Verify the landed build in the installed macOS News panel with synthetic fixtures: load a 16-article list, replace it with a source-disabled or empty state within the 150 ms debounce, confirm that state persists after the timer or hide/show, then reload the list and confirm the Why controls and panel diagnostics match the current content.
 Review after: 2026-12-27
 
+### UX-128 — Reject stale saved places in the command palette
+
+Deleting or moving a saved place while search is open can leave its old coordinates on a result. Refresh stale results and wait for a fresh activation before moving the map. With the same query, the cursor keeps its row number when possible and moves to the last available row if the list shrinks. Check the refreshed selection before activating it.
+
+Status: MONITOR
+Evidence: [Candidate #2099](https://github.com/bradleybond512/crystal-ball/pull/2099) checks navigation events with synthetic saved places in offline Chromium.
+Exit condition: Verify the merged build on signed macOS with VoiceOver. Replace or delete a saved place with the palette open. Confirm stale activation leaves the map still and a fresh action uses the newly selected destination.
+Review after: 2026-12-28
+
 ### UX-123 — Prevent the palette from running an obsolete search result
 
 Resolve pending searches before keyboard selection and discard stale pointer actions and delayed resets.
@@ -2542,6 +2551,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-081 | Open the sole Library search result with Enter | MONITOR | [Candidate #1953](https://github.com/bradleybond512/crystal-ball/pull/1953): local Chromium/WebKit shortcut proof; protected checks, merge and installed macOS acceptance pending. |
 | UX-082 | Deliver results to the ACAPS Crisis Index | DONE | [#1997](https://github.com/bradleybond512/crystal-ball/pull/1997) covers populated, empty and rejected loads, recovery and absent panels in `startup-acquisition.test.mts`. |
 | UX-127 | Keep delayed headlines from replacing newer news states | MONITOR | [Candidate #2106](https://github.com/bradleybond512/crystal-ball/pull/2106) has focused synthetic regression evidence; hosted checks and packaged macOS acceptance remain open. |
+| UX-128 | Reject stale saved places in the command palette | MONITOR | [Candidate #2099](https://github.com/bradleybond512/crystal-ball/pull/2099) covers stale results and fresh activation. Signed Mac and VoiceOver checks remain open. |
 | UX-123 | Prevent the palette from running an obsolete search result | DONE | [#2034](https://github.com/bradleybond512/crystal-ball/pull/2034) covers immediate keyboard actions, stale clicks, composition and reopening. |
 | UX-083 | Make Markets scrollable by keyboard | DONE | [#2001](https://github.com/bradleybond512/crystal-ball/pull/2001) verified Tab entry and exit, scrolling, focus retention and the axe scroll check in Chromium and WebKit with synthetic quotes. |
 | UX-084 | Keep Lifelines evidence expiry updates on time | DONE | [#2002](https://github.com/bradleybond512/crystal-ball/pull/2002) covers early and late timers, evidence priority, replacement and private repaint. |

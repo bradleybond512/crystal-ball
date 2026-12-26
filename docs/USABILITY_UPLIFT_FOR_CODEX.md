@@ -2349,6 +2349,15 @@ Evidence: [#2161](https://github.com/bradleybond512/crystal-ball/pull/2161) chec
 Exit condition: In a signed Mac build with VoiceOver, enter an unmatched query and press Enter twice. Repeat after pressing each arrow key. Confirm the query and focus stay in place and no command runs. Clear the field and verify that a visible recent search can still be selected and run.
 Review after: 2026-12-28
 
+### UX-216 — Keep the Home shortcut from covering Classic Search
+
+When Classic Search owns the screen, keep Command or Control plus Shift and O from switching to Home. Allow the shortcut again after dismissal.
+
+Status: MONITOR
+Evidence: [#2162](https://github.com/bradleybond512/crystal-ball/pull/2162) checks the Home shortcut with visible and dismissed search overlays.
+Exit condition: In a signed Mac build with VoiceOver, focus the Classic Search results and press Command+Shift+O. Verify the query stays visible. Dismiss search and verify the shortcut opens Home.
+Review after: 2026-12-28
+
 ### UX-199 — Identify the SIGINT legend as an event key
 
 Label the three map swatches as event types so readers can distinguish them from the separate cluster score colors. Verify the rendered key offline. Keep map placement, visibility, sources and scoring unchanged.
@@ -2581,6 +2590,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-212 | Keep Classic Search and the command palette from opening together | MONITOR | [#2159](https://github.com/bradleybond512/crystal-ball/pull/2159) covers both search surfaces. Signed Mac and VoiceOver checks remain open. |
 | UX-214 | Keep Classic Search results visible in short windows | MONITOR | #2160 tests compact and desktop layouts. Signed Mac and VoiceOver checks pending. |
 | UX-215 | Keep hidden recents inactive when Classic Search has no matches | MONITOR | [#2161](https://github.com/bradleybond512/crystal-ball/pull/2161) checks unmatched queries and visible history. Signed Mac and VoiceOver verification remain open. |
+| UX-216 | Keep the Home shortcut from covering Classic Search | MONITOR | [#2162](https://github.com/bradleybond512/crystal-ball/pull/2162) checks the Home shortcut with visible and dismissed search overlays. Signed Mac and VoiceOver verification remain open. |
 | UX-199 | Identify the SIGINT legend as an event key | MONITOR | [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) checks the event heading and swatch-to-point color matches with offline fixtures. Packaged Mac legend and large-text verification remain open. |
 | UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 | UX-190 | Keep panel methodology disclosures in sync | MONITOR | [Candidate #2108](https://github.com/bradleybond512/crystal-ball/pull/2108) adds focused synthetic regression coverage; hosted checks and installed macOS VoiceOver acceptance remain open. |

@@ -2277,6 +2277,15 @@ Evidence: [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) exer
 Exit condition: In the signed Mac build, verify with VoiceOver and increased text size that the selected command remains visible, focus stays on the input and Enter runs the announced command.
 Review after: 2026-12-28
 
+### UX-207 — Keep command labels clear of category badges
+
+At 320 CSS pixels wide, OpenSanctions and GDELT Monitor titles overlap the category badge in offline Chromium. Let long titles and subtitles wrap inside the text column while keeping badges readable. Preserve selection, layout at wider sizes and command behavior.
+
+Status: MONITOR
+Evidence: [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks title and subtitle bounds next to category badges in offline Chromium.
+Exit condition: Verify long command labels and category badges in the signed Mac build at increased text size and in a narrow web viewport. Confirm that wrapping preserves keyboard selection and activation.
+Review after: 2026-12-28
+
 ### UX-199 — Identify the SIGINT legend as an event key
 
 Label the three map swatches as event types so readers can distinguish them from the separate cluster score colors. Verify the rendered key offline. Keep map placement, visibility, sources and scoring unchanged.
@@ -2501,6 +2510,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-106 | Restore keyboard focus after globe searches | DONE | [#2025](https://github.com/bradleybond512/crystal-ball/pull/2025) covers returning to search after keyboard activation while preserving pointer behavior and unrelated focus. |
 | UX-205 | Search local alerts and active situations from the command palette | MONITOR | [#2152](https://github.com/bradleybond512/crystal-ball/pull/2152) checks local title search and cleanup. Signed Mac and VoiceOver verification remain open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
+| UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-199 | Identify the SIGINT legend as an event key | MONITOR | [#2117](https://github.com/bradleybond512/crystal-ball/pull/2117) checks the event heading and swatch-to-point color matches with offline fixtures. Packaged Mac legend and large-text verification remain open. |
 | UX-107 | Keep globe layers and Auto-Follow reachable outside 4D | DONE | [#2026](https://github.com/bradleybond512/crystal-ball/pull/2026) covers diagonal zoom, layer scrolling, standalone timeline access, Auto-Follow activation, Skip and Exit. |
 | UX-190 | Keep panel methodology disclosures in sync | MONITOR | [Candidate #2108](https://github.com/bradleybond512/crystal-ball/pull/2108) adds focused synthetic regression coverage; hosted checks and installed macOS VoiceOver acceptance remain open. |

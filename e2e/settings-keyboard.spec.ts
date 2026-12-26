@@ -823,3 +823,57 @@ for (const size of [{ width: 2048, height: 1111 }, { width: 640, height: 360 }])
     expect(await page.evaluate(() => (window as unknown as { paletteStyleViolations: string[] }).paletteStyleViolations)).toEqual([]);
   });
 }
+
+for (const size of [{ width: 320, height: 256 }, { width: 1200, height: 720 }]) {
+  test(`Command palette labels stay inside the text column at ${size.width}px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.evaluate(() => {
+      const { paletteRegistry: registry } = window as unknown as {
+        paletteRegistry: import('../src/services/command-palette/command-registry').CommandRegistry;
+      };
+      registry.clear();
+      registry.register({
+        id: 'long-label', category: 'panel', icon: 'G', keywords: [],
+        title: 'Open GDELT Monitor for international event coverage and regional analysis',
+        subtitle: 'continuouscoverageidentifierwithoutanywordbreaks123456789',
+        action: () => { document.body.dataset.executed = 'long-label'; },
+      });
+    });
+    await page.keyboard.press('Meta+k');
+    const row = page.locator('[data-command-id="long-label"]');
+    await expect(row).toHaveAttribute('aria-selected', 'true');
+    await expect(row.locator('.cmdk-v2-badge')).toHaveText('PANEL');
+    for (const enlarged of [false, true]) {
+      if (enlarged) {
+        await page.addStyleTag({ content: '.cmdk-v2-row, .cmdk-v2-subtitle, .cmdk-v2-badge { font-size: 18px; }' });
+      }
+      const geometry = await row.evaluate(button => {
+        const body = button.querySelector('.cmdk-v2-body')!.getBoundingClientRect();
+        const badge = button.querySelector('.cmdk-v2-badge')!.getBoundingClientRect();
+        const lines = (selector: string) => {
+          const range = document.createRange();
+          range.selectNodeContents(button.querySelector(selector)!);
+          return [...range.getClientRects()].map(rect => ({
+            left: rect.left - body.left, right: body.right - rect.right, gap: badge.left - rect.right,
+          }));
+        };
+        return {
+          title: lines('.cmdk-v2-title'), subtitle: lines('.cmdk-v2-subtitle'),
+          badgeRoom: button.getBoundingClientRect().right - badge.right,
+        };
+      });
+      expect(geometry.badgeRoom).toBeGreaterThanOrEqual(0);
+      for (const lines of [geometry.title, geometry.subtitle]) {
+        expect(lines.length).toBeGreaterThan(1);
+        for (const line of lines) {
+          expect(line.left).toBeGreaterThanOrEqual(-1);
+          expect(line.right).toBeGreaterThanOrEqual(-1);
+          expect(line.gap).toBeGreaterThan(0);
+        }
+      }
+    }
+    await expect(page.locator('.cmdk-v2-input')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('body')).toHaveAttribute('data-executed', 'long-label');
+  });
+}

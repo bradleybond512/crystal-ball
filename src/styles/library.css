@@ -173,8 +173,8 @@ body.is-desktop-macos .cmdk-v2-panel { background: var(--mat-raised-bg, rgba(28,
 .cmdk-v2-row.is-active, .cmdk-v2-row:hover { background: var(--accent-selection, rgba(255,255,255,0.12)); }
 .cmdk-v2-icon { width: 18px; text-align: center; opacity: 0.8; flex: 0 0 18px; }
 .cmdk-v2-body { flex: 1; min-width: 0; }
-.cmdk-v2-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cmdk-v2-subtitle { font-size: 11px; color: rgba(255,255,255,0.5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdk-v2-title, .cmdk-v2-subtitle { white-space: normal; overflow-wrap: anywhere; }
+.cmdk-v2-subtitle { font-size: 11px; color: rgba(255,255,255,0.5); }
 .cmdk-v2-badge { font-size: 10px; letter-spacing: 0.02em; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.7); flex: 0 0 auto; }
 .cmdk-v2-empty { padding: 18px; text-align: center; color: rgba(255,255,255,0.5); font-size: 13px; }
 .cmdk-v2-scope { display: flex; align-items: center; gap: 12px; padding: 12px 18px 0; font-weight: 600; }

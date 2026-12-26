@@ -326,9 +326,17 @@ export class WelcomeFlow {
     continueBtn.textContent = 'Continue';
     continueBtn.style.width = '100%';
     continueBtn.style.padding = 'var(--space-3) var(--space-4)';
+    let submitted = false;
     continueBtn.addEventListener('click', () => {
-      this.options.onInterestsSet?.([...this.selectedInterests]);
-      this.advance();
+      if (submitted || this.completed || !continueBtn.isConnected) return;
+      submitted = true;
+      try {
+        this.options.onInterestsSet?.([...this.selectedInterests]);
+      } catch (error) {
+        submitted = false;
+        throw error;
+      }
+      if (!this.completed) this.advance();
     });
 
     this.stepEl.append(title, pillWrap, continueBtn);

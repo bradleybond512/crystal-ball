@@ -1640,6 +1640,35 @@
     {
       "path": "src/styles/home-shell.css",
       "kind": "css-z-index",
+      "anchor": "css > body.home-shell-active > .analyst-hud > z-index",
+      "expression": "var(--z-modal-raised)",
+      "count": 1,
+      "bindings": [],
+      "classification": "dom",
+      "owner": "AnalystHUD on Home",
+      "context": "The HUD and Home mount on the document body. Home covers the Classic HUD layer at 520.",
+      "rationale": "Keep HUD controls above Home at 10000 while preserving the Classic position and the higher command palette.",
+      "evidence": [
+        {
+          "path": "src/styles/home-shell.css",
+          "anchor": "css > body.home-shell-active > .analyst-hud > z-index",
+          "fact": "Raises the HUD only while Home is active."
+        },
+        {
+          "path": "src/app/panel-layout.ts",
+          "anchor": "file",
+          "fact": "Mounts the Analyst HUD and Home shell on document.body."
+        },
+        {
+          "path": "e2e/home-shell-boot.spec.ts",
+          "anchor": "file",
+          "fact": "Checks HUD Close pointer targeting and dismissal in Home and Classic."
+        }
+      ]
+    },
+    {
+      "path": "src/styles/home-shell.css",
+      "kind": "css-z-index",
       "anchor": "css > .home-shell-header > z-index",
       "expression": "5",
       "count": 1,

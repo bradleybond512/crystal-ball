@@ -22,6 +22,10 @@ body.home-shell-active {
   overflow: hidden;
 }
 
+body.home-shell-active > .analyst-hud {
+  z-index: var(--z-modal-raised);
+}
+
 /* Without this, the classic grid keeps painting, animating, and compositing
    underneath the opaque shell — a viewport's worth of panels doing invisible
    work, plus the whole grid subtree riding along in every CA commit.

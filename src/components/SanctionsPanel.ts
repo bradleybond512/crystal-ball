@@ -7,6 +7,7 @@ import type { SdnEntry } from '@/services/sanctions/ofac-types';
 type Tab = 'search' | 'vessels' | 'aircraft';
 
 const TAB_STORAGE_KEY = 'cb:sanctions-tab';
+const ACTIVE_TAB_BACKGROUND = 'rgba(96,165,250,0.18)';
 const TAB_LABELS: Record<Tab, string> = {
   search: 'Search',
   vessels: 'Vessels',
@@ -24,7 +25,9 @@ interface CacheMeta {
 }
 
 export class SanctionsPanel extends Panel {
+  private readonly scroller = this.content;
   private activeTab: Tab = readStoredTab();
+  private renderedTab: Tab | null = null;
   private query = '';
   private hits: SearchHit[] = [];
   private vessels: SdnEntry[] = [];
@@ -43,7 +46,15 @@ export class SanctionsPanel extends Panel {
       trackActivity: true,
       infoTooltip: 'OFAC SDN list — search, vessel and aircraft cross-reference. Cache refreshes weekly from treasury.gov/ofac/downloads/sdn.xml.',
     });
+    // Only the results participate in Panel's debounced HTML replacement.
+    this.content = document.createElement('div');
+    this.content.append(...this.scroller.childNodes);
+    this.scroller.append(this.content);
     this.render();
+  }
+
+  public override getContentElement(): HTMLElement {
+    return this.scroller;
   }
 
   private async ensureTabData(tab: Tab): Promise<void> {
@@ -106,7 +117,7 @@ export class SanctionsPanel extends Panel {
     return `<div class="sanc-tab-strip" role="tablist" style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">${tabs
       .map((tab) => {
         const active = tab === this.activeTab;
-        return `<button class="sanc-tab" data-tab="${tab}" role="tab" aria-selected="${active}" type="button" style="padding:4px 10px;border:1px solid rgba(255,255,255,0.12);background:${active ? 'rgba(96,165,250,0.18)' : 'transparent'};color:inherit;border-radius:4px;cursor:pointer;font-size:12px">${escapeHtml(TAB_LABELS[tab])}</button>`;
+        return `<button class="sanc-tab" data-tab="${tab}" role="tab" aria-selected="${active}" type="button" style="padding:4px 10px;border:1px solid rgba(255,255,255,0.12);background:${active ? ACTIVE_TAB_BACKGROUND : 'transparent'};color:inherit;border-radius:4px;cursor:pointer;font-size:12px">${escapeHtml(TAB_LABELS[tab])}</button>`;
       })
       .join('')}</div>`;
   }
@@ -115,21 +126,21 @@ export class SanctionsPanel extends Panel {
     const queryAttr = escapeHtml(this.query);
     const meta = this.renderMeta();
     if (!this.query.trim()) {
-      return `${this.renderSearchInput(queryAttr)}
+      return `
         <div class="panel-empty" style="padding:16px 0;text-align:center;opacity:0.7">
           Enter at least one character to search the SDN list.
         </div>
         ${meta}`;
     }
     if (this.hits.length === 0) {
-      return `${this.renderSearchInput(queryAttr)}
+      return `
         <div class="panel-empty" style="padding:16px 0;text-align:center;opacity:0.7">
           No matches for "${queryAttr}".
         </div>
         ${meta}`;
     }
     const rows = this.hits.map((h) => this.renderHitRow(h)).join('');
-    return `${this.renderSearchInput(queryAttr)}
+    return `
       <table class="eq-table" style="width:100%;font-size:12px">
         <thead><tr><th>Type</th><th>Name</th><th>Programs</th><th>Country</th><th style="text-align:right">Score</th></tr></thead>
         <tbody>${rows}</tbody>
@@ -216,59 +227,54 @@ export class SanctionsPanel extends Panel {
       case 'vessels': { body = this.renderVesselsTab(); break; }
       case 'aircraft': { body = this.renderAircraftTab(); break; }
     }
-    this.setContent(`${this.renderTabStrip()}${body}`, () => this.wireHandlers());
+    this.setContent(body, () => this.syncControls());
   }
 
-  protected override captureContentFocus(): (() => void) | undefined {
-    const active = document.activeElement;
-    const input = this.content.querySelector<HTMLInputElement>('.sanc-search-input');
-    const tab = active instanceof HTMLButtonElement && this.content.contains(active) && active.matches('.sanc-tab')
-      ? active.dataset.tab : undefined;
-    if (!input && !tab) return;
-
-    const enterSearch = tab === 'search' && this.activeTab === 'search' && active?.getAttribute('aria-selected') === 'false';
-    const draft = input?.value;
-    const selection = input && active === input
-      ? [input.selectionStart, input.selectionEnd, input.selectionDirection ?? 'none'] as const : undefined;
-    return () => {
-      const next = this.content.querySelector<HTMLInputElement>('.sanc-search-input');
-      if (next && draft !== undefined) next.value = draft;
-      if (document.activeElement !== document.body && document.activeElement !== active) return;
-      if (tab && !enterSearch) {
-        const tabs = this.content.querySelectorAll<HTMLButtonElement>('.sanc-tab');
-        [...tabs].find(button => button.dataset.tab === tab)?.focus({ preventScroll: true });
-        return;
+  private syncControls(): void {
+    if (this.renderedTab === this.activeTab) return;
+    if (this.renderedTab === null) {
+      this.content.insertAdjacentHTML('beforebegin', this.renderTabStrip());
+      this.wireTabs();
+    } else {
+      for (const btn of this.scroller.querySelectorAll<HTMLButtonElement>('.sanc-tab')) {
+        const selected = btn.dataset.tab === this.activeTab;
+        btn.setAttribute('aria-selected', String(selected));
+        btn.style.background = selected ? ACTIVE_TAB_BACKGROUND : 'transparent';
       }
-      if (!next || (!selection && !enterSearch)) return;
-      next.focus({ preventScroll: true });
-      if (document.activeElement !== next) return;
-      try {
-        if (selection) next.setSelectionRange(...selection);
-        else next.setSelectionRange(next.value.length, next.value.length);
-      } catch { /* Some webviews do not support selection on search inputs. */ }
-    };
+    }
+    const enterSearch = this.renderedTab !== null && document.activeElement === this.scroller.querySelector('.sanc-tab[data-tab="search"]');
+    this.renderedTab = this.activeTab;
+    if (this.activeTab !== 'search') {
+      this.scroller.querySelector('.sanc-search-input')?.remove();
+      return;
+    }
+
+    this.content.insertAdjacentHTML('beforebegin', this.renderSearchInput(escapeHtml(this.query)));
+    const input = this.scroller.querySelector<HTMLInputElement>('.sanc-search-input')!;
+    input.addEventListener('input', () => {
+      const value = input.value;
+      if (this.searchDebounceTimer) clearTimeout(this.searchDebounceTimer);
+      this.searchDebounceTimer = setTimeout(() => { void this.runSearch(value); }, 200);
+    });
+    if (!enterSearch) return;
+    input.focus({ preventScroll: true });
+    if (document.activeElement !== input) return;
+    try {
+      input.setSelectionRange(input.value.length, input.value.length);
+    } catch { /* Some webviews do not support selection on search inputs. */ }
   }
 
-  private wireHandlers(): void {
-    const root = this.getElement();
-    if (!root) return;
-    for (const btn of root.querySelectorAll<HTMLButtonElement>('.sanc-tab')) {
+  private wireTabs(): void {
+    for (const btn of this.scroller.querySelectorAll<HTMLButtonElement>('.sanc-tab')) {
       btn.addEventListener('click', (event) => {
         const tab = btn.dataset.tab as Tab | undefined;
         if (!tab || tab === this.activeTab) return;
         if (tab === 'search' && event.isTrusted && document.activeElement === document.body) btn.focus({ preventScroll: true });
         this.activeTab = tab;
+        this.invalidateContentCache();
         try { localStorage.setItem(TAB_STORAGE_KEY, tab); } catch { /* noop */ }
         this.render();
         void this.ensureTabData(tab);
-      });
-    }
-    const input = root.querySelector<HTMLInputElement>('.sanc-search-input');
-    if (input) {
-      input.addEventListener('input', () => {
-        const value = input.value;
-        if (this.searchDebounceTimer) clearTimeout(this.searchDebounceTimer);
-        this.searchDebounceTimer = setTimeout(() => { void this.runSearch(value); }, 200);
       });
     }
   }

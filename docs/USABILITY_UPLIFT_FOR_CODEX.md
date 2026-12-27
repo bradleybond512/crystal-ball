@@ -2601,6 +2601,15 @@ Evidence: [#2184](https://github.com/bradleybond512/crystal-ball/pull/2184) chec
 Exit condition: In a signed Mac build with VoiceOver, focus Settings Close and then a Welcome button in separate runs. Confirm Command+1 leaves the covered grid still and navigates once after dismissal.
 Review after: 2026-12-29
 
+### UX-230 — Preserve composition and undo during sanctions search refreshes
+
+When results arrived during Japanese text entry, canceling left the unfinished text in the query and replacing it appended both versions. Refresh also cleared undo history even though focus and the caret survived. Keep the search field mounted while updating results.
+
+Status: MONITOR
+Evidence: [#2186](https://github.com/bradleybond512/crystal-ball/pull/2186) checks undo and simulated Japanese composition cancellation and replacement in offline Chromium, with and without a result refresh.
+Exit condition: In a signed Mac build with VoiceOver and a Japanese input source, cancel and replace unfinished text while results arrive. Verify the query matches the final text, Command+Z still works and switching tabs preserves focus behavior.
+Review after: 2026-12-30
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3043,6 +3052,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-227 | Keep Analyst HUD navigation behind foreground controls | MONITOR | [#2183](https://github.com/bradleybond512/crystal-ball/pull/2183) checks Enter and arrows above a populated HUD and held Enter after dismissal. Signed Mac and VoiceOver checks remain open. |
 | UX-228 | Let Enter close the Analyst HUD without reopening the Home palette | MONITOR | [#2185](https://github.com/bradleybond512/crystal-ball/pull/2185) checks Close activation and held Enter on the Home launcher. Signed Mac and VoiceOver verification remain open. |
 | UX-229 | Keep numbered panel shortcuts behind Settings and Welcome | MONITOR | [#2184](https://github.com/bradleybond512/crystal-ball/pull/2184) checks Settings and Welcome shortcuts. Signed Mac and VoiceOver verification remain open. |
+| UX-230 | Preserve composition and undo during sanctions search refreshes | MONITOR | [#2186](https://github.com/bradleybond512/crystal-ball/pull/2186) checks native undo and simulated composition across result refreshes. Signed Mac, input method and VoiceOver checks remain open. All three controls passed. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

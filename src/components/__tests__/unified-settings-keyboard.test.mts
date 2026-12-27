@@ -1251,6 +1251,64 @@ test('foreground palette preserves a saved-place draft and map-pick state until 
   }
 });
 
+for (const [title, pick, viaPalette] of [
+  ['Saved Place keeps the draft on held Escape after palette dismissal', false, true],
+  ['Saved Place keeps map picking on held Escape after palette dismissal', true, true],
+  ['Saved Place keeps the draft on held Escape after leaving map picking', true, false],
+] as const) {
+  test(title, t => {
+    const modes: boolean[] = [];
+    const editor = new SavedPlaceModal({ onPickLocationMode: active => modes.push(active) });
+    t.after(() => editor.close());
+    editor.openCreate();
+    const overlay = document.getElementById('savedPlaceModal')!;
+    const name = () => overlay.querySelector<HTMLInputElement>('[data-field="name"]')!;
+    name().value = 'Draft';
+    name().dispatchEvent(new browser.Event('input', { bubbles: true }));
+    if (pick) overlay.querySelector<HTMLElement>('[data-action="pick-map"]')!.click();
+    overlay.querySelector<HTMLElement>(pick ? '[data-action="pick-cancel"]' : '.modal-close')!.focus();
+
+    if (viaPalette) {
+      const palette = mountPalette(createCommandRegistry());
+      t.after(() => palette.destroy());
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      palette.open();
+      t.mock.timers.tick(1);
+      assert.ok(document.activeElement === palette.panel.element().querySelector('.cmdk-v2-input'));
+      assert.equal(key('Escape').defaultPrevented, true);
+      assert.equal(palette.panel.isVisible(), false);
+    } else {
+      assert.equal(key('Escape').defaultPrevented, true);
+    }
+
+    let escaped = 0;
+    const onKey = () => escaped++;
+    document.addEventListener('keydown', onKey, true);
+    t.after(() => document.removeEventListener('keydown', onKey, true));
+    const focus = document.activeElement;
+    const picking = pick && viaPalette;
+    for (let i = 0; i < 2; i++) {
+      assert.equal(repeatEscape().defaultPrevented, true);
+      assert.equal(escaped, 0);
+      assert.equal(overlay.classList.contains('active'), true);
+      assert.equal(overlay.classList.contains('spm-pick-mode'), picking);
+      assert.deepEqual(modes, picking ? [true] : pick ? [true, false] : []);
+      assert.ok(document.activeElement === focus);
+      if (!picking) assert.equal(name().value, 'Draft');
+    }
+
+    if (picking) assert.equal(key('Escape').defaultPrevented, true);
+    assert.deepEqual(modes, pick ? [true, false] : []);
+    assert.equal(overlay.classList.contains('active'), true);
+    assert.equal(name().value, 'Draft');
+    assert.equal(key('Escape').defaultPrevented, true);
+    assert.equal(overlay.classList.contains('active'), false);
+    assert.equal(escaped, 0);
+    assert.equal(key('Escape').defaultPrevented, false);
+    assert.equal(escaped, 1);
+  });
+}
+
 for (const [region, name] of [['topical', 'MIT Tech Review'], ['intel', 'Chatham House']] as const) {
   test(`Sources shows and bulk toggles each ${region} name once across feeds`, t => {
     const feeds = dependencies['@/config/feeds'] as Record<string, unknown>;

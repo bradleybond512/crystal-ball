@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 for (const language of ['en', 'ru', 'ar']) test(`desktop toolbar reports playback until Live or Close (${language})`, async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 1200, height: 720 });
@@ -634,5 +634,123 @@ for (const dir of ['ltr', 'rtl']) test(`desktop playback stays clickable above t
     })).toEqual({ statusOnTop: true, playbackRestored: true });
     await panel.locator('.playback-close').click();
     await expect(panel).toBeHidden();
+  }
+});
+
+test.describe('Story layout', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  async function reachable(button: Locator) {
+    await expect(button).toBeEnabled();
+    const bounds = await button.evaluate(el => {
+      const { left, top, right, bottom, width, height } = el.getBoundingClientRect();
+      const x = left + width / 2;
+      const y = top + height / 2;
+      return {
+        x, y,
+        full: left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight,
+        hit: el.contains(document.elementFromPoint(x, y)),
+      };
+    });
+    expect(bounds).toMatchObject({ full: true, hit: true });
+    return bounds;
+  }
+
+  for (const [width, height, locale] of [[1280, 720, 'en'], [800, 480, 'en'], [320, 256, 'en'], [320, 256, 'el']] as const) {
+    test(`Story controls remain reachable at ${width}×${height} (${locale})`, async ({ page, baseURL }) => {
+      const { origin, hostname } = new URL(baseURL!);
+      expect(['127.0.0.1', 'localhost', '[::1]']).toContain(hostname);
+      await page.setViewportSize({ width, height });
+      await page.routeWebSocket(/.*/, socket => socket.close());
+      await page.route('**/*', route => {
+        const url = new URL(route.request().url());
+        if (url.origin !== origin || url.pathname.startsWith('/api/') || route.request().method() !== 'GET') {
+          return route.abort();
+        }
+        if (url.pathname === '/src/services/story-renderer.ts') {
+          return route.fulfill({ contentType: 'text/javascript', body: `
+            export function renderStoryToCanvas({ countryName }) {
+              if (countryName === 'Loading') return new Promise(() => {});
+              if (countryName === 'Error') return Promise.reject(new Error('Fixture error'));
+              const canvas = document.createElement('canvas');
+              canvas.width = 1080;
+              canvas.height = 1920;
+              return Promise.resolve(canvas);
+            }
+          ` });
+        }
+        return route.continue();
+      });
+      if (locale !== 'en') await page.addInitScript(language => localStorage.setItem('i18nextLng', language), locale);
+      await page.goto('/tests/runtime-harness.html');
+      const open = await page.evaluateHandle(async () => {
+        const load = (path: string) => import(/* @vite-ignore */ path);
+        await load('/src/styles/main.css');
+        await (await load('/src/services/i18n.ts')).initI18n();
+        const { openStoryModal } = await load('/src/components/StoryModal.ts');
+        return (countryName: string) => openStoryModal({ countryName });
+      });
+      const close = page.locator('.story-close-x');
+      for (const state of ['Loading', 'Error']) {
+        await open.evaluate((show, name) => show(name), state);
+        await expect(page.locator('.story-' + state.toLowerCase())).toBeVisible();
+        await reachable(close);
+        await expect(close).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(close).toHaveCount(0);
+      }
+      await open.evaluate(show => show('Ready'));
+      await page.locator('.story-image').evaluate((img: HTMLImageElement) => img.decode());
+      const center = await reachable(close);
+      const image = page.locator('.story-image');
+      const bottomVisible = await image.evaluate(img => {
+        const content = img.parentElement!;
+        content.scrollTop = content.scrollHeight;
+        const frame = content.getBoundingClientRect();
+        const rect = img.getBoundingClientRect();
+        return frame.height > 0 && rect.bottom <= frame.bottom + 1 && frame.bottom <= innerHeight;
+      });
+      expect(bottomVisible).toBe(true);
+      const save = page.locator('.story-save');
+      await reachable(save);
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(save).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(close).toBeFocused();
+      // A compact default-language footer should fit all five actions without
+      // horizontal clipping; longer actual localized labels may scroll, but
+      // the scroll container itself and the final action must remain reachable.
+      const footer = page.locator('.story-share-bar');
+      const footerGeometry = () => footer.evaluate(bar => {
+        const bounds = bar.getBoundingClientRect();
+        const actions = [...bar.querySelectorAll('.story-share-btn')];
+        const inside = (element: Element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && rect.left >= bounds.left && rect.right <= bounds.right &&
+            rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+        };
+        return {
+          bounded: bounds.left >= 0 && bounds.right <= innerWidth && bounds.top >= 0 && bounds.bottom <= innerHeight,
+          fullyVisible: actions.every(inside), lastVisible: inside(actions.at(-1)!), count: actions.length,
+          scrolls: bar.scrollWidth > bar.clientWidth, scrolled: bar.scrollLeft > 0,
+        };
+      });
+      const initialFooter = await footerGeometry();
+      expect(initialFooter).toMatchObject({ bounded: true, count: 5 });
+      if (locale === 'en') {
+        expect(initialFooter).toMatchObject({ fullyVisible: true, scrolls: false });
+      } else {
+        await expect(save).toHaveText('Αποθήκευση');
+        await expect(footer.locator('.story-copy')).toHaveText('Σύνδεσμος');
+        expect(initialFooter.scrolls).toBe(true);
+        await footer.evaluate(bar => { bar.scrollLeft = bar.scrollWidth; });
+        expect(await footerGeometry()).toMatchObject({ bounded: true, lastVisible: true, scrolled: true });
+        await footer.evaluate(bar => { bar.scrollLeft = 0; });
+        await reachable(save);
+      }
+      await page.mouse.click(center.x, center.y);
+      await expect(close).toHaveCount(0);
+    });
   }
 });

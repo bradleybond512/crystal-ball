@@ -109,6 +109,10 @@ body.home-shell-active .cb-summary-strip :is(.cb-summary-strip-seg, .cb-summary-
   pointer-events: none;
 }
 
+.home-shell-scroll:has(.home-shell-topbar:focus-within) {
+  overflow-anchor: none;
+}
+
 .home-shell-viewport {
   position: relative;
   /* Subtract the (sticky, now out-of-viewport) topbar's height so the first
@@ -142,6 +146,7 @@ body.home-shell-active .cb-summary-strip :is(.cb-summary-strip-seg, .cb-summary-
 .home-shell-topbar {
   display: flex;
   align-items: center;
+  overflow-x: auto;
   gap: 12px;
   padding: 12px 18px;
   pointer-events: auto; /* direct child of the pointer-events:none scroll container */
@@ -153,7 +158,12 @@ body.home-shell-active .cb-summary-strip :is(.cb-summary-strip-seg, .cb-summary-
    left space so the brand clears them — matches the 80px classic chrome uses.
    The web build has no traffic lights, so its 18px default stays. */
 body.is-desktop-macos .home-shell-topbar {
-  padding-left: 80px;
+  border-left: 80px solid transparent;
+  padding-left: 0;
+}
+
+body.is-desktop-macos .home-shell-topbar:dir(rtl) {
+  padding-left: 2px;
 }
 
 .home-shell-brand {

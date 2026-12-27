@@ -241,6 +241,108 @@ test('Home mounts its notice in the pinned header and removes it on teardown', a
   assert.equal(notice.hidden, false, 'destroyed notice no longer subscribes');
 });
 
+async function homeHeaderFixture(t: import('node:test').TestContext) {
+  const { HomeShellOverlay } = await import('../HomeShellOverlay.ts');
+  const host = document.createElement('main');
+  document.body.append(host);
+  const observers: { notify: () => void; disconnected: boolean }[] = [];
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver');
+  Object.defineProperty(globalThis, 'ResizeObserver', { configurable: true, value: class {
+    disconnected = false;
+    constructor(readonly notify: () => void) {}
+    observe(el: HTMLElement) {
+      if (el.classList.contains('home-shell-header')) observers.push(this);
+    }
+    disconnect() { this.disconnected = true; }
+  } });
+  const shell = new HomeShellOverlay({ ensurePanel: async () => undefined, getPanel: () => undefined });
+  t.after(() => {
+    shell.destroy();
+    host.remove();
+    if (original) Object.defineProperty(globalThis, 'ResizeObserver', original);
+    else Reflect.deleteProperty(globalThis, 'ResizeObserver');
+  });
+  shell.mount(host);
+  const bar = host.querySelector<HTMLElement>('.home-shell-topbar')!;
+  const scroll = host.querySelector<HTMLElement>('.home-shell-scroll')!;
+  const exit = bar.querySelector<HTMLButtonElement>('.home-shell-exit')!;
+  const outside = document.createElement('button');
+  host.append(outside);
+  Object.defineProperties(bar, { clientLeft: { value: 80 }, clientWidth: { value: 240 } });
+  t.mock.method(bar, 'getBoundingClientRect', () => new window.DOMRect(0, 0, 320, 40));
+  let left = 240.5;
+  const box = () => new window.DOMRect(left, 4, 80, 32);
+  t.mock.method(exit, 'getBoundingClientRect', box);
+  t.mock.method(outside, 'getBoundingClientRect', box);
+  shell.show();
+  scroll.scrollTop = 125;
+  return { shell, bar, scroll, exit, outside, observers, moveTo: (x: number) => { left = x; } };
+}
+
+test('Home reveals clipped header actions on focus and resize without moving the deck', async t => {
+  const { bar, scroll, exit, observers, moveTo } = await homeHeaderFixture(t);
+  const activate = t.mock.fn();
+  exit.addEventListener('click', activate);
+  exit.focus();
+  assert.equal(bar.scrollLeft, 1, 'focus reveals the clipped right edge');
+  moveTo(240);
+  observers[0]!.notify();
+  assert.equal(bar.scrollLeft, 1, 'fully visible action stays put');
+  bar.dir = 'rtl';
+  bar.scrollLeft = -10;
+  moveTo(79.5);
+  observers[0]!.notify();
+  assert.equal(bar.scrollLeft, -11, 'resize clears the left inset');
+  assert.ok(document.activeElement === exit);
+  assert.equal(activate.mock.callCount(), 0);
+  assert.deepEqual([scroll.scrollLeft, scroll.scrollTop], [0, 125]);
+});
+
+test('Home leaves covered, hidden, disabled and unrelated header focus alone', async t => {
+  const { bar, scroll, exit, outside, observers, moveTo } = await homeHeaderFixture(t);
+  moveTo(200);
+  exit.focus();
+  moveTo(260);
+  exit.style.visibility = 'hidden';
+  observers[0]!.notify();
+  assert.equal(bar.scrollLeft, 0, 'covered action');
+  exit.style.visibility = '';
+  bar.setAttribute('aria-hidden', 'true');
+  observers[0]!.notify();
+  assert.equal(bar.scrollLeft, 0, 'hidden ancestor');
+  bar.removeAttribute('aria-hidden');
+  exit.disabled = true;
+  observers[0]!.notify();
+  assert.equal(bar.scrollLeft, 0, 'disabled action');
+  exit.disabled = false;
+  outside.focus();
+  observers[0]!.notify();
+  assert.equal(bar.scrollLeft, 0, 'focus outside the header');
+  assert.ok(document.activeElement === outside);
+  exit.focus();
+  assert.equal(bar.scrollLeft, 20);
+  assert.equal(scroll.scrollTop, 125);
+});
+
+test('Home ignores stale header resizes across hide, reopen and destroy', async t => {
+  const { shell, bar, exit, observers, moveTo } = await homeHeaderFixture(t);
+  moveTo(180);
+  exit.focus();
+  shell.hide();
+  assert.equal(observers[0]!.disconnected, true);
+  shell.show();
+  exit.focus();
+  moveTo(250);
+  observers[0]!.notify();
+  assert.equal(bar.scrollLeft, 0, 'queued resize from the hidden shell');
+  observers[1]!.notify();
+  assert.equal(bar.scrollLeft, 10, 'current observer');
+  shell.destroy();
+  assert.equal(observers[1]!.disconnected, true);
+  observers[1]!.notify();
+  assert.equal(bar.scrollLeft, 10);
+});
+
 test('switching shells transfers focused notice actions in both directions without stealing unrelated focus', async (t) => {
   const { HomeShellOverlay } = await import('../HomeShellOverlay.ts');
   const { setMode } = await import('../../services/mode-manager.ts');

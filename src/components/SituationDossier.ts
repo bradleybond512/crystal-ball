@@ -50,7 +50,7 @@ export class SituationDossier {
   private readonly onKeydown = (e: KeyboardEvent): void => {
     if (e.key === 'Escape' && !e.defaultPrevented && this.openState && !hasHigherOwner()) {
       e.preventDefault();
-      this.dismiss();
+      if (!e.repeat) this.dismiss();
     }
   };
 

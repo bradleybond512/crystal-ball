@@ -992,6 +992,43 @@ test('Tab reaches Back and returns to the search input, Back restores ordinary c
   assert.equal(h.panel.isVisible(), false);
 });
 
+for (const scope of ['alerts', 'situations'] as const) {
+  for (const destination of ['first command', 'external control'] as const) {
+    test(`Back from ${scope} focuses commands immediately without reclaiming focus from the ${destination}`, t => {
+      const h = localSearchFixture(t);
+      h.enter(scope);
+      h.type('River');
+      const back = h.root.querySelector<HTMLButtonElement>('.cmdk-v2-back')!;
+      assert.ok(h.press('Tab').defaultPrevented);
+      assert.ok(document.activeElement === back);
+      if (destination === 'first command') {
+        const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+        assert.ok(back.dispatchEvent(enter), 'Back allows native Enter activation');
+      }
+      back.click();
+      assert.ok(document.activeElement === h.input, 'Back immediately focuses the command input');
+      assert.equal(h.input.value, '');
+      assert.equal(h.press('Tab').defaultPrevented, false);
+      const first = h.root.querySelector<HTMLButtonElement>('button[data-command-id]')!;
+      assert.ok(first);
+      const next = destination === 'first command' ? first : document.createElement('button');
+      if (next !== first) {
+        document.body.append(next);
+        t.after(() => next.remove());
+      }
+      // Happy DOM leaves the browser's default Tab movement to the fixture.
+      next.focus();
+      assert.ok(document.activeElement === next);
+      t.mock.timers.tick(0);
+      assert.ok(document.activeElement === next, 'Back must not undo the next focus change');
+      t.mock.timers.tick(100);
+      assert.ok(document.activeElement === next);
+      assert.ok(h.panel.isVisible());
+      assert.equal(h.actions(), 0);
+    });
+  }
+}
+
 test('overflowing read-only matches are keyboard scrollable and still own Escape and numbered keys', t => {
   const h = localSearchFixture(t);
   h.enter('alerts');

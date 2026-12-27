@@ -46,6 +46,7 @@ export class CountryIntelManager implements AppModule {
   }
 
   destroy(): void {
+ this.briefRequestToken++;
  this.ctx.countryTimeline?.destroy();
  this.ctx.countryTimeline = null;
  this.ctx.countryBriefPage = null;
@@ -134,6 +135,7 @@ export class CountryIntelManager implements AppModule {
 
   async openCountryBriefByCode(code: string, country: string): Promise<void> {
  if (!this.ctx.countryBriefPage) return;
+ this.briefRequestToken++;
  this.ctx.map?.setRenderPaused(true);
  trackCountryBriefOpened(code);
 

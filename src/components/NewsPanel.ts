@@ -182,6 +182,9 @@ export class NewsPanel extends Panel {
  this.summaryBtn.className = 'panel-summarize-btn';
  this.summaryBtn.innerHTML = '✨';
  this.summaryBtn.title = t('components.newsPanel.summarize');
+ this.summaryBtn.addEventListener('keydown', event => {
+ if (event.key === 'Enter' && event.repeat) event.preventDefault();
+ });
  this.summaryBtn.addEventListener('click', () => { void this.handleSummarize(); });
 
  // Insert before count element (use inherited this.header directly)
@@ -280,7 +283,20 @@ export class NewsPanel extends Panel {
  <button class="panel-summary-close" title="${t('components.newsPanel.close')}">×</button>
  </div>
  `;
- this.summaryContainer.querySelector('.panel-summary-close')?.addEventListener('click', () => this.hideSummary());
+ const close = this.summaryContainer.querySelector<HTMLButtonElement>('.panel-summary-close');
+ close?.addEventListener('click', () => this.closeSummary(close));
+  }
+
+  private closeSummary(close: HTMLButtonElement): void {
+ if (this.signal.aborted || this.summaryContainer?.querySelector('.panel-summary-close') !== close) return;
+ const ownedFocus = document.activeElement === close;
+ this.hideSummary();
+ const launcher = this.summaryBtn;
+ if (!ownedFocus || document.activeElement !== document.body || this.signal.aborted) return;
+ if (!launcher?.isConnected || !this.element.contains(launcher) || launcher.matches(':disabled')) return;
+ if (launcher.closest('[hidden], .hidden, [inert], [aria-hidden="true"]')) return;
+ if (launcher.checkVisibility?.({ checkVisibilityCSS: true }) === false) return;
+ launcher.focus({ preventScroll: true });
   }
 
   private showSummaryError(message: string): void {

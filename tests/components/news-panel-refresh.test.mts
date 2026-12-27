@@ -441,3 +441,95 @@ test('a summary rejected after teardown cannot render an error', async t => {
   t.mock.timers.tick(3100);
   assert.equal(summary.innerHTML, previous);
 });
+
+async function openSummary(t: TestContext) {
+  const fixture = await summaryFixture(t);
+  fixture.start().resolve({ summary: 'Current result' });
+  await settleWorkers();
+  const close = fixture.summary.querySelector<HTMLButtonElement>('.panel-summary-close')!;
+  close.focus();
+  assert.ok(document.activeElement === close);
+  return { ...fixture, close };
+}
+
+test('summary Close restores focus to Summarize', async t => {
+  const { close, button, summary } = await openSummary(t);
+  close.click();
+  assert.equal(summary.style.display, 'none');
+  assert.equal(summary.textContent, '');
+  assert.ok(document.activeElement === button);
+});
+
+test('summary Close preserves outside focus', async t => {
+  const { button, close, summary } = await openSummary(t);
+  close.blur();
+  assert.ok(document.activeElement === document.body);
+  close.click();
+  assert.equal(summary.style.display, 'none');
+  assert.ok(document.activeElement === document.body);
+  button.click();
+  const current = summary.querySelector<HTMLButtonElement>('.panel-summary-close')!;
+  const outside = document.createElement('button');
+  document.body.append(outside);
+  t.after(() => outside.remove());
+  outside.focus();
+  current.click();
+  assert.equal(summary.style.display, 'none');
+  assert.ok(document.activeElement === outside);
+});
+
+for (const state of ['disabled', 'hidden'] as const) {
+  test(`summary Close skips a ${state} launcher`, async t => {
+    const { button, close, summary } = await openSummary(t);
+    button[state] = true;
+    const focus = t.mock.method(button, 'focus');
+    close.click();
+    assert.equal(summary.style.display, 'none');
+    assert.equal(focus.mock.callCount(), 0);
+    assert.ok(document.activeElement !== button);
+  });
+}
+
+test('summary Close is inert after teardown', async t => {
+  const { button, panel, summary, close } = await openSummary(t);
+  panel.destroy();
+  const previous = summary.innerHTML;
+  close.click();
+  assert.equal(summary.innerHTML, previous);
+  assert.ok(document.activeElement !== button);
+});
+
+test('obsolete summary Close cannot dismiss identical cached text', async t => {
+  const { button, summary, close, requests } = await openSummary(t);
+  close.click();
+  button.click();
+  const current = summary.querySelector<HTMLButtonElement>('.panel-summary-close')!;
+  assert.ok(current && current !== close);
+  current.focus();
+  close.click();
+  assert.equal(requests.length, 1);
+  assert.equal(summary.style.display, 'block');
+  assert.equal(summary.querySelector('.panel-summary-text')?.textContent, 'Current result');
+  assert.ok(document.activeElement === current);
+  current.click();
+  assert.equal(summary.style.display, 'none');
+});
+
+test('Summarize consumes repeated Enter and permits a fresh press', async t => {
+  const { button, summary, close, requests } = await openSummary(t);
+  close.click();
+  button.focus();
+  const press = (key: string, repeat: boolean) => {
+    const event = new window.KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+    button.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  assert.equal(press('Enter', true), true);
+  assert.equal(press('Enter', true), true);
+  assert.equal(summary.style.display, 'none');
+  assert.equal(press('Tab', true), false);
+  assert.equal(press('Enter', false), false);
+  button.click();
+  assert.equal(requests.length, 1);
+  assert.equal(summary.style.display, 'block');
+});

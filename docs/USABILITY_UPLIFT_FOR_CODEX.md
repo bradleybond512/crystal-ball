@@ -2502,6 +2502,15 @@ Evidence: [#2152](https://github.com/bradleybond512/crystal-ball/pull/2152) chec
 Exit condition: On a signed Mac using offline fixtures, run both commands by keyboard and pointer from Home and Classic. Verify that VoiceOver announces the scope and match count. Confirm disabled panels stay unavailable, Back restores commands and Escape clears the search.
 Review after: 2026-12-28
 
+### UX-219 — Keep the next keyboard destination after Back in command search
+
+A delayed focus call after Back can undo the next Tab. Preserve immediate input focus and let the next selected control keep focus.
+
+Status: MONITOR
+Evidence: [#2166](https://github.com/bradleybond512/crystal-ball/pull/2166) checks immediate input focus and the next Tab after leaving alert and situation searches.
+Exit condition: In a signed Mac build with VoiceOver, open each search and activate Back with Enter. Press Tab immediately and verify focus stays on the first command. Repeat with a click on Back.
+Review after: 2026-12-28
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -2933,6 +2942,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-203 | Return keyboard focus to Home after dismissing the Analyst HUD | MONITOR | [#2150](https://github.com/bradleybond512/crystal-ball/pull/2150) covers keyboard focus on dismissal. Signed Mac and VoiceOver checks remain open. |
 | UX-204 | Keep covered Classic controls out of Home keyboard navigation | MONITOR | [#2151](https://github.com/bradleybond512/crystal-ball/pull/2151) checks web and desktop keyboard traversal. Signed Mac and VoiceOver verification remain open. |
 | UX-205 | Search local alerts and active situations from the command palette | MONITOR | [#2152](https://github.com/bradleybond512/crystal-ball/pull/2152) checks local title search and cleanup. Signed Mac and VoiceOver verification remain open. |
+| UX-219 | Keep the next keyboard destination after Back in command search | MONITOR | [#2166](https://github.com/bradleybond512/crystal-ball/pull/2166) checks focus after Back and immediate Tab. Signed Mac and VoiceOver checks remain open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

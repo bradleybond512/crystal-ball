@@ -2711,6 +2711,10 @@ Retire queued sector cells on errors, including direct rate-limit messages, and 
 
 Use configured names for known sector symbols when the heatmap starts from cached data. Preserve unknown labels, values and order. Compare initial and refreshed display with offline fixtures. This standard UI repair leaves acquisition, storage and analysis unchanged.
 
+### UX-198 — Make sector labels and percentages readable in light mode
+
+Keep heatmap text at 4.5 to 1 contrast or better across Classic and Home, preserving the dark theme and the distinction between gains and losses. Verify rendered colors with an offline browser fixture. No changes to market data, layout or global theme colors.
+
 ## Progress Tracker
 
 Update the row in the same PR that does the work.
@@ -2954,6 +2958,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-195 | Keep partial market quotes from interrupting other panels | DONE | [#2113](https://github.com/bradleybond512/crystal-ball/pull/2113) covers partial quotes, missing changes, zero prices, queued rows, direct commodity rate-limit errors and Finnhub status. |
 | UX-196 | Keep stale sector readings out of the heatmap | DONE | [#2114](https://github.com/bradleybond512/crystal-ball/pull/2114) covers finite changes, deferred display, direct rate-limit errors and identical retries. |
 | UX-197 | Keep sector names stable across the first refresh | DONE | [#2115](https://github.com/bradleybond512/crystal-ball/pull/2115) covers initial and refreshed sector names, order, zero values and unknown symbols. |
+| UX-198 | Make sector labels and percentages readable in light mode | DONE | [#2116](https://github.com/bradleybond512/crystal-ball/pull/2116) checks sector label and value contrast in Classic and Home. |
 
 ## Repair 12 — Diagnostics entry and shortcut ownership (2026-10-18)
 

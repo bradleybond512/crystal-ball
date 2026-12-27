@@ -6121,6 +6121,31 @@ body.playback-mode .span-1 > .news-playback-notice ~ .panel-content {
   color: var(--red);
 }
 
+[data-theme="light"] [data-panel="heatmap"] .heatmap-cell .sector-name {
+  color: var(--text-secondary);
+}
+
+[data-theme="light"] [data-panel="heatmap"] .heatmap-cell .sector-change.up {
+  color: color-mix(in srgb, var(--green) 65%, var(--accent));
+}
+
+[data-theme="light"] [data-panel="heatmap"] .heatmap-cell .sector-change.down {
+  color: color-mix(in srgb, var(--red) 65%, var(--accent));
+}
+
+/* Home uses a dark surface even in light mode. */
+[data-theme="light"] [data-panel="heatmap"] .heatmap-cell:is(.down-1, .down-2, .down-3) {
+  background: var(--panel-bg);
+}
+
+[data-variant="happy"] [data-panel="heatmap"] .heatmap-cell:is(.up-1, .up-2, .up-3) {
+  background: var(--panel-bg);
+}
+
+[data-variant="happy"][data-theme="light"] [data-panel="heatmap"] .heatmap-cell .sector-change.down {
+  color: color-mix(in srgb, var(--red) 50%, var(--accent));
+}
+
 /* Markets */
 .panel-content.markets-scroll:focus-visible {
   outline-offset: -3px;

@@ -37,7 +37,7 @@ interface Harness {
   pickLayerAtCoordinate(lon: number, lat: number): string | null;
   getBaselineSnapshot(): { renderedCountries: string[] } | null;
 }
-type HarnessWindow = Window & { __mapHarness: Harness };
+type HarnessWindow = typeof window & { __mapHarness: Harness };
 const cameraImageAttempts = new WeakMap<Page, string[]>();
 
 const snapshot = (page: Page): Promise<Snapshot> => page.evaluate(() => (window as HarnessWindow).__mapHarness.getMapClaritySnapshot());
@@ -404,6 +404,77 @@ test.describe('Map clarity with actual DeckGL renderer', () => {
       expect(entryBox!.x + entryBox!.width).toBeLessThanOrEqual(size.width);
       expect(entryBox!.y + entryBox!.height).toBeLessThanOrEqual(size.height);
       await page.screenshot({ path: testInfo.outputPath(`map-clarity-selected-${size.width}x${size.height}.png`) });
+    });
+  }
+});
+
+test.describe('Map features window resize', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  for (const kind of ['datacenter', 'FAA']) {
+    test(`desktop feature viewer survives resizing (${kind})`, async ({ page }) => {
+      await page.routeWebSocket(/.*/, socket => socket.close());
+      const initial = { width: 1280, height: 720 };
+      await page.setViewportSize(initial);
+      await prepare(page);
+      const camera = kind === 'FAA';
+      if (camera) {
+        await page.evaluate(() => (window as HarnessWindow).__mapHarness.setLayersForSnapshot(['faaWeatherCams']));
+        await move(page, { lon: -87.63, lat: 41.88, zoom: 8 });
+      } else {
+        await page.evaluate(() => (window as HarnessWindow).__mapHarness.seedMapClarityDatacenters());
+        await move(page, { lon: -30, lat: 0, zoom: 4 });
+      }
+
+      const entry = page.getByRole('button', { name: 'Map features', exact: true });
+      await entry.click();
+      const panel = page.getByRole('region', { name: 'Map features', exact: true });
+      const id = camera ? 'camera:coincident-204' : 'datacenter:fixture-coincident-204';
+      await panel.getByRole('searchbox', { name: 'Search map features' }).fill(id);
+      await panel.locator(`[data-feature-id="${id}"]`).click();
+      const before = await snapshot(page);
+      expect(cameraImageAttempts.get(page)).toEqual([]);
+      await panel.getByRole('button', { name: camera ? 'View camera' : 'More data center details', exact: true }).focus();
+      await page.keyboard.press('Enter');
+      await expect(panel).toBeHidden();
+      const viewer = page.locator('.map-popup-from-features');
+      await expect(viewer.locator('.popup-title')).toContainText(camera ? 'Fixture camera coincident-204' : 'Fixture data center 204');
+      if (camera) await expect(viewer.locator('[data-faa-camera-image]')).toBeVisible();
+      const original = await viewer.evaluateHandle(node => ({
+        node, close: node.querySelector('.popup-close')!, text: node.textContent,
+        image: node.querySelector<HTMLImageElement>('[data-faa-camera-image]'),
+      }));
+
+      for (const size of [initial, { width: 800, height: 480 }, { width: 1280, height: 320 }, initial]) {
+        await page.setViewportSize(size);
+        await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        const state = await original.evaluate(({ node, close, text, image }) => {
+          const inside = (box: DOMRect) => box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+          const rect = close.getBoundingClientRect();
+          return {
+            sameViewer: node === document.querySelector('.map-popup-from-features') && !node.matches('.map-popup-sheet'),
+            sameContent: node.textContent === text && node.querySelector('[data-faa-camera-image]') === image,
+            imageUrl: image?.currentSrc,
+            focused: node.contains(close) && document.activeElement === close,
+            viewerInside: inside(node.getBoundingClientRect()),
+            closeInside: inside(rect),
+            hit: close.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)),
+          };
+        });
+        expect(state, `${kind} viewer at ${size.width}x${size.height}`).toEqual({
+          imageUrl: camera ? 'https://fixture.invalid/camera-image-never-requested.jpg' : undefined,
+          sameViewer: true, sameContent: true, focused: true, viewerInside: true, closeInside: true, hit: true,
+        });
+        expect(cameraImageAttempts.get(page)).toEqual(camera ? ['https://fixture.invalid/camera-image-never-requested.jpg'] : []);
+      }
+      const after = await snapshot(page);
+      expect(after.camera).toEqual(before.camera);
+      expect(after.preferenceSnapshot).toEqual(before.preferenceSnapshot);
+      expect(after.sourceInputsUnchanged).toBe(true);
+      expect(after.focusMoves).toBe(before.focusMoves);
+      await page.keyboard.press('Enter');
+      await expect(viewer).toHaveCount(0);
+      await expect(entry).toBeFocused();
     });
   }
 });

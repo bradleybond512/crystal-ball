@@ -2781,6 +2781,15 @@ Evidence: [#2246](https://github.com/bradleybond512/crystal-ball/pull/2246) cove
 Exit condition: On a signed Mac, use synthetic previews and verify that an older render or failure cannot replace a newer preview.
 Review after: 2026-12-31
 
+### UX-249 — Keep map details reachable after resizing a window
+
+Shrinking a window can move the focused Close button and map details offscreen. Keep the same viewer, data and focus reachable without reopening it.
+
+Status: MONITOR
+Evidence: [#2247](https://github.com/bradleybond512/crystal-ball/pull/2247) tests camera and data center viewers through window resizing, including focus, content and camera requests.
+Exit condition: On a signed Mac, shrink and expand Home and Classic with map details open. Verify Close stays visible and focused, then check Escape and focus restoration with VoiceOver.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3243,6 +3252,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-252 | Keep focused warning controls visible on resize | MONITOR | [#2244](https://github.com/bradleybond512/crystal-ball/pull/2244) covers focused warning controls. Signed Mac verification remains open. |
 | UX-247 | Keep Story controls reachable in compact windows | MONITOR | [#2245](https://github.com/bradleybond512/crystal-ball/pull/2245) covers Close and Save geometry, scrolling and keyboard dismissal in compact windows. Signed Mac verification remains open. |
 | UX-248 | Keep late Story renders from replacing newer previews | MONITOR | [#2246](https://github.com/bradleybond512/crystal-ball/pull/2246) covers late frames, replacement previews, rejected renders and detached controls. Signed Mac verification remains open. |
+| UX-249 | Keep map details reachable after resizing a window | MONITOR | [#2247](https://github.com/bradleybond512/crystal-ball/pull/2247) covers map viewer resizing. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

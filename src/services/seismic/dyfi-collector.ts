@@ -26,6 +26,8 @@
  *     first without resorting downstream.
  */
 
+import { replaceNonemptyAngleSpans } from '../../utils/angle-span-text';
+
 // ─── MMI labels ───────────────────────────────────────────────────────
 
 export type MMILabel =
@@ -182,8 +184,7 @@ function textOf(block: string, tag: string): string {
   const m = new RegExp(String.raw`<${tag}\b[^>]*>([\s\S]*?)<\/${tag}>`).exec(block);
   if (m?.[1] === undefined) return '';
   const noCdata = m[1].split('<![CDATA[').join('').split(']]>').join('');
-  // eslint-disable-next-line sonarjs/slow-regex -- bounded char class, single-character match — linear time.
-  return noCdata.replace(/<[^>]+>/g, '').trim();
+  return replaceNonemptyAngleSpans(noCdata, '').trim();
 }
 
 function parseNumOrNull(s: string): number | null {

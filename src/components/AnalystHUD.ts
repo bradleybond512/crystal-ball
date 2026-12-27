@@ -382,10 +382,10 @@ export class AnalystHUD {
     }
     if (shouldIgnoreKey(e)) return;
     if (this.handleGlobalKey(e)) return;
-    const settingsButton = e.target instanceof HTMLElement && this.root.contains(e.target)
-      && e.target.matches('.analyst-hud-settings-btn-inline, .analyst-hud-settings-card button');
-    if (settingsButton && e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
-    if (this.settingsOpen || (settingsButton && e.key === 'Enter')) return;
+    const activationButton = e.target instanceof HTMLElement && this.root.contains(e.target)
+      && e.target.matches('.analyst-hud-close, .analyst-hud-settings-btn-inline, .analyst-hud-settings-card button');
+    if (activationButton && e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+    if (this.settingsOpen || (activationButton && e.key === 'Enter')) return;
     this.handleNavigationKey(e);
   }
 

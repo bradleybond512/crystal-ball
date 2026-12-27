@@ -2583,6 +2583,15 @@ Evidence: [#2183](https://github.com/bradleybond512/crystal-ball/pull/2183) chec
 Exit condition: In a signed Mac build with VoiceOver and a populated HUD, activate Library Close and the Open Library command with Enter. Confirm arrows leave the HUD selection alone and holding Enter through dismissal does not expand a hypothesis. Verify a fresh key still works.
 Review after: 2026-12-29
 
+### UX-228 — Let Enter close the Analyst HUD without reopening the Home palette
+
+With hypotheses loaded, Enter on Close expanded the first hypothesis. In an empty HUD, holding Enter through dismissal opened the palette when focus returned to the Home command button. Require a fresh Enter to activate it.
+
+Status: MONITOR
+Evidence: [#2185](https://github.com/bradleybond512/crystal-ball/pull/2185) checks the Close button with hypotheses loaded and the Home command button after dismissal.
+Exit condition: In a signed Mac build with VoiceOver, open the HUD from the Home command button. Hold Enter on Close. Verify the HUD closes once, focus returns to the launcher and the palette stays closed until a fresh press.
+Review after: 2026-12-29
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3023,6 +3032,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-225 | Return focus to the Home command button after cancellation | MONITOR | [#2172](https://github.com/bradleybond512/crystal-ball/pull/2172) checks return focus after Home command cancellation. Signed Mac and VoiceOver checks remain open. |
 | UX-226 | Preserve keyboard focus during sanctions panel refreshes | MONITOR | [#2182](https://github.com/bradleybond512/crystal-ball/pull/2182) covers delayed results, keyboard focus and draft preservation. Signed Mac verification remains open. |
 | UX-227 | Keep Analyst HUD navigation behind foreground controls | MONITOR | [#2183](https://github.com/bradleybond512/crystal-ball/pull/2183) checks Enter and arrows above a populated HUD and held Enter after dismissal. Signed Mac and VoiceOver checks remain open. |
+| UX-228 | Let Enter close the Analyst HUD without reopening the Home palette | MONITOR | [#2185](https://github.com/bradleybond512/crystal-ball/pull/2185) checks Close activation and held Enter on the Home launcher. Signed Mac and VoiceOver verification remain open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

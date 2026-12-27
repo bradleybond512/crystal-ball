@@ -1695,3 +1695,104 @@ test('ordinary Tab respects modifiers, IME, prior cancellation, pending reverse 
   assert.ok(document.activeElement === outside);
   assert.deepEqual(h.calls, []);
 });
+
+function resizeFixture(t: import('node:test').TestContext) {
+  const observers: Observer[] = [];
+  class Observer {
+    observe = t.mock.fn();
+    disconnect = t.mock.fn();
+    constructor(readonly notify: () => void) { observers.push(this); }
+  }
+  const previous = Object.getOwnPropertyDescriptor(G, 'ResizeObserver');
+  G.ResizeObserver = Observer;
+  t.after(() => {
+    if (previous) Object.defineProperty(G, 'ResizeObserver', previous);
+    else delete G.ResizeObserver;
+  });
+  const h = staleQueryFixture(t);
+  const list = h.panel.element().querySelector<HTMLElement>('.cmdk-v2-list')!;
+  t.mock.method(list, 'getBoundingClientRect', () => new happyWindow.DOMRect(0, 10, 200, 80));
+  function current(index: number) {
+    assert.equal(observers.length, index + 1);
+    const observer = observers[index]!;
+    assert.equal(observer.observe.mock.callCount(), 1);
+    assert.ok(observer.observe.mock.calls[0]?.arguments[0] === list);
+    assert.ok(document.activeElement === h.input);
+    const row = list.querySelector<HTMLButtonElement>('.cmdk-v2-row.is-active')!;
+    t.mock.method(row, 'getBoundingClientRect', () => new happyWindow.DOMRect(0, 82.5, 200, 32));
+    list.scrollTop = 10;
+    return { observer, row };
+  }
+  return { ...h, list, current };
+}
+
+test('palette resize disconnects on hide and unmount and ignores queued callbacks after reopening', t => {
+  const h = resizeFixture(t);
+  const first = h.current(0);
+  assert.equal(first.observer.disconnect.mock.callCount(), 0);
+  h.panel.hide();
+  assert.equal(first.observer.disconnect.mock.callCount(), 1);
+  h.panel.show();
+  t.mock.timers.tick(0);
+  const second = h.current(1);
+  first.observer.notify();
+  assert.equal(h.list.scrollTop, 10, 'old observer cannot scroll the reopened list');
+  second.observer.notify();
+  assert.equal(h.list.scrollTop, 35);
+  assert.ok(document.activeElement === h.input && second.row.isConnected);
+  h.panel.unmount();
+  assert.equal(first.observer.disconnect.mock.callCount(), 1);
+  assert.equal(second.observer.disconnect.mock.callCount(), 1);
+  second.observer.notify();
+  assert.equal(h.list.scrollTop, 35);
+  assert.deepEqual(h.calls, []);
+});
+
+test('palette resize leaves external focus and a pending query alone until filtering settles', t => {
+  const h = resizeFixture(t);
+  const { observer, row } = h.current(0);
+  const outside = document.createElement('button');
+  document.body.append(outside);
+  t.after(() => outside.remove());
+  outside.focus();
+  observer.notify();
+  assert.equal(h.list.scrollTop, 10);
+  assert.ok(document.activeElement === outside);
+  h.input.focus();
+  h.type('Open');
+  observer.notify();
+  assert.equal(h.list.scrollTop, 10, 'pending text must not reveal the previous command');
+  assert.ok(document.activeElement === h.input && row.isConnected);
+  assert.equal(h.input.value, 'Open');
+  assert.equal(h.selected(), 'ghost');
+  t.mock.timers.tick(50);
+  assert.equal(h.selected(), 'library');
+  assert.equal(row.isConnected, false);
+  const settled = h.current(0);
+  settled.observer.notify();
+  assert.equal(h.list.scrollTop, 35);
+  assert.ok(document.activeElement === h.input);
+  assert.deepEqual(h.calls, []);
+});
+
+test('palette resize reveals the focused result without changing the selection', t => {
+  const h = resizeFixture(t);
+  h.type('Open');
+  t.mock.timers.tick(50);
+  const { observer, row } = h.current(0);
+  const other = h.list.querySelector<HTMLButtonElement>('[data-command-id="markets"]')!;
+  t.mock.method(other, 'getBoundingClientRect', () => new happyWindow.DOMRect(0, 4.5, 200, 32));
+  for (const element of [h.input, row, h.list]) {
+    element.hidden = true;
+    assert.ok(document.activeElement === h.input);
+    observer.notify();
+    assert.equal(h.list.scrollTop, 10, 'hidden controls do not move the list');
+    element.hidden = false;
+  }
+  other.focus();
+  observer.notify();
+  assert.equal(h.list.scrollTop, 4);
+  assert.ok(document.activeElement === other);
+  assert.equal(h.selected(), 'library');
+  assert.deepEqual(h.calls, []);
+});

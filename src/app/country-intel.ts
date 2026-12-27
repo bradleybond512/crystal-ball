@@ -19,7 +19,14 @@ import { trackCountrySelected, trackCountryBriefOpened } from '@/services/analyt
 import type { StrategicPosturePanel } from '@/components/StrategicPosturePanel';
 import { fetchWorldBankProfile, formatWorldBankContext } from '@/services/world-bank';
 import { evaluateWatchlistPlaybook } from '@/services/watchlist-playbooks';
+import { slog } from '@/services/structured-log';
 import type { WatchCountrySnapshot } from '@/components/WatchlistPanel';
+
+// Keep the existing truthy default semantics, evaluating the fallback lazily.
+function truthyFallback<T>(value: T | null | undefined, fallback: () => T): T {
+  if (value) return value;
+  return fallback();
+}
 
 type IntlDisplayNamesCtor = new (
   locales: string | string[],
@@ -51,37 +58,21 @@ export class CountryIntelManager implements AppModule {
  this.ctx.countryBriefPage?.hide();
  this.openCountryStory(code, name);
  });
- this.ctx.countryBriefPage.setExportImageHandler(async (code, name) => {
- try {
- const signals = this.getCountrySignals(code, name);
- const cluster = signalAggregator.getCountryClusters().find(c => c.country === code);
- const regional = signalAggregator.getRegionalConvergence().filter(r => r.countries.includes(code));
- const convergence = cluster ? {
- score: cluster.convergenceScore,
- signalTypes: [...cluster.signalTypes],
- regionalDescriptions: regional.map(r => r.description),
- } : null;
- const posturePanel = this.ctx.panels['strategic-posture'] as StrategicPosturePanel | undefined;
- const postures = posturePanel?.getPostures() || [];
- const data = collectStoryData(code, name, this.ctx.latestClusters, postures, this.ctx.latestPredictions, signals, convergence);
- const canvas = await renderStoryToCanvas(data);
- const dataUrl = canvas.toDataURL('image/png');
- const a = document.createElement('a');
- a.href = dataUrl;
- a.download = `country-brief-${code.toLowerCase()}-${Date.now()}.png`;
- a.click();
- } catch (error) {
- console.error('[CountryBrief] Image export failed:', error);
- }
+ this.ctx.countryBriefPage.setExportImageHandler((code, name) => {
+ void this.exportCountryImage(code, name);
  });
 
- this.ctx.map.onCountryClicked(async (countryClick) => {
- if (countryClick.code && countryClick.name) {
- trackCountrySelected(countryClick.code, countryClick.name, 'map');
- this.openCountryBriefByCode(countryClick.code, countryClick.name);
- } else {
- this.openCountryBrief(countryClick.lat, countryClick.lon);
- }
+ this.ctx.map.onCountryClicked((countryClick) => {
+ // Retain synchronous dispatch and the old async callback's rejection boundary.
+ void new Promise<void>((resolve) => {
+  if (countryClick.code && countryClick.name) {
+   trackCountrySelected(countryClick.code, countryClick.name, 'map');
+   void this.openCountryBriefByCode(countryClick.code, countryClick.name);
+  } else {
+   void this.openCountryBrief(countryClick.lat, countryClick.lon);
+  }
+  resolve();
+ });
  });
 
  this.ctx.countryBriefPage.onClose(() => {
@@ -93,6 +84,30 @@ export class CountryIntelManager implements AppModule {
  });
   }
 
+  private async exportCountryImage(code: string, name: string): Promise<void> {
+ try {
+ const signals = this.getCountrySignals(code, name);
+ const cluster = signalAggregator.getCountryClusters().find(c => c.country === code);
+ const regional = signalAggregator.getRegionalConvergence().filter(r => r.countries.includes(code));
+ const convergence = cluster ? {
+ score: cluster.convergenceScore,
+ signalTypes: [...cluster.signalTypes],
+ regionalDescriptions: regional.map(r => r.description),
+ } : null;
+ const posturePanel = this.ctx.panels['strategic-posture'] as StrategicPosturePanel | undefined;
+ const postures = truthyFallback(posturePanel?.getPostures(), () => []);
+ const data = collectStoryData(code, name, this.ctx.latestClusters, postures, this.ctx.latestPredictions, signals, convergence);
+ const canvas = await renderStoryToCanvas(data);
+ const dataUrl = canvas.toDataURL('image/png');
+ const a = document.createElement('a');
+ a.href = dataUrl;
+ a.download = `country-brief-${code.toLowerCase()}-${Date.now()}.png`;
+ a.click();
+ } catch {
+ slog('error', 'country-brief', 'Image export failed');
+ }
+  }
+
   async openCountryBrief(lat: number, lon: number): Promise<void> {
  if (!this.ctx.countryBriefPage) return;
  const token = ++this.briefRequestToken;
@@ -102,7 +117,7 @@ export class CountryIntelManager implements AppModule {
  const localGeo = getCountryAtCoordinates(lat, lon);
  if (localGeo) {
  if (token !== this.briefRequestToken) return;
- this.openCountryBriefByCode(localGeo.code, localGeo.name);
+ void this.openCountryBriefByCode(localGeo.code, localGeo.name);
  return;
  }
 
@@ -114,7 +129,7 @@ export class CountryIntelManager implements AppModule {
  return;
  }
 
- this.openCountryBriefByCode(geo.code, geo.country);
+ void this.openCountryBriefByCode(geo.code, geo.country);
   }
 
   async openCountryBriefByCode(code: string, country: string): Promise<void> {
@@ -122,8 +137,8 @@ export class CountryIntelManager implements AppModule {
  this.ctx.map?.setRenderPaused(true);
  trackCountryBriefOpened(code);
 
- const canonicalName = TIER1_COUNTRIES[code] || CountryIntelManager.resolveCountryName(code);
- if (canonicalName !== code) country = canonicalName;
+ const canonicalName = truthyFallback(TIER1_COUNTRIES[code], () => CountryIntelManager.resolveCountryName(code));
+ country = canonicalName === code ? country : canonicalName;
 
  const scores = calculateCII();
  const score = scores.find((s) => s.code === code) ?? null;
@@ -134,6 +149,53 @@ export class CountryIntelManager implements AppModule {
 
  const worldBankPromise = fetchWorldBankProfile(code).catch(() => null);
 
+ const stockPromise = this.loadBriefMarkets(code, country);
+
+ const filteredNews = this.countryNews(country, code);
+
+ this.ctx.countryBriefPage.updateInfrastructure(code);
+
+ this.mountCountryTimeline(code, country);
+
+ try {
+ const context = this.buildBriefContext(code, score, signals, filteredNews);
+ const briefHeadlines = truthyFallback(context.headlines as string[] | undefined, () => []);
+
+ const [stockData, wbProfile] = await Promise.all([stockPromise, worldBankPromise]);
+ this.appendEconomicContext(context, stockData, wbProfile);
+
+ let briefText = '';
+ try {
+ const contextSnapshot = this.buildBriefContextSnapshot(country, code, score, signals, context);
+ briefText = await this.fetchCountryIntelBrief(code, contextSnapshot);
+ } catch { /* server unreachable */ }
+
+ if (briefText) {
+ this.ctx.countryBriefPage!.updateBrief({ brief: briefText, country, code });
+ return;
+ }
+ let fallbackBrief = '';
+ const sumModelId = BETA_MODE ? 'summarization-beta' : 'summarization';
+ if (this.canSummarize(briefHeadlines, sumModelId)) {
+ try {
+ const prompt = `Summarize the current situation in ${country} based on these headlines: ${briefHeadlines.slice(0, 8).join('. ')}`;
+ const [summary] = await mlWorker.summarize([prompt], BETA_MODE ? 'summarization-beta' : undefined);
+ if (summary && summary.length > 20) fallbackBrief = summary;
+ } catch { /* T5 failed */ }
+ }
+
+ this.showFallback(country, code, score, signals, context, briefHeadlines, fallbackBrief);
+ } catch {
+ slog('error', 'country-brief', 'Brief generation failed');
+ this.ctx.countryBriefPage!.updateBrief({ brief: '', country, code, error: 'Failed to generate brief' });
+ }
+  }
+
+  private canSummarize(briefHeadlines: string[], sumModelId: 'summarization' | 'summarization-beta'): boolean {
+ return briefHeadlines.length >= 2 && mlWorker.isAvailable && mlWorker.isModelLoaded(sumModelId);
+  }
+
+  private loadBriefMarkets(code: string, country: string) {
  const marketClient = new MarketServiceClient('', { fetch: (...args: Parameters<typeof globalThis.fetch>) => globalThis.fetch(...args) });
  const stockPromise = marketClient.getCountryStockIndex({ countryCode: code })
  .then((resp) => ({
@@ -147,7 +209,7 @@ export class CountryIntelManager implements AppModule {
  }))
  .catch(() => ({ available: false as const, code: '', symbol: '', indexName: '', price: '0', weekChangePercent: '0', currency: '' }));
 
- stockPromise.then((stock) => {
+ void stockPromise.then((stock) => {
  if (this.ctx.countryBriefPage?.getCode() === code) this.ctx.countryBriefPage.updateStock(stock);
  });
 
@@ -158,7 +220,10 @@ export class CountryIntelManager implements AppModule {
  .catch(() => {
  if (this.ctx.countryBriefPage?.getCode() === code) this.ctx.countryBriefPage.updateMarkets([]);
  });
+ return stockPromise;
+  }
 
+  private countryNews(country: string, code: string): AppContext['allNews'] {
  const searchTerms = CountryIntelManager.getCountrySearchTerms(country, code);
  const otherCountryTerms = CountryIntelManager.getOtherCountryTerms(code);
  const matchingNews = this.ctx.allNews.filter((n) => {
@@ -172,14 +237,23 @@ export class CountryIntelManager implements AppModule {
  return ourPos !== Infinity && (otherPos === Infinity || ourPos <= otherPos);
  });
  if (filteredNews.length > 0) {
- this.ctx.countryBriefPage.updateNews(filteredNews.slice(0, 8));
+ this.ctx.countryBriefPage!.updateNews(filteredNews.slice(0, 8));
  }
+ return filteredNews;
+  }
 
- this.ctx.countryBriefPage.updateInfrastructure(code);
+  private appendEconomicContext(context: Record<string, unknown>, stockData: Awaited<ReturnType<CountryIntelManager['loadBriefMarkets']>>, wbProfile: Awaited<ReturnType<typeof fetchWorldBankProfile>> | null): void {
+ if (stockData.available) {
+ const pct = Number.parseFloat(stockData.weekChangePercent);
+ context.stockIndex = `${stockData.indexName}: ${stockData.price} (${pct >= 0 ? '+' : ''}${stockData.weekChangePercent}% week)`;
+ }
+ if (wbProfile) {
+ const wbLine = formatWorldBankContext(wbProfile);
+ if (wbLine) context.worldBankEconomic = wbLine;
+ }
+  }
 
- this.mountCountryTimeline(code, country);
-
- try {
+  private buildBriefContext(code: string, score: CountryScore | null, signals: CountryBriefSignals, filteredNews: AppContext['allNews']): Record<string, unknown> {
  const context: Record<string, unknown> = {};
  if (score) {
  context.score = score.score;
@@ -211,48 +285,40 @@ export class CountryIntelManager implements AppModule {
 
  const headlines = filteredNews.slice(0, 15).map((n) => n.title);
  if (headlines.length) context.headlines = headlines;
- const briefHeadlines = (context.headlines as string[] | undefined) || [];
+ return context;
+  }
 
- const [stockData, wbProfile] = await Promise.all([stockPromise, worldBankPromise]);
- if (stockData.available) {
- const pct = Number.parseFloat(stockData.weekChangePercent);
- context.stockIndex = `${stockData.indexName}: ${stockData.price} (${pct >= 0 ? '+' : ''}${stockData.weekChangePercent}% week)`;
- }
- if (wbProfile) {
- const wbLine = formatWorldBankContext(wbProfile);
- if (wbLine) context.worldBankEconomic = wbLine;
- }
-
- let briefText = '';
- try {
- const contextSnapshot = this.buildBriefContextSnapshot(country, code, score, signals, context);
- briefText = await this.fetchCountryIntelBrief(code, contextSnapshot);
- } catch { /* server unreachable */ }
-
- if (briefText) {
- this.ctx.countryBriefPage!.updateBrief({ brief: briefText, country, code });
- } else {
- let fallbackBrief = '';
- const sumModelId = BETA_MODE ? 'summarization-beta' : 'summarization';
- if (briefHeadlines.length >= 2 && mlWorker.isAvailable && mlWorker.isModelLoaded(sumModelId)) {
- try {
- const prompt = `Summarize the current situation in ${country} based on these headlines: ${briefHeadlines.slice(0, 8).join('. ')}`;
- const [summary] = await mlWorker.summarize([prompt], BETA_MODE ? 'summarization-beta' : undefined);
- if (summary && summary.length > 20) fallbackBrief = summary;
- } catch { /* T5 failed */ }
- }
-
+  private showFallback(country: string, code: string, score: CountryScore | null, signals: CountryBriefSignals, context: Record<string, unknown>, briefHeadlines: string[], fallbackBrief: string): void {
  if (fallbackBrief) {
  this.ctx.countryBriefPage!.updateBrief({ brief: fallbackBrief, country, code, fallback: true });
  } else {
+ const lines = this.fallbackLines(score, signals, context, briefHeadlines);
+ if (lines.length > 0) {
+ this.ctx.countryBriefPage!.updateBrief({ brief: lines.join('\n'), country, code, fallback: true });
+ } else {
+ this.ctx.countryBriefPage!.updateBrief({ brief: '', country, code, error: 'No AI service available. Configure GROQ_API_KEY in Settings for full briefs.' });
+ }
+ }
+  }
+
+  private fallbackLines(score: CountryScore | null, signals: CountryBriefSignals, context: Record<string, unknown>, briefHeadlines: string[]): string[] {
  const lines: string[] = [];
  if (score) lines.push(t('countryBrief.fallback.instabilityIndex', { score: String(score.score), level: t(`countryBrief.levels.${score.level}`), trend: t(`countryBrief.trends.${score.trend}`) }));
  if (signals.protests > 0) lines.push(t('countryBrief.fallback.protestsDetected', { count: String(signals.protests) }));
  if (signals.militaryFlights > 0) lines.push(t('countryBrief.fallback.aircraftTracked', { count: String(signals.militaryFlights) }));
  if (signals.militaryVessels > 0) lines.push(t('countryBrief.fallback.vesselsTracked', { count: String(signals.militaryVessels) }));
  if (signals.activeStrikes > 0) lines.push(t('countryBrief.fallback.activeStrikes', { count: String(signals.activeStrikes) }));
+ this.appendAdvisoryFallback(lines, signals);
+ this.appendFallbackDetails(lines, signals, context, briefHeadlines);
+ return lines;
+  }
+
+  private appendAdvisoryFallback(lines: string[], signals: CountryBriefSignals): void {
  if (signals.travelAdvisoryMaxLevel === 'do-not-travel') lines.push(`⚠️ Travel advisory: Do Not Travel (${signals.travelAdvisories} source${signals.travelAdvisories > 1 ? 's' : ''})`);
  else if (signals.travelAdvisoryMaxLevel === 'reconsider') lines.push(`⚠️ Travel advisory: Reconsider Travel (${signals.travelAdvisories} source${signals.travelAdvisories > 1 ? 's' : ''})`);
+  }
+
+  private appendFallbackDetails(lines: string[], signals: CountryBriefSignals, context: Record<string, unknown>, briefHeadlines: string[]): void {
  if (signals.outages > 0) lines.push(t('countryBrief.fallback.internetOutages', { count: String(signals.outages) }));
  if (signals.criticalNews > 0) lines.push(`🚨 Critical headlines in scope: ${signals.criticalNews}`);
  if (signals.cyberThreats > 0) lines.push(`🛡️ Cyber threat indicators: ${signals.cyberThreats}`);
@@ -265,17 +331,6 @@ export class CountryIntelManager implements AppModule {
  if (briefHeadlines.length > 0) {
  lines.push('', t('countryBrief.fallback.recentHeadlines'));
  briefHeadlines.slice(0, 5).forEach(h => lines.push(`• ${h}`));
- }
- if (lines.length > 0) {
- this.ctx.countryBriefPage!.updateBrief({ brief: lines.join('\n'), country, code, fallback: true });
- } else {
- this.ctx.countryBriefPage!.updateBrief({ brief: '', country, code, error: 'No AI service available. Configure GROQ_API_KEY in Settings for full briefs.' });
- }
- }
- }
- } catch (error) {
- console.error('[CountryBrief] fetch error:', error);
- this.ctx.countryBriefPage!.updateBrief({ brief: '', country, code, error: 'Failed to generate brief' });
  }
   }
 
@@ -307,8 +362,8 @@ export class CountryIntelManager implements AppModule {
  const lines: string[] = [ `Country: ${country} (${code})`];
 
  if (score) {
- lines.push(`CII: ${score.score}/100 (${score.level}), trend=${score.trend}, 24h_change=${score.change24h}`);
- lines.push(`CII components: unrest=${Math.round(score.components.unrest)}, conflict=${Math.round(score.components.conflict)}, security=${Math.round(score.components.security)}, information=${Math.round(score.components.information)}`);
+ lines.push(`CII: ${score.score}/100 (${score.level}), trend=${score.trend}, 24h_change=${score.change24h}`,
+ `CII components: unrest=${Math.round(score.components.unrest)}, conflict=${Math.round(score.components.conflict)}, security=${Math.round(score.components.security)}, information=${Math.round(score.components.information)}`);
  }
 
  lines.push(
@@ -357,19 +412,46 @@ export class CountryIntelManager implements AppModule {
  const inCountry = (lat: number, lon: number) => hasGeoShape && this.isInCountry(lat, lon, code);
  const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
 
+ this.appendProtests(events, countryLower, inCountry);
+
+ this.appendEarthquakes(events, countryLower, inCountry);
+
+ this.appendExistingMilitaryTimeline(events, code, hasGeoShape);
+ this.appendExistingPublicConflictTimeline(events, code, hasGeoShape);
+
+ this.ctx.countryTimeline = new CountryTimeline(mount);
+ this.ctx.countryTimeline.render(events.filter(e => e.timestamp >= sevenDaysAgo));
+  }
+
+  private protestSeverity(severity: string): TimelineEvent['severity'] {
+ if (severity === 'high') return 'high';
+ if (severity === 'medium') return 'medium';
+ return 'low';
+  }
+
+  private earthquakeSeverity(magnitude: number): TimelineEvent['severity'] {
+ if (magnitude >= 6) return 'critical';
+ if (magnitude >= 5) return 'high';
+ if (magnitude >= 4) return 'medium';
+ return 'low';
+  }
+
+  private appendProtests(events: TimelineEvent[], countryLower: string, inCountry: (lat: number, lon: number) => boolean): void {
  if (this.ctx.intelligenceCache.protests?.events) {
  for (const e of this.ctx.intelligenceCache.protests.events) {
  if (e.country?.toLowerCase() === countryLower || inCountry(e.lat, e.lon)) {
  events.push({
  timestamp: new Date(e.time).getTime(),
  lane: 'protest',
- label: e.title || `${e.eventType} in ${e.city || e.country}`,
- severity: e.severity === 'high' ? 'high' : (e.severity === 'medium' ? 'medium' : 'low'),
+ label: truthyFallback(e.title, () => `${e.eventType} in ${truthyFallback(e.city, () => e.country)}`),
+ severity: this.protestSeverity(e.severity),
  });
  }
  }
  }
+  }
 
+  private appendEarthquakes(events: TimelineEvent[], countryLower: string, inCountry: (lat: number, lon: number) => boolean): void {
  if (this.ctx.intelligenceCache.earthquakes) {
  for (const eq of this.ctx.intelligenceCache.earthquakes) {
  if (inCountry(eq.location?.latitude ?? 0, eq.location?.longitude ?? 0) || eq.place?.toLowerCase().includes(countryLower)) {
@@ -377,24 +459,36 @@ export class CountryIntelManager implements AppModule {
  timestamp: eq.occurredAt,
  lane: 'natural',
  label: `M${eq.magnitude.toFixed(1)} ${eq.place}`,
- severity: eq.magnitude >= 6 ? 'critical' : eq.magnitude >= 5 ? 'high' : eq.magnitude >= 4 ? 'medium' : 'low',
+ severity: this.earthquakeSeverity(eq.magnitude),
  });
  }
  }
  }
+  }
 
+  private appendExistingMilitaryTimeline(events: TimelineEvent[], code: string, hasGeoShape: boolean): void {
  if (this.ctx.intelligenceCache.military) {
- for (const f of this.ctx.intelligenceCache.military.flights) {
+ this.appendExistingFlightDisplay(events, code, hasGeoShape);
+ this.appendExistingVesselDisplay(events, code, hasGeoShape);
+ }
+
+  }
+
+  private appendExistingFlightDisplay(events: TimelineEvent[], code: string, hasGeoShape: boolean): void {
+ for (const f of this.ctx.intelligenceCache.military!.flights) {
  if (hasGeoShape ? this.isInCountry(f.lat, f.lon, code) : f.operatorCountry?.toUpperCase() === code) {
  events.push({
  timestamp: new Date(f.lastSeen).getTime(),
  lane: 'military',
- label: `${f.callsign} (${f.aircraftModel || f.aircraftType})`,
+ label: `${f.callsign} (${truthyFallback(f.aircraftModel, () => f.aircraftType)})`,
  severity: f.isInteresting ? 'high' : 'low',
  });
  }
  }
- for (const v of this.ctx.intelligenceCache.military.vessels) {
+  }
+
+  private appendExistingVesselDisplay(events: TimelineEvent[], code: string, hasGeoShape: boolean): void {
+ for (const v of this.ctx.intelligenceCache.military!.vessels) {
  if (hasGeoShape ? this.isInCountry(v.lat, v.lon, code) : v.operatorCountry?.toUpperCase() === code) {
  events.push({
  timestamp: new Date(v.lastAisUpdate).getTime(),
@@ -404,15 +498,16 @@ export class CountryIntelManager implements AppModule {
  });
  }
  }
- }
+  }
 
+  private appendExistingPublicConflictTimeline(events: TimelineEvent[], code: string, hasGeoShape: boolean): void {
  const ciiData = getCountryData(code);
  if (ciiData?.conflicts) {
  for (const c of ciiData.conflicts) {
  events.push({
  timestamp: new Date(c.time).getTime(),
  lane: 'conflict',
- label: `${c.eventType}: ${c.location || c.country}`,
+ label: `${c.eventType}: ${truthyFallback(c.location, () => c.country)}`,
  severity: c.fatalities > 0 ? 'critical' : 'high',
  });
  }
@@ -423,36 +518,16 @@ export class CountryIntelManager implements AppModule {
  events.push({
  timestamp: ts,
  lane: 'conflict',
- label: e.title || `Strike: ${e.locationName}`,
+ label: truthyFallback(e.title, () => `Strike: ${e.locationName}`),
  severity: (e.severity.toLowerCase() === 'high' || e.severity.toLowerCase() === 'critical') ? 'critical' : 'high',
  });
  }
-
- this.ctx.countryTimeline = new CountryTimeline(mount);
- this.ctx.countryTimeline.render(events.filter(e => e.timestamp >= sevenDaysAgo));
   }
 
   getCountrySignals(code: string, country: string): CountryBriefSignals {
  const countryLower = country.toLowerCase();
  const hasGeoShape = hasCountryGeometry(code) || !!CountryIntelManager.COUNTRY_BOUNDS[code];
- const clusters = signalAggregator.getCountryClusters();
- const countryCluster = clusters.find(c => c.country === code);
- const globalCluster = clusters.find(c => c.country === 'XX');
- const signalTypeCounts = {
- aisDisruptions: 0,
- satelliteFires: 0,
- temporalAnomalies: 0,
- };
- if (countryCluster) {
- for (const s of countryCluster.signals) {
- if (s.type === 'ais_disruption') signalTypeCounts.aisDisruptions++;
- else if (s.type === 'satellite_fire') signalTypeCounts.satelliteFires++;
- else if (s.type === 'temporal_anomaly') signalTypeCounts.temporalAnomalies++;
- }
- }
- const globalTemporalAnomalies = globalCluster
- ? globalCluster.signals.filter((s) => s.type === 'temporal_anomaly').length
- : 0;
+ const { signalTypeCounts, globalTemporalAnomalies } = this.existingSignalTypeCounts(code);
 
  const searchTerms = CountryIntelManager.getCountrySearchTerms(country, code);
  const otherCountryTerms = CountryIntelManager.getOtherCountryTerms(code);
@@ -517,18 +592,7 @@ export class CountryIntelManager implements AppModule {
  orefHistory24h = this.ctx.intelligenceCache.orefAlerts.historyCount24h;
  }
 
- let travelAdvisories = 0;
- let travelAdvisoryMaxLevel: string | null = null;
- const advisoryLevelRank: Record<string, number> = { 'do-not-travel': 4, 'reconsider': 3, 'caution': 2, 'normal': 1, 'info': 0 };
- if (this.ctx.intelligenceCache.advisories) {
- const countryAdvisories = this.ctx.intelligenceCache.advisories.filter(a => a.country === code);
- travelAdvisories = countryAdvisories.length;
- for (const a of countryAdvisories) {
- if (a.level && (advisoryLevelRank[a.level] || 0) > (advisoryLevelRank[travelAdvisoryMaxLevel || ''] || 0)) {
- travelAdvisoryMaxLevel = a.level;
- }
- }
- }
+ const { travelAdvisories, travelAdvisoryMaxLevel } = this.travelAdvisorySummary(code);
 
  let cyberThreats = 0;
  if (this.ctx.cyberThreatsCache) {
@@ -563,8 +627,46 @@ export class CountryIntelManager implements AppModule {
  };
   }
 
+  private existingSignalTypeCounts(code: string) {
+ const clusters = signalAggregator.getCountryClusters();
+ const countryCluster = clusters.find(c => c.country === code);
+ const globalCluster = clusters.find(c => c.country === 'XX');
+ const signalTypeCounts = {
+ aisDisruptions: 0,
+ satelliteFires: 0,
+ temporalAnomalies: 0,
+ };
+ if (countryCluster) {
+ for (const s of countryCluster.signals) {
+ if (s.type === 'ais_disruption') signalTypeCounts.aisDisruptions++;
+ else if (s.type === 'satellite_fire') signalTypeCounts.satelliteFires++;
+ else if (s.type === 'temporal_anomaly') signalTypeCounts.temporalAnomalies++;
+ }
+ }
+ const globalTemporalAnomalies = globalCluster
+ ? globalCluster.signals.filter((s) => s.type === 'temporal_anomaly').length
+ : 0;
+ return { signalTypeCounts, globalTemporalAnomalies };
+  }
+
+  private travelAdvisorySummary(code: string) {
+ let travelAdvisories = 0;
+ let travelAdvisoryMaxLevel: string | null = null;
+ const advisoryLevelRank: Record<string, number> = { 'do-not-travel': 4, 'reconsider': 3, 'caution': 2, 'normal': 1, 'info': 0 };
+ if (this.ctx.intelligenceCache.advisories) {
+ const countryAdvisories = this.ctx.intelligenceCache.advisories.filter(a => a.country === code);
+ travelAdvisories = countryAdvisories.length;
+ for (const a of countryAdvisories) {
+ if (a.level && (truthyFallback(advisoryLevelRank[a.level], () => 0)) > (truthyFallback(advisoryLevelRank[truthyFallback(travelAdvisoryMaxLevel, () => '')], () => 0))) {
+ travelAdvisoryMaxLevel = a.level;
+ }
+ }
+ }
+ return { travelAdvisories, travelAdvisoryMaxLevel };
+  }
+
   public getCountryWatchSnapshot(code: string, country: string): WatchCountrySnapshot {
- const canonicalName = TIER1_COUNTRIES[code] || CountryIntelManager.resolveCountryName(code) || country;
+ const canonicalName = truthyFallback(TIER1_COUNTRIES[code], () => truthyFallback(CountryIntelManager.resolveCountryName(code), () => country));
  const score = calculateCII().find((entry) => entry.code === code) ?? null;
  const signals = this.getCountrySignals(code, canonicalName);
  return {
@@ -588,7 +690,7 @@ export class CountryIntelManager implements AppModule {
  return;
  }
  const posturePanel = this.ctx.panels['strategic-posture'] as StrategicPosturePanel | undefined;
- const postures = posturePanel?.getPostures() || [];
+ const postures = truthyFallback(posturePanel?.getPostures(), () => []);
  const signals = this.getCountrySignals(code, name);
  const cluster = signalAggregator.getCountryClusters().find(c => c.country === code);
  const regional = signalAggregator.getRegionalConvergence().filter(r => r.countries.includes(code));
@@ -629,7 +731,7 @@ export class CountryIntelManager implements AppModule {
  return lat >= b.s && lat <= b.n && lon >= b.w && lon <= b.e;
   }
 
-  static COUNTRY_BOUNDS: Record<string, { n: number; s: number; e: number; w: number }> = {
+  static readonly COUNTRY_BOUNDS: Record<string, { n: number; s: number; e: number; w: number }> = {
  ...ME_STRIKE_BOUNDS,
  CN: { n: 53.6, s: 18.2, e: 134.8, w: 73.5 }, TW: { n: 25.3, s: 21.9, e: 122, w: 120 },
  JP: { n: 45.5, s: 24.2, e: 153.9, w: 122.9 }, KR: { n: 38.6, s: 33.1, e: 131.9, w: 124.6 },
@@ -644,7 +746,7 @@ export class CountryIntelManager implements AppModule {
  BR: { n: 5.3, s: -33.8, e: -34.8, w: -73.9 },
   };
 
-  static COUNTRY_ALIASES: Record<string, string[]> = {
+  static readonly COUNTRY_ALIASES: Record<string, string[]> = {
  IL: ['israel', 'israeli', 'gaza', 'hamas', 'hezbollah', 'netanyahu', 'idf', 'west bank', 'tel aviv', 'jerusalem'],
  IR: ['iran', 'iranian', 'tehran', 'persian', 'irgc', 'khamenei'],
  RU: ['russia', 'russian', 'moscow', 'kremlin', 'putin', 'ukraine war'],
@@ -724,9 +826,8 @@ export class CountryIntelManager implements AppModule {
   static toFlagEmoji(code: string): string {
  const upperCode = code.toUpperCase();
  if (!/^[A-Z]{2}$/.test(upperCode)) return '🏳️';
- return upperCode
- .split('')
- .map((char) => String.fromCodePoint(0x1_F1_E6 + char.charCodeAt(0) - 65))
+ return [...upperCode]
+ .map((char) => String.fromCodePoint(0x1_F1_E6 + char.codePointAt(0)! - 65))
  .join('');
   }
 }

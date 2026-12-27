@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "520d4561f6cfa51e95de1d18864b713fcae6b35c",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-27T04:53:57.207Z",
+  "evidence": "## Verdict\n**APPROVE for SHA 520d4561f6cfa51e95de1d18864b713fcae6b35c against ed2ff3f49178920d930bc29f58252216c8e0da94. Blocking findings: 0.**\n\n- **Reasoning:**\n  - The focus restore is correctly scoped and fails closed.\n  - It is gated on the live, visible, focusable, unobscured launcher, and on the palette owning focus.\n  - The existing Help return, the command-destination path and newer focus are preserved.\n  - The scoped Back path keeps the opener because `visible` stays true.\n- **Evidence limits:** I reviewed the supplied diff and logs only and ran nothing.\n- **Residual risk:** untested event wiring (finding 1), selector coupling (finding 3), unverified native WebKit and VoiceOver behaviour, and log attribution. Fix the doc wording or add the wiring tests before the item moves past MONITOR."
+}

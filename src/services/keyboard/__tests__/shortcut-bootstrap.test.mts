@@ -570,3 +570,59 @@ test('inactive, closing, inert or visually hidden owners allow Help to open', ()
   help.show();
   assert.equal(document.activeElement === close, true);
 });
+
+for (const modifier of ['metaKey', 'ctrlKey']) {
+  test(`Help consumes registered ${modifier} panel numbers and releases the reordered sidebar on dismissal`, () => {
+    const sidebar = document.createElement('aside');
+    sidebar.className = 'mac-sidebar';
+    for (const panel of ['weather', 'fire']) {
+      const row = button(sidebar);
+      row.className = 'mac-sidebar-panel-item';
+      row.dataset.panelKey = panel;
+    }
+    document.body.append(sidebar);
+    const { help, launcher, overlay, close, body } = helpFixture();
+    const decoy = document.createElement('div');
+    decoy.className = 'help-overlay';
+    decoy.hidden = true;
+    overlay.before(decoy);
+    const visits: string[] = [];
+    const record = (event: Event) => visits.push((event as CustomEvent).detail.panelKey);
+    document.addEventListener('cb:navigate-panel', record);
+    cleanups.push(() => document.removeEventListener('cb:navigate-panel', record));
+    const press = (digit: string, options: KeyboardEventInit = {}) =>
+      key({ key: digit, [modifier]: true, ...options }).defaultPrevented;
+    assert.equal(press('1'), true);
+    assert.deepEqual(visits, ['weather']);
+    help.show();
+    assert.ok(document.activeElement === close);
+    assert.equal(press('1'), true);
+    assert.deepEqual(visits, ['weather']);
+    sidebar.prepend(sidebar.lastElementChild!);
+    observers[0]!.callback();
+    flushFrames();
+    assert.equal(sidebar.firstElementChild!.textContent, '⌘1');
+    key({ key: 'Tab' });
+    assert.ok(document.activeElement === body);
+    assert.equal(press('2'), true);
+    assert.equal(press('1', { repeat: true }), true);
+    assert.equal(press('3'), false);
+    assert.equal(press('1', { altKey: true }), false);
+    assert.equal(press('1', { shiftKey: true }), false);
+    assert.ok(document.activeElement === body && !overlay.hidden);
+    launcher.focus();
+    assert.equal(press('1'), true);
+    assert.deepEqual(visits, ['weather']);
+    close.focus();
+    key({ key: 'Escape' });
+    assert.ok(overlay.hidden && document.activeElement === launcher);
+    const input = document.createElement('input');
+    document.body.append(input);
+    input.focus();
+    assert.equal(press('1'), false);
+    launcher.focus();
+    assert.equal(press('1'), true);
+    assert.equal(press('2'), true);
+    assert.deepEqual(visits, ['weather', 'fire', 'weather']);
+  });
+}

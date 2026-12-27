@@ -538,4 +538,66 @@ test.describe('Map features window resize', () => {
       expect(cameraImageAttempts.get(page)).toEqual([]);
     });
   }
+
+  test('compact data center header wraps an unbroken title and bounds an oversized badge', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      return url.origin === baseURL && !url.pathname.startsWith('/api/') ? route.continue() : route.abort();
+    });
+    await page.routeWebSocket(/.*/, socket => socket.close());
+    await page.goto('/tests/runtime-harness.html');
+    await page.addStyleTag({ url: '/src/styles/main.css' });
+    await page.addStyleTag({ url: '/src/styles/map-feature-list.css' });
+    // Match the actual data-center viewer header, but vary the provider name
+    // and localized status label independently to exercise each sizing rule.
+    await page.evaluate(() => {
+      document.body.innerHTML = '<div class="map-popup map-popup-from-features" style="top: 60px">' +
+        '<div class="popup-header datacenter operational"><span class="popup-title"></span>' +
+        '<span class="popup-badge low"></span><button class="popup-close">×</button></div>' +
+        '<div class="popup-body">Fixture details</div></div>';
+    });
+    const measure = (title: string, badge: string) => page.locator('.popup-header.datacenter').evaluate((header, labels) => {
+      const title = header.querySelector('.popup-title')!;
+      const badge = header.querySelector('.popup-badge')!;
+      const close = header.querySelector('.popup-close')!;
+      title.textContent = labels.title;
+      badge.textContent = labels.badge;
+      const bounds = header.getBoundingClientRect();
+      const style = getComputedStyle(header);
+      const innerWidth = bounds.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const text = (node: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const lines = [...range.getClientRects()];
+        const box = node.getBoundingClientRect();
+        return {
+          lines: lines.length,
+          contained: lines.every(line => line.left >= box.left - 1 && line.right <= box.right + 1),
+          withinHeader: box.left >= bounds.left && box.right <= bounds.right,
+        };
+      };
+      const closeBox = close.getBoundingClientRect();
+      const popupBox = header.parentElement!.getBoundingClientRect();
+      return {
+        title: text(title), badge: text(badge),
+        badgeWidth: badge.getBoundingClientRect().width,
+        innerWidth,
+        closeInside: closeBox.left >= bounds.left && closeBox.right <= bounds.right &&
+          closeBox.top >= Math.max(0, popupBox.top) && closeBox.bottom <= Math.min(window.innerHeight, popupBox.bottom) &&
+          close.contains(document.elementFromPoint(closeBox.left + closeBox.width / 2, closeBox.top + closeBox.height / 2)),
+      };
+    }, { title, badge });
+    const unbroken = await measure('DataCenterIdentifier'.repeat(18), 'Live');
+    expect(unbroken.title.lines, 'unbroken title wraps').toBeGreaterThan(1);
+    expect(unbroken.title).toMatchObject({ contained: true, withinHeader: true });
+    expect(unbroken.closeInside, 'Close remains reachable beside unbroken title').toBe(true);
+
+    const oversized = await measure('Data Center', 'LongLocalizedOperationalStatus'.repeat(5));
+    expect(oversized.badge.lines, 'oversized status label wraps').toBeGreaterThan(1);
+    expect(oversized.badge).toMatchObject({ contained: true, withinHeader: true });
+    expect(oversized.badgeWidth, 'localized status reserves room for title and Close').toBeLessThanOrEqual(oversized.innerWidth * 0.4 + 1);
+    expect(oversized.title).toMatchObject({ contained: true, withinHeader: true });
+    expect(oversized.closeInside, 'Close remains reachable beside oversized badge').toBe(true);
+  });
 });

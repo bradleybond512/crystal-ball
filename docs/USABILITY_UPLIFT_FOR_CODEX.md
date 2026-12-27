@@ -2637,6 +2637,10 @@ Evidence: [#2189](https://github.com/bradleybond512/crystal-ball/pull/2189) chec
 Exit condition: In Home and Classic on a signed Mac build, open the palette from the Settings Close button. Hold Escape and verify only the palette closes. Release and press Escape again to close Settings. Repeat with VoiceOver.
 Review after: 2026-12-31
 
+### UX-252 — Keep focused warning controls visible on resize
+
+Shrinking the window can hide a focused warning button inside the scrollable shelf. Reveal the focused control without moving focus or scrolling the page.
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3083,6 +3087,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-231 | Keep a new summary visible when an earlier error expires | MONITOR | [#2187](https://github.com/bradleybond512/crystal-ball/pull/2187) checks retry visibility and error expiry. Signed Mac verification remains open. |
 | UX-232 | Keep Library open when Escape repeats after palette dismissal | MONITOR | [#2188](https://github.com/bradleybond512/crystal-ball/pull/2188) checks held and fresh Escape events. Signed Mac and VoiceOver checks remain open. |
 | UX-233 | Keep Settings open when Escape repeats after palette dismissal | MONITOR | [#2189](https://github.com/bradleybond512/crystal-ball/pull/2189) checks held and fresh Escape events. Signed Mac and VoiceOver checks remain open. |
+| UX-252 | Keep focused warning controls visible on resize | IN PROGRESS | Offline Chromium on a6412dc53a clipped Dismiss in six shrink cases and the cache control in twelve. The cache control was never activated. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "d598a9a0118898518aa9e47e9c1dedbaf1ee42d3",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-27T03:13:10.892Z",
+  "evidence": "**Reviewed SHA:** d598a9a0118898518aa9e47e9c1dedbaf1ee42d3 (on 97e59a0e6e1c137dd8d2918c5eb3e903285ad314)\n**Blocking findings: 0**\n\nI reviewed only the supplied diff and source, with no tools and nothing executed.\n\n## Equivalence of the parser change\n\nI checked `replaceNonemptyAngleSpans(text, '')` against `/<[^>]+>/g` for these inputs:\n- An empty `<>` stays literal, because the regex fails at that `<` and resumes after it.\n- Nested `<` is consumed by the span ending at the first `>`, as in `<<tail>` and `<<>`.\n- A `<` with no later `>` stops the scan. The regex would also fail for every later `<`, so the result is identical.\n- Multi-line spans still match, because `[^>]` includes newlines.\n\nEach loop iteration advances `search` to `closing + 1`, so the scan is linear. The removed regex was quadratic on a long unmatched tail, and the 200k-`<` probes are a sound regression guard. In `src/services/seismic/dyfi-collector.ts` and `src/services/seismic/tsunami-reasoner.ts`, CDATA stripping, `.trim()` and the empty-string replacement are unchanged. I found no behavioral regression.\n\nI traced both new fixtures by hand and they match the assertions:\n- **DYFI:** zip `94025`, cdi `4.5`, responses `12`, and city `ABCD<> <<tail` in both layouts.\n- **PTWC:** id `AB`, title `Warning`, a tag-only id dropped, and null `publishedAt`/`updatedAt` where expected."
+}

@@ -2001,3 +2001,76 @@ test('Home renders fresh audited contributor evidence without mounting or render
     for (const source of ['usgs', 'rss', 'weather'] as const) dataFreshness.recordUnknown(source, 'test cleanup');
   }
 });
+
+async function homeMapFixture() {
+  installDom();
+  const { HomeShellOverlay } = await import('../HomeShellOverlay.ts');
+  const { MapPopup } = await import('../MapPopup.ts');
+  const classic = document.createElement('main');
+  const map = document.createElement('div');
+  map.id = 'mapContainer';
+  const entry = document.createElement('button');
+  entry.className = 'map-feature-list-entry';
+  map.append(entry);
+  classic.append(map);
+  document.body.append(classic);
+  const shell = new HomeShellOverlay({
+    getPanel: () => undefined,
+    ensurePanel: async () => undefined,
+    contextualProjection: READY_CONTEXTUAL_PROJECTION,
+    contextualSnapshotSource: { get: () => null, subscribe: () => () => {}, hydrate: async () => {} },
+  });
+  shell.mount(document.body);
+  const popup = new MapPopup(map);
+  async function showPopup(fromFeatureList: boolean) {
+    entry.focus();
+    popup.show({
+      type: 'earthquake', x: 100, y: 100, fromFeatureList,
+      data: { id: 'fixture', place: 'Fixture', magnitude: 3, depthKm: 5, occurredAt: CONTEXT_NOW, sourceUrl: '' },
+    });
+    await flushAsync();
+    return document.querySelector<HTMLElement>('.map-popup')!;
+  }
+  return { shell, map, classic, entry, showPopup, destroy() { popup.hide(); shell.destroy(); } };
+}
+
+for (const order of ['Home first', 'viewer first']) {
+  for (const target of ['Close', 'BODY']) {
+    test(`Escape dismisses map feature details before Home (${order}, ${target})`, async t => {
+      const { shell, map, classic, entry, showPopup, destroy } = await homeMapFixture();
+      t.after(destroy);
+      if (order === 'Home first') shell.show();
+      const viewer = await showPopup(true);
+      if (order === 'viewer first') shell.show();
+      assert.ok(viewer.matches('.map-popup.map-popup-from-features'));
+      const close = viewer.querySelector<HTMLButtonElement>('.popup-close')!;
+      assert.ok(document.activeElement === close);
+      if (target === 'BODY') close.blur();
+      assert.ok(document.activeElement === (target === 'BODY' ? document.body : close));
+      assert.ok(map.closest('.home-shell-map'));
+      assert.equal(pressEscape(), false);
+      assert.equal(viewer.isConnected, false);
+      assert.ok(shell.isVisible() && map.closest('.home-shell-map'));
+      assert.ok(document.activeElement === (target === 'BODY' ? document.body : entry));
+      assert.equal(pressEscape(), false);
+      assert.equal(shell.isVisible(), false);
+      assert.ok(map.parentElement === classic);
+    });
+  }
+}
+
+for (const state of ['ordinary', 'hidden']) {
+  test(`Home Escape ignores the ${state} map popup`, async t => {
+    const { shell, showPopup, destroy } = await homeMapFixture();
+    t.after(destroy);
+    shell.show();
+    const viewer = await showPopup(state === 'hidden');
+    if (state === 'hidden') {
+      viewer.hidden = true;
+      viewer.querySelector<HTMLButtonElement>('.popup-close')!.blur();
+    }
+    assert.equal(viewer.classList.contains('map-popup-from-features'), state === 'hidden');
+    assert.equal(pressEscape(), false);
+    assert.equal(shell.isVisible(), false);
+  });
+}

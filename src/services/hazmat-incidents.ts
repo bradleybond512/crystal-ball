@@ -14,6 +14,7 @@
  * and the IAEA/NRC nuclear services.
  */
 
+import { replaceNonemptyAngleSpans } from '../utils/angle-span-text';
 import { dataFreshness } from './data-freshness';
 
 export interface HazmatIncident {
@@ -127,8 +128,7 @@ async function fetchRss(feedUrl: string, source: HazmatIncident['source']): Prom
 
  for (const item of items) {
  const title = item.querySelector('title')?.textContent?.trim() ?? '';
- // eslint-disable-next-line sonarjs/slow-regex -- HTML stripping on bounded RSS content
- const description = (item.querySelector('description')?.textContent ?? '').replace(/<[^>]+>/g, '').trim();
+ const description = replaceNonemptyAngleSpans(item.querySelector('description')?.textContent ?? '', '').trim();
  const link = item.querySelector('link')?.textContent?.trim() ?? '';
  const pubDateStr = item.querySelector('pubDate')?.textContent?.trim() ?? '';
 

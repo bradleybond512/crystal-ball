@@ -617,13 +617,16 @@ test('HUD preferences keep the same owned control through redraws and defer to n
   assert.ok(document.activeElement === control && card().isConnected);
 });
 
-test('HUD cog and preferences keep native activation with a selected hypothesis', t => {
-  const { first, hud, redraw, cog, card, close, root } = hudPreferences(t);
+function populatedHud(t: TestContext) {
+  const fixture = hudPreferences(t);
+  const { first, hud, redraw, root } = fixture;
   const id = 'fixture';
   const timestamp = 1_700_000_000_000;
   const internals = hud as unknown as {
     snapshot: import('@/services/analyst-loop').AnalystSnapshot;
     analogCache: Map<string, { recalls: never[]; loadedAt: number }>;
+    expandedProjection: Set<string>;
+    expandedEnsemble: Set<string>;
   };
   internals.analogCache.set(id, { recalls: [], loadedAt: Date.now() });
   internals.snapshot = { timestamp, aiEnriched: false, hypotheses: [
@@ -631,6 +634,29 @@ test('HUD cog and preferences keep native activation with a selected hypothesis'
   ] };
   redraw();
   assert.ok(!first.isConnected && root.querySelector('.analyst-hud-hyp-selected'));
+  return { ...fixture, internals };
+}
+
+test('HUD Close keeps native activation without redrawing or expanding a selected hypothesis', t => {
+  const { root, internals } = populatedHud(t);
+  const close = root.querySelector<HTMLButtonElement>('.analyst-hud-close')!;
+  const row = root.querySelector('.analyst-hud-hyp-selected')!;
+  close.focus();
+  for (const [key, shift] of [['Enter', false], ['Enter', true], [' ', false]] as const) {
+    assert.equal(pressHudKey(key, shift).defaultPrevented, false);
+    assert.equal(pressHudKey(key, shift, true).defaultPrevented, true);
+    assert.ok(document.activeElement === close && close.isConnected && row.isConnected);
+    assert.equal(internals.expandedProjection.size, 0);
+    assert.equal(internals.expandedEnsemble.size, 0);
+    assert.equal(root.hidden, false);
+  }
+  close.click();
+  assert.equal(root.hidden, true);
+  assert.equal(localStorage.getItem(OPEN_KEY), '0');
+});
+
+test('HUD cog and preferences keep native activation with a selected hypothesis', t => {
+  const { cog, card, close } = populatedHud(t);
   for (const target of [cog, close]) {
     const button = target();
     button.focus();

@@ -164,8 +164,11 @@ export function installShortcuts(options: ShortcutBootstrapOptions = {}): Bootst
       if (b.id.startsWith('panel-focus-')) reg.unregister(b.id);
     }
     const bindings = buildPanelFocusBindings(keys, (key) => {
-      for (const help of document.querySelectorAll<HTMLElement>('.help-overlay')) {
-        if (isVisibleOwner(help)) return;
+      const owners = document.querySelectorAll<HTMLElement>(
+        '.help-overlay, #unifiedSettingsModal.active, [role="dialog"][aria-labelledby="cb-welcome-title"]',
+      );
+      for (const owner of owners) {
+        if (isVisibleOwner(owner)) return;
       }
       // Route through cb:navigate-panel → navigateToPanel (lazy-mounts + always
       // gives visible feedback) instead of the silent jumpToPanel/flashPanel,

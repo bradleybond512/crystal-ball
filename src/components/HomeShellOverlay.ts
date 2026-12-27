@@ -217,7 +217,16 @@ export class HomeShellOverlay {
     if (height) this.root?.style.setProperty('--hs-topbar-h', `${height}px`);
   };
 
+  private readonly mapDetailEscapes = new WeakSet<KeyboardEvent>();
+
+  private readonly captureMapEscape = (e: KeyboardEvent): void => {
+    if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
+    const viewers = document.querySelectorAll<HTMLElement>('.map-popup.map-popup-from-features');
+    if ([...viewers].some(viewer => isVisible(viewer))) this.mapDetailEscapes.add(e);
+  };
+
   private readonly onKeydown = (e: KeyboardEvent): void => {
+    if (this.mapDetailEscapes.has(e)) return;
     if (e.key === 'Escape' && !e.defaultPrevented && !e.repeat && this.visible && !this.focusHost?.isOpen() && !this.dossier?.isOpen()) this.hide();
   };
 
@@ -412,6 +421,7 @@ export class HomeShellOverlay {
       this.headerObserver = new ResizeObserver(this.measureHeader);
       this.headerObserver.observe(this.headerEl);
     }
+    document.addEventListener('keydown', this.captureMapEscape, true);
     document.addEventListener('keydown', this.onKeydown);
     this.adoptMap();
     this.startContextualView();
@@ -432,6 +442,7 @@ export class HomeShellOverlay {
     this.loop?.cancel();
     this.loop = null;
     this.stopContextualView();
+    document.removeEventListener('keydown', this.captureMapEscape, true);
     document.removeEventListener('keydown', this.onKeydown);
     this.closePinList();
     this.focusHost?.close();

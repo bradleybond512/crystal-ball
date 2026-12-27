@@ -805,10 +805,12 @@ async function sanctionsFixture(page: Page, baseURL: string) {
     document.getElementById('download')!.focus();
     const requests: string[] = [];
     const pending: Array<() => void> = [];
-    window.fetch = async url => {
+    let searchSignal: AbortSignal | null = null;
+    window.fetch = async (url, init) => {
       const { pathname, search } = new URL(String(url), location.href);
       requests.push(pathname + search);
       if (pathname === '/api/sanctions/vessels') return Response.json({ vessels: [] });
+      searchSignal = init?.signal ?? null;
       return new Promise<Response>(resolve => pending.push(() => resolve(Response.json({ hits: [] }))));
     };
     const panel = new SanctionsPanel();
@@ -817,6 +819,9 @@ async function sanctionsFixture(page: Page, baseURL: string) {
     const enqueue = panel.setContent.bind(panel);
     return {
       requests,
+      panel,
+      signal: () => searchSignal,
+      finishLate: () => pending.shift()!(),
       release: () => new Promise<void>(resolve => {
         panel.setContent = (...args: unknown[]) => {
           panel.setContent = enqueue;
@@ -838,7 +843,7 @@ async function sanctionsFixture(page: Page, baseURL: string) {
   await expect.soft(download).toBeFocused({ timeout: 1000 });
   await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') });
   await page.clock.pauseAt(new Date('2026-01-01T10:00:10Z'));
-  return { input, download, tab, selection, requests, release };
+  return { input, download, tab, selection, requests, release, fixture };
 }
 
 test('Sanctions refresh keeps the current focus, selection and pending search draft', async ({ page, baseURL }) => {
@@ -993,3 +998,45 @@ for (const flush of [false, true]) {
     });
   }
 }
+
+test('Sanctions teardown cancels the debounce and ignores input from a detached field', async ({ page, baseURL }) => {
+  const { input, requests, fixture } = await sanctionsFixture(page, baseURL!);
+  await input.fill('Draft');
+  await page.clock.runFor(199);
+  expect(await requests()).toEqual([]);
+  const field = await input.evaluateHandle((el: HTMLInputElement) => el);
+  await fixture.evaluate(({ panel }) => {
+    panel.destroy();
+    panel.getElement().remove();
+  });
+  await page.clock.runFor(1);
+  expect(await requests()).toEqual([]);
+  await field.evaluate((el: HTMLInputElement) => {
+    if (el.isConnected) throw new Error('Expected a detached field');
+    el.value = 'Detached';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.clock.runFor(201);
+  expect(await requests()).toEqual([]);
+});
+
+test('Sanctions teardown aborts an active search and ignores a late success', async ({ page, baseURL }) => {
+  const { input, requests, fixture } = await sanctionsFixture(page, baseURL!);
+  await input.fill('Draft');
+  await page.clock.runFor(200);
+  const expected = ['/api/sanctions/search?q=Draft&limit=50'];
+  expect(await requests()).toEqual(expected);
+  expect(await fixture.evaluate(f => f.signal()?.aborted)).toBe(false);
+  const late = await fixture.evaluateHandle(f => {
+    f.panel.destroy();
+    const aborted = f.signal()?.aborted;
+    f.panel.destroy();
+    const state = { aborted, updates: 0 };
+    f.panel.setContent = () => { state.updates++; };
+    f.finishLate();
+    return state;
+  });
+  await page.clock.runFor(400);
+  expect(await late.jsonValue()).toEqual({ aborted: true, updates: 0 });
+  expect(await requests()).toEqual(expected);
+});

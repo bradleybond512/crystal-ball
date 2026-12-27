@@ -13,7 +13,7 @@ const code = compile('../SummaryStrip.ts');
 const suppressionCode = compile('../../utils/critical-ui-announcements.ts');
 type Alert = { severity: string; acknowledged?: boolean; retired?: boolean };
 
-function setup(t: TestContext, initial: Alert[] = [], attach = true) {
+function setup(t: TestContext, initial: Alert[] = [], attach = true, observer?: new (notify: () => void) => object) {
   const win = new Window({ url: 'https://crystalball.test/' });
   const doc = win.document;
   Object.assign(globalThis, { window: win, document: doc, localStorage: win.localStorage, CustomEvent: win.CustomEvent });
@@ -41,7 +41,9 @@ function setup(t: TestContext, initial: Alert[] = [], attach = true) {
     '@/services/mode-manager': { isGhostMode: () => state.ghost },
   };
   const api: Record<string, any> = {};
-  new Function('require', 'exports', code)((id: keyof typeof deps) => { assert.ok(id in deps, id); return deps[id]; }, api);
+  new Function('require', 'exports', 'ResizeObserver', code)((id: keyof typeof deps) => {
+    assert.ok(id in deps, id); return deps[id];
+  }, api, observer);
   const strip = new api.SummaryStrip({
     subscribeStatus: (fn: typeof status) => { status = fn; return () => { stops++; status = () => {}; }; },
     onStatusClick: () => calls.push('status'), onAlertsClick: () => calls.push('alerts'),
@@ -250,4 +252,91 @@ test('destroy removes listeners and subscriptions', t => {
   h.state.alerts.push({ severity: 'critical', retired: true }); h.poll();
   assert.equal(live.textContent, 'Unacknowledged alerts: 0 critical, 1 high, 0 medium.');
   assert.equal(h.doc.activeElement, button);
+});
+
+function resizeFixture(t: TestContext) {
+  const observers: Observer[] = [];
+  class Observer {
+    observe = t.mock.fn();
+    disconnect = t.mock.fn();
+    constructor(readonly notify: () => void) { observers.push(this); }
+  }
+  const h = setup(t, [], true, Observer);
+  const segments = h.el.querySelector<HTMLElement>('.cb-summary-strip-segs')!;
+  assert.equal(observers.length, 1);
+  const observer = observers[0]!;
+  assert.equal(observer.observe.mock.callCount(), 1);
+  assert.ok(observer.observe.mock.calls[0]?.arguments[0] === segments);
+  Object.defineProperties(segments, { clientWidth: { value: 100 }, clientLeft: { value: 2 } });
+  t.mock.method(segments, 'getBoundingClientRect', () => new h.win.DOMRect(8, 0, 104, 30));
+  const fresh = h.button('fresh');
+  t.mock.method(fresh, 'getBoundingClientRect', () => new h.win.DOMRect(95.5, 0, 32, 30));
+  fresh.focus();
+  assert.ok(Object.is(h.doc.activeElement, fresh));
+  segments.scrollLeft = 10;
+  return { ...h, segments, observer, fresh };
+}
+
+test('summary resize moves only the segments without announcing, saving or activating', t => {
+  const h = resizeFixture(t);
+  h.state.alerts.push({ severity: 'high' });
+  h.poll();
+  const live = h.el.querySelector('[role="status"]')!;
+  assert.match(live.textContent ?? '', /1 high/);
+  const records = new h.win.MutationObserver(() => {});
+  records.observe(live as never, { childList: true, characterData: true, subtree: true });
+  t.after(() => records.disconnect());
+  const save = t.mock.method(h.win.localStorage, 'setItem');
+  h.el.scrollLeft = 7;
+  h.doc.body.scrollTop = 125;
+  h.observer.notify();
+  assert.equal(h.segments.scrollLeft, 28);
+  assert.equal(h.el.scrollLeft, 7);
+  assert.equal(h.doc.body.scrollTop, 125);
+  assert.ok(Object.is(h.doc.activeElement, h.fresh) && h.button('fresh') === h.fresh);
+  assert.equal(records.takeRecords().length, 0);
+  assert.equal(save.mock.callCount(), 0);
+  assert.deepEqual(h.calls, []);
+});
+
+test('summary resize leaves covered, hidden, disabled and unfocused segments alone', t => {
+  const h = resizeFixture(t);
+  h.fresh.style.visibility = 'hidden';
+  h.observer.notify();
+  assert.equal(h.segments.scrollLeft, 10, 'Home covers the focused segment');
+  h.fresh.style.visibility = '';
+  h.el.setAttribute('aria-hidden', 'true');
+  h.observer.notify();
+  assert.equal(h.segments.scrollLeft, 10, 'hidden strip');
+  h.el.removeAttribute('aria-hidden');
+  h.fresh.disabled = true;
+  h.observer.notify();
+  assert.equal(h.segments.scrollLeft, 10, 'disabled segment');
+  h.fresh.disabled = false;
+  const outside = h.doc.createElement('button');
+  h.doc.body.append(outside);
+  for (const button of [h.button('chevron'), outside]) {
+    t.mock.method(button, 'getBoundingClientRect', () => new h.win.DOMRect(0, 0, 32, 30));
+    button.focus();
+    h.observer.notify();
+    assert.equal(h.segments.scrollLeft, 10);
+    assert.ok(Object.is(h.doc.activeElement, button));
+  }
+  h.fresh.focus();
+  h.observer.notify();
+  assert.equal(h.segments.scrollLeft, 28);
+  assert.deepEqual(h.calls, []);
+});
+
+test('summary destroy disconnects the observer and invalidates queued resizes after reattachment', t => {
+  const h = resizeFixture(t);
+  assert.equal(h.observer.disconnect.mock.callCount(), 0);
+  h.strip.destroy();
+  assert.equal(h.observer.disconnect.mock.callCount(), 1);
+  h.doc.body.appendChild(h.el as never);
+  h.fresh.focus();
+  assert.ok(Object.is(h.doc.activeElement, h.fresh));
+  h.observer.notify();
+  assert.equal(h.segments.scrollLeft, 10, 'destroyed observer cannot scroll a reattached strip');
+  assert.deepEqual(h.calls, []);
 });

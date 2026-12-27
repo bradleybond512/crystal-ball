@@ -1313,6 +1313,29 @@ test('boundary and stale Deck edits neither replace controls nor write unchanged
   }
 });
 
+test('Home command button consumes held Enter but keeps fresh activation, Space and composition', async t => {
+  await editableDeck(t);
+  const command = document.querySelector<HTMLButtonElement>('.home-shell-cmdk')!;
+  const launchers: HTMLElement[] = [];
+  const record = (event: Event) => launchers.push((event as CustomEvent).detail.launcher);
+  document.addEventListener('cb:toggle-cmdk', record);
+  t.after(() => document.removeEventListener('cb:toggle-cmdk', record));
+  command.focus();
+  const press = (init: KeyboardEventInit) => command.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }),
+  );
+  assert.equal(press({ repeat: true }), false);
+  assert.equal(press({ repeat: true, shiftKey: true }), false);
+  assert.equal(press({ repeat: true, isComposing: true }), true);
+  assert.equal(press({ key: ' ', repeat: true }), true);
+  assert.equal(press({}), true);
+  assert.ok(document.activeElement === command && command.isConnected);
+  assert.equal(launchers.length, 0);
+  command.click();
+  assert.equal(launchers.length, 1);
+  assert.ok(launchers[0] === command);
+});
+
 test('holding Enter suppresses repeated Deck edits without canceling fresh activation', async t => {
   const { shell, control, check } = await editableDeck(t);
   for (const action of ['move-left', 'move-right', 'unpin']) {

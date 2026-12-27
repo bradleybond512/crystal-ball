@@ -254,13 +254,13 @@ export class HomeShellOverlay {
     const viewport = el('section', 'home-shell-viewport');
 
     const topbar = el('header', 'home-shell-topbar');
+    const command = button('home-shell-cmdk', 'cmdk', '⌘K — panels, places, situations…');
     const library = button('home-shell-library', 'library', '📚 Library');
-    library.addEventListener('keydown', event => {
-      if (event.key === 'Enter' && event.repeat && !event.isComposing && !event.defaultPrevented) event.preventDefault();
-    });
+    command.addEventListener('keydown', preventHeldEnter);
+    library.addEventListener('keydown', preventHeldEnter);
     topbar.append(
       el('span', 'home-shell-brand', '🔮 Crystal Ball'),
-      button('home-shell-cmdk', 'cmdk', '⌘K — panels, places, situations…'),
+      command,
       el('span', 'home-shell-topbar-spacer'),
       library,
       button('home-shell-diagnostics', 'diagnostics', 'Diagnostics'),
@@ -1148,6 +1148,10 @@ function el(tag: string, className?: string, text?: string): HTMLElement {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+function preventHeldEnter(event: KeyboardEvent): void {
+  if (event.key === 'Enter' && event.repeat && !event.isComposing && !event.defaultPrevented) event.preventDefault();
 }
 
 function button(className: string, action: string, label: string): HTMLButtonElement {

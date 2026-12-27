@@ -134,8 +134,10 @@ export class CountryIntelManager implements AppModule {
   }
 
   async openCountryBriefByCode(code: string, country: string): Promise<void> {
- if (!this.ctx.countryBriefPage) return;
- this.briefRequestToken++;
+ const page = this.ctx.countryBriefPage;
+ if (!page) return;
+ const token = ++this.briefRequestToken;
+ const isCurrent = () => token === this.briefRequestToken && this.ctx.countryBriefPage === page && page.getCode() === code;
  this.ctx.map?.setRenderPaused(true);
  trackCountryBriefOpened(code);
 
@@ -146,16 +148,17 @@ export class CountryIntelManager implements AppModule {
  const score = scores.find((s) => s.code === code) ?? null;
  const signals = this.getCountrySignals(code, country);
 
- this.ctx.countryBriefPage.show(country, code, score, signals);
+ page.show(country, code, score, signals);
+ const signal = page.signal;
  this.ctx.map?.highlightCountry(code);
 
  const worldBankPromise = fetchWorldBankProfile(code).catch(() => null);
 
- const stockPromise = this.loadBriefMarkets(code, country);
+ const stockPromise = this.loadBriefMarkets(code, country, page, isCurrent);
 
  const filteredNews = this.countryNews(country, code);
 
- this.ctx.countryBriefPage.updateInfrastructure(code);
+ page.updateInfrastructure(code);
 
  this.mountCountryTimeline(code, country);
 
@@ -164,40 +167,50 @@ export class CountryIntelManager implements AppModule {
  const briefHeadlines = truthyFallback(context.headlines as string[] | undefined, () => []);
 
  const [stockData, wbProfile] = await Promise.all([stockPromise, worldBankPromise]);
+ if (!isCurrent()) return;
  this.appendEconomicContext(context, stockData, wbProfile);
+ if (!isCurrent()) return;
 
  let briefText = '';
  try {
  const contextSnapshot = this.buildBriefContextSnapshot(country, code, score, signals, context);
- briefText = await this.fetchCountryIntelBrief(code, contextSnapshot);
+ briefText = await this.fetchCountryIntelBrief(code, contextSnapshot, signal);
  } catch { /* server unreachable */ }
+ if (!isCurrent()) return;
 
  if (briefText) {
- this.ctx.countryBriefPage!.updateBrief({ brief: briefText, country, code });
+ page.updateBrief({ brief: briefText, country, code });
  return;
  }
  let fallbackBrief = '';
  const sumModelId = BETA_MODE ? 'summarization-beta' : 'summarization';
  if (this.canSummarize(briefHeadlines, sumModelId)) {
+ fallbackBrief = await this.summarizeCurrentHeadlines(country, briefHeadlines);
+ }
+ if (!isCurrent()) return;
+
+ this.showFallback(page, isCurrent, country, code, score, signals, context, briefHeadlines, fallbackBrief);
+ } catch {
+ if (!isCurrent()) return;
+ slog('error', 'country-brief', 'Brief generation failed');
+ page.updateBrief({ brief: '', country, code, error: 'Failed to generate brief' });
+ }
+  }
+
+  private async summarizeCurrentHeadlines(country: string, briefHeadlines: string[]): Promise<string> {
  try {
  const prompt = `Summarize the current situation in ${country} based on these headlines: ${briefHeadlines.slice(0, 8).join('. ')}`;
  const [summary] = await mlWorker.summarize([prompt], BETA_MODE ? 'summarization-beta' : undefined);
- if (summary && summary.length > 20) fallbackBrief = summary;
+ if (summary && summary.length > 20) return summary;
  } catch { /* T5 failed */ }
- }
-
- this.showFallback(country, code, score, signals, context, briefHeadlines, fallbackBrief);
- } catch {
- slog('error', 'country-brief', 'Brief generation failed');
- this.ctx.countryBriefPage!.updateBrief({ brief: '', country, code, error: 'Failed to generate brief' });
- }
+ return '';
   }
 
   private canSummarize(briefHeadlines: string[], sumModelId: 'summarization' | 'summarization-beta'): boolean {
  return briefHeadlines.length >= 2 && mlWorker.isAvailable && mlWorker.isModelLoaded(sumModelId);
   }
 
-  private loadBriefMarkets(code: string, country: string) {
+  private loadBriefMarkets(code: string, country: string, page: CountryBriefPage, isCurrent: () => boolean) {
  const marketClient = new MarketServiceClient('', { fetch: (...args: Parameters<typeof globalThis.fetch>) => globalThis.fetch(...args) });
  const stockPromise = marketClient.getCountryStockIndex({ countryCode: code })
  .then((resp) => ({
@@ -212,15 +225,15 @@ export class CountryIntelManager implements AppModule {
  .catch(() => ({ available: false as const, code: '', symbol: '', indexName: '', price: '0', weekChangePercent: '0', currency: '' }));
 
  void stockPromise.then((stock) => {
- if (this.ctx.countryBriefPage?.getCode() === code) this.ctx.countryBriefPage.updateStock(stock);
+ if (isCurrent()) page.updateStock(stock);
  });
 
  fetchCountryMarkets(country)
  .then((markets) => {
- if (this.ctx.countryBriefPage?.getCode() === code) this.ctx.countryBriefPage.updateMarkets(markets);
+ if (isCurrent()) page.updateMarkets(markets);
  })
  .catch(() => {
- if (this.ctx.countryBriefPage?.getCode() === code) this.ctx.countryBriefPage.updateMarkets([]);
+ if (isCurrent()) page.updateMarkets([]);
  });
  return stockPromise;
   }
@@ -290,15 +303,16 @@ export class CountryIntelManager implements AppModule {
  return context;
   }
 
-  private showFallback(country: string, code: string, score: CountryScore | null, signals: CountryBriefSignals, context: Record<string, unknown>, briefHeadlines: string[], fallbackBrief: string): void {
+  private showFallback(page: CountryBriefPage, isCurrent: () => boolean, country: string, code: string, score: CountryScore | null, signals: CountryBriefSignals, context: Record<string, unknown>, briefHeadlines: string[], fallbackBrief: string): void {
  if (fallbackBrief) {
- this.ctx.countryBriefPage!.updateBrief({ brief: fallbackBrief, country, code, fallback: true });
+ page.updateBrief({ brief: fallbackBrief, country, code, fallback: true });
  } else {
  const lines = this.fallbackLines(score, signals, context, briefHeadlines);
+ if (!isCurrent()) return;
  if (lines.length > 0) {
- this.ctx.countryBriefPage!.updateBrief({ brief: lines.join('\n'), country, code, fallback: true });
+ page.updateBrief({ brief: lines.join('\n'), country, code, fallback: true });
  } else {
- this.ctx.countryBriefPage!.updateBrief({ brief: '', country, code, error: 'No AI service available. Configure GROQ_API_KEY in Settings for full briefs.' });
+ page.updateBrief({ brief: '', country, code, error: 'No AI service available. Configure GROQ_API_KEY in Settings for full briefs.' });
  }
  }
   }
@@ -336,7 +350,7 @@ export class CountryIntelManager implements AppModule {
  }
   }
 
-  private async fetchCountryIntelBrief(code: string, contextSnapshot: string): Promise<string> {
+  private async fetchCountryIntelBrief(code: string, contextSnapshot: string, signal: AbortSignal): Promise<string> {
  const params = new URLSearchParams({ country_code: code });
  const trimmed = contextSnapshot.trim();
  if (trimmed.length > 0) {
@@ -346,7 +360,7 @@ export class CountryIntelManager implements AppModule {
  const resp = await fetch(`/api/intelligence/v1/get-country-intel-brief?${params.toString()}`, {
  method: 'GET',
  headers: { Accept: 'application/json' },
- signal: this.ctx.countryBriefPage?.signal,
+ signal,
  });
  if (!resp.ok) return '';
 

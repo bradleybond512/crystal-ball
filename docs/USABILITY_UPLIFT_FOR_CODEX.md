@@ -2844,6 +2844,15 @@ Evidence: [#2253](https://github.com/bradleybond512/crystal-ball/pull/2253) chec
 Exit condition: In a signed Mac build, open Tactical Comms from Library and verify the panel and alerts remain actionable as rows arrive and expire. Repeat at compact sizes with VoiceOver.
 Review after: 2026-12-31
 
+### UX-257 — Keep globe, HUD and Home shortcuts out of Library
+
+With Library open, pressing G or Command/Control + Shift + A or O can change the workspace behind the dialog. Defer these actions until dismissal.
+
+Status: MONITOR
+Evidence: [#2214](https://github.com/bradleybond512/crystal-ball/pull/2214) checks globe, HUD and Home shortcuts while Library owns focus and after dismissal.
+Exit condition: In a signed Mac build, focus Close in Library and verify G, Command Shift A and Command Shift O leave the workspace unchanged. Dismiss Library and repeat with VoiceOver.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3313,6 +3322,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-254 | Keep the selected command visible after resizing | MONITOR | [#2251](https://github.com/bradleybond512/crystal-ball/pull/2251) covers palette resizing. Signed Mac verification remains open. |
 | UX-255 | Keep focused summary controls visible on resize | MONITOR | [#2252](https://github.com/bradleybond512/crystal-ball/pull/2252) covers summary controls after resize. Signed Mac verification remains open. |
 | UX-256 | Keep Home panel controls clear of Just In alerts | MONITOR | [#2253](https://github.com/bradleybond512/crystal-ball/pull/2253) covers Home panel and alert overlap. Signed Mac verification remains open. |
+| UX-257 | Keep globe, HUD and Home shortcuts out of Library | MONITOR | [#2214](https://github.com/bradleybond512/crystal-ball/pull/2214) covers Library shortcut ownership. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

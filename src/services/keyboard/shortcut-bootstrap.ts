@@ -56,6 +56,13 @@ function hasVisibleClassicSearch(): boolean {
   return false;
 }
 
+function hasVisibleLibrary(): boolean {
+  for (const library of document.querySelectorAll<HTMLElement>('.library-overlay')) {
+    if (isVisibleOwner(library)) return true;
+  }
+  return false;
+}
+
 function canTogglePalette(event: KeyboardEventLike): boolean {
   if (event.defaultPrevented || event.repeat || event.isComposing) return false;
   return !hasVisibleClassicSearch();
@@ -64,6 +71,7 @@ function canTogglePalette(event: KeyboardEventLike): boolean {
 /** Only the migrated feature toggles observe this foreground-action policy. */
 function canRunFeature(event: KeyboardEventLike, action: 'hud' | 'ghost' | 'globe'): boolean {
   if (event.defaultPrevented || event.repeat || event.isComposing || isTypingTarget(document.activeElement)) return false;
+  if (action !== 'ghost' && hasVisibleLibrary()) return false;
   const owners = document.querySelectorAll<HTMLElement>(
     '#unifiedSettingsModal.active, .cmdk-v2-overlay, .help-overlay, .analyst-hud, [role="dialog"][aria-labelledby="cb-welcome-title"]',
   );
@@ -120,7 +128,7 @@ export function installShortcuts(options: ShortcutBootstrapOptions = {}): Bootst
       run: () => {
         const settings = document.querySelector<HTMLElement>('#unifiedSettingsModal.active');
         if (settings && isVisibleOwner(settings)) return;
-        if (hasVisibleClassicSearch()) return;
+        if (hasVisibleClassicSearch() || hasVisibleLibrary()) return;
         const owners = document.querySelectorAll<HTMLElement>('.help-overlay, [role="dialog"][aria-labelledby="cb-welcome-title"]');
         for (const owner of owners) {
           if (isVisibleOwner(owner)) return;

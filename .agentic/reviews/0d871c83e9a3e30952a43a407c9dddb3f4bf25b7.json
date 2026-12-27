@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "0d871c83e9a3e30952a43a407c9dddb3f4bf25b7",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-27T07:16:15.046Z",
+  "evidence": "**Reviewed SHA:** 0d871c83e9a3e30952a43a407c9dddb3f4bf25b7 against e5e1e6cff2d92d9123c843a754ce24068532c0ee\n**Blocking findings: 0**\n\nI reviewed the diff text only and ran nothing. I did not see `library()` or `key()` from `library-view.test.mts`, `CommandPalettePanel`, or the Home Shell Escape handler. Claims that depend on them are marked unverified."
+}

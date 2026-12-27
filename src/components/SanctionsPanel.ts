@@ -219,13 +219,44 @@ export class SanctionsPanel extends Panel {
     this.setContent(`${this.renderTabStrip()}${body}`, () => this.wireHandlers());
   }
 
+  protected override captureContentFocus(): (() => void) | undefined {
+    const active = document.activeElement;
+    const input = this.content.querySelector<HTMLInputElement>('.sanc-search-input');
+    const tab = active instanceof HTMLButtonElement && this.content.contains(active) && active.matches('.sanc-tab')
+      ? active.dataset.tab : undefined;
+    if (!input && !tab) return;
+
+    const enterSearch = tab === 'search' && this.activeTab === 'search' && active?.getAttribute('aria-selected') === 'false';
+    const draft = input?.value;
+    const selection = input && active === input
+      ? [input.selectionStart, input.selectionEnd, input.selectionDirection ?? 'none'] as const : undefined;
+    return () => {
+      const next = this.content.querySelector<HTMLInputElement>('.sanc-search-input');
+      if (next && draft !== undefined) next.value = draft;
+      if (document.activeElement !== document.body && document.activeElement !== active) return;
+      if (tab && !enterSearch) {
+        const tabs = this.content.querySelectorAll<HTMLButtonElement>('.sanc-tab');
+        [...tabs].find(button => button.dataset.tab === tab)?.focus({ preventScroll: true });
+        return;
+      }
+      if (!next || (!selection && !enterSearch)) return;
+      next.focus({ preventScroll: true });
+      if (document.activeElement !== next) return;
+      try {
+        if (selection) next.setSelectionRange(...selection);
+        else next.setSelectionRange(next.value.length, next.value.length);
+      } catch { /* Some webviews do not support selection on search inputs. */ }
+    };
+  }
+
   private wireHandlers(): void {
     const root = this.getElement();
     if (!root) return;
     for (const btn of root.querySelectorAll<HTMLButtonElement>('.sanc-tab')) {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (event) => {
         const tab = btn.dataset.tab as Tab | undefined;
         if (!tab || tab === this.activeTab) return;
+        if (tab === 'search' && event.isTrusted && document.activeElement === document.body) btn.focus({ preventScroll: true });
         this.activeTab = tab;
         try { localStorage.setItem(TAB_STORAGE_KEY, tab); } catch { /* noop */ }
         this.render();
@@ -234,10 +265,6 @@ export class SanctionsPanel extends Panel {
     }
     const input = root.querySelector<HTMLInputElement>('.sanc-search-input');
     if (input) {
-      // Restore focus + caret after re-render so typing isn't disrupted.
-      const len = input.value.length;
-      input.focus();
-      try { input.setSelectionRange(len, len); } catch { /* noop */ }
       input.addEventListener('input', () => {
         const value = input.value;
         if (this.searchDebounceTimer) clearTimeout(this.searchDebounceTimer);

@@ -2565,6 +2565,15 @@ Evidence: [#2172](https://github.com/bradleybond512/crystal-ball/pull/2172) chec
 Exit condition: In a signed Mac build with VoiceOver, open the palette from the Home command button and cancel with Escape. Verify that focus returns to the same button. Repeat with a pointer, a scoped search and Back. Run a command and verify focus stays at its destination.
 Review after: 2026-12-28
 
+### UX-226 — Preserve keyboard focus during sanctions panel refreshes
+
+A delayed sanctions refresh can pull keyboard focus away from Download in Classic. Preserve the current control and any newer search draft.
+
+Status: MONITOR
+Evidence: [#2182](https://github.com/bradleybond512/crystal-ball/pull/2182) exercises delayed search results, external focus, backward selection, tab navigation and the pending search draft in offline Chromium. The pointer test simulates a webview that leaves the Search tab unfocused on click.
+Exit condition: In a signed Mac build with VoiceOver, keep Download focused while search results arrive. Repeat with a selection in the search box and with keyboard focus on each tab. Verify that returning to Search by keyboard or mouse permits typing without changing the query.
+Review after: 2026-12-30
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3003,6 +3012,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-223 | Keep focus in the command palette after search settles | MONITOR | [#2170](https://github.com/bradleybond512/crystal-ball/pull/2170) checks keyboard traversal at both ends of the command palette. Signed Mac and VoiceOver checks remain open. |
 | UX-224 | Keep numbered panel shortcuts from moving the grid behind Help | MONITOR | [#2171](https://github.com/bradleybond512/crystal-ball/pull/2171) checks panel shortcuts with Help visible and dismissed. Signed Mac and VoiceOver checks remain open. |
 | UX-225 | Return focus to the Home command button after cancellation | MONITOR | [#2172](https://github.com/bradleybond512/crystal-ball/pull/2172) checks return focus after Home command cancellation. Signed Mac and VoiceOver checks remain open. |
+| UX-226 | Preserve keyboard focus during sanctions panel refreshes | MONITOR | [#2182](https://github.com/bradleybond512/crystal-ball/pull/2182) covers delayed results, keyboard focus and draft preservation. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

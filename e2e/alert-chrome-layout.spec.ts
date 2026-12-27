@@ -148,6 +148,76 @@ test('macOS Just In rail stays below the dynamic alert stack', async ({ page }) 
   expect(geometry.justInTop).toBeGreaterThanOrEqual(geometry.eewBottom);
 });
 
+for (const surface of ['desktop', 'web']) {
+  for (const dir of ['ltr', 'rtl']) test(`Just In alerts retain both gutters across resize (${surface} ${dir})`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 960, height: 480 });
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      return url.origin === baseURL && !url.pathname.startsWith('/api/') ? route.continue() : route.abort();
+    });
+    await page.routeWebSocket('**/*', socket => socket.close());
+    await page.goto('/tests/runtime-harness.html');
+    await page.addStyleTag({ url: '/src/styles/main.css' });
+    await page.addStyleTag({ url: '/src/styles/home-shell.css' });
+    await page.evaluate(async ({ surface, dir }) => {
+      const path = '/src/components/JustInRail.ts';
+      const { JustInRail } = await import(/* @vite-ignore */ path);
+      document.documentElement.dir = dir;
+      document.body.classList.toggle('is-desktop-macos', surface === 'desktop');
+      document.body.innerHTML = '<div data-panel="situation-awareness"></div>';
+      document.addEventListener('cb:open-panel', event => {
+        document.body.dataset.opened = (event as CustomEvent).detail.panelKey;
+      });
+      new JustInRail().mount(document.body);
+    }, { surface, dir });
+    const rows = page.locator('.just-in-rail > .just-in-row');
+    await expect(rows).toHaveCount(0);
+    for (const count of [1, 2, 3]) {
+      await page.evaluate(async index => {
+        const path = '/src/services/unified-alerts.ts';
+        const { unifiedAlertStore } = await import(/* @vite-ignore */ path);
+        unifiedAlertStore.ingest([{
+          id: `fixture-width-${index}`, source: 'hazard', severity: 'medium', timestamp: Date.now(),
+          title: `Synthetic hazard with a deliberately long title that requires truncation ${index}`,
+          body: 'Offline fixture', relevanceScore: 0, acknowledged: false, pinned: false,
+        }], { live: false });
+      }, count);
+      await expect(rows).toHaveCount(count);
+      await rows.evaluateAll(nodes => Promise.all(nodes.flatMap(node => node.getAnimations().map(a => a.finished))));
+      for (const width of [960, 320, 960]) {
+        await page.setViewportSize({ width, height: 480 });
+        for (const home of [false, true]) {
+          await page.evaluate(active => document.body.classList.toggle('home-shell-active', active), home);
+          const boxes = await rows.evaluateAll(nodes => nodes.map(node => {
+            const box = node.getBoundingClientRect();
+            const fields = ['src', 'title', 'ago'].every(name => {
+              const field = node.querySelector(`.just-in-${name}`)!;
+              const rect = field.getBoundingClientRect();
+              return field.textContent && rect.width > 0 && rect.height > 0 &&
+                rect.left >= box.left && rect.right <= box.right && rect.top >= box.top && rect.bottom <= box.bottom;
+            });
+            return {
+              gutter: Math.min(box.left, innerWidth - box.right),
+              width: box.width, fields, vertical: box.top >= 0 && box.bottom <= innerHeight,
+              hit: node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)),
+            };
+          }));
+          expect(boxes).toHaveLength(count);
+          for (const box of boxes) {
+            expect(box.gutter, `Just In gutter at ${width}px (${surface} ${dir})`).toBeGreaterThanOrEqual(12);
+            expect(box).toMatchObject({ width: Math.min(360, width - 24), fields: true, vertical: true, hit: true });
+          }
+          if (count === 3 && width === 320) {
+            await rows.first().click();
+            if (home) await expect(page.locator('body')).toHaveAttribute('data-opened', 'situation-awareness');
+            else await expect(page.locator('[data-panel="situation-awareness"]')).toHaveClass(/panel-alert-flash/);
+          }
+        }
+      }
+    }
+  });
+}
+
 test('measured warning shelf leaves the Just In rail clear of the desktop summary control', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 520 });
   await page.route(/^https?:\/\/(?!127\.0\.0\.1(?::|\/))/, (route) => route.abort());

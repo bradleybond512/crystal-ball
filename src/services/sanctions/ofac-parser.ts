@@ -13,6 +13,7 @@
  * recoverable name are dropped.
  */
 
+import { replaceNonemptyAngleSpans } from '../../utils/angle-span-text';
 import type {
   SdnEntry,
   SdnType,
@@ -187,8 +188,7 @@ function sliceTag(block: string, tag: string): string | null {
 
 function stripHtml(s: string): string {
   const noCdata = s.split('<![CDATA[').join('').split(']]>').join('');
-  // eslint-disable-next-line sonarjs/slow-regex -- bounded char class, single-character match — linear time.
-  return noCdata.replace(/<[^>]+>/g, '');
+  return replaceNonemptyAngleSpans(noCdata, '');
 }
 
 function uniqueLower(values: readonly string[]): string[] {

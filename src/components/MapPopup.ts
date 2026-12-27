@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/prefer-nullish-coalescing, sonarjs/no-nested-conditional, sonarjs/cognitive-complexity, sonarjs/max-switch-cases, sonarjs/no-identical-functions, sonarjs/no-nested-template-literals, sonarjs/slow-regex, unicorn/no-nested-ternary, unicorn/consistent-function-scoping */
+/* eslint-disable @typescript-eslint/prefer-nullish-coalescing, sonarjs/no-nested-conditional, sonarjs/cognitive-complexity, sonarjs/max-switch-cases, sonarjs/no-identical-functions, sonarjs/no-nested-template-literals, unicorn/no-nested-ternary, unicorn/consistent-function-scoping */
 import type { ConflictZone, Hotspot, NewsItem, MilitaryBase, StrategicWaterway, APTGroup, NuclearFacility, EconomicCenter, GammaIrradiator, Pipeline, UnderseaCable, CableAdvisory, RepairShip, InternetOutage, AIDataCenter, AisDisruptionEvent, SocialUnrestEvent, MilitaryFlight, MilitaryVessel, MilitaryFlightCluster, MilitaryVesselCluster, NaturalEvent, Port, Spaceport, CriticalMineralProject, CyberThreat } from '@/types';
 import type { AirportDelayAlert } from '@/services/aviation';
 import type { ScoredFAACamera } from '@/services/faa-cameras';
@@ -652,7 +652,7 @@ export class MapPopup {
  const slug = subtext
  .toLowerCase()
  .replace(/[^a-z0-9]+/g, '_')
- .replace(/^_+|_+$/g, '');
+ .replace(/^_|_$/g, '');
  const key = `popups.hotspotSubtexts.${slug}`;
  const localized = t(key);
  return localized === key ? subtext : localized;

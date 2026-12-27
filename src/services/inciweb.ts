@@ -18,8 +18,9 @@
  * VIIRS shows where fire pixels are; InciWeb shows the human response.
  */
 
-/* eslint-disable sonarjs/slow-regex, sonarjs/regex-complexity, sonarjs/no-nested-template-literals -- regexes parse bounded InciWeb RSS text */
+/* eslint-disable sonarjs/regex-complexity, sonarjs/no-nested-template-literals -- regexes parse bounded InciWeb RSS text */
 
+import { replaceNonemptyAngleSpans } from '@/utils/angle-span-text';
 import { dataFreshness } from './data-freshness';
 
 export interface IncidentReport {
@@ -100,7 +101,7 @@ function extractState(text: string): string {
 
 function parseIncidentItem(item: Element, index: number): IncidentReport {
   const title = item.querySelector('title')?.textContent?.trim() ?? '';
-  const description = (item.querySelector('description')?.textContent ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const description = replaceNonemptyAngleSpans(item.querySelector('description')?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const link = item.querySelector('link')?.textContent?.trim() ?? '';
   const pubDateStr = item.querySelector('pubDate')?.textContent?.trim() ?? '';
   const guid = item.querySelector('guid')?.textContent?.trim() ?? '';
@@ -108,13 +109,13 @@ function parseIncidentItem(item: Element, index: number): IncidentReport {
   const fullText = title + ' ' + description;
 
   const acresBurned = extractNumber(fullText, [
- /(\d[\d,]*(?:\.\d+)?)\s*(?:acres?|ac)\s*(?:burned|total|involved)/i,
+ /(?:^|[^\d,]),*(\d[\d,]*(?:\.\d+)?)\s*(?:acres?|ac)\s*(?:burned|total|involved)/i,
  /total\s+(?:size|area)[:\s]+(\d[\d,]*(?:\.\d+)?)/i,
- /(\d[\d,]*)\s+acres?/i,
+ /(?:^|[^\d,]),*(\d[\d,]*)\s+acres?/i,
   ]);
 
   const percentContained = extractNumber(fullText, [
- /(\d+(?:\.\d+)?)\s*%?\s*contained/i,
+ /(?:^|\D)(\d+(?:\.\d+)?)\s*(?:%\s*)?contained/i,
  /containment[:\s]+(\d+(?:\.\d+)?)\s*%?/i,
   ]);
 
@@ -142,7 +143,7 @@ function parseIncidentItem(item: Element, index: number): IncidentReport {
 
   return {
  id: `inciweb-${guid.split('/').filter(Boolean).pop() ?? `${index}-${title.replace(/\W/g, '').slice(0, 15)}`}`,
- name: title.replace(/\s+(?:Incident|Fire|Complex)\s*/i, ' $& ').trim(),
+ name: title.replace(/(^|\S)(\s+(?:Incident|Fire|Complex)\s*)/i, '$1 $2 ').trim(),
  state: extractState(fullText),
  county: '',
  cause: detectCause(fullText),

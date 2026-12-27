@@ -217,3 +217,58 @@ for (const dir of ['ltr', 'rtl']) test(`desktop warning shelf, summary and live 
   expect(await page.evaluate(() => window.actions.slice(-2))).toEqual([['jump','Internet'], ['flash','Internet']]);
   expect(await page.evaluate(() => window.violations)).toEqual([]);
 });
+
+for (const kind of ['heat', 'related']) {
+  for (const dir of ['ltr', 'rtl']) {
+    test(`focused rail control remains reachable (${kind} ${dir})`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.evaluate(direction => {
+        document.documentElement.dir = direction;
+        document.querySelector('style').textContent += 'html{overflow-y:auto!important}body{height:1800px!important;overflow:visible!important}';
+        window.publish();
+      }, dir);
+      const heat = page.locator('#entityHeatRail');
+      const related = page.locator('#relatedStrip');
+      if (kind === 'heat') {
+        await heat.locator('[data-entity="Philippines"]').focus();
+      } else {
+        await heat.locator('[data-entity="USA"]').focus();
+        await page.keyboard.press('Enter');
+        await related.getByRole('button', { name: 'Weather (1)' }).focus();
+      }
+      await page.keyboard.press('Tab');
+      const target = kind === 'heat' ? heat.locator('[data-entity="Indonesia"]')
+        : related.getByRole('button', { name: 'Updates (1)' });
+      await expect(target).toBeFocused();
+      const original = await target.evaluateHandle(el => {
+        window.scrollTo(0, 240);
+        return el;
+      });
+      const measure = () => original.evaluate(async el => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const rail = el.parentElement.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        return {
+          focused: document.activeElement === el,
+          full: r.left >= rail.left && r.right <= rail.right && r.top >= rail.top && r.bottom <= rail.bottom,
+          hit: el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)),
+          scrollY: window.scrollY,
+        };
+      });
+      const before = { focused: true, full: true, hit: true, scrollY: 240 };
+      expect(await measure()).toEqual(before);
+      await page.setViewportSize({ width: 320, height: 480 });
+      expect(await measure(), `focused ${kind} control after shrink (${dir})`).toEqual(before);
+      expect(await (kind === 'heat' ? related : heat).evaluate(el => el.scrollLeft)).toBe(0);
+      await page.keyboard.press('Enter');
+      if (kind === 'heat') {
+        expect(await page.evaluate(() => window.filterEvents)).toEqual([{ entity: 'Indonesia', alertIds: ['fresh'] }]);
+        await expect(related).toBeVisible();
+      } else {
+        expect(await page.evaluate(() => window.actions)).toEqual([['jump', 'Updates'], ['flash', 'Updates']]);
+        await expect(related).toBeHidden();
+      }
+      expect(await page.evaluate(() => window.violations)).toEqual([]);
+    });
+  }
+}

@@ -792,6 +792,67 @@ test.describe('Home reverse keyboard navigation', () => {
     await expect(page.locator(status)).toBeVisible();
   }
 
+  for (const dir of ['ltr', 'rtl']) test(`Home toolbar keeps focused actions visible across resize (${dir})`, async ({ page, baseURL }) => {
+    await blockOfflineRequests(page, baseURL!);
+    await page.setViewportSize({ width: 1200, height: 720 });
+    await page.goto('/tests/runtime-harness.html');
+    await page.addStyleTag({ url: '/src/styles/main.css' });
+    await page.addStyleTag({ url: '/src/styles/home-shell.css' });
+    await page.evaluate(async direction => {
+      document.documentElement.dir = direction;
+      document.body.classList.add('is-desktop-macos');
+      const path = '/src/components/HomeShellOverlay.ts';
+      const { HomeShellOverlay } = await import(/* @vite-ignore */ path);
+      const shell = new HomeShellOverlay({
+        getPanel: () => undefined, ensurePanel: async () => null,
+        contextualSnapshotSource: { get: () => null, hydrate: async () => {}, subscribe: () => () => {} },
+      });
+      shell.mount(document.body);
+      shell.show();
+      document.querySelector<HTMLElement>('.home-shell-deck')!.style.minHeight = '1600px';
+      document.querySelector<HTMLElement>('.home-shell-cmdk')!.focus();
+      document.querySelector('.home-shell-scroll')!.scrollTop = 100;
+    }, dir);
+    const bar = page.locator('.home-shell-topbar');
+    const check = async (action: string, stage: string) => {
+      await expect(bar.locator(`[data-action="${action}"]`)).toBeFocused();
+      const state = await bar.evaluate(async node => {
+        const active = document.activeElement!;
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        const box = active.getBoundingClientRect();
+        const header = node.parentElement!;
+        const deck = document.querySelector('.home-shell-scroll')!;
+        return {
+          focused: document.activeElement === active,
+          full: box.left >= 80 && box.right <= innerWidth && box.top >= 0 && box.bottom <= header.getBoundingClientRect().bottom,
+          hit: active.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)),
+          measured: parseFloat(getComputedStyle(node).getPropertyValue('--hs-topbar-h')) === header.offsetHeight,
+          x: deck.scrollLeft, y: deck.scrollTop,
+        };
+      });
+      expect(state, `Home toolbar ${action} remains reachable after ${stage} (${dir})`)
+        .toEqual({ focused: true, full: true, hit: true, measured: true, x: 0, y: 100 });
+    };
+    for (const action of ['library', 'diagnostics', 'exit']) {
+      await page.keyboard.press('Tab');
+      await check(action, 'Tab');
+    }
+    for (let cycle = 0; cycle < 3; cycle++) {
+      await page.setViewportSize({ width: 320, height: 720 });
+      await check('exit', 'shrink');
+      for (const action of ['diagnostics', 'library', 'cmdk']) {
+        await page.keyboard.press('Shift+Tab');
+        await check(action, 'Shift+Tab');
+      }
+      for (const action of ['library', 'diagnostics', 'exit']) {
+        await page.keyboard.press('Tab');
+        await check(action, 'Tab');
+      }
+      await page.setViewportSize({ width: 1200, height: 720 });
+      await check('exit', 'expansion');
+    }
+  });
+
   test('web header, summary and map pin yield to Home and recover in Classic', async ({ page, baseURL }) => {
     await openFromHome(page, baseURL!);
     await page.keyboard.press('Escape');

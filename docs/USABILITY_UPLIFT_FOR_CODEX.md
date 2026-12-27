@@ -2799,6 +2799,15 @@ Evidence: [#2248](https://github.com/bradleybond512/crystal-ball/pull/2248) chec
 Exit condition: On a signed Mac, open dc-283 at compact height. Scroll through the full title and details to the attribution. Return to the top and dismiss with Close using VoiceOver.
 Review after: 2026-12-31
 
+### UX-251 — Keep map sheets open while scrolling back to the top
+
+A downward swipe on scrolled map details dismisses the sheet. Allow scrolling back to the top while preserving intentional dismissal from the handle or the top.
+
+Status: MONITOR
+Evidence: [#2208](https://github.com/bradleybond512/crystal-ball/pull/2208) tests downward swipes on scrolled map details and intentional handle dismissal.
+Exit condition: On a touch device, scroll down a map sheet and swipe back toward the top. Verify the sheet stays open, then drag its handle to dismiss it.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3263,6 +3272,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-248 | Keep late Story renders from replacing newer previews | MONITOR | [#2246](https://github.com/bradleybond512/crystal-ball/pull/2246) covers late frames, replacement previews, rejected renders and detached controls. Signed Mac verification remains open. |
 | UX-249 | Keep map details reachable after resizing a window | MONITOR | [#2247](https://github.com/bradleybond512/crystal-ball/pull/2247) covers map viewer resizing. Signed Mac verification remains open. |
 | UX-250 | Keep data center details readable below long titles | MONITOR | [#2248](https://github.com/bradleybond512/crystal-ball/pull/2248) covers compact data center details. Signed Mac verification remains open. |
+| UX-251 | Keep map sheets open while scrolling back to the top | MONITOR | [#2208](https://github.com/bradleybond512/crystal-ball/pull/2208) covers touch scrolling in map sheets. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

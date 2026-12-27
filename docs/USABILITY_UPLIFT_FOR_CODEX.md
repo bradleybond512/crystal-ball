@@ -2885,7 +2885,7 @@ Review after: 2026-12-31
 At 320px wide, Just In alerts extend beyond the window. Keep both gutters visible on Home and Classic.
 
 Status: MONITOR
-Evidence: [#2215](https://github.com/bradleybond512/crystal-ball/pull/2215) checks Just In alerts across window sizes in both text directions.
+Evidence: [#2259](https://github.com/bradleybond512/crystal-ball/pull/2259) checks Just In alerts across window sizes in both text directions.
 Exit condition: In a signed Mac build, narrow the window and confirm all Just In rows remain inside both gutters and activate once in Home and Classic. Repeat with VoiceOver.
 Review after: 2026-12-31
 
@@ -3362,7 +3362,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-258 | Keep focused Home header actions visible | MONITOR | [#2255](https://github.com/bradleybond512/crystal-ball/pull/2255) covers Home header focus. Signed Mac verification remains open. |
 | UX-268 | Preserve newer Country Brief selections during geocoding | MONITOR | [#2257](https://github.com/bradleybond512/crystal-ball/pull/2257) covers Country Brief selection ordering. Signed Mac verification remains open. |
 | UX-269 | Keep late updates out of a reopened Country Brief | MONITOR | [#2258](https://github.com/bradleybond512/crystal-ball/pull/2258) covers stale Country Brief updates. Signed Mac verification remains open. |
-| UX-259 | Fit Just In alerts within compact windows | MONITOR | [#2215](https://github.com/bradleybond512/crystal-ball/pull/2215) covers compact alert width. Signed Mac verification remains open. |
+| UX-259 | Fit Just In alerts within compact windows | MONITOR | [#2259](https://github.com/bradleybond512/crystal-ball/pull/2259) covers compact alert width. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

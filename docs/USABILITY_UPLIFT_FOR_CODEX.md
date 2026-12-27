@@ -2619,6 +2619,10 @@ Evidence: [#2187](https://github.com/bradleybond512/crystal-ball/pull/2187) chec
 Exit condition: In a signed Mac build, retry a failed summary within three seconds. Check that the loading indicator and result stay visible and that a second failure gets its own three seconds.
 Review after: 2026-12-31
 
+### UX-246 — Keep keyboard focus in the foreground Story dialog
+
+Story can appear above Library while focus remains on covered controls. Keep keyboard navigation inside the foreground Story dialog and let Escape dismiss only that dialog.
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3063,6 +3067,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-229 | Keep numbered panel shortcuts behind Settings and Welcome | MONITOR | [#2184](https://github.com/bradleybond512/crystal-ball/pull/2184) checks Settings and Welcome shortcuts. Signed Mac and VoiceOver verification remain open. |
 | UX-230 | Preserve composition and undo during sanctions search refreshes | MONITOR | [#2186](https://github.com/bradleybond512/crystal-ball/pull/2186) checks native undo and simulated composition across result refreshes. Signed Mac, input method and VoiceOver checks remain open. All three controls passed. |
 | UX-231 | Keep a new summary visible when an earlier error expires | MONITOR | [#2187](https://github.com/bradleybond512/crystal-ball/pull/2187) checks retry visibility and error expiry. Signed Mac verification remains open. |
+| UX-246 | Keep keyboard focus in the foreground Story dialog | IN PROGRESS | Offline Chromium on 648cfece7c reproduced covered controls receiving Tab and Library closing behind Story. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

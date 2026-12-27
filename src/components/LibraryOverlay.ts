@@ -54,6 +54,17 @@ export class LibraryOverlay {
     return this.visible && !!this.root && isVisible(this.root) && this.higherOwners().length === 0;
   }
 
+  private readonly onRecoveryTab = (e: KeyboardEvent): void => {
+    if (e.key !== 'Tab' || e.defaultPrevented) return;
+    const active = document.activeElement;
+    if (e.target !== active || (active !== document.body && !active?.matches('.cmdk-v2-overlay[hidden] input'))) return;
+    const dialogs = document.querySelectorAll<HTMLElement>(
+      '#unifiedSettingsModal.active, #savedPlaceModal.active, .story-modal-overlay',
+    );
+    if ([...dialogs].some(dialog => isVisible(dialog))) return;
+    this.onTab(e);
+  };
+
   private readonly onTab = (e: KeyboardEvent): void => {
     if (e.key !== 'Tab' || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!this.root || !this.ownsFocus()) return;
@@ -131,6 +142,7 @@ export class LibraryOverlay {
     // registered first (at boot) and would otherwise run before ours and
     // close the layer underneath. Capture runs first regardless of order.
     document.addEventListener('keydown', this.onKeydown, true);
+    document.addEventListener('keydown', this.onRecoveryTab);
     this.render();
     if (this.ownsFocus()) this.searchEl?.focus();
   }
@@ -140,6 +152,7 @@ export class LibraryOverlay {
     this.visible = false;
     this.root.hidden = true;
     document.removeEventListener('keydown', this.onKeydown, true);
+    document.removeEventListener('keydown', this.onRecoveryTab);
   }
 
   toggle(): void {

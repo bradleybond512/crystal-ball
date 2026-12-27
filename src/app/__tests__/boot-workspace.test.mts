@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import ts from 'typescript';
@@ -178,4 +179,209 @@ test('main exposes the real workspace boot promise to the Ghost recovery entry',
   const main = readFileSync(new URL('../../main.ts', import.meta.url), 'utf8');
   assert.match(main, /appStartup = boot\(\);\s*void appStartup\.catch/);
   assert.match(main, /if \(!await startWorkspace\(app, showIntro\)\) return/);
+});
+
+type BriefScenario = {
+  name: string;
+  response?: unknown;
+  serverReject?: boolean;
+  news?: boolean;
+  summary?: string;
+  summaryReject?: boolean;
+  economy?: 'available' | 'empty' | 'reject' | 'format-failure';
+  exportFailure?: boolean;
+  loggerFailure?: boolean;
+};
+
+const briefCases: BriefScenario[] = [
+  { name: 'server success', response: '  A synthetic public summary.  ', economy: 'available', news: true },
+  { name: 'undefined response' },
+  { name: 'null response', response: null, economy: 'empty' },
+  { name: 'empty response', response: '', economy: 'reject' },
+  { name: 'blank response falls back to headlines', response: '   ', news: true, summary: 'short' },
+  { name: 'server failure uses local summary', serverReject: true, news: true, summary: 'A synthetic local summary with enough characters.' },
+  { name: 'local summary fails', serverReject: true, news: true, summaryReject: true },
+  { name: 'economic formatting failure stays diagnostic', economy: 'format-failure' },
+  { name: 'image export failure stays diagnostic', response: 'ok', exportFailure: true },
+  { name: 'diagnostic transport failure does not break page', economy: 'format-failure', exportFailure: true, loggerFailure: true },
+];
+
+function compileBriefFixture(source: string): string {
+  return ts.transpileModule(source.replaceAll('import.meta.env', '{}'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+}
+
+const candidateCountryBrief = compileBriefFixture(readFileSync(new URL('../country-intel.ts', import.meta.url), 'utf8'));
+const briefStructuredLogger = compileBriefFixture(readFileSync(new URL('../../services/structured-log.ts', import.meta.url), 'utf8'));
+
+async function runCountryBriefTrace(compiled: string, scenario: BriefScenario) {
+  const calls: unknown[][] = [];
+  const diagnostics: unknown[][] = [];
+  let currentCode: string | null = null;
+  let imageHandler: (() => unknown) | undefined;
+  let countryClick: ((x: unknown) => unknown) | undefined;
+  const stamp = 1_800_000_000_000;
+  class FrozenDate extends Date {
+    static override now() { return stamp; }
+  }
+  const note = (name: string, ...args: unknown[]) => { calls.push([name, ...args]); };
+  const fixtureConsole = {
+    error: (...args: unknown[]) => {
+      diagnostics.push(['console', ...args.map(v => v instanceof Error ? v.message : v)]);
+      if (scenario.loggerFailure) throw new Error('synthetic console transport failure');
+    },
+  };
+  const loggerExports: Record<string, unknown> = {};
+  new Function('require', 'exports', 'console', 'Date', briefStructuredLogger)(
+    () => ({
+      recordBreadcrumb: (...args: unknown[]) => {
+        diagnostics.push(['breadcrumb', ...args]);
+        if (scenario.loggerFailure) throw new Error('synthetic breadcrumb transport failure');
+      },
+      logToDesktop: (...args: unknown[]) => diagnostics.push(['desktop', ...args]),
+    }), loggerExports, fixtureConsole, FrozenDate,
+  );
+  class Page {
+    setShareStoryHandler() {}
+    setExportImageHandler(handler: (code: string, name: string) => unknown) { imageHandler = () => handler('ZZ', 'Testland'); }
+    onClose() {}
+    showLoading() { note('loading'); }
+    show(name: string, code: string) { currentCode = code; note('show', name, code); }
+    getCode() { return currentCode; }
+    getTimelineMount() { return {}; }
+    updateStock(stock: unknown) { note('stock', stock); }
+    updateMarkets(markets: unknown) { note('markets', markets); }
+    updateNews(news: unknown) { note('news', news); }
+    updateInfrastructure(code: string) { note('infrastructure', code); }
+    updateBrief(brief: unknown) { note('brief', brief); }
+  }
+  const deps = {
+    CountryBriefPage: Page,
+    CountryTimeline: class {
+      destroy() { note('destroy timeline'); }
+      render(events: unknown) { note('timeline', events); }
+    },
+    TIER1_COUNTRIES: { ZZ: '' },
+    ME_STRIKE_BOUNDS: {},
+    hasCountryGeometry: () => false,
+    getCountryAtCoordinates: () => ({ code: 'ZZ', name: 'Testland' }),
+    calculateCII: () => [],
+    getCountryData: () => null,
+    signalAggregator: { getCountryClusters: () => [], getRegionalConvergence: () => [] },
+    dataFreshness: { hasSufficientData: () => true },
+    fetchWorldBankProfile: async () => {
+      note('economy request');
+      if (scenario.economy === 'reject') throw new Error('synthetic economy unavailable');
+      return scenario.economy === 'available' || scenario.economy === 'format-failure' ? {} : scenario.economy === 'empty' ? null : undefined;
+    },
+    formatWorldBankContext: () => {
+      note('format economy');
+      if (scenario.economy === 'format-failure') throw new Error('synthetic financial formatting failure');
+      return 'Synthetic economic context';
+    },
+    MarketServiceClient: class {
+      async getCountryStockIndex(req: unknown) {
+        note('stock request', req);
+        if (scenario.economy === 'reject') throw new Error('synthetic stock unavailable');
+        return scenario.economy === 'available'
+          ? { available: true, code: 'ZZ', symbol: 'TEST', indexName: 'Synthetic', price: 10, weekChangePercent: 0, currency: 'USD' }
+          : { available: false, code: '', symbol: '', indexName: '', price: 0, weekChangePercent: 0, currency: '' };
+      }
+    },
+    fetchCountryMarkets: async (country: string) => {
+      note('markets request', country);
+      if (scenario.economy === 'reject') throw new Error('synthetic markets unavailable');
+      return [];
+    },
+    BETA_MODE: false,
+    mlWorker: {
+      isAvailable: true,
+      isModelLoaded: () => true,
+      summarize: async (prompt: unknown) => {
+        note('summarize', prompt);
+        if (scenario.summaryReject) throw new Error('synthetic summary failure');
+        return [scenario.summary];
+      },
+    },
+    t: (key: string, vars?: unknown) => vars ? key + JSON.stringify(vars) : key,
+    trackCountrySelected: (...args: unknown[]) => note('selected', ...args),
+    trackCountryBriefOpened: (...args: unknown[]) => note('opened', ...args),
+    collectStoryData: () => { note('collect image'); return {}; },
+    renderStoryToCanvas: async () => { note('render image'); throw new Error('synthetic image failure'); },
+    ...loggerExports,
+  };
+  const exports: Record<string, any> = {};
+  new Function('require', 'exports', 'fetch', 'console', 'Date', 'Intl', compiled)(
+    () => deps, exports, async (path: string, options: { method: string }) => {
+      // No real data or endpoint requests; capture exact synthetic payload/order.
+      note('brief request', decodeURIComponent(path), options.method);
+      if (scenario.serverReject) throw new Error('synthetic server failure');
+      return { ok: true, json: async () => ({ brief: scenario.response }) };
+    }, fixtureConsole, FrozenDate, { DisplayNames: class { of(code: string) { return code; } } },
+  );
+  const ctx = {
+    countryBriefPage: null, countryTimeline: null, allNews: scenario.news ? [{ title: 'Testland library opens' }, { title: 'Testland park grows' }] : [],
+    latestClusters: [], latestPredictions: [], intelligenceCache: {}, panels: {},
+    map: {
+      onCountryClicked(handler: (x: unknown) => unknown) { countryClick = handler; },
+      setRenderPaused(value: boolean) { note('pause', value); },
+      highlightCountry(code: string) { note('highlight', code); },
+    },
+  };
+  const manager = new exports.CountryIntelManager(ctx);
+  manager.init();
+  await manager.openCountryBriefByCode('ZZ', 'Testland');
+  await nextTurn();
+  // Sequential reopening exercises public UI order with fresh synthetic provider outcomes.
+  await manager.openCountryBriefByCode('ZZ', 'Testland');
+  await nextTurn();
+  if (scenario.exportFailure) {
+    imageHandler?.();
+    await nextTurn();
+  }
+  assert.ok(countryClick, 'map listener registered');
+  return { calls, diagnostics };
+}
+// Frozen offline UI/provider call and payload traces captured from pre-cleanup
+// d184e662. Capture includes both sequential opens, exact request context,
+// output, provider fallback order, and timeline teardown. No live input.
+const baselineBriefTraces: Record<string, string> = {
+  "server success": "60829791765fe61ee8c0cbcf79564fa05ebad58f9de88de95fc3a3c4b3527355",
+  "undefined response": "e6f0144fad2ea8c58c1a3bf9030881d2fe3af209a52cebd430794f2dac8eecde",
+  "null response": "e6f0144fad2ea8c58c1a3bf9030881d2fe3af209a52cebd430794f2dac8eecde",
+  "empty response": "e6f0144fad2ea8c58c1a3bf9030881d2fe3af209a52cebd430794f2dac8eecde",
+  "blank response falls back to headlines": "acfad8c6e72c3ee24bdf524ad7b6db2d96fed1e1f9e78718a58b6f99d3ee920b",
+  "server failure uses local summary": "fe363261c71bc66c1b21cd5df14dcdfbffb29cfade98fbded479e7812adce8c5",
+  "local summary fails": "acfad8c6e72c3ee24bdf524ad7b6db2d96fed1e1f9e78718a58b6f99d3ee920b",
+  "economic formatting failure stays diagnostic": "286378f679a7ed46289281187758c5cb7e161f6c3fc4e1eab16e517f7c3b861f",
+  "image export failure stays diagnostic": "b7fb7a8c193751655b2b420a02047e414e77d58e07dd7c3ebf07471179f1fac5"
+};
+
+for (const scenario of briefCases) test(`Country Brief lint parity: ${scenario.name}`, async () => {
+  const actual = await runCountryBriefTrace(candidateCountryBrief, scenario);
+  if (scenario.loggerFailure) {
+    const ordinary = await runCountryBriefTrace(candidateCountryBrief, { ...scenario, loggerFailure: false });
+    assert.deepEqual(actual.calls, ordinary.calls, 'logger transport failure must not change UI or provider calls');
+    assert.deepEqual(actual.calls.filter(c => c[0] === 'brief').map(c => c[1]), [
+      { brief: '', country: 'Testland', code: 'ZZ', error: 'Failed to generate brief' },
+      { brief: '', country: 'Testland', code: 'ZZ', error: 'Failed to generate brief' },
+    ]);
+    assert.equal(actual.diagnostics.length, 3, 'each failure attempts the error diagnostic even when console throws');
+    return;
+  }
+  const trace = JSON.stringify(actual.calls);
+  assert.equal(createHash('sha256').update(trace).digest('hex'), baselineBriefTraces[scenario.name], trace);
+  const expectedFaults = scenario.economy === 'format-failure' ? 2 : scenario.exportFailure ? 1 : 0;
+  const consoleRecords = actual.diagnostics.filter(d => d[0] === 'console');
+  assert.equal(consoleRecords.length, expectedFaults, 'one error diagnostic per fault');
+  assert.equal(actual.diagnostics.filter(d => d[0] === 'desktop').length, expectedFaults);
+  assert.equal(actual.diagnostics.filter(d => d[0] === 'breadcrumb').length, expectedFaults);
+  for (const record of consoleRecords) {
+    const data = JSON.parse(String(record[1]));
+    assert.equal(data.level, 'error');
+    assert.equal(data.cat, 'country-brief');
+    assert.equal(data.msg, scenario.exportFailure ? 'Image export failed' : 'Brief generation failed');
+    assert.deepEqual(Object.keys(data), ['at', 'level', 'cat', 'msg'], 'no raw error or context payload');
+  }
 });

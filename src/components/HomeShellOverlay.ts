@@ -218,7 +218,7 @@ export class HomeShellOverlay {
   };
 
   private readonly onKeydown = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && !e.defaultPrevented && this.visible && !this.focusHost?.isOpen() && !this.dossier?.isOpen()) this.hide();
+    if (e.key === 'Escape' && !e.defaultPrevented && !e.repeat && this.visible && !this.focusHost?.isOpen() && !this.dossier?.isOpen()) this.hide();
   };
 
   constructor(options: HomeShellOptions) {

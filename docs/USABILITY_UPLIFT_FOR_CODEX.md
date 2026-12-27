@@ -2831,7 +2831,7 @@ Review after: 2026-12-31
 Narrowing the window can hide the focused Freshness or Regime button. Scroll only the summary segments so the focused action stays visible.
 
 Status: MONITOR
-Evidence: [#2212](https://github.com/bradleybond512/crystal-ball/pull/2212) checks focus and keyboard activation of Freshness and Regime after a resize in both text directions.
+Evidence: [#2252](https://github.com/bradleybond512/crystal-ball/pull/2252) checks focus and keyboard activation of Freshness and Regime after a resize in both text directions.
 Exit condition: In a signed Mac build, focus Freshness and narrow the window. Verify it remains visible and Enter works. Repeat with Regime and VoiceOver.
 Review after: 2026-12-31
 
@@ -3302,7 +3302,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-251 | Keep map sheets open while scrolling back to the top | MONITOR | [#2249](https://github.com/bradleybond512/crystal-ball/pull/2249) covers touch scrolling in map sheets. Signed Mac verification remains open. |
 | UX-253 | Keep focused rail controls visible as space narrows | MONITOR | [#2250](https://github.com/bradleybond512/crystal-ball/pull/2250) covers focused rail controls. Signed Mac verification remains open. |
 | UX-254 | Keep the selected command visible after resizing | MONITOR | [#2251](https://github.com/bradleybond512/crystal-ball/pull/2251) covers palette resizing. Signed Mac verification remains open. |
-| UX-255 | Keep focused summary controls visible on resize | MONITOR | [#2212](https://github.com/bradleybond512/crystal-ball/pull/2212) covers summary controls after resize. Signed Mac verification remains open. |
+| UX-255 | Keep focused summary controls visible on resize | MONITOR | [#2252](https://github.com/bradleybond512/crystal-ball/pull/2252) covers summary controls after resize. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

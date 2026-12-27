@@ -4,16 +4,61 @@ import { generateStoryDeepLink, getShareUrls, isPublicStorySharingEnabled, share
 import { t } from '@/services/i18n';
 
 let modalEl: HTMLElement | null = null;
+let opener: HTMLElement | null = null;
 let currentDataUrl: string | null = null;
 let currentBlob: Blob | null = null;
 let currentData: StoryData | null = null;
+
+function available(element: HTMLElement): boolean {
+  if (!element.isConnected || element.matches(':disabled, [aria-disabled="true"]')) return false;
+  if (element.closest('[hidden], [inert], [aria-hidden="true"], .closing, .country-brief-overlay:not(.active)')) return false;
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+  }
+  return true;
+}
+
+function hasHigherOwner(): boolean {
+  const owners = document.querySelectorAll<HTMLElement>(
+    '.cmdk-v2-overlay, .help-overlay, .setup-wizard-overlay, .digest-overlay, .corr-overlay, '
+    + '.country-brief-overlay.active, [role="dialog"][aria-labelledby="cb-welcome-title"]',
+  );
+  return [...owners].some(owner => available(owner));
+}
+
+function onStoryKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Tab' && event.key !== 'Escape') return;
+  if (event.defaultPrevented || event.isComposing || !modalEl || !available(modalEl) || hasHigherOwner()) return;
+  if (event.key === 'Tab' && (event.ctrlKey || event.metaKey || event.altKey)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (event.key === 'Escape') {
+    if (!event.repeat) closeStoryModal();
+    return;
+  }
+  const buttons = [...modalEl.querySelectorAll('button')].filter(button => button.tabIndex >= 0 && available(button));
+  if (!buttons.length) return;
+  const active = document.activeElement;
+  const index = active instanceof window.HTMLButtonElement ? buttons.indexOf(active) : -1;
+  const previous = index <= 0 ? buttons.length - 1 : index - 1;
+  const next = event.shiftKey ? previous : (index + 1) % buttons.length;
+  buttons[next]?.focus({ preventScroll: true });
+}
 
 export function openStoryModal(data: StoryData): void {
   closeStoryModal();
   currentData = data;
 
+  const active = document.activeElement;
+  opener = active instanceof window.HTMLElement && active !== document.body && available(active)
+    ? active
+    : document.querySelector<HTMLElement>('.library-overlay .library-search');
   modalEl = document.createElement('div');
   modalEl.className = 'story-modal-overlay';
+  modalEl.setAttribute('role', 'dialog');
+  modalEl.setAttribute('aria-modal', 'true');
+  modalEl.setAttribute('aria-label', t('modals.story.shareTitle'));
   modalEl.innerHTML = `
  <div class="story-modal">
  <button class="story-close-x" aria-label="${t('modals.story.close')}">
@@ -53,7 +98,11 @@ export function openStoryModal(data: StoryData): void {
   modalEl.addEventListener('click', (e) => {
  if (e.target === modalEl) closeStoryModal();
   });
-  modalEl.querySelector('.story-close-x')?.addEventListener('click', closeStoryModal);
+  const close = modalEl.querySelector<HTMLButtonElement>('.story-close-x');
+  close?.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.repeat) event.preventDefault();
+  });
+  close?.addEventListener('click', closeStoryModal);
   modalEl.querySelector('.story-save')?.addEventListener('click', downloadStory);
   modalEl.querySelector('.story-whatsapp')?.addEventListener('click', () => {
  if (currentData) {
@@ -83,6 +132,8 @@ export function openStoryModal(data: StoryData): void {
   }
 
   document.body.append(modalEl);
+  window.addEventListener('keydown', onStoryKeydown, true);
+  if (!hasHigherOwner()) close?.focus({ preventScroll: true });
 
   requestAnimationFrame(() => {
  if (!modalEl) return;
@@ -118,11 +169,18 @@ async function renderAndDisplay(data: StoryData): Promise<void> {
 
 export function closeStoryModal(): void {
   if (modalEl) {
+ const owned = modalEl.contains(document.activeElement) || document.activeElement === document.body;
+ const target = opener;
+ opener = null;
+ window.removeEventListener('keydown', onStoryKeydown, true);
  modalEl.remove();
  modalEl = null;
  currentDataUrl = null;
  currentBlob = null;
  currentData = null;
+ if (owned && target && document.activeElement === document.body && available(target) && !hasHigherOwner()) {
+ target.focus({ preventScroll: true });
+ }
   }
 }
 

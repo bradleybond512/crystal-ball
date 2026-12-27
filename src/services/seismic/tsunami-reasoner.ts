@@ -31,6 +31,7 @@
  *     reason — never silently inferred.
  */
 
+import { replaceNonemptyAngleSpans } from '../../utils/angle-span-text';
 import type { CanonicalSeismicEvent } from './seismic-types';
 
 // ─── Subduction-zone bounding boxes ───────────────────────────────────
@@ -344,8 +345,7 @@ function textOf(block: string, tag: string): string {
 
 function stripHtml(s: string): string {
   const noCdata = s.split('<![CDATA[').join('').split(']]>').join('');
-  // eslint-disable-next-line sonarjs/slow-regex -- bounded char class, single-character match — linear time.
-  return noCdata.replace(/<[^>]+>/g, '');
+  return replaceNonemptyAngleSpans(noCdata, '');
 }
 
 function safeParseDate(s: string): number | null {

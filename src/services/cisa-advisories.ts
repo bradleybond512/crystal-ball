@@ -15,6 +15,8 @@
  * event compounds the emergency.
  */
 
+import { replaceNonemptyAngleSpans } from '../utils/angle-span-text';
+
 export type CisaSector =
   | 'Healthcare'
   | 'Energy'
@@ -95,7 +97,7 @@ function detectAdvisoryType(title: string): CisaAdvisoryType {
 }
 
 function extractCvss(description: string): number | null {
-  const match = /cvss(?:\s+v[23])?\s*(?:score|base)?\s*[:\-–]?\s*(\d+(?:\.\d+)?)/i.exec(description);
+  const match = /cvss(?:\s+v[23])?\s*(?:(?:score|base)\s*)?(?:[:\-–]\s*)?(\d+(?:\.\d+)?)/i.exec(description);
   if (match?.[1]) {
  const score = Number.parseFloat(match[1]);
  if (score >= 0 && score <= 10) return score;
@@ -107,8 +109,8 @@ function extractVendors(title: string, description: string): string[] {
   const text = title + ' ' + description;
   // Common pattern: "VendorName Products" or "ProductName Vulnerability"
   const products: string[] = [];
-  const productMatch = text.match(/\b([A-Z][a-zA-Z0-9]{2,}(?:\s+[A-Z][a-zA-Z0-9]{2,})?)\s+(?:product|software|firmware|system|device)s?\b/gi);
-  if (productMatch) products.push(...productMatch.slice(0, 3).map(p => p.replace(/\s+(product|software|firmware|system|device)s?$/i, '').trim()));
+  const productMatch = text.match(/\b([A-Z][A-Z0-9]{2,}(?:\s+[A-Z][A-Z0-9]{2,})?)\s+(?:product|software|firmware|system|device)s?\b/gi);
+  if (productMatch) products.push(...productMatch.slice(0, 3).map(p => p.replace(/\s(product|software|firmware|system|device)s?$/i, '').trim()));
   return [...new Set(products)].slice(0, 5);
 }
 
@@ -140,7 +142,7 @@ async function fetchRss(feedUrl: string): Promise<CisaAdvisory[]> {
  const items = doc.querySelectorAll('item');
  return [...items].map((item) => {
  const title = item.querySelector('title')?.textContent?.trim() ?? '';
- const description = (item.querySelector('description')?.textContent ?? '').replace(/<[^>]+>/g, '').trim();
+ const description = replaceNonemptyAngleSpans(item.querySelector('description')?.textContent ?? '', '').trim();
  const link = item.querySelector('link')?.textContent?.trim() ?? '';
  const pubDateStr = item.querySelector('pubDate')?.textContent?.trim() ?? '';
  const guid = item.querySelector('guid')?.textContent?.trim() ?? link;
@@ -186,7 +188,8 @@ export async function fetchCisaAdvisories(): Promise<CisaAdvisory[]> {
   // Dedupe by URL
   const seen = new Set<string>();
   const deduped: CisaAdvisory[] = [];
-  for (const a of combined.sort((x, y) => y.pubDate.getTime() - x.pubDate.getTime())) {
+  combined.sort((x, y) => y.pubDate.getTime() - x.pubDate.getTime());
+  for (const a of combined) {
  if (!seen.has(a.url)) {
  seen.add(a.url);
  deduped.push(a);

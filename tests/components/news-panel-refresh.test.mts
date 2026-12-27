@@ -328,8 +328,8 @@ test('ordinary presentation-only renders run the current callback without markin
   assert.equal(health.lastDataUpdateAt, undefined);
 });
 
-async function summaryFixture(t: TestContext) {
-  const { panel, flush } = delayedNews(t, 'sentiment');
+async function summaryFixture(t: TestContext, headlines = ['Current']) {
+  const { panel, mount, flush } = delayedNews(t, 'sentiment');
   const root = panel.getElement();
   document.body.append(root);
   const key = 'panel_summary_v3_full_world_en';
@@ -340,12 +340,11 @@ async function summaryFixture(t: TestContext) {
     assert.equal(getFetchCalls().length, fetches);
   });
   type Result = { summary: string };
-  const requests: Array<{ resolve: (result: Result) => void; reject: (error: Error) => void }> = [];
-  t.mock.method(generator, 'run', (titles: string[]) => {
-    assert.deepEqual(titles, ['Current']);
-    return new Promise<Result>((resolve, reject) => requests.push({ resolve, reject }));
+  const requests: Array<{ titles: string[]; id: string; resolve: (result: Result) => void; reject: (error: Error) => void }> = [];
+  t.mock.method(generator, 'run', (titles: string[], _options: unknown, id: string) => {
+    return new Promise<Result>((resolve, reject) => requests.push({ titles, id, resolve, reject }));
   });
-  panel.renderNews([article('Current')]);
+  panel.renderNews(headlines.map(article));
   await flush();
   const button = root.querySelector<HTMLButtonElement>('.panel-summarize-btn')!;
   const summary = root.querySelector<HTMLElement>('.panel-summary')!;
@@ -353,6 +352,8 @@ async function summaryFixture(t: TestContext) {
     const count = requests.length;
     button.click();
     assert.equal(requests.length, count + 1);
+    assert.deepEqual(requests[count]!.titles, headlines);
+    assert.equal(requests[count]!.id, 'world');
     assert.ok(button.disabled && summary.querySelector('.panel-summary-loading'));
     return requests[count]!;
   };
@@ -367,7 +368,7 @@ async function summaryFixture(t: TestContext) {
     assert.equal(summary.style.display, 'block');
     assert.equal(localStorage.getItem(key), null);
   };
-  return { panel, key, button, summary, requests, start, error };
+  return { panel, key, button, summary, requests, start, error, mount, flush };
 }
 
 for (const kind of ['reject', 'empty'] as const) {
@@ -431,13 +432,16 @@ test('destroy retires the summary error timer without changing detached content'
 });
 
 test('a summary rejected after teardown cannot render an error', async t => {
-  const { start, panel, summary } = await summaryFixture(t);
+  const { start, panel, summary, button } = await summaryFixture(t, ['Alpha', 'Bravo']);
   const pending = start();
   panel.destroy();
+  panel.getElement().remove();
+  const launcher = button.outerHTML;
   const previous = summary.innerHTML;
   pending.reject(new Error('Late rejection'));
   await settleWorkers();
   assert.equal(summary.innerHTML, previous);
+  assert.equal(button.outerHTML, launcher);
   t.mock.timers.tick(3100);
   assert.equal(summary.innerHTML, previous);
 });
@@ -532,4 +536,77 @@ test('Summarize consumes repeated Enter and permits a fresh press', async t => {
   button.click();
   assert.equal(requests.length, 1);
   assert.equal(summary.style.display, 'block');
+});
+
+test('a destroyed idle panel cannot start a summary', async t => {
+  const { panel, button, summary, requests, key } = await summaryFixture(t, ['Alpha', 'Bravo']);
+  panel.destroy();
+  panel.getElement().remove();
+  const previous = [button.outerHTML, summary.outerHTML];
+  assert.equal(button.disabled, false);
+  button.click();
+  await settleWorkers();
+  assert.equal(requests.length, 0);
+  assert.deepEqual([button.outerHTML, summary.outerHTML], previous);
+  assert.equal(localStorage.getItem(key), null);
+});
+
+for (const replacement of ['none', 'same', 'different'] as const) {
+  test(`late summary success after destruction with replacement signature ${replacement}`, async t => {
+    const headlines = ['Alpha', 'Bravo'];
+    const { panel, start, button, summary, key, requests, mount, flush } = await summaryFixture(t, headlines);
+    const old = start();
+    panel.destroy();
+    panel.getElement().remove();
+    assert.ok(!button.isConnected && !summary.isConnected);
+    const detached = [button.outerHTML, summary.outerHTML];
+    const current = replacement === 'none' ? null : mount();
+    if (current) {
+      const root = current.getElement();
+      document.body.append(root);
+      t.after(() => root.remove());
+      const updated = replacement === 'same' ? headlines : ['Alpha', 'Charlie'];
+      current.renderNews(updated.map(article));
+      await flush();
+      root.querySelector<HTMLButtonElement>('.panel-summarize-btn')!.click();
+      assert.equal(requests.length, 2);
+      assert.equal(requests[1]!.id, old.id);
+      assert.deepEqual(requests[1]!.titles, updated);
+      requests[1]!.resolve({ summary: 'Replacement result' });
+      await settleWorkers();
+      const cached = JSON.parse(localStorage.getItem(key)!);
+      assert.equal(cached.summary, 'Replacement result');
+      assert.equal(cached.headlineSignature, JSON.stringify(updated));
+    }
+    const saved = localStorage.getItem(key);
+    if (!current) assert.equal(saved, null);
+    old.resolve({ summary: 'Retired result' });
+    await settleWorkers();
+    assert.equal(localStorage.getItem(key), saved);
+    assert.deepEqual([button.outerHTML, summary.outerHTML], detached);
+    if (!current) return;
+    const root = current.getElement();
+    const visible = () => root.querySelector('.panel-summary-text')?.textContent;
+    assert.equal(visible(), 'Replacement result');
+    root.querySelector<HTMLButtonElement>('.panel-summary-close')!.click();
+    assert.equal(visible(), undefined);
+    root.querySelector<HTMLButtonElement>('.panel-summarize-btn')!.click();
+    await settleWorkers();
+    assert.equal(requests.length, 2);
+    assert.equal(visible(), 'Replacement result');
+    assert.equal(localStorage.getItem(key), saved);
+  });
+}
+
+test('a live panel ignores a late summary after its headlines change', async t => {
+  const { panel, start, button, summary, key, flush } = await summaryFixture(t, ['Alpha', 'Bravo']);
+  const pending = start();
+  panel.renderNews(['Alpha', 'Charlie'].map(article));
+  await flush();
+  pending.resolve({ summary: 'Retired result' });
+  await settleWorkers();
+  assert.equal(localStorage.getItem(key), null);
+  assert.equal(summary.style.display, 'none');
+  assert.equal(summary.textContent, '');
+  assert.equal(button.disabled, false);
 });

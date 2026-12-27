@@ -197,6 +197,7 @@ export class NewsPanel extends Panel {
   }
 
   private async handleSummarize(): Promise<void> {
+ if (this.signal.aborted) return;
  if (this.isSummarizing || !this.summaryContainer || !this.summaryBtn) return;
  if (this.currentHeadlines.length === 0) return;
  this.clearSummaryErrorTimer();
@@ -221,6 +222,7 @@ export class NewsPanel extends Panel {
 
  try {
  const result = await generateSummary(this.currentHeadlines.slice(0, 8), undefined, this.panelId, currentLang);
+ if (this.signal.aborted) return;
  if (this.lastHeadlineSignature !== sigAtStart) {
  this.hideSummary();
  return;
@@ -235,8 +237,10 @@ export class NewsPanel extends Panel {
  this.showSummaryError('Summary failed');
  } finally {
  this.isSummarizing = false;
+ if (!this.signal.aborted) {
  this.summaryBtn.innerHTML = '✨';
  this.summaryBtn.disabled = false;
+ }
  }
   }
 

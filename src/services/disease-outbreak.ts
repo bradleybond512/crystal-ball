@@ -1,6 +1,6 @@
 // Disease outbreak surveillance — WHO Disease Outbreak News + ReliefWeb API + ProMED + CDC
 // All sources are free with no API key required
-/* eslint-disable sonarjs/prefer-regexp-exec, sonarjs/slow-regex, sonarjs/no-misleading-array-reverse, sonarjs/cognitive-complexity, unicorn/numeric-separators-style -- pre-existing patterns; lint scope creeps into untouched code when staged */
+/* eslint-disable sonarjs/prefer-regexp-exec, sonarjs/cognitive-complexity, unicorn/numeric-separators-style -- pre-existing patterns; lint scope creeps into untouched code when staged */
 
 import { getApiBaseUrl } from '@/services/runtime';
 
@@ -97,10 +97,15 @@ function extractDiseaseName(title: string): string {
 function extractCountry(title: string, countryField?: string): string {
   if (countryField) return countryField;
   // Heuristic: last parenthetical or "in <Country>"
-  const parenMatch = /\(([^)]+)\)\s*$/.exec(title);
-  if (parenMatch?.[1]) return parenMatch[1];
-  const inMatch = /\bin\s+([A-Z][a-zA-Z\s]+?)(?:\s*[-–]|\s*$)/.exec(title);
-  if (inMatch?.[1]) return inMatch[1].trim();
+  const tail = title.trimEnd();
+  if (tail.endsWith(')')) {
+    const start = tail.indexOf('(', tail.lastIndexOf(')', tail.length - 2) + 1);
+    if (start !== -1 && start < tail.length - 2) return tail.slice(start + 1, -1);
+  }
+  for (const match of title.matchAll(/\bin\s+([A-Z][a-zA-Z\s]+)/g)) {
+    const next = title[match.index + match[0].length];
+    if (next === undefined || next === '-' || next === '–') return match[1]!.trim();
+  }
   return 'Unknown';
 }
 
@@ -203,7 +208,8 @@ export async function fetchDiseaseOutbreaks(): Promise<DiseaseOutbreak[]> {
   // Dedupe by disease+country within 7 days
   const seen = new Set<string>();
   const deduped: DiseaseOutbreak[] = [];
-  for (const o of combined.sort((a, b) => b.date.getTime() - a.date.getTime())) {
+  combined.sort((a, b) => b.date.getTime() - a.date.getTime());
+  for (const o of combined) {
  const key = `${o.disease.toLowerCase()}-${o.country.toLowerCase()}`;
  if (!seen.has(key)) {
  seen.add(key);

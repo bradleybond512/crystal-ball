@@ -34,6 +34,10 @@ export class LibraryOverlay {
       // preventDefault marks the Escape as consumed so the Home Shell's own
       // document-level handler doesn't also close the layer underneath.
       e.preventDefault();
+      if (e.repeat) {
+        e.stopPropagation();
+        return;
+      }
       this.hide();
     }
   };

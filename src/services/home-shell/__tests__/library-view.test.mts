@@ -197,6 +197,7 @@ test('Library defers Tab and Escape to the palette and releases keys on hide and
   palette.className = 'cmdk-v2-overlay';
   document.body.append(palette);
   assert.equal(key('Tab'), false);
+  assert.equal(key('Escape', { repeat: true }), false);
   assert.equal(key('Escape'), false);
   assert.equal(overlay.isVisible(), true);
   palette.hidden = true;
@@ -217,6 +218,45 @@ test('Library defers Tab and Escape to the palette and releases keys on hide and
   search.focus();
   assert.equal(key('Tab'), false, 'a retained old root cannot control the remounted Library');
   assert.ok(document.activeElement === search);
+});
+
+test('holding Escape after palette dismissal leaves Library open until a fresh press', async t => {
+  const { overlay, close, key } = await library(t);
+  const { CommandPalettePanel } = await import('../../../components/CommandPalettePanel.ts');
+  const { createCommandRegistry } = await import('../../command-palette/command-registry.ts');
+  const palette = new CommandPalettePanel({ registry: createCommandRegistry() });
+  palette.mount(document.body);
+  t.after(() => palette.unmount());
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  assert.equal(key('Tab'), true);
+  assert.ok(document.activeElement === close);
+  palette.show();
+  t.mock.timers.tick(1);
+  assert.ok(document.activeElement === palette.element().querySelector('.cmdk-v2-input'));
+  assert.equal(key('Escape'), true);
+  assert.equal(palette.isVisible(), false);
+  assert.equal(overlay.isVisible(), true);
+
+  const afterDismissal = document.activeElement;
+  let bubbles = 0;
+  const countEscape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') bubbles++;
+  };
+  document.addEventListener('keydown', countEscape);
+  t.after(() => document.removeEventListener('keydown', countEscape));
+  for (let i = 0; i < 2; i++) {
+    assert.equal(key('Escape', { repeat: true }), true);
+    assert.equal(overlay.isVisible(), true);
+    assert.equal(bubbles, 0);
+    assert.ok(document.activeElement === afterDismissal);
+  }
+  assert.equal(key('Tab'), false);
+  assert.equal(key('Escape'), true);
+  assert.equal(overlay.isVisible(), false);
+  assert.equal(bubbles, 1);
+  overlay.show();
+  assert.equal(key('Tab', { repeat: true }), true);
+  assert.ok(document.activeElement === close);
 });
 
 test('the palette Library command cannot open underneath visible Help', async t => {

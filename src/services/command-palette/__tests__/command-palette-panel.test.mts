@@ -283,6 +283,102 @@ test('unmount() removes the overlay from the DOM', () => {
   assert.equal(panel.element().isConnected, false);
 });
 
+function homeLauncher(t: import('node:test').TestContext) {
+  const home = document.createElement('div');
+  home.className = 'home-shell';
+  home.innerHTML = '<header class="home-shell-topbar"><button class="home-shell-cmdk" data-action="cmdk">Commands</button></header>';
+  const button = home.querySelector('button')!;
+  const outside = document.createElement('button');
+  document.body.classList.add('home-shell-active');
+  document.body.append(home, outside);
+  t.after(() => {
+    document.body.classList.remove('home-shell-active');
+    home.remove();
+    outside.remove();
+  });
+  t.mock.method(button, 'getBoundingClientRect', () => new happyWindow.DOMRect(10, 10, 100, 32));
+  const hit = t.mock.method(document, 'elementFromPoint', () => button);
+  const h = localSearchFixture(t);
+  function open(launcher?: HTMLElement) {
+    h.panel.toggle(launcher);
+    t.mock.timers.tick(0);
+    assert.equal(document.activeElement === h.input, true);
+  }
+  return { ...h, button, home, outside, open, hit };
+}
+
+test('explicit Home cancellation returns to the launcher even without pointer focus', t => {
+  const h = homeLauncher(t);
+  for (const cancel of ['Escape', 'toggle', 'backdrop', 'Back', 'scope']) {
+    h.outside.focus();
+    h.open(h.button);
+    const focus = t.mock.method(h.button, 'focus');
+    if (cancel === 'scope') h.enter('alerts');
+    if (cancel === 'Back') {
+      h.enter('situations', 'click');
+      h.root.querySelector<HTMLButtonElement>('.cmdk-v2-back')!.click();
+      assert.equal(focus.mock.callCount(), 0);
+    }
+    if (cancel === 'toggle') h.panel.toggle();
+    else if (cancel === 'backdrop') { h.input.blur(); h.root.click(); }
+    else h.press('Escape');
+    assert.equal(document.activeElement === h.button, true, cancel);
+    assert.equal(focus.mock.callCount(), 1);
+    assert.equal(focus.mock.calls[0]?.arguments[0]?.preventScroll, true);
+    focus.mock.restore();
+  }
+});
+
+test('Home cancellation skips stale, covered and unavailable launchers', t => {
+  const h = homeLauncher(t);
+  for (const state of ['disabled', 'hidden', 'inactive', 'covered', 'replaced', 'hidden at launch']) {
+    h.home.hidden = state === 'hidden at launch';
+    h.open(h.button);
+    const focus = t.mock.method(h.button, 'focus');
+    const copy = h.button.cloneNode(true) as HTMLButtonElement;
+    const replacement = t.mock.method(copy, 'focus');
+    h.home.hidden = state === 'hidden';
+    h.button.disabled = state === 'disabled';
+    if (state === 'inactive') document.body.classList.remove('home-shell-active');
+    if (state === 'covered') h.hit.mock.mockImplementationOnce(() => h.outside);
+    if (state === 'replaced') {
+      h.button.replaceWith(copy);
+      t.mock.method(copy, 'getBoundingClientRect', () => h.button.getBoundingClientRect());
+      h.hit.mock.mockImplementation(() => copy);
+    }
+    h.press('Escape');
+    assert.equal(focus.mock.callCount() + replacement.mock.callCount(), 0, state);
+    focus.mock.restore();
+    copy.replaceWith(h.button);
+    h.hit.mock.mockImplementation(() => h.button);
+    h.home.hidden = h.button.disabled = false;
+    document.body.classList.add('home-shell-active');
+  }
+});
+
+test('global palette shortcuts, newer focus and teardown never reclaim the Home launcher', t => {
+  const h = homeLauncher(t);
+  h.button.focus();
+  h.open();
+  const focus = t.mock.method(h.button, 'focus');
+  h.press('Escape');
+  assert.equal(focus.mock.callCount(), 0);
+  h.open(h.button);
+  h.outside.focus();
+  h.panel.hide();
+  assert.equal(document.activeElement === h.outside, true);
+  h.open(h.button);
+  h.type('River [4]');
+  t.mock.timers.tick(50);
+  h.press('Enter');
+  assert.equal(h.actions(), 1);
+  assert.equal(h.panel.isVisible(), false);
+  assert.equal(focus.mock.callCount(), 0);
+  h.open(h.button);
+  h.panel.unmount();
+  assert.equal(focus.mock.callCount(), 0);
+});
+
 function paletteOverHelp(t: import('node:test').TestContext) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const help = document.createElement('div');

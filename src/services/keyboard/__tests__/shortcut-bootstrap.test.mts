@@ -277,6 +277,71 @@ function helpFixture() {
   return { help, launcher, overlay, close, body };
 }
 
+for (const modifier of ['metaKey', 'ctrlKey']) {
+  const press = () => key({ key: 'O', shiftKey: true, [modifier]: true });
+
+  test(`visible Help consumes ${modifier}+Shift+O until dismissal`, () => {
+    const toggles = count('cb:toggle-home-shell');
+    const { help, launcher, overlay, close, body } = helpFixture();
+    const decoy = document.createElement('div');
+    decoy.className = 'help-overlay';
+    decoy.hidden = true;
+    overlay.before(decoy);
+    help.show();
+    assert.ok(document.activeElement === close);
+    for (const target of [close, body, launcher]) {
+      target.focus();
+      assert.equal(press().defaultPrevented, true);
+      assert.equal(toggles(), 0);
+      assert.ok(document.activeElement === target && !overlay.hidden);
+    }
+    close.focus();
+    key({ key: 'Escape' });
+    assert.ok(overlay.hidden && document.activeElement === launcher);
+    assert.equal(press().defaultPrevented, true);
+    assert.equal(toggles(), 1);
+  });
+
+  test(`visible Welcome consumes ${modifier}+Shift+O outside editors and releases hidden owners`, () => {
+    const toggles = count('cb:toggle-home-shell');
+    handles = installShortcuts({ isDesktopApp: true });
+    const outside = button();
+    const wrapper = document.createElement('div');
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-labelledby', 'cb-welcome-title');
+    const decoy = dialog.cloneNode() as HTMLElement;
+    decoy.hidden = true;
+    const unrelated = dialog.cloneNode() as HTMLElement;
+    unrelated.setAttribute('aria-labelledby', 'other-title');
+    wrapper.append(dialog);
+    document.body.append(decoy, unrelated, wrapper);
+    const skip = button(dialog);
+    for (const target of [skip, outside]) {
+      target.focus();
+      assert.equal(press().defaultPrevented, true);
+      assert.equal(toggles(), 0);
+      assert.ok(document.activeElement === target);
+    }
+    const input = document.createElement('input');
+    input.value = 'Fixture';
+    dialog.append(input);
+    input.focus();
+    input.setSelectionRange(1, 4);
+    assert.equal(press().defaultPrevented, false);
+    assert.ok(document.activeElement === input);
+    assert.deepEqual([input.selectionStart, input.selectionEnd, toggles()], [1, 4, 0]);
+    outside.focus();
+    wrapper.hidden = true;
+    assert.equal(press().defaultPrevented, true);
+    assert.equal(toggles(), 1);
+    wrapper.hidden = false;
+    dialog.classList.add('closing');
+    assert.equal(press().defaultPrevented, true);
+    assert.equal(toggles(), 2);
+  });
+}
+
 test('Help focuses Close, retains the original opener on repeated show and restores it on Escape', () => {
   const { help, launcher, overlay, close, body } = helpFixture();
   help.show();

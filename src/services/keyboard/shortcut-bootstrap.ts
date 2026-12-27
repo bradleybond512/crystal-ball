@@ -121,6 +121,10 @@ export function installShortcuts(options: ShortcutBootstrapOptions = {}): Bootst
         const settings = document.querySelector<HTMLElement>('#unifiedSettingsModal.active');
         if (settings && isVisibleOwner(settings)) return;
         if (hasVisibleClassicSearch()) return;
+        const owners = document.querySelectorAll<HTMLElement>('.help-overlay, [role="dialog"][aria-labelledby="cb-welcome-title"]');
+        for (const owner of owners) {
+          if (isVisibleOwner(owner)) return;
+        }
         document.dispatchEvent(new CustomEvent('cb:toggle-home-shell'));
       },
     });

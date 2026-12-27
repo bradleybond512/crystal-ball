@@ -2520,6 +2520,15 @@ Evidence: [#2167](https://github.com/bradleybond512/crystal-ball/pull/2167) chec
 Exit condition: In a signed Mac build with VoiceOver, open a dossier, a panel and the Analyst HUD in Home. Hold Escape and verify that only the HUD closes. Release and press again for each remaining layer, checking focus after each dismissal.
 Review after: 2026-12-28
 
+### UX-221 — Keep the Home shortcut from switching workspaces behind Help and Welcome
+
+The shortcut can move the map and change the Classic preference behind a visible dialog. Preserve the current workspace until dismissal.
+
+Status: MONITOR
+Evidence: [#2168](https://github.com/bradleybond512/crystal-ball/pull/2168) checks Command and Control plus Shift+O with visible, hidden and dismissed dialogs.
+Exit condition: In a signed Mac build with VoiceOver, open Help and press Command+Shift+O. Verify focus, map position and workspace stay unchanged. Repeat with Welcome, then dismiss the dialog and verify the shortcut switches workspaces.
+Review after: 2026-12-28
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -2953,6 +2962,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-205 | Search local alerts and active situations from the command palette | MONITOR | [#2152](https://github.com/bradleybond512/crystal-ball/pull/2152) checks local title search and cleanup. Signed Mac and VoiceOver verification remain open. |
 | UX-219 | Keep the next keyboard destination after Back in command search | MONITOR | [#2166](https://github.com/bradleybond512/crystal-ball/pull/2166) checks focus after Back and immediate Tab. Signed Mac and VoiceOver checks remain open. |
 | UX-220 | Require a fresh Escape for each open Home layer | MONITOR | [#2167](https://github.com/bradleybond512/crystal-ball/pull/2167) checks held Escape across panels, dossiers and Home. Signed Mac and VoiceOver checks remain open. |
+| UX-221 | Keep the Home shortcut from switching workspaces behind Help and Welcome | MONITOR | [#2168](https://github.com/bradleybond512/crystal-ball/pull/2168) checks Home shortcut handling in Help and Welcome. Signed Mac and VoiceOver checks remain open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

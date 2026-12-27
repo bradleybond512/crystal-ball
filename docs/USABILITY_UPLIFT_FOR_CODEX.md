@@ -2840,7 +2840,7 @@ Review after: 2026-12-31
 Just In alerts can cover Close, Open in classic and hosted controls. Reserve space for visible rows while a Home panel is open.
 
 Status: MONITOR
-Evidence: [#2213](https://github.com/bradleybond512/crystal-ball/pull/2213) checks panel controls and Just In alerts in both text directions.
+Evidence: [#2253](https://github.com/bradleybond512/crystal-ball/pull/2253) checks panel controls and Just In alerts in both text directions.
 Exit condition: In a signed Mac build, open Tactical Comms from Library and verify the panel and alerts remain actionable as rows arrive and expire. Repeat at compact sizes with VoiceOver.
 Review after: 2026-12-31
 
@@ -3312,7 +3312,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-253 | Keep focused rail controls visible as space narrows | MONITOR | [#2250](https://github.com/bradleybond512/crystal-ball/pull/2250) covers focused rail controls. Signed Mac verification remains open. |
 | UX-254 | Keep the selected command visible after resizing | MONITOR | [#2251](https://github.com/bradleybond512/crystal-ball/pull/2251) covers palette resizing. Signed Mac verification remains open. |
 | UX-255 | Keep focused summary controls visible on resize | MONITOR | [#2252](https://github.com/bradleybond512/crystal-ball/pull/2252) covers summary controls after resize. Signed Mac verification remains open. |
-| UX-256 | Keep Home panel controls clear of Just In alerts | MONITOR | [#2213](https://github.com/bradleybond512/crystal-ball/pull/2213) covers Home panel and alert overlap. Signed Mac verification remains open. |
+| UX-256 | Keep Home panel controls clear of Just In alerts | MONITOR | [#2253](https://github.com/bradleybond512/crystal-ball/pull/2253) covers Home panel and alert overlap. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

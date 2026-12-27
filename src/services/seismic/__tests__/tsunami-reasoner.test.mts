@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { runParserProbe } from './parser-probe.mts';
 
 import {
   TsunamiReasoner,
@@ -236,6 +237,34 @@ test('parsePTWCAtom: parses entries with CDATA + nested HTML', () => {
   assert.ok(out[0].publishedAt && out[0].updatedAt);
   assert.equal(out[1].link, null);
   assert.equal(out[1].publishedAt, null);
+});
+
+test('parsePTWCAtom: deletes adjacent tags, trims fields and preserves literal angle tails', () => {
+  const xml = `<feed>
+    <entry><id> A<b>B</b> </id><title><![CDATA[ W<b>ar</b><i>n</i>ing ]]></title>
+      <summary><![CDATA[ A<b>B</b><i>C</i>D<> <<tail ]]></summary>
+      <published> 2026-12-25T00:0<b>0</b>:00Z </published><updated>invalid</updated></entry>
+    <entry><id> <b></b> </id></entry>
+    <entry><id>C</id><updated><![CDATA[ 2026-12-26T00:00:00Z ]]></updated></entry>
+  </feed>`;
+  assert.deepEqual(parsePTWCAtom(xml), [
+    { id: 'AB', title: 'Warning', summary: 'ABCD<> <<tail', publishedAt: Date.UTC(2026, 11, 25), updatedAt: null, link: null },
+    { id: 'C', title: '', summary: '', publishedAt: null, updatedAt: Date.UTC(2026, 11, 26), link: null },
+  ]);
+});
+
+test('parsePTWCAtom: preserves a long unmatched CDATA summary within a bounded time', async () => {
+  const service = new URL('../tsunami-reasoner.ts', import.meta.url);
+  const code = `
+    import { parsePTWCAtom } from ${JSON.stringify(service.href)};
+    const summary = '<'.repeat(200_000);
+    const xml = '<entry><id>1</id><summary><![CDATA[' + summary + ']]></summary></entry>';
+    process.once('message', () => {
+      if (parsePTWCAtom(xml)[0]?.summary !== summary) process.exitCode = 2;
+      else process.send('passed');
+    });
+    process.send('ready');`;
+  await runParserProbe('PTWC', code);
 });
 
 test('parsePTWCAtom: empty feed returns empty array', () => {

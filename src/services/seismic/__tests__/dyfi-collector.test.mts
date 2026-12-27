@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { runParserProbe } from './parser-probe.mts';
 import assert from 'node:assert/strict';
 
 import {
@@ -229,4 +230,39 @@ test('summarize: end-to-end on the legacy layout', () => {
   assert.equal(out.totalZips, 2);
   assert.equal(out.totalResponses, 40);
   assert.equal(out.byState[0]!.state, 'CA');
+});
+
+test('summarize: both layouts delete adjacent tags but preserve empty spans and unmatched tails', () => {
+  const xml = `<cdi><results>
+    <result><zip>94<b>0</b>25</zip><cdi>4<i>.</i>5</cdi><responses>1<b>2</b></responses>
+      <state>C<i>A</i></state><city><![CDATA[ A<b>B</b><i>C</i>D<> <<tail ]]></city><lat>0</lat><lon>0</lon></result>
+    <result><zip>88888</zip><cdi>9</cdi><responses>0</responses><state>NV</state></result>
+    <result><zip>99999</zip><cdi>?</cdi></result>
+  </results><zipcode value="94027"><cdi><![CDATA[3.6]]></cdi><responses>3</responses>
+    <state>CA</state><city>A<b>B</b><i>C</i>D<> <<tail</city><location lat="0" lon="0"/></zipcode></cdi>`;
+  const entries = parseDyfiCdiZip(xml);
+  assert.equal(entries.length, 3);
+  for (const entry of [entries[0]!, entries[2]!]) {
+    assert.equal(entry.city, 'ABCD<> <<tail');
+    assert.equal(entry.lat, 0);
+    assert.equal(entry.lon, 0);
+  }
+  assert.deepEqual(summarizeDyfiCdiZip(xml).byState, [{
+    state: 'CA', responses: 15, zipCount: 2, maxCdi: 4.5, maxCdiZip: '94025',
+    maxCdiCity: 'ABCD<> <<tail', mmiLabel: 'V', mmiDescription: 'Moderate',
+  }]);
+});
+
+test('summarize: preserves a long unmatched city tail within a bounded time', async () => {
+  const service = new URL('../dyfi-collector.ts', import.meta.url);
+  const code = `
+    import { summarizeDyfiCdiZip } from ${JSON.stringify(service.href)};
+    const city = '<'.repeat(200_000);
+    const xml = '<result><zip>1</zip><cdi>4</cdi><responses>1</responses><city>' + city + '</city></result>';
+    process.once('message', () => {
+      if (summarizeDyfiCdiZip(xml).byState[0]?.maxCdiCity !== city) process.exitCode = 2;
+      else process.send('passed');
+    });
+    process.send('ready');`;
+  await runParserProbe('DYFI', code);
 });

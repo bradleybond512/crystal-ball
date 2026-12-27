@@ -45,9 +45,13 @@ export class LibraryOverlay {
   private higherOwners(): HTMLElement[] {
     const owners = document.querySelectorAll<HTMLElement>(
       '.cmdk-v2-overlay, .help-overlay, .setup-wizard-overlay, .digest-overlay, .corr-overlay, '
-      + '.country-brief-overlay.active, [role="dialog"][aria-labelledby="cb-welcome-title"]',
+      + '.country-brief-overlay.active, .story-modal-overlay, [role="dialog"][aria-labelledby="cb-welcome-title"]',
     );
     return [...owners].filter(owner => isVisible(owner));
+  }
+
+  private storyVisible(): boolean {
+    return this.higherOwners().some(owner => owner.classList.contains('story-modal-overlay'));
   }
 
   private ownsFocus(): boolean {
@@ -156,6 +160,7 @@ export class LibraryOverlay {
   }
 
   toggle(): void {
+    if (this.visible && this.storyVisible()) return;
     if (this.visible) this.hide();
     else this.show();
   }
@@ -251,7 +256,7 @@ export class LibraryOverlay {
   private readonly onSearchKeydown = (e: KeyboardEvent): void => {
     if (!this.visible || e.key !== 'Enter' || e.defaultPrevented || e.repeat
       || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey
-      || document.querySelector('.cmdk-v2-overlay:not([hidden])')) return;
+      || document.querySelector('.cmdk-v2-overlay:not([hidden])') || this.storyVisible()) return;
 
     // Filter rendering is debounced and displays one domain at a time. Use the
     // current input and the global match count rather than the visible cards.

@@ -84,6 +84,11 @@ function key(name: string, shiftKey = false) {
   (document.activeElement ?? document.body).dispatchEvent(event);
   return event;
 }
+function repeatEscape() {
+  const event = new browser.KeyboardEvent('keydown', { key: 'Escape', repeat: true, bubbles: true, cancelable: true });
+  browser.document.activeElement!.dispatchEvent(event);
+  return event;
+}
 afterEach(() => {
   mounted.splice(0).forEach(settings => settings.destroy());
   document.body.replaceChildren();
@@ -1169,6 +1174,40 @@ test('foreground palette owns Escape and Tab above Settings, including its delay
   }
 });
 
+test('held Escape after palette dismissal stays in Settings until a fresh press', t => {
+  const palette = mountPalette(createCommandRegistry());
+  t.after(() => palette.destroy());
+  const { settings, overlay, trigger } = mount();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  settings.open();
+  palette.open();
+  t.mock.timers.tick(1);
+  const input = palette.panel.element().querySelector('.cmdk-v2-input');
+  assert.ok(input && document.activeElement === input);
+  assert.equal(key('Escape').defaultPrevented, true);
+  assert.equal(palette.panel.element().hidden, true);
+  assert.equal(overlay.classList.contains('active'), true);
+  let escaped = 0;
+  const countEscape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') escaped++;
+  };
+  document.addEventListener('keydown', countEscape, true);
+  t.after(() => document.removeEventListener('keydown', countEscape, true));
+  for (let i = 0; i < 2; i++) {
+    assert.ok(document.activeElement === input);
+    assert.equal(repeatEscape().defaultPrevented, true);
+    assert.equal(overlay.classList.contains('active'), true);
+    assert.equal(escaped, 0);
+    assert.ok(document.activeElement === input);
+  }
+  assert.equal(key('Tab').defaultPrevented, true);
+  assert.ok(document.activeElement === overlay.querySelector('.unified-settings-close'));
+  assert.equal(key('Escape').defaultPrevented, true);
+  assert.equal(escaped, 0);
+  assert.equal(overlay.classList.contains('active'), false);
+  assert.ok(document.activeElement === trigger);
+});
+
 test('foreground palette preserves a saved-place draft and map-pick state until the editor owns Escape again', async () => {
   const palette = mountPalette();
   const modes: boolean[] = [];
@@ -1277,6 +1316,7 @@ test('credential wizard gets first use of Tab and Escape above Settings', () => 
     input.focus();
     assert.equal(key('Tab').defaultPrevented, false);
     assert.ok(document.activeElement === input);
+    assert.equal(repeatEscape().defaultPrevented, false);
     key('Escape');
     assert.equal(overlay.classList.contains('active'), true);
   } finally { wizard.remove(); settings.close(); }

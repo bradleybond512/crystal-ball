@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "549c51f125643274ee975258fabf8d4c2312e2b3",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-27T07:36:11.165Z",
+  "evidence": "**Reviewed SHA:** 549c51f125643274ee975258fabf8d4c2312e2b3 (base 3ddc2be467976cdf4c3137f8553d9f9eafe1dd28)\n**Blocking findings: 0**\n\n## Findings\n\nNone blocking. Two non-blocking observations:\n\n1. **No test for held Escape without a palette** (`unified-settings-keyboard.test.mts`, new test near line 1177). The guard `if (!e.repeat) this.close()` in `UnifiedSettings.ts` (`escapeHandler`, hunk at ~165) applies to every repeated Escape, not just the post-palette case. The new test only covers repeats after palette dismissal.\n   - Behavior is correct: the first keydown closes Settings, and a repeat arriving while Settings is still open is swallowed.\n   - A direct \"repeat Escape alone does not close, fresh Escape does\" case would pin the guard independently of the palette setup.\n   - The mutation control shows the test fails when the guard is removed, but it can't tell which half of the scenario is doing the work.\n\n2. **Repeats are swallowed, not just ignored** (`UnifiedSettings.ts` ~165-168). `preventDefault()` and `stopImmediatePropagation()` still run on repeat Escape.\n   - This is intended, and the test asserts `escaped === 0` via a document-capture listener, which verifies propagation is stopped.\n   - Any lower-priority Escape consumer, such as a nested control, also won't see repeats while Settings is open. That matches the current non-repeat behavior, so it is not a regression."
+}

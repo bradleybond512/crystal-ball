@@ -793,3 +793,137 @@ test.describe('Home reverse keyboard navigation', () => {
     await expect(panel.locator('.playback-slider')).toBeFocused();
   });
 });
+
+test('Sanctions refresh keeps the current focus, selection and pending search draft', async ({ page, baseURL }) => {
+  await blockOfflineRequests(page, baseURL!);
+  await page.goto('/tests/runtime-harness.html');
+  const fixture = await page.evaluateHandle(async () => {
+    const load = (path: string) => import(/* @vite-ignore */ path);
+    await load('/src/styles/base-layer.css');
+    const { SanctionsPanel } = await load('/src/components/SanctionsPanel.ts');
+    document.body.innerHTML = '<div class="panels-grid"></div><button id="download">Download</button>';
+    document.getElementById('download')!.focus();
+    const requests: string[] = [];
+    const pending: Array<() => void> = [];
+    window.fetch = async url => {
+      const { pathname, search } = new URL(String(url), location.href);
+      requests.push(pathname + search);
+      if (pathname === '/api/sanctions/vessels') return Response.json({ vessels: [] });
+      return new Promise<Response>(resolve => pending.push(() => resolve(Response.json({ hits: [] }))));
+    };
+    const panel = new SanctionsPanel();
+    document.querySelector('.panels-grid')!.append(panel.getElement());
+    // Resolve only once the real panel has queued the replacement, before its render timer fires.
+    const enqueue = panel.setContent.bind(panel);
+    return {
+      requests,
+      release: () => new Promise<void>(resolve => {
+        panel.setContent = (...args: unknown[]) => {
+          panel.setContent = enqueue;
+          enqueue(...args);
+          resolve();
+        };
+        pending.shift()!();
+      }),
+    };
+  });
+  const input = page.getByRole('searchbox');
+  const download = page.getByRole('button', { name: 'Download', exact: true });
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+  const selection = () => input.evaluate((el: HTMLInputElement) =>
+    [el.selectionStart, el.selectionEnd, el.selectionDirection]);
+  const requests = () => fixture.evaluate(f => f.requests);
+  const release = () => fixture.evaluate(f => f.release());
+  await expect(input).toBeVisible();
+  await expect.soft(download).toBeFocused({ timeout: 1000 });
+  await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T10:00:10Z'));
+  const expected: string[] = [];
+  const queueResult = async (query: string) => {
+    await input.fill(query);
+    await page.clock.runFor(200);
+    expected.push('/api/sanctions/search?q=' + query + '&limit=50');
+    expect(await requests()).toEqual(expected);
+    await release();
+  };
+  const renderResult = async (query: string) => {
+    await page.clock.runFor(199);
+    await expect(page.locator('.panel-empty')).toContainText(`No matches for "${query}".`);
+  };
+
+  for (const name of ['Search', 'Aircraft']) {
+    await queueResult(name);
+    await tab(name).focus();
+    await renderResult(name);
+    await expect.soft(tab(name)).toBeFocused({ timeout: 1000 });
+    await expect(tab(name)).toHaveAttribute('aria-selected', String(name === 'Search'));
+  }
+  await queueResult('Selection');
+  await input.evaluate((el: HTMLInputElement) => el.setSelectionRange(1, 5, 'backward'));
+  await renderResult('Selection');
+  await expect(input).toBeFocused();
+  expect.soft(await selection()).toEqual([1, 5, 'backward']);
+
+  await queueResult('Draft');
+  await page.keyboard.insertText('2');
+  await download.focus();
+  await renderResult('Draft');
+  await expect.soft(download).toBeFocused({ timeout: 1000 });
+  expect.soft(await input.inputValue()).toBe('Draft2');
+  expect(await requests()).toEqual(expected);
+  await page.clock.runFor(1);
+  expected.push('/api/sanctions/search?q=Draft2&limit=50');
+  expect(await requests()).toEqual(expected);
+  await release();
+  await renderResult('Draft2');
+  await expect.soft(download).toBeFocused({ timeout: 1000 });
+
+  await tab('Vessels').press('Enter');
+  await page.clock.runFor(200);
+  await expect(input).toHaveCount(0);
+  await expect(tab('Vessels')).toBeFocused();
+  await tab('Search').press('Enter');
+  await page.clock.runFor(400);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('Draft2');
+  expect((await selection()).slice(0, 2)).toEqual([6, 6]);
+
+  const search = tab('Search');
+  for (const mode of ['pointer', 'move to Download', 'synthetic', 'external focus']) {
+    await tab('Vessels').press('Enter');
+    await page.clock.runFor(200);
+    await expect(input).toHaveCount(0);
+    await expect(search).toHaveAttribute('aria-selected', 'false');
+    if (mode === 'external focus') await download.focus();
+    else await tab('Vessels').blur();
+    // Simulate a webview that dispatches a trusted click without focusing the button.
+    await search.evaluate((button: HTMLButtonElement) => {
+      button.scrollIntoView({ block: 'center', behavior: 'instant' });
+      button.addEventListener('mousedown', event => event.preventDefault(), { once: true });
+      button.addEventListener('click', event => {
+        button.dataset.click = [event.isTrusted, document.activeElement?.tagName].join('/');
+      }, { once: true, capture: true });
+    });
+    if (mode === 'synthetic') {
+      await search.evaluate((button: HTMLButtonElement) => button.click());
+    } else {
+      const box = (await search.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    }
+    expect(await search.getAttribute('data-click')).toBe(
+      mode === 'synthetic' ? 'false/BODY' : mode === 'external focus' ? 'true/BUTTON' : 'true/BODY',
+    );
+    if (mode === 'move to Download') await download.focus();
+    await page.clock.runFor(200);
+    await expect(input).toHaveValue('Draft2');
+    if (mode === 'pointer') {
+      await expect.soft(input).toBeFocused({ timeout: 1000 });
+      expect.soft((await selection()).slice(0, 2)).toEqual([6, 6]);
+    } else if (mode === 'synthetic') {
+      expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    } else {
+      await expect(download).toBeFocused({ timeout: 1000 });
+    }
+  }
+  expect(await requests()).toEqual([...expected, '/api/sanctions/vessels']);
+});

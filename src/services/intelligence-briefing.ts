@@ -206,7 +206,7 @@ function parseBriefingItems(content: string): BriefingItem[] {
   const items: BriefingItem[] = [];
   // Match markdown list items with optional bold severity tags
    
-  const itemPattern = /^[-*]\s+(?:\*\*\[(\w+)\]\s*(.*?)\*\*:?\s*)?(.*)$/gm;
+  const itemPattern = /^[-*]\s+(?:\*\*\[(\w+)\]\s*(?=\S)(.*?)\*\*:?\s*)?(.*)/gm;
   let match: RegExpExecArray | null;
   while ((match = itemPattern.exec(content)) !== null) {
  const severityTag = match[1] ?? '';

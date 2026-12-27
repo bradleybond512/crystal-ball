@@ -119,16 +119,16 @@ function parseIncidentItem(item: Element, index: number): IncidentReport {
   ]);
 
   const personnel = extractNumber(fullText, [
- /(\d[\d,]*)\s+(?:personnel|people|firefighters|assigned)/i,
+ /(?:^|[^\d,]),*(\d[\d,]*)\s+(?:personnel|people|firefighters|assigned)/i,
   ]);
 
   const engines = extractNumber(fullText, [
- /(\d+)\s+engines?/i,
+ /(?:^|\D)(\d+)\s+engines?/i,
   ]);
 
   const helicopters = extractNumber(fullText, [
- /(\d+)\s+helicopter/i,
- /(\d+)\s+aircraft/i,
+ /(?:^|\D)(\d+)\s+helicopter/i,
+ /(?:^|\D)(\d+)\s+aircraft/i,
   ]);
 
   const evacuationOrders = /evacuation order/i.test(fullText);

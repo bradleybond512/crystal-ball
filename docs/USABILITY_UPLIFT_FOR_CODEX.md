@@ -2772,6 +2772,15 @@ Evidence: [#2245](https://github.com/bradleybond512/crystal-ball/pull/2245) cove
 Exit condition: On a signed Mac, verify Story at compact and enlarged text sizes, checking that Close and Save remain reachable in both reading directions.
 Review after: 2026-12-31
 
+### UX-248 — Keep late Story renders from replacing newer previews
+
+A delayed result or error can overwrite the current Story preview after replacement. Ignore obsolete frames, render completions and detached Close controls.
+
+Status: MONITOR
+Evidence: [#2246](https://github.com/bradleybond512/crystal-ball/pull/2246) covers late frames, replacement previews, rejected renders and detached controls.
+Exit condition: On a signed Mac, use synthetic previews and verify that an older render or failure cannot replace a newer preview.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3233,6 +3242,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-246 | Keep keyboard focus in the foreground Story dialog | MONITOR | [#2243](https://github.com/bradleybond512/crystal-ball/pull/2243) covers Story focus and Library keyboard handling. Signed Mac verification remains open. |
 | UX-252 | Keep focused warning controls visible on resize | MONITOR | [#2244](https://github.com/bradleybond512/crystal-ball/pull/2244) covers focused warning controls. Signed Mac verification remains open. |
 | UX-247 | Keep Story controls reachable in compact windows | MONITOR | [#2245](https://github.com/bradleybond512/crystal-ball/pull/2245) covers Close and Save geometry, scrolling and keyboard dismissal in compact windows. Signed Mac verification remains open. |
+| UX-248 | Keep late Story renders from replacing newer previews | MONITOR | [#2246](https://github.com/bradleybond512/crystal-ball/pull/2246) covers late frames, replacement previews, rejected renders and detached controls. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

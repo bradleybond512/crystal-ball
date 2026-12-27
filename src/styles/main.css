@@ -19500,6 +19500,8 @@ body.is-desktop-macos .related-strip {
   pointer-events: auto;
   display: flex;
   align-items: center;
+  font: inherit;
+  text-align: start;
   gap: 8px;
   padding: 6px 10px;
   border-radius: 6px;
@@ -19513,6 +19515,15 @@ body.is-desktop-macos .related-strip {
   transition: opacity 0.6s ease-out;
 }
 .just-in-row.fading { opacity: 0.35; }
+.just-in-rail > .just-in-row:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+  opacity: 1;
+  transition: none;
+}
+body:has(> .country-brief-overlay.active:not([hidden]), > .corr-overlay:not([hidden])) > .just-in-rail > .just-in-row {
+  visibility: hidden;
+}
 .just-in-row:hover { background: rgba(40, 44, 56, 0.95); }
 .just-in-dot { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; flex-shrink: 0; }
 .just-in-sev-critical .just-in-dot { background: var(--mac-red, #ff453a); box-shadow: 0 0 8px rgba(239, 68, 68, 0.7); }

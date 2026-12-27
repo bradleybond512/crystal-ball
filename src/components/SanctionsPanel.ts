@@ -29,6 +29,7 @@ export class SanctionsPanel extends Panel {
   private activeTab: Tab = readStoredTab();
   private renderedTab: Tab | null = null;
   private query = '';
+  private searchState: 'idle' | 'pending' | 'ready' | 'unavailable' = 'idle';
   private hits: SearchHit[] = [];
   private vessels: SdnEntry[] = [];
   private aircraft: SdnEntry[] = [];
@@ -55,6 +56,10 @@ export class SanctionsPanel extends Panel {
 
   public override getContentElement(): HTMLElement {
     return this.scroller;
+  }
+
+  protected override renderUpdatesData(): boolean {
+    return this.activeTab !== 'search' || this.searchState === 'ready';
   }
 
   public override destroy(): void {
@@ -91,34 +96,51 @@ export class SanctionsPanel extends Panel {
     if (this.activeTab === kind) this.render();
   }
 
+  private queueSearch(query: string): void {
+    if (this.searchDebounceTimer !== null) clearTimeout(this.searchDebounceTimer);
+    this.searchDebounceTimer = null;
+    this.searchAbort?.abort();
+    this.searchAbort = null;
+    this.query = query;
+    this.hits = [];
+    const previous = this.searchState;
+    this.searchState = query.trim() ? 'pending' : 'idle';
+    // A tab switch may already have queued a list while the field is still mounted.
+    if (this.activeTab === 'search') this.discardPendingContent();
+    if (previous !== this.searchState) {
+      this.content.innerHTML = this.renderSearchTab();
+      this.invalidateContentCache();
+    }
+    if (this.searchState === 'idle') return;
+    this.searchDebounceTimer = setTimeout(() => {
+      this.searchDebounceTimer = null;
+      void this.runSearch(query);
+    }, 200);
+  }
+
   private async runSearch(query: string): Promise<void> {
     if (this.signal.aborted) return;
-    if (this.searchAbort) this.searchAbort.abort();
     const controller = new AbortController();
     this.searchAbort = controller;
-    this.query = query;
-    if (!query.trim()) {
-      this.hits = [];
-      this.render();
-      return;
-    }
+    let data: { hits?: SearchHit[]; meta?: CacheMeta } | null = null;
     try {
       const url = `${getApiBaseUrl()}/api/sanctions/search?q=${encodeURIComponent(query)}&limit=50`;
       const r = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
-      if (!r.ok) return;
-      const data = await r.json() as { hits?: SearchHit[]; meta?: CacheMeta };
-      if (controller.signal.aborted) return;
-      if (!data || typeof data !== 'object') {
-        this.hits = [];
-        this.render();
-        return;
-      }
-      this.hits = Array.isArray(data.hits) ? data.hits : [];
-      this.meta = data.meta ?? this.meta;
-      this.render();
+      if (this.searchAbort !== controller) return;
+      if (r.ok) data = await r.json() as { hits?: SearchHit[]; meta?: CacheMeta };
     } catch {
-      // Aborted or network error — quiet noop.
+      // Only the current request may report a network or decoding failure.
     }
+    if (this.searchAbort !== controller) return;
+    this.searchAbort = null;
+    if (data && Array.isArray(data.hits)) {
+      this.hits = data.hits;
+      this.meta = data.meta ?? this.meta;
+      this.searchState = 'ready';
+    } else {
+      this.searchState = 'unavailable';
+    }
+    if (this.activeTab === 'search') this.render();
   }
 
   private renderTabStrip(): string {
@@ -132,9 +154,13 @@ export class SanctionsPanel extends Panel {
   }
 
   private renderSearchTab(): string {
+    if (this.searchState === 'pending' || this.searchState === 'unavailable') {
+      const message = this.searchState === 'pending' ? 'Searching the SDN list…' : 'Search unavailable. Please try again.';
+      return `<div class="panel-empty" role="status" style="padding:16px 0;text-align:center;opacity:0.7">${message}</div>`;
+    }
     const queryAttr = escapeHtml(this.query);
     const meta = this.renderMeta();
-    if (!this.query.trim()) {
+    if (this.searchState === 'idle') {
       return `
         <div class="panel-empty" style="padding:16px 0;text-align:center;opacity:0.7">
           Enter at least one character to search the SDN list.
@@ -261,13 +287,8 @@ export class SanctionsPanel extends Panel {
     this.content.insertAdjacentHTML('beforebegin', this.renderSearchInput(escapeHtml(this.query)));
     const input = this.scroller.querySelector<HTMLInputElement>('.sanc-search-input')!;
     input.addEventListener('input', () => {
-      if (this.signal.aborted) return;
-      const value = input.value;
-      if (this.searchDebounceTimer !== null) clearTimeout(this.searchDebounceTimer);
-      this.searchDebounceTimer = setTimeout(() => {
-        this.searchDebounceTimer = null;
-        void this.runSearch(value);
-      }, 200);
+      if (this.signal.aborted || !this.scroller.contains(input)) return;
+      this.queueSearch(input.value);
     });
     if (!enterSearch) return;
     input.focus({ preventScroll: true });

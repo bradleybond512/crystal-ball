@@ -2795,7 +2795,7 @@ Review after: 2026-12-31
 A long data center title can cover every detail even at the end of scrolling. Keep the full title, Close and attribution reachable in compact windows.
 
 Status: MONITOR
-Evidence: [#2207](https://github.com/bradleybond512/crystal-ball/pull/2207) checks long data center titles, chip details, attribution and Close on compact sheets and resized desktop viewers.
+Evidence: [#2248](https://github.com/bradleybond512/crystal-ball/pull/2248) checks long data center titles, chip details, attribution and Close on compact sheets and resized desktop viewers, plus synthetic unbroken titles and oversized status labels.
 Exit condition: On a signed Mac, open dc-283 at compact height. Scroll through the full title and details to the attribution. Return to the top and dismiss with Close using VoiceOver.
 Review after: 2026-12-31
 
@@ -3262,7 +3262,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-247 | Keep Story controls reachable in compact windows | MONITOR | [#2245](https://github.com/bradleybond512/crystal-ball/pull/2245) covers Close and Save geometry, scrolling and keyboard dismissal in compact windows. Signed Mac verification remains open. |
 | UX-248 | Keep late Story renders from replacing newer previews | MONITOR | [#2246](https://github.com/bradleybond512/crystal-ball/pull/2246) covers late frames, replacement previews, rejected renders and detached controls. Signed Mac verification remains open. |
 | UX-249 | Keep map details reachable after resizing a window | MONITOR | [#2247](https://github.com/bradleybond512/crystal-ball/pull/2247) covers map viewer resizing. Signed Mac verification remains open. |
-| UX-250 | Keep data center details readable below long titles | MONITOR | [#2207](https://github.com/bradleybond512/crystal-ball/pull/2207) covers compact data center details. Signed Mac verification remains open. |
+| UX-250 | Keep data center details readable below long titles | MONITOR | [#2248](https://github.com/bradleybond512/crystal-ball/pull/2248) covers compact data center details. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

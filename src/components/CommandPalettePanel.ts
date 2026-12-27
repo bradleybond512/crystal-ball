@@ -122,7 +122,6 @@ export class CommandPalettePanel {
     this.back.addEventListener('click', () => {
       if (!this.scope || !this.visible || !this.overlay.isConnected) return;
       this.show();
-      this.input.focus();
     });
     this.list.addEventListener('keydown', e => this.scope ? this.onScopedControlKey(e) : this.onListKeyDown(e));
     this.back.addEventListener('keydown', this.onScopedControlKey);
@@ -182,14 +181,20 @@ export class CommandPalettePanel {
       const active = document.activeElement;
       this.helpOpener = active instanceof HTMLElement && this.canRestoreHelp(active) ? active : null;
     }
+    const fromScope = this.scope !== null;
     this.clearScope();
     if (this.focusTimer !== null) clearTimeout(this.focusTimer);
+    this.focusTimer = null;
     this.visible = true;
     this.overlay.hidden = false;
     this.input.value = '';
     this.cursor = 0;
     this.beginBuiltinCatalogLoad();
     this.refilter();
+    if (fromScope) {
+      this.input.focus();
+      return;
+    }
     // Focus on next tick so a key-up that fired ⌘K doesn't immediately cancel.
     this.focusTimer = setTimeout(() => {
       this.focusTimer = null;

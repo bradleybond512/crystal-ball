@@ -146,6 +146,29 @@ test('Settings owns browser Tab traversal at wide and narrow sizes', async ({ pa
   expect(await page.evaluate(() => (window as unknown as { escaped: number }).escaped)).toBe(0);
 });
 
+for (const activation of ['Enter', 'click']) {
+  test(`Back preserves the next command focus after ${activation}`, async ({ page }) => {
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('cb:palette-search-scope', { detail: { scope: 'alerts' } })));
+    const input = page.locator('.cmdk-v2-input');
+    const back = page.getByRole('button', { name: 'Back to commands' });
+    const command = page.locator('.cmdk-v2-row');
+    await expect(input).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(back).toBeFocused();
+    await page.clock.install({ time: new Date('2026-02-02T12:00:00Z') });
+    await page.clock.pauseAt(new Date('2026-02-02T12:00:01Z'));
+    if (activation === 'Enter') await page.keyboard.press('Enter');
+    else await back.click();
+    await expect(input).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(command).toBeFocused();
+    await page.clock.runFor(100);
+    await expect(command).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(input).toBeHidden();
+  });
+}
+
 for (const width of [320, 480]) {
   test(`Compact scoped search keeps the final match reachable at ${width}px with larger text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 256 });

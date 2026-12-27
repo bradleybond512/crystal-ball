@@ -804,14 +804,14 @@ async function sanctionsFixture(page: Page, baseURL: string) {
     document.body.innerHTML = '<div class="panels-grid"></div><button id="download">Download</button>';
     document.getElementById('download')!.focus();
     const requests: string[] = [];
-    const pending: Array<() => void> = [];
+    const pending: Array<(response?: Response) => void> = [];
     let searchSignal: AbortSignal | null = null;
     window.fetch = async (url, init) => {
       const { pathname, search } = new URL(String(url), location.href);
       requests.push(pathname + search);
       if (pathname === '/api/sanctions/vessels') return Response.json({ vessels: [] });
       searchSignal = init?.signal ?? null;
-      return new Promise<Response>(resolve => pending.push(() => resolve(Response.json({ hits: [] }))));
+      return new Promise<Response>(resolve => pending.push((response = Response.json({ hits: [] })) => resolve(response)));
     };
     const panel = new SanctionsPanel();
     document.querySelector('.panels-grid')!.append(panel.getElement());
@@ -822,6 +822,7 @@ async function sanctionsFixture(page: Page, baseURL: string) {
       panel,
       signal: () => searchSignal,
       finishLate: () => pending.shift()!(),
+      respond: (response: Response, index = 0) => pending.splice(index, 1)[0]!(response),
       release: () => new Promise<void>(resolve => {
         panel.setContent = (...args: unknown[]) => {
           panel.setContent = enqueue;
@@ -839,11 +840,15 @@ async function sanctionsFixture(page: Page, baseURL: string) {
     [el.selectionStart, el.selectionEnd, el.selectionDirection]);
   const requests = () => fixture.evaluate(f => f.requests);
   const release = () => fixture.evaluate(f => f.release());
+  const respond = (name: string, index = 0) => fixture.evaluate((f, { name, index }) => {
+    const hit = { entry: { type: 'entity', name, countries: [], programs: [] }, score: 1 };
+    f.respond(Response.json({ hits: [hit] }), index);
+  }, { name, index });
   await expect(input).toBeVisible();
   await expect.soft(download).toBeFocused({ timeout: 1000 });
   await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') });
   await page.clock.pauseAt(new Date('2026-01-01T10:00:10Z'));
-  return { input, download, tab, selection, requests, release, fixture };
+  return { input, download, tab, selection, requests, release, fixture, respond };
 }
 
 test('Sanctions refresh keeps the current focus, selection and pending search draft', async ({ page, baseURL }) => {
@@ -877,7 +882,9 @@ test('Sanctions refresh keeps the current focus, selection and pending search dr
   await queueResult('Draft');
   await page.keyboard.insertText('2');
   await download.focus();
-  await renderResult('Draft');
+  await expect(page.locator('.panel-empty[role=status]')).toHaveText('Searching the SDN list…');
+  await page.clock.runFor(199);
+  await expect(page.locator('.panel-empty[role=status]')).toHaveText('Searching the SDN list…');
   await expect.soft(download).toBeFocused({ timeout: 1000 });
   expect.soft(await input.inputValue()).toBe('Draft2');
   expect(await requests()).toEqual(expected);
@@ -951,16 +958,16 @@ for (const flush of [false, true]) {
         field.addEventListener('input', event => {
           if (event.isTrusted && event instanceof InputEvent) trusted.push(event.isComposing ? 'composing' : event.inputType);
         });
-        return { field, trusted };
+        let ended = false;
+        field.addEventListener('compositionend', () => { ended = true; });
+        return { field, trusted, ended: () => ended };
       });
       const query = 'Draft';
-      const expected = ['/api/sanctions/search?q=Draft&limit=50'];
+      const requested = action === 'undo' ? query : 'Draftか';
+      const expected = ['/api/sanctions/search?q=' + encodeURIComponent(requested) + '&limit=50'];
       await input.focus();
       await page.keyboard.insertText(query);
-      await page.clock.runFor(200);
-      expect(await requests()).toEqual(expected);
       expect(await events.evaluate(e => e.trusted)).toContain('insertText');
-      if (flush) await release();
 
       const client = action === 'undo' ? null : await page.context().newCDPSession(page);
       const compose = (text: string) => client!.send('Input.imeSetComposition', {
@@ -972,10 +979,18 @@ for (const flush of [false, true]) {
         expect(await events.evaluate(e => e.trusted)).toEqual(expect.arrayContaining(['compositionstart', 'composing']));
       }
       await page.clock.runFor(199);
+      expect(await requests()).toEqual([]);
+      await expect(page.locator('.panel-empty[role=status]')).toHaveText('Searching the SDN list…');
+      await page.clock.runFor(1);
+      expect(await requests()).toEqual(expected);
+      if (flush) await release();
+      await page.clock.runFor(199);
       expect(await requests()).toEqual(expected);
       expect(await page.locator('.panel-empty').textContent()).toContain(
-        flush ? 'No matches for "Draft".' : 'Enter at least one character',
+        flush ? `No matches for "${requested}".` : 'Searching the SDN list…',
       );
+      expect(await events.evaluate(e => e.field.isConnected && !e.ended())).toBe(true);
+      expect(await input.inputValue()).toBe(requested);
       await expect(input).toBeFocused();
 
       const final = action === 'undo' ? '' : action === 'cancel' ? query : 'Draft仮';
@@ -1039,4 +1054,98 @@ test('Sanctions teardown aborts an active search and ignores a late success', as
   await page.clock.runFor(400);
   expect(await late.jsonValue()).toEqual({ aborted: true, updates: 0 });
   expect(await requests()).toEqual(expected);
+});
+
+test('Sanctions search retires visible hits immediately and distinguishes failure from no matches', async ({ page, baseURL }) => {
+  const { input, fixture, requests, release, respond } = await sanctionsFixture(page, baseURL!);
+  const status = page.locator('.panel-empty[role=status]');
+  await fixture.evaluate(f => {
+    let updates = 0;
+    const markFresh = f.panel.markFresh.bind(f.panel);
+    f.panel.markFresh = () => {
+      updates++;
+      markFresh();
+    };
+    f.panel.freshCount = () => updates;
+  });
+  const updates = () => fixture.evaluate(f => f.panel.freshCount());
+  await input.fill('Alpha');
+  await page.clock.runFor(200);
+  await respond('Alpha result');
+  await page.clock.runFor(151);
+  await expect(page.locator('tbody strong')).toHaveText('Alpha result');
+  expect(await updates()).toBe(1);
+  await input.fill('Bravo');
+  await expect(page.locator('tbody')).toHaveCount(0);
+  await expect(status).toHaveText('Searching the SDN list…');
+  await page.clock.runFor(400);
+  await expect(status).toHaveText('Searching the SDN list…');
+  expect(await updates()).toBe(1);
+  await fixture.evaluate(f => f.respond(new Response(null, { status: 503 })));
+  await page.clock.runFor(151);
+  await expect(status).toHaveText('Search unavailable. Please try again.');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('Bravo');
+  expect(await updates()).toBe(1);
+  await input.fill('Charlie');
+  await page.clock.runFor(200);
+  await fixture.evaluate(f => f.respond(Response.json({ hits: null })));
+  await page.clock.runFor(151);
+  await expect(status).toHaveText('Search unavailable. Please try again.');
+  await input.fill('Delta');
+  await page.clock.runFor(200);
+  await release();
+  await page.clock.runFor(151);
+  await expect(page.locator('.panel-empty')).toContainText('No matches for "Delta".');
+  expect(await updates()).toBe(2);
+  await input.clear();
+  await expect(page.locator('.panel-empty')).toContainText('Enter at least one character');
+  await page.clock.runFor(400);
+  expect(await requests()).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'].map(q => '/api/sanctions/search?q=' + q + '&limit=50'));
+});
+
+test('Sanctions search ignores queued results and late responses even after returning to the same query', async ({ page, baseURL }) => {
+  const { input, fixture, requests, respond, release } = await sanctionsFixture(page, baseURL!);
+  await input.fill('Queued');
+  await page.clock.runFor(200);
+  await release();
+  await input.fill('Alpha');
+  await page.clock.runFor(199);
+  await expect(page.locator('.panel-empty[role=status]')).toHaveText('Searching the SDN list…');
+  await page.clock.runFor(1);
+  await input.fill('Bravo');
+  expect(await fixture.evaluate(f => f.signal()?.aborted)).toBe(true);
+  await page.clock.runFor(200);
+  await input.fill('Alpha');
+  await page.clock.runFor(200);
+  expect(await requests()).toEqual(['Queued', 'Alpha', 'Bravo', 'Alpha'].map(q => '/api/sanctions/search?q=' + q + '&limit=50'));
+  await respond('Current Alpha', 2);
+  await page.clock.runFor(151);
+  const result = page.locator('tbody strong');
+  await expect(result).toHaveText('Current Alpha');
+  await respond('Older Alpha');
+  await page.clock.runFor(151);
+  await expect(result).toHaveText('Current Alpha');
+  await fixture.evaluate(f => f.respond(new Response(null, { status: 503 })));
+  await page.clock.runFor(151);
+  await expect(result).toHaveText('Current Alpha');
+});
+
+test('Sanctions search finishing while Vessels is active waits for Search to show the result', async ({ page, baseURL }) => {
+  const { input, tab, requests, respond } = await sanctionsFixture(page, baseURL!);
+  await input.fill('Alpha');
+  await page.clock.runFor(200);
+  await tab('Vessels').press('Enter');
+  await page.clock.runFor(200);
+  await expect(input).toHaveCount(0);
+  await respond('Alpha result');
+  await page.clock.runFor(200);
+  await expect(tab('Vessels')).toBeFocused();
+  await expect(page.locator('.panel-empty')).toContainText('No vessel entries returned.');
+  await tab('Search').press('Enter');
+  await page.clock.runFor(200);
+  await expect(input).toHaveValue('Alpha');
+  await expect(input).toBeFocused();
+  await expect(page.locator('tbody strong')).toHaveText('Alpha result');
+  expect(await requests()).toEqual(['/api/sanctions/search?q=Alpha&limit=50', '/api/sanctions/vessels']);
 });

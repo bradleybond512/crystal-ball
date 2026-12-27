@@ -2714,7 +2714,7 @@ Review after: 2026-12-31
 Escape from the command palette input can close the map popup underneath it. Holding Escape on a palette result can also close both layers. A fresh Escape should still close map details and return focus to Map features.
 
 Status: MONITOR
-Evidence: [#2199](https://github.com/bradleybond512/crystal-ball/pull/2199) Nine popup tests passed, including canceled and repeated Escape, and 28 related map checks passed.
+Evidence: [#2239](https://github.com/bradleybond512/crystal-ball/pull/2239) Nine popup tests passed, including canceled and repeated Escape, and 28 related map checks passed.
 Exit condition: On a signed Mac, dismiss the palette over map details. Confirm the popup remains until a fresh Escape and verify direct dismissal returns focus to Map features.
 Review after: 2026-12-31
 
@@ -3172,7 +3172,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-239 | Keep sanctions results tied to the current search | MONITOR | [#2195](https://github.com/bradleybond512/crystal-ball/pull/2195) cleared 14 offline Chromium checks. Signed Mac verification remains open. |
 | UX-240 | Preserve Saved Place drafts when Escape repeats | MONITOR | [#2197](https://github.com/bradleybond512/crystal-ball/pull/2197) passed 81 keyboard tests. Signed Mac verification remains open. |
 | UX-241 | Return focus after closing a News summary | MONITOR | [#2198](https://github.com/bradleybond512/crystal-ball/pull/2198) 51 News panel tests passed, including owned dismissal, stale buttons and repeated Enter. Signed Mac verification remains open. |
-| UX-242 | Keep map details open when dismissing the command palette | MONITOR | [#2199](https://github.com/bradleybond512/crystal-ball/pull/2199) Nine popup tests passed, including canceled and repeated Escape, and 28 related map checks passed. Signed Mac verification remains open. |
+| UX-242 | Keep map details open when dismissing the command palette | MONITOR | [#2239](https://github.com/bradleybond512/crystal-ball/pull/2239) Nine popup tests passed, including canceled and repeated Escape, and 28 related map checks passed. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

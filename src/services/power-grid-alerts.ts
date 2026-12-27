@@ -14,6 +14,7 @@
  */
 
 import { dataFreshness } from '@/services/data-freshness';
+import { replaceNonemptyAngleSpans } from '@/utils/angle-span-text';
 
 export interface PowerGridAlert {
   id: string;
@@ -99,8 +100,7 @@ async function fetchRssFeed(feedUrl: string, source: PowerGridAlert['source']): 
 
  for (const item of items) {
  const title = item.querySelector('title')?.textContent?.trim() ?? '';
- // eslint-disable-next-line sonarjs/slow-regex -- input is bounded NERC/DOE RSS feed
- const description = (item.querySelector('description')?.textContent ?? '').replace(/<[^>]+>/g, '').trim();
+ const description = replaceNonemptyAngleSpans(item.querySelector('description')?.textContent ?? '', '').trim();
  const link = item.querySelector('link')?.textContent?.trim() ?? '';
  const pubDateStr = item.querySelector('pubDate')?.textContent?.trim() ?? '';
 

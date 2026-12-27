@@ -2682,6 +2682,15 @@ Evidence: [#2194](https://github.com/bradleybond512/crystal-ball/pull/2194) chec
 Exit condition: In a signed Mac fixture, destroy the panel while a search is pending and during an active request. Verify no delayed dispatch or late result appears. Confirm a newly opened panel can search.
 Review after: 2026-12-31
 
+### UX-239 — Keep sanctions results tied to the current search
+
+A failed search can leave the previous query’s hits under the new name. Remove obsolete results as the draft changes and distinguish a pending search or unavailable service from a completed search with no matches.
+
+Status: MONITOR
+Evidence: [#2195](https://github.com/bradleybond512/crystal-ball/pull/2195) covers pending, unavailable and empty searches, late responses after retyping a query, tab changes and input composition. All 14 offline Chromium checks passed.
+Exit condition: Confirm on a signed Mac that stale results disappear immediately and editing survives delayed responses with a native input method.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3133,6 +3142,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-236 | Keep panel shortcuts from moving the grid behind Library | MONITOR | [#2192](https://github.com/bradleybond512/crystal-ball/pull/2192) checks registered panel navigation while Library is visible. Signed Mac and VoiceOver checks remain open. |
 | UX-237 | Keep panel shortcuts from moving the grid behind the Saved Place editor | MONITOR | [#2193](https://github.com/bradleybond512/crystal-ball/pull/2193) checks registered panel navigation while the Saved Place editor is visible. Signed Mac and VoiceOver checks remain open. |
 | UX-238 | Stop pending sanctions searches when the panel closes | MONITOR | [#2194](https://github.com/bradleybond512/crystal-ball/pull/2194) checks delayed and active request cancellation. Signed Mac verification remains open. |
+| UX-239 | Keep sanctions results tied to the current search | MONITOR | [#2195](https://github.com/bradleybond512/crystal-ball/pull/2195) cleared 14 offline Chromium checks. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

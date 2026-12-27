@@ -58,6 +58,7 @@ export interface CommandPalettePanelOptions {
 export class CommandPalettePanel {
   private focusTimer: ReturnType<typeof setTimeout> | null = null;
   private filterTimer: ReturnType<typeof setTimeout> | null = null;
+  private listResize: ResizeObserver | null = null;
   private filteredQuery = '';
   private overlay: HTMLElement;
   private input: HTMLInputElement;
@@ -210,6 +211,7 @@ export class CommandPalettePanel {
     this.cursor = 0;
     this.beginBuiltinCatalogLoad();
     this.refilter();
+    this.observeList();
     if (fromScope) {
       this.input.focus();
       return;
@@ -226,6 +228,8 @@ export class CommandPalettePanel {
   }
 
   hide(): void {
+    this.listResize?.disconnect();
+    this.listResize = null;
     this.cancelFilter();
     if (this.focusTimer !== null) clearTimeout(this.focusTimer);
     this.focusTimer = null;
@@ -400,8 +404,22 @@ export class CommandPalettePanel {
     this.revealSelection();
   }
 
-  private revealSelection(): void {
-    const active = this.list.querySelector('.cmdk-v2-row.is-active');
+  private observeList(): void {
+    if (this.listResize || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (this.listResize !== observer || !this.visible || this.scope || this.needsRefilter()
+        || !this.overlay.contains(this.list)) return;
+      const focused = document.activeElement;
+      const row = focused === this.input && this.canFocus(this.input)
+        ? this.list.querySelector('.cmdk-v2-row.is-active') : focused;
+      if (row instanceof HTMLButtonElement && row.parentElement === this.list
+        && row.matches('.cmdk-v2-row[data-command-id]') && this.canFocus(row)) this.revealSelection(row);
+    });
+    this.listResize = observer;
+    observer.observe(this.list);
+  }
+
+  private revealSelection(active = this.list.querySelector('.cmdk-v2-row.is-active')): void {
     if (!active) return;
     const list = this.list.getBoundingClientRect();
     if (!list.height) return;

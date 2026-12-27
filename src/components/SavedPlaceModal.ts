@@ -92,6 +92,7 @@ export class SavedPlaceModal {
  if (e.key === 'Escape') {
  e.preventDefault();
  e.stopImmediatePropagation();
+ if (e.repeat) return;
  if (this.pickModeActive) {
  this.exitPickMode();
  } else {

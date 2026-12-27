@@ -101,6 +101,7 @@ export class SummaryStrip {
   private unsubStatus: (() => void) | null = null;
   private unsubAlerts: (() => void) | null = null;
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
+  private segmentResize: ResizeObserver | null = null;
   private readonly onRegimeEvent = (): void => this.renderSegments();
   private readonly rebaseline = (): void => {
     this.previousTriage = undefined;
@@ -165,6 +166,10 @@ export class SummaryStrip {
     this.applyEnabled();
     this.applyCollapsed();
     this.renderSegments();
+    if (typeof ResizeObserver !== 'undefined') {
+      this.segmentResize = new ResizeObserver(() => this.revealFocusedSegment());
+      this.segmentResize.observe(this.segsEl);
+    }
   }
 
   public getElement(): HTMLElement {
@@ -172,6 +177,8 @@ export class SummaryStrip {
   }
 
   public destroy(): void {
+    this.segmentResize?.disconnect();
+    this.segmentResize = null;
     this.stopWatchingSuppression();
     this.unsubStatus?.();
     this.unsubStatus = null;
@@ -189,6 +196,27 @@ export class SummaryStrip {
   }
 
   // ── State ─────────────────────────────────────────────────────────────
+
+  private revealFocusedSegment(): void {
+    const active = document.activeElement;
+    if (!this.segmentResize || !this.enabled || !this.el.isConnected || !this.segsEl.clientWidth
+      || active?.parentElement !== this.segsEl || !active.matches('button:not(:disabled)')
+      || active.closest('[hidden], [inert], [aria-hidden="true"]')) return;
+    const button = active.getBoundingClientRect();
+    const style = window.getComputedStyle(active);
+    if (!button.width || !button.height || style.display === 'none'
+      || style.visibility === 'hidden' || style.visibility === 'collapse') return;
+
+    const left = this.segsEl.getBoundingClientRect().left + this.segsEl.clientLeft;
+    const right = left + this.segsEl.clientWidth;
+    if (button.width > this.segsEl.clientWidth) {
+      this.segsEl.scrollLeft += Math.round((button.left + button.right - left - right) / 2);
+    } else if (button.left < left) {
+      this.segsEl.scrollLeft += Math.floor(button.left - left);
+    } else if (button.right > right) {
+      this.segsEl.scrollLeft += Math.ceil(button.right - right);
+    }
+  }
 
   private readCollapsed(): boolean {
     try {

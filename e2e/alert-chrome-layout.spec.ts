@@ -754,3 +754,75 @@ test.describe('Story layout', () => {
     });
   }
 });
+
+
+for (const segment of ['freshness', 'regime']) {
+  for (const dir of ['ltr', 'rtl']) test(`focused summary segment remains reachable (${segment} ${dir})`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 1440, height: 780 });
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== baseURL || url.pathname.startsWith('/api/')) return route.abort();
+      if (url.pathname === '/src/services/cognition/regime-monitor.ts') {
+        return route.fulfill({
+          contentType: 'application/javascript',
+          body: "export const REGIME_SHIFT_EVENT = 'synthetic'; export const getActiveRegimeShifts = () => ({ synthetic: {} });",
+        });
+      }
+      return route.continue();
+    });
+    await page.goto('/tests/runtime-harness.html');
+    await page.addStyleTag({ url: '/src/styles/main.css' });
+    await page.evaluate(async direction => {
+      const load = (path: string) => import(/* @vite-ignore */ path);
+      const { buildDesktopLayout } = await load('/src/app/layout/html.ts');
+      const { SummaryStrip } = await load('/src/components/SummaryStrip.ts');
+      const { dataFreshness } = await load('/src/services/data-freshness.ts');
+      dataFreshness.getAllSources = () => [61, 81, 432].map(minutes => ({
+        enabled: true, lastUpdate: new Date(Date.now() - minutes * 60000),
+      }));
+      document.documentElement.dir = direction;
+      document.body.className = 'is-desktop-macos';
+      document.body.innerHTML = `<div id="app">${buildDesktopLayout({ isDesktopApp: true, panelSettings: {}, updateState: null })}</div>`;
+      const grid = document.querySelector<HTMLElement>('#panelsGrid')!;
+      grid.style.minHeight = '1800px';
+      document.body.dataset.actions = '';
+      const record = (action: string) => { document.body.dataset.actions += action; };
+      grid.before(new SummaryStrip({
+        subscribeStatus: (notify: (status: { label: string; color: string }) => void) => {
+          notify({ label: 'SAFETY REVIEW', color: 'red' });
+          return () => {};
+        },
+        onStatusClick: () => record('status'),
+        onAlertsClick: () => record('alerts'),
+        onFreshnessClick: () => record('freshness'),
+        onRegimeClick: () => record('regime'),
+      }).getElement());
+      document.querySelector<HTMLElement>('.main-content')!.scrollTop = 700;
+    }, dir);
+    await page.locator('.cb-summary-strip [data-seg="status"]').focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    if (segment === 'regime') await page.keyboard.press('Tab');
+    const target = page.locator(`.cb-summary-strip [data-seg="${segment === 'freshness' ? 'fresh' : 'regime'}"]`);
+    await expect(target).toBeFocused();
+    const original = await target.evaluateHandle(node => node);
+    const measure = () => original.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      const rail = node.parentElement!.getBoundingClientRect();
+      return {
+        focused: node === document.activeElement,
+        visible: box.left >= Math.max(0, rail.left) - 0.5 && box.right <= Math.min(innerWidth, rail.right) + 0.5 &&
+          box.top >= Math.max(0, rail.top) - 0.5 && box.bottom <= Math.min(innerHeight, rail.bottom) + 0.5,
+        hit: node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)),
+        scroll: document.querySelector('.main-content')!.scrollTop,
+        actions: document.body.dataset.actions,
+      };
+    });
+    const expected = { focused: true, visible: true, hit: true, scroll: 700, actions: '' };
+    expect(await measure()).toEqual(expected);
+    await page.setViewportSize({ width: 600, height: 520 });
+    await expect.poll(measure, { message: `visible summary segment after shrink (${segment} ${dir})` }).toEqual(expected);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('body')).toHaveAttribute('data-actions', segment);
+  });
+}

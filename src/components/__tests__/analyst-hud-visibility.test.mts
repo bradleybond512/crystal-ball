@@ -680,3 +680,107 @@ test('HUD preferences honor canceled, composing, held and covered shortcuts', t 
   assert.equal(press(), true);
   assert.ok(!card() && document.activeElement === cog());
 });
+
+function navigationFixture(t: TestContext, ownerClass: string) {
+  const fixture = hudKeyFixture(t, ownerClass);
+  const state = fixture.hud as unknown as {
+    snapshot: import('@/services/analyst-loop').AnalystSnapshot;
+    analogCache: Map<string, { recalls: never[]; loadedAt: number }>;
+    selectedHypothesisIndex: number;
+    expandedProjection: Set<string>;
+    expandedEnsemble: Set<string>;
+  };
+  const selected = () => fixture.root.querySelector('.analyst-hud-hyp-selected');
+  function populate() {
+    const timestamp = 1_700_000_000_000;
+    const ids = ['A', 'B'];
+    for (const id of ids) state.analogCache.set(id, { recalls: [], loadedAt: Date.now() });
+    state.snapshot = { timestamp, aiEnriched: false, hypotheses: ids.map(id => ({
+      id, kind: 'cross-domain-cluster', statement: 'Offline ' + id,
+      confidence: 0.8, risk: 'high', evidence: [], timestamp,
+    })) };
+    document.dispatchEvent(new CustomEvent('cb:hypothesis-feedback'));
+    assert.ok(selected()?.textContent?.includes('Offline A'));
+  }
+  function unchanged(row: Element | null, index = 0) {
+    assert.ok(row?.isConnected && selected() === row, 'no HUD redraw');
+    assert.equal(state.selectedHypothesisIndex, index);
+    assert.equal(state.expandedProjection.size, 0);
+    assert.equal(state.expandedEnsemble.size, 0);
+  }
+  return { ...fixture, state, populate, selected, unchanged };
+}
+
+for (const layer of ['library-overlay', 'cmdk-v2-overlay']) {
+  test(`populated HUD leaves Enter and arrows to ${layer} including body focus`, t => {
+    const { owner, control, selected, populate, unchanged } = navigationFixture(t, layer);
+    populate();
+    for (const [index, key] of ['ArrowDown', 'ArrowUp'].entries()) {
+      const row = selected();
+      control.focus();
+      for (const target of [control, document.body]) {
+        if (target === document.body) control.blur();
+        for (const repeat of [false, true]) {
+          assert.equal(pressHudKey(key, false, repeat).defaultPrevented, false, key);
+          for (const shift of [false, true]) {
+            assert.equal(pressHudKey('Enter', shift, repeat).defaultPrevented, false, 'foreground Enter');
+          }
+          assert.ok(document.activeElement === target);
+          unchanged(row, index);
+        }
+      }
+      owner.hidden = true;
+      assert.equal(pressHudKey(key, false, true).defaultPrevented, true, 'held arrows still navigate');
+      assert.ok(selected()?.textContent?.includes(index === 0 ? 'Offline B' : 'Offline A'));
+      owner.hidden = false;
+    }
+  });
+}
+
+test('populated HUD ignores navigation canceled while the foreground owner closes', t => {
+  const { owner, control, populate, selected, unchanged } = navigationFixture(t, 'cmdk-v2-overlay');
+  populate();
+  const row = selected();
+  control.addEventListener('keydown', event => {
+    event.preventDefault();
+    owner.hidden = true;
+    control.blur();
+  });
+  for (const key of ['Enter', 'ArrowDown']) {
+    owner.hidden = false;
+    control.focus();
+    assert.equal(pressHudKey(key).defaultPrevented, true);
+    assert.ok(owner.hidden && document.activeElement === document.body);
+    unchanged(row);
+  }
+});
+
+test('uncovered HUD leaves composition keys alone', t => {
+  const { owner, populate, selected, unchanged } = navigationFixture(t, 'library-overlay');
+  owner.remove();
+  populate();
+  const row = selected();
+  for (const key of ['Enter', 'ArrowDown', 'ArrowUp']) {
+    const event = new KeyboardEvent('keydown', { key, isComposing: true, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, false, key);
+    unchanged(row);
+  }
+});
+
+for (const shift of [false, true]) {
+  test(`HUD waits for fresh ${shift ? 'Shift+' : ''}Enter after Library closes and results arrive`, t => {
+    const { owner, control, populate, selected, unchanged, state } = navigationFixture(t, 'library-overlay');
+    control.addEventListener('keydown', () => owner.remove(), { once: true });
+    assert.equal(pressHudKey('Enter', shift).defaultPrevented, false);
+    assert.ok(document.activeElement === document.body);
+    assert.equal(pressHudKey('Enter', shift, true).defaultPrevented, false, 'empty HUD');
+    populate();
+    const row = selected();
+    assert.equal(pressHudKey('Enter', shift, true).defaultPrevented, true, 'consume repeated Enter');
+    unchanged(row);
+    assert.equal(pressHudKey('Enter', shift).defaultPrevented, true);
+    assert.deepEqual([...state.expandedProjection], shift ? [] : ['A']);
+    assert.deepEqual([...state.expandedEnsemble], shift ? ['A'] : []);
+  });
+}

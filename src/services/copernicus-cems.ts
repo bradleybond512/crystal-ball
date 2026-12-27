@@ -14,6 +14,8 @@
  * GeoJSON endpoint (public): https://emergency.copernicus.eu/mapping/activations-rapid/json
  */
 
+import { replaceNonemptyAngleSpans } from '../utils/angle-span-text';
+
 export type CemsHazard =
   | 'Flood'
   | 'Storm'
@@ -30,7 +32,7 @@ export interface CemsActivation {
   id: string; // e.g. "EMSR742"
   title: string;
   country: string;
-  hazard: CemsHazard | string;
+  hazard: string;
   activationDate: Date;
   lastUpdateDate: Date;
   status: 'Ongoing' | 'Completed' | 'Delineation';
@@ -81,6 +83,36 @@ interface CemsJsonResponse {
   features?: { properties?: CemsJsonItem; geometry?: { coordinates?: number[] } }[];
 }
 
+function activationStatus(status: string | undefined): CemsActivation['status'] {
+  if ((status ?? 'Ongoing').includes('Ongoing')) return 'Ongoing';
+  return (status ?? '').includes('Complet') ? 'Completed' : 'Delineation';
+}
+
+function appendActivations(raw: CemsJsonItem[], items: CemsActivation[]): void {
+ // Plain array format
+ for (const r of raw) {
+ const status = activationStatus(r.status);
+ const hazard = r.type ?? 'Other';
+ const activationDate = r.date ? new Date(r.date) : new Date();
+
+ items.push({
+ id: `cems-${r.activationCode ?? items.length}`,
+ title: r.title ?? r.activationCode ?? 'CEMS Activation',
+ country: r.country ?? '',
+ hazard,
+ activationDate,
+ lastUpdateDate: r.lastModifiedDate ? new Date(r.lastModifiedDate) : activationDate,
+ status,
+ lat: typeof r.latitude === 'number' ? r.latitude : Number.parseFloat(String(r.latitude)) || null,
+ lon: typeof r.longitude === 'number' ? r.longitude : Number.parseFloat(String(r.longitude)) || null,
+ affectedAreaKm2: r.affectedArea ? Number.parseFloat(String(r.affectedArea)) : null,
+ requestingCountry: r.requestingCountry ?? r.country ?? '',
+ url: r.url ?? `https://emergency.copernicus.eu/mapping/list-of-components/${r.activationCode}`,
+ severity: hazardSeverity(String(hazard), status),
+ });
+ }
+}
+
 async function fetchCemsJson(): Promise<CemsActivation[]> {
   try {
  const res = await fetch(CEMS_JSON_URL, {
@@ -88,7 +120,7 @@ async function fetchCemsJson(): Promise<CemsActivation[]> {
  headers: { Accept: 'application/json' },
  });
  if (!res.ok) return [];
- const data: CemsJsonResponse = await res.json();
+ const data = await res.json() as CemsJsonResponse;
 
  // Try GeoJSON features format first, then activations array
  const features = data.features ?? [];
@@ -100,9 +132,8 @@ async function fetchCemsJson(): Promise<CemsActivation[]> {
  for (const f of features) {
  const p = f.properties ?? {};
  const coords = f.geometry?.coordinates;
- const status = ((p.status ?? 'Ongoing') as string).includes('Ongoing') ? 'Ongoing'
- : ((p.status ?? '').includes('Complet') ? 'Completed' : 'Delineation');
- const hazard = (p.type ?? 'Other') as CemsHazard;
+ const status = activationStatus(p.status);
+ const hazard = p.type ?? 'Other';
  const activationDate = p.date ? new Date(p.date) : new Date();
 
  items.push({
@@ -112,44 +143,31 @@ async function fetchCemsJson(): Promise<CemsActivation[]> {
  hazard,
  activationDate,
  lastUpdateDate: p.lastModifiedDate ? new Date(p.lastModifiedDate) : activationDate,
- status: status as CemsActivation['status'],
+ status,
  lat: coords?.[1] ?? (typeof p.latitude === 'number' ? p.latitude : null),
  lon: coords?.[0] ?? (typeof p.longitude === 'number' ? p.longitude : null),
  affectedAreaKm2: p.affectedArea ? Number.parseFloat(String(p.affectedArea)) : null,
  requestingCountry: p.requestingCountry ?? p.country ?? '',
  url: p.url ?? `https://emergency.copernicus.eu/mapping/list-of-components/${p.activationCode}`,
- severity: hazardSeverity(String(hazard), status as CemsActivation['status']),
+ severity: hazardSeverity(String(hazard), status),
  });
  }
 
- // Plain array format
- for (const r of raw) {
- const status = ((r.status ?? 'Ongoing') as string).includes('Ongoing') ? 'Ongoing'
- : ((r.status ?? '').includes('Complet') ? 'Completed' : 'Delineation');
- const hazard = (r.type ?? 'Other') as CemsHazard;
- const activationDate = r.date ? new Date(r.date) : new Date();
-
- items.push({
- id: `cems-${r.activationCode ?? items.length}`,
- title: r.title ?? r.activationCode ?? 'CEMS Activation',
- country: r.country ?? '',
- hazard,
- activationDate,
- lastUpdateDate: r.lastModifiedDate ? new Date(r.lastModifiedDate) : activationDate,
- status: status as CemsActivation['status'],
- lat: typeof r.latitude === 'number' ? r.latitude : Number.parseFloat(String(r.latitude)) || null,
- lon: typeof r.longitude === 'number' ? r.longitude : Number.parseFloat(String(r.longitude)) || null,
- affectedAreaKm2: r.affectedArea ? Number.parseFloat(String(r.affectedArea)) : null,
- requestingCountry: r.requestingCountry ?? r.country ?? '',
- url: r.url ?? `https://emergency.copernicus.eu/mapping/list-of-components/${r.activationCode}`,
- severity: hazardSeverity(String(hazard), status as CemsActivation['status']),
- });
- }
+ appendActivations(raw, items);
 
  return items;
   } catch {
  return [];
   }
+}
+
+function rssHazard(text: string): CemsHazard {
+  if (text.includes('flood')) return 'Flood';
+  if (text.includes('earthquake')) return 'Earthquake';
+  if (text.includes('wildfire') || text.includes('fire')) return 'Wildfire';
+  if (text.includes('storm')) return 'Storm';
+  if (text.includes('volcanic') || text.includes('volcano')) return 'Volcanic Eruption';
+  return 'Other';
 }
 
 async function fetchCemsRss(): Promise<CemsActivation[]> {
@@ -166,7 +184,7 @@ async function fetchCemsRss(): Promise<CemsActivation[]> {
  const items = doc.querySelectorAll('item');
  return [...items].map((item, i) => {
  const title = item.querySelector('title')?.textContent?.trim() ?? '';
- const description = (item.querySelector('description')?.textContent ?? '').replace(/<[^>]+>/g, '').trim();
+ const description = replaceNonemptyAngleSpans(item.querySelector('description')?.textContent ?? '', '').trim();
  const link = item.querySelector('link')?.textContent?.trim() ?? '';
  const pubDateStr = item.querySelector('pubDate')?.textContent?.trim() ?? '';
 
@@ -175,13 +193,7 @@ async function fetchCemsRss(): Promise<CemsActivation[]> {
  const id = emsrMatch?.[0] ?? `cems-rss-${i}`;
 
  // Guess hazard from text
- const text2 = (title + description).toLowerCase();
- const hazard: CemsHazard = text2.includes('flood') ? 'Flood'
- : text2.includes('earthquake') ? 'Earthquake'
- : text2.includes('wildfire') || text2.includes('fire') ? 'Wildfire'
- : text2.includes('storm') ? 'Storm'
- : text2.includes('volcanic') || text2.includes('volcano') ? 'Volcanic Eruption'
- : 'Other';
+ const hazard = rssHazard((title + description).toLowerCase());
 
  const activationDate = pubDateStr ? new Date(pubDateStr) : new Date();
 
@@ -198,7 +210,7 @@ async function fetchCemsRss(): Promise<CemsActivation[]> {
  affectedAreaKm2: null,
  requestingCountry: '',
  url: link,
- severity: hazardSeverity(hazard, 'Ongoing') as CemsActivation['severity'],
+ severity: hazardSeverity(hazard, 'Ongoing'),
  };
  });
   } catch {

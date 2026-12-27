@@ -113,6 +113,66 @@ const hit = async (p, selector) => {
   );
   await p.locator(selector).click();
 };
+const checkFocusedResize = async (p) => {
+  const initial = p.viewportSize();
+  const large = { width: 640, height: 480 };
+  const compact = { width: 320, height: 256 };
+  await p.setViewportSize(large);
+  await check(p);
+  await p.locator(".fixture-warning button").first().focus();
+  for (let i = 0; i < 10; i++) await p.keyboard.press("Tab");
+  const original = await p.evaluateHandle(() => document.activeElement);
+  assert.equal(await original.evaluate((el) => el.dataset.index), "10");
+  const offsets = () => p.evaluate(() => [
+    scrollX, scrollY, document.querySelector(".main-content").scrollTop,
+  ]);
+  await p.locator(".main-content").evaluate((el) => { el.scrollTop = 72; });
+  const before = await offsets();
+  assert.equal(before[2], 72);
+  const verify = async (size, edge) => {
+    await p.setViewportSize(size);
+    await check(p);
+    const state = await original.evaluate((el) => {
+      const shelf = stack.element.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return {
+        focused: el === document.activeElement,
+        inside: r.top >= shelf.top && r.bottom <= shelf.bottom &&
+          r.left >= shelf.left && r.right <= shelf.right,
+        hit: el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)),
+      };
+    });
+    assert.deepEqual(state, { focused: true, inside: true, hit: true },
+      `focused warning at ${edge} edge after resize to ${size.width}x${size.height}`);
+    assert.deepEqual(await offsets(), before);
+  };
+  for (const edge of ["bottom", "top"]) {
+    const manual = await original.evaluate((el, edge) => {
+      const shelf = stack.element;
+      const r = el.getBoundingClientRect();
+      const bounds = shelf.getBoundingClientRect();
+      shelf.scrollTop += edge === "bottom" ? r.bottom - bounds.bottom + 8 : r.top - bounds.top + 4;
+      return shelf.scrollTop;
+    }, edge);
+    await settle(p);
+    assert.equal(await p.evaluate(() => stack.element.scrollTop), manual, "preserve manual scrolling");
+    if (edge === "bottom") await verify(large, edge);
+    else assert.equal(await original.evaluate((el) =>
+      el.getBoundingClientRect().top < stack.element.getBoundingClientRect().top), true);
+    await verify(compact, edge);
+    await verify(large, edge);
+  }
+  await p.locator(".main-content").evaluate((el) => { el.scrollTop = 0; });
+  await p.locator("#content-action").focus();
+  const manual = await p.evaluate(() => (stack.element.scrollTop = 120));
+  await p.setViewportSize(compact);
+  await check(p);
+  assert.equal(await p.evaluate(() => document.activeElement.id), "content-action");
+  assert.equal(await p.evaluate(() => stack.element.scrollTop), manual, "outside focus leaves shelf alone");
+  assert.deepEqual(await p.evaluate(() => actions), []);
+  await p.setViewportSize(initial);
+  await check(p);
+};
 const checkDesktopDirections = async (p) => {
   const initial = p.viewportSize();
   for (const [dir, width, collapsed, left, right] of [
@@ -221,6 +281,7 @@ try {
         assert.ok(Math.abs(app.y - full.top - full.published) < 1);
         assert.ok(Math.abs(app.height - (scenario.height - app.y)) < 1);
       }
+      await checkFocusedResize(p);
       await hit(p, "#content-action");
       await hit(p, scenario.collapsed ? "#toolbar-action" : "#nav-action");
       // Keyboard tabbing must reveal the last action inside the scroll container.

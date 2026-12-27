@@ -789,7 +789,7 @@ export class PanelLayoutManager implements AppModule {
   private gridIntelligenceLoader: GridIntelligenceLoaderHandle | null = null;
   private _openDisasterLifelines: ((target: WeatherSavedPlaceActionTarget) => void) | null = null;
   private cmdkPanel: CommandPalettePanel | null = null;
-  private _onCmdkToggle: (() => void) | null = null;
+  private _onCmdkToggle: ((event: Event) => void) | null = null;
   private _onOpenDiagnostics: (() => void) | null = null;
   private shortcuts: BootstrapHandles | null = null;
   private helpOverlay: HelpOverlay | null = null;
@@ -1590,7 +1590,7 @@ export class PanelLayoutManager implements AppModule {
  });
  this.cmdkPanel.mount(document.body);
  if (this._onCmdkToggle) document.removeEventListener('cb:toggle-cmdk', this._onCmdkToggle);
- this._onCmdkToggle = () => this.cmdkPanel?.toggle();
+ this._onCmdkToggle = (event) => this.cmdkPanel?.toggle((event as CustomEvent<{ launcher?: HTMLElement } | null>).detail?.launcher);
  document.addEventListener('cb:toggle-cmdk', this._onCmdkToggle);
 
  // Library (Phase 2 UI re-imagination) — browsable panel catalog. Mounted

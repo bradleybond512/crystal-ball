@@ -76,7 +76,7 @@ export class CommandPalettePanel {
   private mountGeneration = 0;
   private catalogState: 'idle' | 'loading' | 'ready' | 'failed';
   private catalogLoad: Promise<BuiltinCatalogModule> | null = null;
-  private helpOpener: HTMLElement | null = null;
+  private cancelOpener: { element: HTMLElement; source: 'help' | 'home' } | null = null;
 
   constructor(opts: CommandPalettePanelOptions = {}) {
     this.registry = opts.registry ?? getCommandRegistry();
@@ -147,7 +147,7 @@ export class CommandPalettePanel {
   /** Remove the overlay from the DOM. */
   unmount(): void {
     document.removeEventListener('cb:palette-search-scope', this.onScope);
-    this.helpOpener = null;
+    this.cancelOpener = null;
     this.hide();
     this.mounted = false;
     this.mountGeneration++;
@@ -164,10 +164,19 @@ export class CommandPalettePanel {
   /** Current root element — exposed for tests + integration wiring. */
   element(): HTMLElement { return this.overlay; }
 
-  toggle(): void { if (this.visible) this.hide(); else this.show(); }
+  toggle(launcher?: HTMLElement): void { if (this.visible) this.hide(); else this.show(launcher); }
 
   private canRestoreHelp(opener: HTMLElement): boolean {
     return opener.matches('.help-overlay .help-close, .help-overlay .help-body') && this.canFocus(opener);
+  }
+
+  private canRestoreHome(launcher: HTMLElement): boolean {
+    const current = document.querySelector(
+      'body.home-shell-active > .home-shell:not([hidden]) button.home-shell-cmdk[data-action="cmdk"]',
+    );
+    if (launcher !== current || !this.canFocus(launcher) || launcher.closest('[aria-disabled="true"]')) return false;
+    const { left, top, width, height } = launcher.getBoundingClientRect();
+    return width > 0 && height > 0 && launcher.contains(document.elementFromPoint(left + width / 2, top + height / 2));
   }
 
   private canFocus(element: HTMLElement): boolean {
@@ -180,11 +189,16 @@ export class CommandPalettePanel {
     return true;
   }
 
-  show(): void {
+  show(launcher?: HTMLElement): void {
     if (!this.mounted || !this.overlay.isConnected) return;
     if (!this.visible) {
       const active = document.activeElement;
-      this.helpOpener = active instanceof HTMLElement && this.canRestoreHelp(active) ? active : null;
+      this.cancelOpener = null;
+      if (active instanceof HTMLElement && this.canRestoreHelp(active)) {
+        this.cancelOpener = { element: active, source: 'help' };
+      } else if (launcher instanceof HTMLElement && this.canRestoreHome(launcher)) {
+        this.cancelOpener = { element: launcher, source: 'home' };
+      }
     }
     const fromScope = this.scope !== null;
     this.clearScope();
@@ -207,19 +221,24 @@ export class CommandPalettePanel {
     }, 0);
   }
 
+  private ownsFocus(): boolean {
+    return document.activeElement === document.body || this.overlay.contains(document.activeElement);
+  }
+
   hide(): void {
     this.cancelFilter();
     if (this.focusTimer !== null) clearTimeout(this.focusTimer);
     this.focusTimer = null;
-    const opener = this.helpOpener;
-    this.helpOpener = null;
-    const active = document.activeElement;
-    const ownsFocus = active === document.body || this.overlay.contains(active);
+    const opener = this.cancelOpener;
+    this.cancelOpener = null;
+    const owned = this.ownsFocus();
     this.visible = false;
     this.overlay.hidden = true;
     this.clearScope();
-    if (opener && ownsFocus && this.canRestoreHelp(opener)) {
-      opener.focus({ preventScroll: true });
+    if (!opener || !owned || this.visible || !this.ownsFocus()) return;
+    const { element, source } = opener;
+    if (source === 'help' ? this.canRestoreHelp(element) : this.canRestoreHome(element)) {
+      element.focus({ preventScroll: true });
     }
   }
 
@@ -227,10 +246,10 @@ export class CommandPalettePanel {
     if (!this.mounted || !this.overlay.isConnected || !(event instanceof CustomEvent)) return;
     const scope = (event as CustomEvent<{ scope?: unknown }>).detail?.scope;
     if (scope !== 'alerts' && scope !== 'situations') return;
-    const opener = this.helpOpener;
-    this.helpOpener = null;
+    const opener = this.cancelOpener;
+    this.cancelOpener = null;
     this.hide();
-    this.helpOpener = opener;
+    this.cancelOpener = opener;
     this.scope = scope;
     this.visible = true;
     this.overlay.hidden = false;
@@ -448,14 +467,14 @@ export class CommandPalettePanel {
       }
       return;
     }
-    const opener = this.helpOpener;
+    const opener = this.cancelOpener;
     const generation = this.mountGeneration;
-    this.helpOpener = null;
+    this.cancelOpener = null;
     this.hide();
     try {
       result.command.action();
-      if (opener && this.scope && this.visible && generation === this.mountGeneration && !this.helpOpener) {
-        this.helpOpener = opener;
+      if (opener && this.scope && this.visible && generation === this.mountGeneration && !this.cancelOpener) {
+        this.cancelOpener = opener;
       }
     } catch {
       // Swallow — a faulty action must not strand the palette open.

@@ -2556,6 +2556,15 @@ Evidence: [#2171](https://github.com/bradleybond512/crystal-ball/pull/2171) chec
 Exit condition: In a signed Mac build with VoiceOver, open Help and press Command+1 with focus on Close and on the shortcut list. Verify the grid and focus remain in place. Dismiss Help and check the same shortcut navigates once to the first sidebar panel.
 Review after: 2026-12-28
 
+### UX-225 — Return focus to the Home command button after cancellation
+
+Activate the Home command button with Enter or Space and dismiss the palette with Escape. Focus falls to the document body even when the original button remains available. Verify scoped searches and Back as well as ordinary dismissal.
+
+Status: MONITOR
+Evidence: [#2172](https://github.com/bradleybond512/crystal-ball/pull/2172) checks keyboard and pointer activation, ordinary and scoped cancellation, dismissal after Back and successful command destinations.
+Exit condition: In a signed Mac build with VoiceOver, open the palette from the Home command button and cancel with Escape. Verify that focus returns to the same button. Repeat with a pointer, a scoped search and Back. Run a command and verify focus stays at its destination.
+Review after: 2026-12-28
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -2993,6 +3002,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-222 | Keep keyboard focus inside Analyst HUD preferences | MONITOR | [#2169](https://github.com/bradleybond512/crystal-ball/pull/2169) checks preferences navigation, focus across redraws and dismissal. Signed Mac and VoiceOver checks remain open. |
 | UX-223 | Keep focus in the command palette after search settles | MONITOR | [#2170](https://github.com/bradleybond512/crystal-ball/pull/2170) checks keyboard traversal at both ends of the command palette. Signed Mac and VoiceOver checks remain open. |
 | UX-224 | Keep numbered panel shortcuts from moving the grid behind Help | MONITOR | [#2171](https://github.com/bradleybond512/crystal-ball/pull/2171) checks panel shortcuts with Help visible and dismissed. Signed Mac and VoiceOver checks remain open. |
+| UX-225 | Return focus to the Home command button after cancellation | MONITOR | [#2172](https://github.com/bradleybond512/crystal-ball/pull/2172) checks return focus after Home command cancellation. Signed Mac and VoiceOver checks remain open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

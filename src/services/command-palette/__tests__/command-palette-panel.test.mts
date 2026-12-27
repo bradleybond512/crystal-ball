@@ -1511,3 +1511,91 @@ test('Escape from focused Back restores Help even when clearing the scope remove
   assert.equal(h.panel.isVisible(), false);
   assert.ok(document.activeElement === close);
 });
+
+test('ordinary Tab wraps only at the settled input and last available result', t => {
+  const { panel, counts } = buildPanel();
+  t.after(() => panel.unmount());
+  panel.show();
+  const input = panel.element().querySelector('input')!;
+  const rows = panel.element().querySelectorAll<HTMLButtonElement>('[data-command-id]');
+  assert.equal(rows.length, 3);
+  assert.equal(pressListKey(input, 'Tab').prevented, false);
+  assert.equal(pressListKey(rows[0]!, 'Tab', { shiftKey: true }).prevented, false);
+  assert.equal(pressListKey(rows[1]!, 'Tab').prevented, false);
+  assert.equal(pressListKey(rows[2]!, 'Tab', { shiftKey: true }).prevented, false);
+  for (let i = 2; i >= 0; i--) {
+    assert.deepEqual(pressListKey(input, 'Tab', { shiftKey: true }), consumed);
+    assert.ok(document.activeElement === rows[i]);
+    assert.deepEqual(pressListKey(rows[i]!, 'Tab'), consumed);
+    assert.ok(document.activeElement === input);
+    if (i === 2) rows[i]!.disabled = true;
+    else rows[i]!.hidden = true;
+  }
+  assert.deepEqual(counts(), { a: 0, b: 0, c: 0 });
+});
+
+test('ordinary Tab stays on loading search and wraps Retry without starting a new request', async t => {
+  t.mock.method(console, 'error', () => {});
+  const panel = new DeferredCatalogPanel(createCommandRegistry());
+  panel.mount(document.body);
+  t.after(() => panel.unmount());
+  panel.show();
+  const input = panel.element().querySelector('input')!;
+  assert.deepEqual(pressListKey(input, 'Tab'), consumed);
+  assert.ok(document.activeElement === input);
+  await panel.rejectCatalog(new Error('Offline'));
+  const retry = panel.element().querySelector<HTMLButtonElement>('[data-action="retry-builtin-catalog"]')!;
+  assert.equal(pressListKey(input, 'Tab').prevented, false);
+  assert.equal(pressListKey(retry, 'Tab', { shiftKey: true }).prevented, false);
+  assert.deepEqual(pressListKey(input, 'Tab', { shiftKey: true }), consumed);
+  assert.ok(document.activeElement === retry);
+  assert.deepEqual(pressListKey(retry, 'Tab'), consumed);
+  assert.ok(document.activeElement === input);
+  assert.equal(panel.requests.length, 1);
+});
+
+test('ordinary empty search gives only a genuinely overflowing list a keyboard scroll stop', t => {
+  const h = staleQueryFixture(t);
+  h.type('missing command');
+  t.mock.timers.tick(50);
+  const list = h.panel.element().querySelector<HTMLElement>('.cmdk-v2-list')!;
+  assert.equal(list.querySelector('button'), null);
+  let height = 0;
+  Object.defineProperties(list, { clientHeight: { get: () => height }, scrollHeight: { value: 100 } });
+  for (height of [0, 100, 40]) {
+    for (const shiftKey of [false, true]) {
+      assert.deepEqual(pressListKey(h.input, 'Tab', { shiftKey }), consumed);
+      if (height === 40) {
+        assert.ok(document.activeElement === list);
+        assert.equal(pressListKey(list, 'PageDown').prevented, false);
+        assert.deepEqual(pressListKey(list, 'Tab', { shiftKey }), consumed);
+      }
+      assert.ok(document.activeElement === h.input);
+    }
+  }
+  assert.deepEqual(h.calls, []);
+});
+
+test('ordinary Tab respects modifiers, IME, prior cancellation, pending reverse and external focus', t => {
+  const h = staleQueryFixture(t);
+  const row = h.stale.closest('button')!;
+  for (const [target, shiftKey] of [[h.input, true], [row, false]] as const) {
+    for (const modifier of ['ctrlKey', 'altKey', 'metaKey', 'isComposing']) {
+      assert.equal(pressListKey(target, 'Tab', { shiftKey, [modifier]: true }).prevented, false);
+      assert.ok(document.activeElement === target);
+    }
+    assert.equal(pressListKey(target, 'Tab', { shiftKey }, true).reachedDocument, true);
+    assert.ok(document.activeElement === target);
+  }
+  h.type('Open');
+  assert.equal(pressListKey(h.input, 'Tab', { shiftKey: true }).prevented, false);
+  assert.ok(document.activeElement === h.input && row.isConnected);
+  t.mock.timers.tick(50);
+  const outside = document.createElement('button');
+  document.body.append(outside);
+  t.after(() => outside.remove());
+  outside.focus();
+  assert.equal(h.press('Tab', { shiftKey: true }).defaultPrevented, false);
+  assert.ok(document.activeElement === outside);
+  assert.deepEqual(h.calls, []);
+});

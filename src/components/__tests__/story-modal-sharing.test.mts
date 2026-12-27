@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import type { StoryData } from '../../services/story-data';
+
+const rendererModule = 'data:text/javascript,' + encodeURIComponent(`
+  export const renderer = { run() { throw Error('Unexpected render'); } };
+  export const renderStoryToCanvas = data => renderer.run(data);
+`);
+const { renderer } = await import(rendererModule);
 
 async function storyFixture(t: TestContext) {
   const browser = new Window({ url: 'http://localhost:3000/' });
@@ -15,10 +22,20 @@ async function storyFixture(t: TestContext) {
     canShare: () => true,
     clipboard: { write: async () => { effects.push('image'); }, writeText: async () => { effects.push('link'); } },
   }, configurable: true });
-  // Leave rendering pending: dispatching share clicks must still be harmless.
-  Object.defineProperty(globalThis, 'requestAnimationFrame', { value: () => 1, configurable: true });
+  const frames: FrameRequestCallback[] = [];
+  Object.defineProperty(globalThis, 'requestAnimationFrame', {
+    value: (callback: FrameRequestCallback) => frames.push(callback), configurable: true,
+  });
   browser.open = (() => { effects.push('open'); return null; }) as typeof browser.open;
-  const { openStoryModal, closeStoryModal } = await import('../StoryModal');
+  const hook = registerHooks({
+    resolve(specifier, context, next) {
+      if (specifier === '@/services/story-renderer' && context.parentURL?.endsWith('/StoryModal.ts')) {
+        return { url: rendererModule, shortCircuit: true };
+      }
+      return next(specifier, context);
+    },
+  });
+  const { openStoryModal, closeStoryModal } = await import('../StoryModal').finally(() => hook.deregister());
   const data: StoryData = {
     countryCode: 'US', countryName: 'United States', cii: null, news: [], theater: null,
     markets: [], convergence: null,
@@ -38,7 +55,8 @@ async function storyFixture(t: TestContext) {
     browser.document.activeElement!.dispatchEvent(event);
     return event.defaultPrevented;
   }
-  return { browser, open: () => openStoryModal(data), effects, key };
+  const frame = () => frames.splice(0).forEach(callback => callback(0));
+  return { browser, open: (story = data) => openStoryModal(story), effects, key, frame, data };
 }
 
 test('disabled story actions cannot open, share or copy, and local PNG save stays enabled', async t => {
@@ -141,4 +159,107 @@ test('Story ignores held Enter on Close and permits fresh Enter and Space', asyn
   assert.equal(key(' '), false);
   close.click();
   assert.ok(document.activeElement === preview);
+});
+
+async function deferredStory(t: TestContext) {
+  const fixture = await storyFixture(t);
+  const renders: Array<{ data: StoryData; resolve: (canvas: { toDataURL: () => string }) => void; reject: (error: Error) => void }> = [];
+  t.mock.method(renderer, 'run', (data: StoryData) => new Promise((resolve, reject) => {
+    renders.push({ data, resolve, reject });
+  }));
+  const encoded: number[] = [];
+  const image = (index: number) => 'data:image/png;base64,' + btoa('synthetic-' + index);
+  const finish = async (index: number, outcome: 'success' | 'rejection' = 'success') => {
+    const render = renders[index]!;
+    if (outcome === 'rejection') render.reject(new Error('Synthetic render failure'));
+    else render.resolve({ toDataURL: () => { encoded.push(index); return image(index); } });
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  const current = () => document.querySelector<HTMLElement>('.story-modal-overlay')!;
+  const ready = (index: number) => {
+    const img = current().querySelector<HTMLImageElement>('.story-image')!;
+    assert.equal(img.src, image(index));
+    assert.equal(img.alt, renders[index]!.data.countryName + ' Intelligence Story');
+    assert.equal(current().querySelector<HTMLElement>('.story-share-bar')!.style.display, 'flex');
+  };
+  return { ...fixture, renders, encoded, finish, current, ready };
+}
+
+test('Story skips obsolete frames before starting a render', async t => {
+  const { open, frame, renders, data, finish, ready } = await deferredStory(t);
+  open();
+  const next = { ...data, countryCode: 'XB', countryName: 'Beta' };
+  open(next);
+  frame();
+  assert.deepEqual(renders.map(render => render.data), [next]);
+  await finish(0);
+  ready(0);
+});
+
+for (const phase of ['pending', 'ready']) {
+  for (const outcome of ['success', 'rejection'] as const) {
+    test(`Story ignores late ${outcome} while an identical replacement is ${phase}`, async t => {
+      const { open, frame, renders, encoded, finish, current, ready } = await deferredStory(t);
+      open();
+      frame();
+      open();
+      frame();
+      assert.equal(renders.length, 2);
+      assert.ok(renders[0]!.data === renders[1]!.data);
+      if (phase === 'ready') {
+        await finish(1);
+        ready(1);
+      }
+      const replacement = current();
+      const close = replacement.querySelector('.story-close-x');
+      const before = replacement.innerHTML;
+      await finish(0, outcome);
+      assert.ok(current() === replacement && document.activeElement === close);
+      assert.equal(replacement.innerHTML, before);
+      assert.ok(!encoded.includes(0));
+      if (phase === 'pending') await finish(1);
+      ready(1);
+    });
+  }
+}
+
+test('Story does not encode a late canvas after closing', async t => {
+  const { open, frame, current, finish, encoded } = await deferredStory(t);
+  open();
+  frame();
+  current().querySelector<HTMLButtonElement>('.story-close-x')!.click();
+  await finish(0);
+  assert.equal(current(), null);
+  assert.deepEqual(encoded, []);
+});
+
+for (const action of ['Close', 'Save']) {
+  test(`detached Story ${action} cannot act on a replacement`, async t => {
+    const { browser, open, frame, current, finish, ready, effects } = await deferredStory(t);
+    const download = t.mock.method(browser.HTMLAnchorElement.prototype, 'click', () => {});
+    open();
+    frame();
+    await finish(0);
+    const old = current().querySelector<HTMLButtonElement>(action === 'Close' ? '.story-close-x' : '.story-save')!;
+    open();
+    frame();
+    await finish(1);
+    const replacement = current();
+    assert.ok(!old.isConnected);
+    old.click();
+    assert.equal(download.mock.callCount(), 0);
+    assert.deepEqual(effects, []);
+    assert.ok(current() === replacement && document.activeElement === replacement.querySelector('.story-close-x'));
+    ready(1);
+  });
+}
+
+test('Story displays a current render failure with actions hidden', async t => {
+  const { open, frame, current, finish } = await deferredStory(t);
+  open();
+  frame();
+  await finish(0, 'rejection');
+  assert.ok(current().querySelector('.story-error')?.textContent);
+  assert.equal(current().querySelector<HTMLElement>('.story-share-bar')!.style.display, 'none');
+  assert.ok(document.activeElement === current().querySelector('.story-close-x'));
 });

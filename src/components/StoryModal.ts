@@ -95,6 +95,7 @@ export function openStoryModal(data: StoryData): void {
  </div>
   `;
 
+  const owner = modalEl;
   modalEl.addEventListener('click', (e) => {
  if (e.target === modalEl) closeStoryModal();
   });
@@ -102,8 +103,12 @@ export function openStoryModal(data: StoryData): void {
   close?.addEventListener('keydown', event => {
     if (event.key === 'Enter' && event.repeat) event.preventDefault();
   });
-  close?.addEventListener('click', closeStoryModal);
-  modalEl.querySelector('.story-save')?.addEventListener('click', downloadStory);
+  close?.addEventListener('click', () => {
+    if (modalEl === owner) closeStoryModal();
+  });
+  modalEl.querySelector('.story-save')?.addEventListener('click', () => {
+    if (modalEl === owner) downloadStory();
+  });
   modalEl.querySelector('.story-whatsapp')?.addEventListener('click', () => {
  if (currentData) {
  void shareWhatsApp(currentData);
@@ -136,16 +141,18 @@ export function openStoryModal(data: StoryData): void {
   if (!hasHigherOwner()) close?.focus({ preventScroll: true });
 
   requestAnimationFrame(() => {
- if (!modalEl) return;
- void renderAndDisplay(data).catch(() => {
- const content = modalEl?.querySelector('.story-modal-content');
+ if (modalEl !== owner) return;
+ void renderAndDisplay(data, owner).catch(() => {
+ if (modalEl !== owner) return;
+ const content = modalEl.querySelector('.story-modal-content');
  if (content) content.innerHTML = `<div class="story-error">${t('modals.story.error')}</div>`;
  });
   });
 }
 
-async function renderAndDisplay(data: StoryData): Promise<void> {
+async function renderAndDisplay(data: StoryData, owner: HTMLElement): Promise<void> {
   const canvas = await renderStoryToCanvas(data);
+  if (modalEl !== owner) return;
   currentDataUrl = canvas.toDataURL('image/png');
 
   const binStr = atob(currentDataUrl.split(',')[1] ?? '');
@@ -153,7 +160,7 @@ async function renderAndDisplay(data: StoryData): Promise<void> {
   for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.codePointAt(i) ?? 0;
   currentBlob = new Blob([bytes], { type: 'image/png' });
 
-  const content = modalEl?.querySelector('.story-modal-content');
+  const content = modalEl.querySelector('.story-modal-content');
   if (content) {
  content.innerHTML = '';
  const img = document.createElement('img');
@@ -163,7 +170,7 @@ async function renderAndDisplay(data: StoryData): Promise<void> {
  content.append(img);
   }
 
-  const shareBar = modalEl?.querySelector('.story-share-bar') as HTMLElement;
+  const shareBar = modalEl.querySelector<HTMLElement>('.story-share-bar');
   if (shareBar) shareBar.style.display = 'flex';
 }
 

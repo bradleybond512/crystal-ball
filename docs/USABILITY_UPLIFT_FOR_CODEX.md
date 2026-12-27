@@ -2768,7 +2768,7 @@ Review after: 2026-12-31
 The Story Close button can sit above the viewport once an image loads. Keep it visible and reachable without covering the image or losing access to the footer.
 
 Status: MONITOR
-Evidence: [#2204](https://github.com/bradleybond512/crystal-ball/pull/2204) covers Close and Save geometry, scrolling and keyboard dismissal in compact windows.
+Evidence: [#2245](https://github.com/bradleybond512/crystal-ball/pull/2245) covers Close and Save geometry, scrolling and keyboard dismissal in compact windows.
 Exit condition: On a signed Mac, verify Story at compact and enlarged text sizes, checking that Close and Save remain reachable in both reading directions.
 Review after: 2026-12-31
 
@@ -3232,7 +3232,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-245 | Keep Home open when dismissing map details | MONITOR | [#2242](https://github.com/bradleybond512/crystal-ball/pull/2242) covers map dismissal in both listener orders. Signed Mac verification remains open. |
 | UX-246 | Keep keyboard focus in the foreground Story dialog | MONITOR | [#2243](https://github.com/bradleybond512/crystal-ball/pull/2243) covers Story focus and Library keyboard handling. Signed Mac verification remains open. |
 | UX-252 | Keep focused warning controls visible on resize | MONITOR | [#2244](https://github.com/bradleybond512/crystal-ball/pull/2244) covers focused warning controls. Signed Mac verification remains open. |
-| UX-247 | Keep Story controls reachable in compact windows | MONITOR | [#2204](https://github.com/bradleybond512/crystal-ball/pull/2204) covers Close and Save geometry, scrolling and keyboard dismissal in compact windows. Signed Mac verification remains open. |
+| UX-247 | Keep Story controls reachable in compact windows | MONITOR | [#2245](https://github.com/bradleybond512/crystal-ball/pull/2245) covers Close and Save geometry, scrolling and keyboard dismissal in compact windows. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

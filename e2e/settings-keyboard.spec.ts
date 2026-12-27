@@ -1008,25 +1008,72 @@ for (const home of [false, true]) {
   }
 }
 
+async function mountGroupedCommands(page: Page) {
+  await mountLayeredSurfaces(page, true);
+  await page.evaluate(() => {
+    const { paletteRegistry: registry } = window as unknown as {
+      paletteRegistry: import('../src/services/command-palette/command-registry').CommandRegistry;
+    };
+    registry.clear();
+    for (const category of ['navigation', 'panel', 'action', 'search'] as const) {
+      for (const index of [1, 2]) {
+        const id = `${category}-${index}`;
+        registry.register({
+          id, category, title: `Command ${id}`, subtitle: 'Keyboard navigation fixture', keywords: [],
+          action: () => { document.body.dataset.executed = id; },
+        });
+      }
+    }
+  });
+}
+
+for (const mode of ['selection', 'Tab focus']) {
+  test(`Command palette reveals the Enter target after shrinking (${mode})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 720 });
+    await mountGroupedCommands(page);
+    const before = await scrollSnapshot(page);
+    expect(before.home).toBeGreaterThan(0);
+    await page.keyboard.press('Meta+k');
+    const input = page.locator('.cmdk-v2-input');
+    const rows = page.locator('.cmdk-v2-row');
+    await expect(input).toBeFocused();
+    await expect(rows).toHaveCount(8);
+    const tabbed = mode === 'Tab focus';
+    for (let i = 0; i < (tabbed ? 8 : 7); i++) await page.keyboard.press(tabbed ? 'Tab' : 'ArrowDown');
+    const target = rows.last();
+    await expect(target).toHaveAttribute('data-command-id', 'search-2');
+    const original = await target.evaluateHandle(row => ({ row, focus: document.activeElement }));
+    const measure = () => original.evaluate(({ row, focus }) => {
+      const list = row.parentElement!.getBoundingClientRect();
+      const r = row.getBoundingClientRect();
+      return {
+        sameFocus: document.activeElement === focus,
+        full: r.top >= list.top - 0.5 && r.bottom <= list.bottom + 0.5,
+        hit: row.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)),
+      };
+    });
+    const active = tabbed ? rows.first() : target;
+    const focused = tabbed ? target : input;
+    await expect(active).toHaveAttribute('aria-selected', 'true');
+    await expect(focused).toBeFocused();
+    const visible = { sameFocus: true, full: true, hit: true };
+    expect(await measure()).toEqual(visible);
+    await page.setViewportSize({ width: 600, height: 360 });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    expect(await measure(), `visible Enter target after shrinking (${mode})`).toEqual(visible);
+    await expect(active).toHaveAttribute('aria-selected', 'true');
+    await expect(focused).toBeFocused();
+    expect(await scrollSnapshot(page)).toEqual(before);
+    await page.keyboard.press('Enter');
+    await expect(input).toBeHidden();
+    await expect(page.locator('body')).toHaveAttribute('data-executed', 'search-2');
+  });
+}
+
 for (const size of [{ width: 1200, height: 720 }, { width: 600, height: 360 }]) {
   test(`Command palette arrow navigation reveals grouped results at ${size.width}px`, async ({ page }) => {
     await page.setViewportSize(size);
-    await mountLayeredSurfaces(page, true);
-    await page.evaluate(() => {
-      const { paletteRegistry: registry } = window as unknown as {
-        paletteRegistry: import('../src/services/command-palette/command-registry').CommandRegistry;
-      };
-      registry.clear();
-      for (const category of ['navigation', 'panel', 'action', 'search'] as const) {
-        for (const index of [1, 2]) {
-          const id = `${category}-${index}`;
-          registry.register({
-            id, category, title: `Command ${id}`, subtitle: 'Keyboard navigation fixture', keywords: [],
-            action: () => { document.body.dataset.executed = id; },
-          });
-        }
-      }
-    });
+    await mountGroupedCommands(page);
     const before = await scrollSnapshot(page);
     expect(before.home).toBeGreaterThan(0);
     const input = page.locator('.cmdk-v2-input');
@@ -1070,6 +1117,7 @@ for (const size of [{ width: 1200, height: 720 }, { width: 600, height: 360 }]) 
     await page.keyboard.press('Enter');
     await expect(input).toBeHidden();
     await expect(page.locator('body')).toHaveAttribute('data-executed', 'search-2');
+    await expect(input).not.toBeFocused();
     await page.keyboard.press('Meta+k');
     await expect(input).toHaveValue('');
     await checkSelection(0);

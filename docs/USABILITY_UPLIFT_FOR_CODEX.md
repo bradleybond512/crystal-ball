@@ -2817,6 +2817,15 @@ Evidence: [#2250](https://github.com/bradleybond512/crystal-ball/pull/2250) test
 Exit condition: On a signed Mac, focus the last control on each rail and narrow the window. Check that the control stays visible, then repeat with VoiceOver.
 Review after: 2026-12-31
 
+### UX-254 — Keep the selected command visible after resizing
+
+Shrinking the window can hide a command that Enter will still run. Reveal the selection or focused command without moving focus or scrolling the page.
+
+Status: MONITOR
+Evidence: [#2251](https://github.com/bradleybond512/crystal-ball/pull/2251) checks visibility of the selected command and a separately focused row when the palette shrinks.
+Exit condition: On a signed Mac, shrink a window with the last command selected, then repeat with the last row focused by Tab. Verify Enter runs the visible command with VoiceOver.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3283,6 +3292,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-250 | Keep data center details readable below long titles | MONITOR | [#2248](https://github.com/bradleybond512/crystal-ball/pull/2248) covers compact data center details. Signed Mac verification remains open. |
 | UX-251 | Keep map sheets open while scrolling back to the top | MONITOR | [#2249](https://github.com/bradleybond512/crystal-ball/pull/2249) covers touch scrolling in map sheets. Signed Mac verification remains open. |
 | UX-253 | Keep focused rail controls visible as space narrows | MONITOR | [#2250](https://github.com/bradleybond512/crystal-ball/pull/2250) covers focused rail controls. Signed Mac verification remains open. |
+| UX-254 | Keep the selected command visible after resizing | MONITOR | [#2251](https://github.com/bradleybond512/crystal-ball/pull/2251) covers palette resizing. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

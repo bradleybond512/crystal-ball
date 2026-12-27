@@ -439,6 +439,7 @@ test('a delayed Library panel respects a newer focus owner and yields Escape to 
   for (const owner of ['help-overlay', 'cmdk-v2-overlay', 'library-overlay', 'setup-wizard-overlay', 'analyst-hud']) {
     overlay.className = owner;
     assert.equal(escape(), false, owner);
+    assert.equal(pressEscape(true), false, owner);
     assert.ok(host.isOpen());
   }
   overlay.tabIndex = -1;
@@ -1809,6 +1810,60 @@ async function dossierFixture() {
   return { dossier, drawer, launcher, other, open, escape };
 }
 
+function pressEscape(repeat = false) {
+  const event = new KeyboardEvent('keydown', { key: 'Escape', repeat, bubbles: true, cancelable: true });
+  document.activeElement!.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+test('a held Escape leaves the focused Library panel mounted until a fresh press', async t => {
+  const { host, library, panel, frame, action, grid } = await focusHost();
+  t.after(() => host.destroy());
+  library.focus();
+  assert.ok(await host.open('comms-plan', library));
+  action.focus();
+  for (let i = 0; i < 2; i++) {
+    assert.equal(pressEscape(true), true, 'the panel consumes repeated Escape');
+    assert.ok(host.isOpen() && frame.contains(panel) && !frame.hasAttribute('inert'));
+    assert.ok(document.activeElement === action);
+  }
+  assert.ok(pressEscape());
+  assert.equal(host.isOpen(), false);
+  assert.ok(grid.firstElementChild === panel && panel.classList.contains('span-2'));
+  assert.ok(document.activeElement === library);
+});
+
+test('a held Escape leaves the Dossier and focused question in place until a fresh press', async t => {
+  const { dossier, drawer, launcher, open } = await dossierFixture();
+  t.after(() => dossier.destroy());
+  open();
+  const input = drawer.querySelector<HTMLInputElement>('.hs-dossier-ask input')!;
+  input.value = 'Fixture question';
+  input.focus();
+  for (let i = 0; i < 2; i++) {
+    assert.equal(pressEscape(true), true, 'the Dossier consumes repeated Escape');
+    assert.ok(dossier.isOpen() && drawer.contains(input) && !drawer.hasAttribute('inert'));
+    assert.ok(document.activeElement === input);
+    assert.equal(input.value, 'Fixture question');
+  }
+  assert.ok(pressEscape());
+  assert.equal(dossier.isOpen(), false);
+  assert.ok(document.activeElement === launcher);
+});
+
+test('Home ignores held Escape on a briefing row and hides on a fresh press', async t => {
+  const { shell, row } = await briefingFixture();
+  t.after(() => shell.destroy());
+  for (let i = 0; i < 2; i++) {
+    assert.equal(pressEscape(true), false);
+    assert.ok(shell.isVisible() && document.body.classList.contains('home-shell-active'));
+    assert.ok(document.activeElement === row);
+  }
+  assert.equal(pressEscape(), false);
+  assert.equal(shell.isVisible(), false);
+  assert.equal(document.body.classList.contains('home-shell-active'), false);
+});
+
 test('Dossier restores on Close and scrim but not internal close, command replacement or teardown', async () => {
   const { dossier, drawer, launcher, open, escape } = await dossierFixture();
   for (const selector of ['.hs-dossier-actions [data-action="close"]', '.hs-dossier-scrim']) {
@@ -1847,6 +1902,7 @@ test('Dossier yields Escape to higher overlays and preserves newer focus', async
   for (const name of ['help-overlay', 'digest-overlay', 'library-overlay', 'cmdk-v2-overlay', 'hs-focus--open', 'analyst-hud']) {
     owner.className = name;
     assert.equal(escape(), false, name);
+    assert.equal(pressEscape(true), false, name);
     assert.ok(dossier.isOpen());
   }
   owner.tabIndex = -1;

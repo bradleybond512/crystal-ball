@@ -385,3 +385,90 @@ for (const scenario of briefCases) test(`Country Brief lint parity: ${scenario.n
     assert.deepEqual(Object.keys(data), ['at', 'level', 'cat', 'msg'], 'no raw error or context payload');
   }
 });
+
+const countryIntel = ts.transpileModule(readFileSync(new URL('../country-intel.ts', import.meta.url), 'utf8'), {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+}).outputText;
+
+function countryBriefFixture() {
+  type Geo = { code: string; country: string } | null;
+  const requests: ((value: Geo) => void)[] = [];
+  const events: string[] = [];
+  class Page {
+    code: string | null = null;
+    close!: () => void;
+    onClose(fn: () => void) { this.close = fn; }
+    setShareStoryHandler() {}
+    setExportImageHandler() {}
+    showLoading() { this.code = 'loading'; }
+    show(_name: string, code: string) { this.code = code; }
+    hide() { this.code = null; this.close(); }
+    getCode() { return this.code; }
+    getTimelineMount() { return null; }
+    updateStock() {}
+    updateMarkets() {}
+    updateInfrastructure() {}
+    updateBrief() {}
+  }
+  const deps = {
+    CountryBriefPage: Page,
+    reverseGeocode: () => new Promise<Geo>(resolve => requests.push(resolve)),
+    getCountryAtCoordinates: () => null, hasCountryGeometry: () => false,
+    TIER1_COUNTRIES: {}, calculateCII: () => [], getCountryData: () => null,
+    signalAggregator: { getCountryClusters: () => [], getRegionalConvergence: () => [] },
+    fetchCountryMarkets: async () => [],
+    fetchWorldBankProfile: async () => null,
+    MarketServiceClient: class { async getCountryStockIndex() { return { available: false }; } },
+    trackCountryBriefOpened: (code: string) => events.push('opened ' + code),
+  };
+  const exports: any = {};
+  new Function('require', 'exports', 'fetch', countryIntel)(
+    () => deps, exports, async () => ({ ok: false }),
+  );
+  const ctx = {
+    countryBriefPage: null as Page | null, allNews: [], latestClusters: [], intelligenceCache: {}, panels: {},
+    map: {
+      onCountryClicked() {},
+      setRenderPaused: (paused: boolean) => events.push('pause ' + paused),
+      highlightCountry: (code: string) => events.push('highlight ' + code),
+      clearCountryHighlight: () => events.push('clear'),
+    },
+  };
+  const manager = new exports.CountryIntelManager(ctx);
+  manager.init();
+  return { manager, ctx, events, requests };
+}
+
+for (const result of ['success', 'miss']) {
+  const geo = result === 'success' ? { code: 'ZZ', country: 'Testland' } : null;
+  for (const action of ['direct', 'destroy', 'reinit', 'close', 'latest', 'current']) {
+    test(`Country Brief geocoding ${result} after ${action}`, async () => {
+      const { manager, ctx, events, requests } = countryBriefFixture();
+      const old = manager.openCountryBrief(0, 0);
+      assert.equal(ctx.countryBriefPage?.code, 'loading');
+      assert.equal(requests.length, 1);
+      if (action === 'direct') await manager.openCountryBriefByCode('XZ', 'Otherland');
+      if (action === 'destroy' || action === 'reinit') manager.destroy();
+      if (action === 'reinit') manager.init();
+      if (action === 'close') ctx.countryBriefPage!.hide();
+      if (action === 'latest') {
+        const latest = manager.openCountryBrief(1, 1);
+        requests[1]!({ code: 'XZ', country: 'Otherland' });
+        await latest;
+      }
+      const before = events.length;
+      requests[0]!(geo);
+      const [outcome] = await Promise.allSettled([old]);
+      assert.equal(outcome.status, 'fulfilled', 'late geocoding must settle safely');
+      await nextTurn();
+      if (action === 'current') {
+        assert.equal(ctx.countryBriefPage?.code, geo?.code ?? null);
+        assert.ok(events.includes(geo ? 'highlight ZZ' : 'pause false'));
+        return;
+      }
+      const expected = action === 'destroy' ? undefined : action === 'close' || action === 'reinit' ? null : 'XZ';
+      assert.equal(ctx.countryBriefPage?.code, expected, 'stale geocoding changed the brief');
+      assert.equal(events.length, before, 'stale geocoding changed map or analytics');
+    });
+  }
+}

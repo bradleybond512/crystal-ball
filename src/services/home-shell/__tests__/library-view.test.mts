@@ -221,7 +221,7 @@ test('Library defers Tab and Escape to the palette and releases keys on hide and
 });
 
 test('holding Escape after palette dismissal leaves Library open until a fresh press', async t => {
-  const { overlay, close, key } = await library(t);
+  const { overlay, close, search, key } = await library(t);
   const { CommandPalettePanel } = await import('../../../components/CommandPalettePanel.ts');
   const { createCommandRegistry } = await import('../../command-palette/command-registry.ts');
   const palette = new CommandPalettePanel({ registry: createCommandRegistry() });
@@ -250,13 +250,90 @@ test('holding Escape after palette dismissal leaves Library open until a fresh p
     assert.equal(bubbles, 0);
     assert.ok(document.activeElement === afterDismissal);
   }
-  assert.equal(key('Tab'), false);
+  assert.equal(key('Tab'), true);
+  assert.ok(document.activeElement === search);
   assert.equal(key('Escape'), true);
   assert.equal(overlay.isVisible(), false);
   assert.equal(bubbles, 1);
   overlay.show();
   assert.equal(key('Tab', { repeat: true }), true);
   assert.ok(document.activeElement === close);
+});
+
+for (const from of ['body', 'hidden palette input']) {
+  test(`Library recovers both Tab directions from ${from} without overriding another dialog`, async t => {
+    const { search, close, buttons, outside, key } = await library(t);
+    const palette = document.createElement('div');
+    palette.className = 'cmdk-v2-overlay';
+    const input = document.createElement('input');
+    input.className = 'cmdk-v2-input';
+    palette.append(input);
+    document.body.append(palette);
+    const source = from === 'body' ? document.body : input;
+    const last = buttons().pop()!;
+    const dismiss = () => {
+      palette.hidden = false;
+      input.focus();
+      palette.hidden = true;
+      if (source === document.body) input.blur();
+      assert.ok(document.activeElement === source);
+    };
+    const owners = [
+      ['help-overlay', ''], ['active', 'unifiedSettingsModal'], ['active', 'savedPlaceModal'], ['story-modal-overlay', ''],
+    ].map(([className, id]) => {
+      const owner = document.createElement('div');
+      if (id) owner.id = id;
+      owner.className = className!;
+      owner.hidden = true;
+      document.body.append(owner);
+      return owner;
+    });
+    for (const shiftKey of [false, true]) {
+      outside.addEventListener('keydown', () => outside.blur(), { once: true });
+      outside.focus();
+      assert.equal(key('Tab', { shiftKey }), false);
+      assert.ok(document.activeElement === document.body);
+      dismiss();
+      window.addEventListener('keydown', event => event.preventDefault(), { capture: true, once: true });
+      assert.equal(key('Tab', { shiftKey }), true);
+      assert.ok(document.activeElement === source);
+      for (const modifier of ['ctrlKey', 'metaKey', 'altKey', 'isComposing']) {
+        assert.equal(key('Tab', { shiftKey, [modifier]: true }), false);
+      }
+      assert.ok(document.activeElement === source);
+      for (const owner of owners) {
+        owner.hidden = false;
+        assert.equal(key('Tab', { shiftKey }), false, owner.id || owner.className);
+        assert.ok(document.activeElement === source);
+        owner.hidden = true;
+      }
+      assert.equal(key('Tab', { shiftKey }), true);
+      assert.ok(document.activeElement === (shiftKey ? last : search));
+      assert.equal(key('Tab'), true);
+      assert.ok(document.activeElement === (shiftKey ? search : close));
+      outside.focus();
+      assert.equal(key('Tab', { shiftKey }), false);
+      assert.ok(document.activeElement === outside);
+    }
+  });
+}
+
+test('Library releases document Tab recovery on hide and teardown', async t => {
+  const { overlay, outside, key } = await library(t);
+  for (const release of [() => overlay.hide(), () => overlay.destroy()]) {
+    outside.focus();
+    outside.blur();
+    assert.ok(document.activeElement === document.body);
+    release();
+    assert.equal(key('Tab', { shiftKey: true }), false);
+    assert.ok(document.activeElement === document.body);
+    overlay.mount(document.body);
+    overlay.show();
+    outside.focus();
+    outside.blur();
+    assert.equal(key('Tab'), true);
+    assert.ok(document.activeElement === document.querySelector('.library-search'));
+  }
 });
 
 test('the palette Library command cannot open underneath visible Help', async t => {

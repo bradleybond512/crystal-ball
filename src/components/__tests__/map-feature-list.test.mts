@@ -373,3 +373,50 @@ test('null clears selection and closing or destroying releases only owned DOM', 
   assert.ok(fixture.container.querySelector('.map-feature-list-entry') === null, 'destroy removes the owned entry');
   assert.ok(fixture.container.querySelector('.map-controls') !== null, 'destroy preserves unrelated classic controls');
 });
+
+test('feature-list hotspot popup translates padded subtexts and renders unknown text literally', async t => {
+  const requests = t.mock.method(globalThis, 'fetch', async () => { throw new Error('unexpected fetch'); });
+  for (const [key, value] of Object.entries({
+    localStorage: happyWindow.localStorage,
+    sessionStorage: happyWindow.sessionStorage,
+    navigator: happyWindow.navigator,
+    location: happyWindow.location,
+    getComputedStyle: happyWindow.getComputedStyle.bind(happyWindow),
+    matchMedia: happyWindow.matchMedia.bind(happyWindow),
+  })) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    t.after(() => {
+      if (old) Object.defineProperty(globalThis, key, old);
+      else Reflect.deleteProperty(globalThis, key);
+    });
+  }
+  const { default: i18next } = await import('i18next');
+  const { readFileSync } = await import('node:fs');
+  const translation = JSON.parse(readFileSync(new URL('../../locales/en.json', import.meta.url), 'utf8'));
+  await i18next.init({ lng: 'en', resources: { en: { translation } } });
+  const { MapPopup } = await import('../MapPopup.ts');
+  const fixture = mount();
+  const popup = new MapPopup(fixture.container);
+  try {
+    fixture.entry.focus();
+    const show = (subtext: string) => {
+      const data = { id: 'fixture', name: 'Fixture', lat: 0, lon: 0, keywords: [], subtext };
+      popup.show({ type: 'hotspot', data, fromFeatureList: true, x: 100, y: 100 });
+      return document.querySelector('.map-popup-from-features .popup-subtitle');
+    };
+    assert.equal(show('___gCHQ/mi6---')?.textContent, 'GCHQ/MI6');
+    assert.equal(show(' /TECH//ai   HUB!!! ')?.textContent, 'Tech/AI Hub');
+    const unknown = '<b>Unknown</b> & more';
+    const fallback = show(unknown);
+    assert.equal(fallback?.textContent, unknown);
+    assert.equal(fallback?.childElementCount, 0);
+    assert.equal(show(''), null);
+    popup.hide();
+    assert.ok(document.activeElement === fixture.entry);
+    assert.equal(requests.mock.callCount(), 0);
+  } finally {
+    popup.hide();
+    fixture.list.destroy();
+  }
+});

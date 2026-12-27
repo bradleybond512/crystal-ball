@@ -2610,6 +2610,15 @@ Evidence: [#2186](https://github.com/bradleybond512/crystal-ball/pull/2186) chec
 Exit condition: In a signed Mac build with VoiceOver and a Japanese input source, cancel and replace unfinished text while results arrive. Verify the query matches the final text, Command+Z still works and switching tabs preserves focus behavior.
 Review after: 2026-12-30
 
+### UX-231 — Keep a new summary visible when an earlier error expires
+
+When a reader retries within three seconds of an empty or failed summary, the old error timer clears the loading indicator or hides the new summary. Retrying should dismiss the old error and preserve the new result.
+
+Status: MONITOR
+Evidence: [#2187](https://github.com/bradleybond512/crystal-ball/pull/2187) checks that errors expire after three seconds and that pending, completed and cached retries survive the earlier deadline. All 44 focused tests passed offline.
+Exit condition: In a signed Mac build, retry a failed summary within three seconds. Check that the loading indicator and result stay visible and that a second failure gets its own three seconds.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3053,6 +3062,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-228 | Let Enter close the Analyst HUD without reopening the Home palette | MONITOR | [#2185](https://github.com/bradleybond512/crystal-ball/pull/2185) checks Close activation and held Enter on the Home launcher. Signed Mac and VoiceOver verification remain open. |
 | UX-229 | Keep numbered panel shortcuts behind Settings and Welcome | MONITOR | [#2184](https://github.com/bradleybond512/crystal-ball/pull/2184) checks Settings and Welcome shortcuts. Signed Mac and VoiceOver verification remain open. |
 | UX-230 | Preserve composition and undo during sanctions search refreshes | MONITOR | [#2186](https://github.com/bradleybond512/crystal-ball/pull/2186) checks native undo and simulated composition across result refreshes. Signed Mac, input method and VoiceOver checks remain open. All three controls passed. |
+| UX-231 | Keep a new summary visible when an earlier error expires | MONITOR | [#2187](https://github.com/bradleybond512/crystal-ball/pull/2187) checks retry visibility and error expiry. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

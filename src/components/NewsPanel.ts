@@ -48,6 +48,7 @@ export class NewsPanel extends Panel {
   private currentHeadlines: string[] = [];
   private lastHeadlineSignature = '';
   private isSummarizing = false;
+  private summaryErrorTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(id: string, title: string) {
  super({ id, title, showCount: true, trackActivity: true });
@@ -195,6 +196,7 @@ export class NewsPanel extends Panel {
   private async handleSummarize(): Promise<void> {
  if (this.isSummarizing || !this.summaryContainer || !this.summaryBtn) return;
  if (this.currentHeadlines.length === 0) return;
+ this.clearSummaryErrorTimer();
 
  // Check cache first (include variant, version, and language)
  const currentLang = getCurrentLanguage();
@@ -224,12 +226,10 @@ export class NewsPanel extends Panel {
  this.setCachedSummary(cacheKey, result.summary);
  this.showSummary(result.summary);
  } else {
- this.summaryContainer.innerHTML = '<div class="panel-summary-error">Could not generate summary</div>';
- setTimeout(() => this.hideSummary(), 3000);
+ this.showSummaryError('Could not generate summary');
  }
  } catch {
- this.summaryContainer.innerHTML = '<div class="panel-summary-error">Summary failed</div>';
- setTimeout(() => this.hideSummary(), 3000);
+ this.showSummaryError('Summary failed');
  } finally {
  this.isSummarizing = false;
  this.summaryBtn.innerHTML = '✨';
@@ -283,7 +283,20 @@ export class NewsPanel extends Panel {
  this.summaryContainer.querySelector('.panel-summary-close')?.addEventListener('click', () => this.hideSummary());
   }
 
+  private showSummaryError(message: string): void {
+ if (this.signal.aborted || !this.summaryContainer) return;
+ this.summaryContainer.innerHTML = `<div class="panel-summary-error">${escapeHtml(message)}</div>`;
+ this.summaryErrorTimer = setTimeout(() => this.hideSummary(), 3000);
+  }
+
+  private clearSummaryErrorTimer(): void {
+ if (this.summaryErrorTimer === null) return;
+ clearTimeout(this.summaryErrorTimer);
+ this.summaryErrorTimer = null;
+  }
+
   private hideSummary(): void {
+ this.clearSummaryErrorTimer();
  if (!this.summaryContainer) return;
  this.summaryContainer.style.display = 'none';
  this.summaryContainer.innerHTML = '';
@@ -721,6 +734,7 @@ export class NewsPanel extends Panel {
  */
   public destroy(): void {
  if (this.signal.aborted) return;
+ this.clearSummaryErrorTimer();
  this.renderRequestId += 1;
 
  // Clean up windowed list

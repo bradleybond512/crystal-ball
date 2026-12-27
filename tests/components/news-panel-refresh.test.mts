@@ -1,10 +1,26 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import test, { after, type TestContext } from 'node:test';
-import { happyWindow } from '../panels/setup-dom.mts';
+import { getFetchCalls, happyWindow } from '../panels/setup-dom.mts';
 import type { NewsItem } from '@/types';
 
 const { buildClusterEvidencePack } = await import('@/services/evidence-pack.ts');
+const summaryModule = 'data:text/javascript,' + encodeURIComponent(`
+  export * from "${new URL('../../src/services/index.ts', import.meta.url).href}";
+  export const generator = { run() { throw Error('Unexpected summary request'); } };
+  export const generateSummary = (...args) => generator.run(...args);
+`);
+const hook = registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === '@/services' && context.parentURL?.endsWith('/NewsPanel.ts')) {
+      return { url: summaryModule, shortCircuit: true };
+    }
+    return next(specifier, context);
+  },
+});
 const { NewsPanel } = await import('@/components/NewsPanel.ts');
+hook.deregister();
+const { generator } = await import(summaryModule);
 after(() => happyWindow.close());
 
 const { analysisWorker, activityTracker } = await import('@/services');
@@ -310,4 +326,118 @@ test('ordinary presentation-only renders run the current callback without markin
   const health = getPanelHealthRegistry().get('presentation');
   assert.ok(health?.lastRenderAt);
   assert.equal(health.lastDataUpdateAt, undefined);
+});
+
+async function summaryFixture(t: TestContext) {
+  const { panel, flush } = delayedNews(t, 'sentiment');
+  const root = panel.getElement();
+  document.body.append(root);
+  const key = 'panel_summary_v3_full_world_en';
+  const fetches = getFetchCalls().length;
+  t.after(() => {
+    root.remove();
+    localStorage.removeItem(key);
+    assert.equal(getFetchCalls().length, fetches);
+  });
+  type Result = { summary: string };
+  const requests: Array<{ resolve: (result: Result) => void; reject: (error: Error) => void }> = [];
+  t.mock.method(generator, 'run', (titles: string[]) => {
+    assert.deepEqual(titles, ['Current']);
+    return new Promise<Result>((resolve, reject) => requests.push({ resolve, reject }));
+  });
+  panel.renderNews([article('Current')]);
+  await flush();
+  const button = root.querySelector<HTMLButtonElement>('.panel-summarize-btn')!;
+  const summary = root.querySelector<HTMLElement>('.panel-summary')!;
+  const start = () => {
+    const count = requests.length;
+    button.click();
+    assert.equal(requests.length, count + 1);
+    assert.ok(button.disabled && summary.querySelector('.panel-summary-loading'));
+    return requests[count]!;
+  };
+  const error = async (kind: 'reject' | 'empty') => {
+    const request = start();
+    if (kind === 'reject') request.reject(new Error('Offline failure'));
+    else request.resolve({ summary: '' });
+    await settleWorkers();
+    assert.equal(button.disabled, false);
+    assert.equal(summary.querySelector('.panel-summary-error')?.textContent,
+      kind === 'reject' ? 'Summary failed' : 'Could not generate summary');
+    assert.equal(summary.style.display, 'block');
+    assert.equal(localStorage.getItem(key), null);
+  };
+  return { panel, key, button, summary, requests, start, error };
+}
+
+for (const kind of ['reject', 'empty'] as const) {
+  for (const retry of ['none', 'pending', 'success', 'cached']) {
+    test(`summary ${kind} expires only its own error with retry ${retry}`, async t => {
+      const { summary, button, key, requests, start, error } = await summaryFixture(t);
+      await error(kind);
+      if (retry === 'none') {
+        t.mock.timers.tick(2999);
+        assert.ok(summary.querySelector('.panel-summary-error'));
+        t.mock.timers.tick(1);
+        assert.equal(summary.style.display, 'none');
+        assert.equal(summary.textContent, '');
+        return;
+      }
+      const result = { summary: 'New result' };
+      if (retry === 'cached') {
+        localStorage.setItem(key, JSON.stringify({ ...result, timestamp: Date.now(), headlineSignature: '["Current"]' }));
+        button.click();
+        assert.equal(requests.length, 1);
+      } else {
+        const next = start();
+        button.click();
+        assert.equal(requests.length, 2);
+        if (retry === 'pending') {
+          t.mock.timers.tick(3100);
+          assert.ok(button.disabled && summary.querySelector('.panel-summary-loading'));
+          assert.equal(summary.style.display, 'block');
+        }
+        next.resolve(result);
+        await settleWorkers();
+      }
+      assert.equal(summary.querySelector('.panel-summary-text')?.textContent, result.summary);
+      t.mock.timers.tick(3100);
+      assert.equal(summary.style.display, 'block');
+      assert.equal(summary.querySelector('.panel-summary-text')?.textContent, result.summary);
+      assert.equal(JSON.parse(localStorage.getItem(key)!).summary, result.summary);
+      assert.equal(button.disabled, false);
+    });
+  }
+}
+
+test('a later summary error gets its own full three seconds', async t => {
+  const { error, summary } = await summaryFixture(t);
+  await error('reject');
+  t.mock.timers.tick(1000);
+  await error('empty');
+  t.mock.timers.tick(2999);
+  assert.equal(summary.querySelector('.panel-summary-error')?.textContent, 'Could not generate summary');
+  t.mock.timers.tick(1);
+  assert.equal(summary.style.display, 'none');
+});
+
+test('destroy retires the summary error timer without changing detached content', async t => {
+  const { error, panel, summary } = await summaryFixture(t);
+  await error('reject');
+  panel.destroy();
+  const previous = summary.innerHTML;
+  t.mock.timers.tick(3100);
+  assert.equal(summary.innerHTML, previous);
+});
+
+test('a summary rejected after teardown cannot render an error', async t => {
+  const { start, panel, summary } = await summaryFixture(t);
+  const pending = start();
+  panel.destroy();
+  const previous = summary.innerHTML;
+  pending.reject(new Error('Late rejection'));
+  await settleWorkers();
+  assert.equal(summary.innerHTML, previous);
+  t.mock.timers.tick(3100);
+  assert.equal(summary.innerHTML, previous);
 });

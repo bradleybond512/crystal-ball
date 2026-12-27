@@ -626,3 +626,77 @@ for (const modifier of ['metaKey', 'ctrlKey']) {
     assert.deepEqual(visits, ['weather', 'fire', 'weather']);
   });
 }
+
+for (const modifier of ['metaKey', 'ctrlKey']) {
+  for (const owner of ['Settings', 'Welcome']) {
+    test(`${owner} consumes registered ${modifier} panel numbers through sidebar reorder until dismissal`, () => {
+      const sidebar = document.createElement('aside');
+      sidebar.className = 'mac-sidebar';
+      for (const panel of ['weather', 'fire']) {
+        const row = button(sidebar);
+        row.className = 'mac-sidebar-panel-item';
+        row.dataset.panelKey = panel;
+      }
+      document.body.append(sidebar);
+      handles = installShortcuts({ isDesktopApp: true });
+      const visits: string[] = [];
+      const record = (event: Event) => visits.push((event as CustomEvent).detail.panelKey);
+      document.addEventListener('cb:navigate-panel', record);
+      cleanups.push(() => document.removeEventListener('cb:navigate-panel', record));
+      const press = (digit: string, options: KeyboardEventInit = {}) =>
+        key({ key: digit, [modifier]: true, ...options }).defaultPrevented;
+      const launcher = button();
+      assert.equal(press('1'), true);
+      assert.deepEqual(visits, ['weather']);
+
+      const settings = '<div id="unifiedSettingsModal" class="active"></div>';
+      const welcome = '<div role="dialog" aria-labelledby="cb-welcome-title"></div>';
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = owner === 'Settings' ? settings : welcome;
+      const decoy = document.createElement('div');
+      decoy.innerHTML = owner === 'Settings' ? welcome : settings;
+      decoy.hidden = true;
+      document.body.append(decoy, wrapper);
+      const dialog = wrapper.firstElementChild as HTMLElement;
+      const control = button(dialog);
+      assert.equal(press('1'), true);
+      assert.deepEqual(visits, ['weather']);
+      assert.ok(document.activeElement === control);
+      assert.equal(press('3'), false);
+      assert.equal(press('1', { altKey: true }), false);
+      assert.equal(press('1', { shiftKey: true }), false);
+
+      sidebar.prepend(sidebar.lastElementChild!);
+      observers[0]!.callback();
+      flushFrames();
+      decoy.hidden = false;
+      decoy.classList.add('closing');
+      control.blur();
+      assert.ok(document.activeElement === document.body);
+      assert.equal(press('2'), true);
+      assert.equal(press('1', { repeat: true }), true);
+      assert.deepEqual(visits, ['weather']);
+      assert.ok(document.activeElement === document.body);
+
+      const input = document.createElement('input');
+      dialog.append(input);
+      input.value = 'Fixture';
+      input.focus();
+      input.setSelectionRange(1, 4);
+      assert.equal(press('1'), false);
+      assert.ok(document.activeElement === input);
+      assert.deepEqual([input.selectionStart, input.selectionEnd], [1, 4]);
+      assert.deepEqual(visits, ['weather']);
+
+      launcher.focus();
+      wrapper.hidden = true;
+      assert.equal(press('1'), true);
+      assert.deepEqual(visits, ['weather', 'fire']);
+      wrapper.hidden = false;
+      if (owner === 'Settings') dialog.classList.remove('active');
+      else dialog.classList.add('closing');
+      assert.equal(press('2'), true);
+      assert.deepEqual(visits, ['weather', 'fire', 'weather']);
+    });
+  }
+}

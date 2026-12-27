@@ -442,6 +442,8 @@ export class AnalystHUD {
   }
 
   private handleNavigationKey(e: KeyboardEvent): void {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+    if (e.defaultPrevented || e.isComposing || hasHigherOwner()) return;
     const snap = this.effectiveSnapshot();
     const count = Math.min(MAX_VISIBLE, snap?.hypotheses.length ?? 0);
     if (count === 0) return;
@@ -456,6 +458,10 @@ export class AnalystHUD {
     } else if (e.key === 'Enter') {
       const h = snap?.hypotheses[this.selectedHypothesisIndex];
       if (!h) return;
+      if (e.repeat) {
+        e.preventDefault();
+        return;
+      }
       const set = e.shiftKey ? this.expandedEnsemble : this.expandedProjection;
       this.toggleExpandedSet(set, h.id);
       this.render();

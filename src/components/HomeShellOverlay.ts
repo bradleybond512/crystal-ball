@@ -999,7 +999,8 @@ export class HomeShellOverlay {
     if (target.closest('.hs-dossier, .hs-dossier-scrim')) return;
     const action = target.closest<HTMLElement>('[data-action]')?.dataset.action;
     if (action === 'cmdk') {
-      document.dispatchEvent(new CustomEvent('cb:toggle-cmdk'));
+      const launcher = target.closest('button.home-shell-cmdk[data-action="cmdk"]');
+      document.dispatchEvent(new CustomEvent('cb:toggle-cmdk', { detail: { launcher } }));
       return;
     }
     if (action === 'library') {

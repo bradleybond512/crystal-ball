@@ -59,6 +59,7 @@ new Function('require', 'exports', compiled)((id: string) => {
 const UnifiedSettings = exports.UnifiedSettings as typeof import('../UnifiedSettings.ts').UnifiedSettings;
 const { SavedPlaceModal } = await import('../SavedPlaceModal.ts');
 const { CommandPalettePanel } = await import('../CommandPalettePanel.ts');
+const { createCommandRegistry } = await import('../../services/command-palette/command-registry.ts');
 const { paletteCaptureNet } = await import('../../services/keyboard/shortcut-bootstrap.ts');
 const { default: i18next } = await import('i18next');
 await i18next.init({ lng: 'en', resources: { en: { translation: JSON.parse(readFileSync(new URL('../../locales/en.json', import.meta.url), 'utf8')) } } });
@@ -978,8 +979,8 @@ test('Saved Place Escape precedes document capture and exits picking before clos
 });
 
 
-function mountPalette() {
-  const panel = new CommandPalettePanel();
+function mountPalette(registry?: ReturnType<typeof createCommandRegistry>) {
+  const panel = new CommandPalettePanel({ registry });
   panel.mount(document.body);
   const toggle = () => panel.toggle();
   window.addEventListener('keydown', paletteCaptureNet, true);
@@ -1116,7 +1117,9 @@ for (const kind of ['panel', 'source'] as const) {
 }
 
 test('foreground palette owns Escape and Tab above Settings, including its delayed-focus interval', async () => {
-  const palette = mountPalette();
+  const registry = createCommandRegistry();
+  registry.register({ id: 'diagnostics', title: 'Open Diagnostics', keywords: [], category: 'navigation', action: () => {} });
+  const palette = mountPalette(registry);
   const { settings, overlay } = mount();
   let underlyingEscapes = 0;
   const underlying = (event: Event) => {
@@ -1133,8 +1136,24 @@ test('foreground palette owns Escape and Tab above Settings, including its delay
     assert.equal(underlyingEscapes, 0);
     await new Promise(resolve => setTimeout(resolve, 10));
     assert.equal(document.activeElement?.classList.contains('cmdk-v2-input'), true);
+    const input = browser.document.querySelector<typeof browser.HTMLInputElement.prototype>('.cmdk-v2-input')!;
+    const row = document.querySelector<HTMLButtonElement>('button.cmdk-v2-row[data-command-id="diagnostics"]');
+    assert.ok(row && !row.disabled && row.tabIndex >= 0);
     assert.equal(key('Tab').defaultPrevented, false, 'Settings must not hijack palette Tab');
     assert.equal(document.activeElement?.classList.contains('cmdk-v2-input'), true);
+    input.value = 'zz-no-match';
+    input.dispatchEvent(new browser.Event('input', { bubbles: true }));
+    assert.equal(key('Tab').defaultPrevented, true);
+    assert.ok(document.querySelector('.cmdk-v2-empty'));
+    assert.equal(row.isConnected, false);
+    for (const shift of [false, true]) {
+      const atInput: boolean[] = [];
+      input.addEventListener('keydown', event => atInput.push(event.defaultPrevented), { once: true });
+      const tab = key('Tab', shift);
+      assert.deepEqual(atInput, [false], 'Settings capture must yield to the palette');
+      assert.equal(tab.defaultPrevented, true, 'the empty palette contains Tab in both directions');
+      assert.ok(browser.document.activeElement === input);
+    }
     key('Escape');
     assert.equal(palette.panel.isVisible(), false);
     assert.equal(overlay.classList.contains('active'), true);

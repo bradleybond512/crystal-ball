@@ -146,6 +146,47 @@ test('Settings owns browser Tab traversal at wide and narrow sizes', async ({ pa
   expect(await page.evaluate(() => (window as unknown as { escaped: number }).escaped)).toBe(0);
 });
 
+for (const direction of ['Tab', 'Shift+Tab']) {
+  test(`Settled palette keeps focus with no matches on ${direction}`, async ({ page }) => {
+    await page.keyboard.press('Meta+k');
+    const input = page.locator('.cmdk-v2-input');
+    await input.fill('no-fixture-command-matches-this');
+    await expect(page.locator('.cmdk-v2-empty')).toHaveText('No commands match.');
+    await page.keyboard.press(direction);
+    await expect(input).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(input).toBeHidden();
+  });
+}
+
+test('Settled palette wraps past the last row and preserves interior traversal', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 320 });
+  await page.evaluate(() => {
+    const { paletteRegistry } = window as unknown as {
+      paletteRegistry: import('../src/services/command-palette/command-registry').CommandRegistry;
+    };
+    for (let i = 0; i < 7; i++) {
+      paletteRegistry.register({
+        id: `boundary-${i}`, title: `Boundary command ${i}`, category: 'panel', keywords: [], action: () => {},
+      });
+    }
+  });
+  await page.keyboard.press('Meta+k');
+  const input = page.locator('.cmdk-v2-input');
+  const rows = page.locator('.cmdk-v2-row');
+  await expect(input).toBeFocused();
+  await expect(rows).toHaveCount(8);
+  await page.keyboard.press('Tab');
+  await expect(rows.first()).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(input).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(rows.last()).toBeFocused();
+  await expect(rows.last()).toBeInViewport();
+  await page.keyboard.press('Tab');
+  await expect(input).toBeFocused();
+});
+
 for (const activation of ['Enter', 'click']) {
   test(`Back preserves the next command focus after ${activation}`, async ({ page }) => {
     await page.evaluate(() => document.dispatchEvent(new CustomEvent('cb:palette-search-scope', { detail: { scope: 'alerts' } })));

@@ -130,6 +130,7 @@ export class CommandPalettePanel {
     this.status.setAttribute('role', 'status');
     panel.append(this.input, this.list);
     this.overlay.append(panel);
+    this.overlay.addEventListener('keydown', event => this.onCommandTab(event));
     this.overlay.addEventListener('click', e => {
       if (e.target === this.overlay) this.hide();
     });
@@ -166,9 +167,13 @@ export class CommandPalettePanel {
   toggle(): void { if (this.visible) this.hide(); else this.show(); }
 
   private canRestoreHelp(opener: HTMLElement): boolean {
-    if (!opener.isConnected || !opener.matches('.help-overlay .help-close, .help-overlay .help-body')
-      || opener.matches(':disabled') || opener.closest('[hidden], [inert], [aria-hidden="true"], .closing')) return false;
-    for (let node: HTMLElement | null = opener; node; node = node.parentElement) {
+    return opener.matches('.help-overlay .help-close, .help-overlay .help-body') && this.canFocus(opener);
+  }
+
+  private canFocus(element: HTMLElement): boolean {
+    if (!element.isConnected || element.matches(':disabled')
+      || element.closest('[hidden], [inert], [aria-hidden="true"], .closing')) return false;
+    for (let node: HTMLElement | null = element; node; node = node.parentElement) {
       const style = window.getComputedStyle(node);
       if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
     }
@@ -534,6 +539,29 @@ export class CommandPalettePanel {
       for (const e of entries) out.push(e);
     }
     return out;
+  }
+
+  private onCommandTab(e: KeyboardEvent): void {
+    if (e.key !== 'Tab' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey
+      || this.scope || !this.mounted || !this.visible || this.needsRefilter()) return;
+    const active = document.activeElement;
+    if (e.target !== active || !(active instanceof HTMLElement) || !this.overlay.contains(active)
+      || !this.canFocus(active)) return;
+    const rows = [...this.list.querySelectorAll<HTMLElement>('button.cmdk-v2-row')];
+    rows.reverse();
+    const last = rows.find(row => row.tabIndex >= 0 && this.canFocus(row));
+    let destination: HTMLElement = this.input;
+    if (active === this.input) {
+      if (last && !e.shiftKey) return;
+      if (last) destination = last;
+      else if (this.list.clientHeight > 0 && this.list.scrollHeight > this.list.clientHeight && this.canFocus(this.list)) {
+        this.list.tabIndex = -1;
+        destination = this.list;
+      }
+    } else if (active !== this.list && (active !== last || e.shiftKey)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    destination.focus();
   }
 
   private onListKeyDown(e: KeyboardEvent): void {

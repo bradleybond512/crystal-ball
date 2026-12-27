@@ -2538,6 +2538,15 @@ Evidence: [#2169](https://github.com/bradleybond512/crystal-ball/pull/2169) chec
 Exit condition: In a signed Mac build with VoiceOver, open Analyst HUD settings with Enter. Verify that VoiceOver announces the dialog and Tab and Shift+Tab stay within its controls after a refresh. Close with Escape and check that focus returns to the settings button.
 Review after: 2026-12-28
 
+### UX-223 — Keep focus in the command palette after search settles
+
+Open the ordinary palette and wait for a search with no results. Tab or Shift+Tab can reach a covered control and Enter can activate it. Check both ends with results too. Preserve native traversal between rows and access to scrolling content.
+
+Status: MONITOR
+Evidence: [#2170](https://github.com/bradleybond512/crystal-ball/pull/2170) checks forward and reverse traversal with results, no matches, loading, Retry and scrollable status messages.
+Exit condition: In a signed Mac build with VoiceOver, open the command palette and wait for results. Verify Shift+Tab from search reaches the last row and Tab returns to search. With no matches, confirm neither direction reaches covered controls and a long message can be scrolled.
+Review after: 2026-12-28
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -2973,6 +2982,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-220 | Require a fresh Escape for each open Home layer | MONITOR | [#2167](https://github.com/bradleybond512/crystal-ball/pull/2167) checks held Escape across panels, dossiers and Home. Signed Mac and VoiceOver checks remain open. |
 | UX-221 | Keep the Home shortcut from switching workspaces behind Help and Welcome | MONITOR | [#2168](https://github.com/bradleybond512/crystal-ball/pull/2168) checks Home shortcut handling in Help and Welcome. Signed Mac and VoiceOver checks remain open. |
 | UX-222 | Keep keyboard focus inside Analyst HUD preferences | MONITOR | [#2169](https://github.com/bradleybond512/crystal-ball/pull/2169) checks preferences navigation, focus across redraws and dismissal. Signed Mac and VoiceOver checks remain open. |
+| UX-223 | Keep focus in the command palette after search settles | MONITOR | [#2170](https://github.com/bradleybond512/crystal-ball/pull/2170) checks keyboard traversal at both ends of the command palette. Signed Mac and VoiceOver checks remain open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

@@ -215,11 +215,9 @@ function parseFeedXml(text: string): PipelineIncident[] {
  const combined = `${title} ${description}`;
  const pipelineType = detectPipelineType(combined);
  const cause = detectCause(combined);
- /* eslint-disable sonarjs/slow-regex -- bounded PHMSA RSS-feed text */
- const fatalities = extractNumber(combined, /(\d+)\s*(?:fatali|death|dead)/i);
- const injuries = extractNumber(combined, /(\d+)\s*(?:injur|wound)/i);
- const evacuations = extractNumber(combined, /(\d+)\s*(?:evacuat)/i);
- /* eslint-enable sonarjs/slow-regex */
+ const fatalities = extractNumber(combined, /(?:^|\D)(\d+)\s*(?:fatali|death|dead)/i);
+ const injuries = extractNumber(combined, /(?:^|\D)(\d+)\s*(?:injur|wound)/i);
+ const evacuations = extractNumber(combined, /(?:^|\D)(\d+)\s*(?:evacuat)/i);
  const ignition = detectIgnition(combined);
  const severity = computeSeverity(fatalities, injuries, evacuations, ignition, title);
  const state = extractState(combined);

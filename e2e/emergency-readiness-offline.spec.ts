@@ -794,8 +794,8 @@ test.describe('Home reverse keyboard navigation', () => {
   });
 });
 
-test('Sanctions refresh keeps the current focus, selection and pending search draft', async ({ page, baseURL }) => {
-  await blockOfflineRequests(page, baseURL!);
+async function sanctionsFixture(page: Page, baseURL: string) {
+  await blockOfflineRequests(page, baseURL);
   await page.goto('/tests/runtime-harness.html');
   const fixture = await page.evaluateHandle(async () => {
     const load = (path: string) => import(/* @vite-ignore */ path);
@@ -838,6 +838,11 @@ test('Sanctions refresh keeps the current focus, selection and pending search dr
   await expect.soft(download).toBeFocused({ timeout: 1000 });
   await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') });
   await page.clock.pauseAt(new Date('2026-01-01T10:00:10Z'));
+  return { input, download, tab, selection, requests, release };
+}
+
+test('Sanctions refresh keeps the current focus, selection and pending search draft', async ({ page, baseURL }) => {
+  const { input, download, tab, selection, requests, release } = await sanctionsFixture(page, baseURL!);
   const expected: string[] = [];
   const queueResult = async (query: string) => {
     await input.fill(query);
@@ -927,3 +932,64 @@ test('Sanctions refresh keeps the current focus, selection and pending search dr
   }
   expect(await requests()).toEqual([...expected, '/api/sanctions/vessels']);
 });
+
+for (const flush of [false, true]) {
+  for (const action of ['undo', 'cancel', 'replace']) {
+    test(`Sanctions refresh preserves ${action} with results ${flush ? 'rendered' : 'pending'}`, async ({ page, baseURL, browserName }) => {
+      test.skip(action !== 'undo' && browserName !== 'chromium', 'Composition injection requires Chromium CDP');
+      const { input, requests, release } = await sanctionsFixture(page, baseURL!);
+      const events = await input.evaluateHandle((field: HTMLInputElement) => {
+        const trusted: string[] = [];
+        field.addEventListener('compositionstart', event => {
+          if (event.isTrusted) trusted.push('compositionstart');
+        });
+        field.addEventListener('input', event => {
+          if (event.isTrusted && event instanceof InputEvent) trusted.push(event.isComposing ? 'composing' : event.inputType);
+        });
+        return { field, trusted };
+      });
+      const query = 'Draft';
+      const expected = ['/api/sanctions/search?q=Draft&limit=50'];
+      await input.focus();
+      await page.keyboard.insertText(query);
+      await page.clock.runFor(200);
+      expect(await requests()).toEqual(expected);
+      expect(await events.evaluate(e => e.trusted)).toContain('insertText');
+      if (flush) await release();
+
+      const client = action === 'undo' ? null : await page.context().newCDPSession(page);
+      const compose = (text: string) => client!.send('Input.imeSetComposition', {
+        text, selectionStart: text.length, selectionEnd: text.length,
+      });
+      if (client) {
+        await compose('か');
+        expect(await input.inputValue()).toBe('Draftか');
+        expect(await events.evaluate(e => e.trusted)).toEqual(expect.arrayContaining(['compositionstart', 'composing']));
+      }
+      await page.clock.runFor(199);
+      expect(await requests()).toEqual(expected);
+      expect(await page.locator('.panel-empty').textContent()).toContain(
+        flush ? 'No matches for "Draft".' : 'Enter at least one character',
+      );
+      await expect(input).toBeFocused();
+
+      const final = action === 'undo' ? '' : action === 'cancel' ? query : 'Draft仮';
+      if (client) {
+        await compose(action === 'cancel' ? '' : '仮');
+        expect.soft(await input.inputValue()).toBe(final);
+        if (action === 'replace') await client.send('Input.insertText', { text: '仮' });
+        await client.detach();
+      } else {
+        await page.keyboard.press('ControlOrMeta+z');
+        expect.soft(await events.evaluate(e => e.trusted)).toContain('historyUndo');
+      }
+      expect.soft(await input.inputValue()).toBe(final);
+      expect.soft(await events.evaluate(e => e.field.isConnected && document.activeElement === e.field)).toBe(true);
+      await page.clock.runFor(199);
+      expect(await requests()).toEqual(expected);
+      await page.clock.runFor(1);
+      if (final) expected.push('/api/sanctions/search?q=' + encodeURIComponent(final) + '&limit=50');
+      expect(await requests()).toEqual(expected);
+    });
+  }
+}

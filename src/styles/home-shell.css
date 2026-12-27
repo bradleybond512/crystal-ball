@@ -876,6 +876,64 @@ body.is-desktop-macos .hs-focus {
   }
 }
 
+/* While a panel is open, dock Just In below it. Count the live rows so
+   removing the last alert immediately restores the ordinary panel inset. */
+body.home-shell-active:has(> .home-shell:not([hidden]) > .hs-focus--open) > .just-in-rail:not([hidden]):has(> .just-in-row) {
+  top: auto;
+  bottom: 4px;
+  max-width: min(360px, 100vw - 24px);
+}
+
+body.home-shell-active:has(> .just-in-rail:not([hidden]) > .just-in-row) > .home-shell > .hs-focus--open {
+  --hs-alert-step: 40px;
+  bottom: max(4vh, calc(4px + var(--hs-alert-count, 1) * var(--hs-alert-step)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+body.home-shell-active:has(> .just-in-rail:not([hidden]) > .just-in-row:nth-child(2)) > .home-shell > .hs-focus--open {
+  --hs-alert-count: 2;
+}
+
+body.home-shell-active:has(> .just-in-rail:not([hidden]) > .just-in-row:nth-child(3)) > .home-shell > .hs-focus--open {
+  --hs-alert-count: 3;
+}
+
+@media (max-height: 480px) {
+  body.home-shell-active:has(> .home-shell:not([hidden]) > .hs-focus--open) > .just-in-rail:not([hidden]):has(> .just-in-row) {
+    bottom: 0;
+    gap: 0;
+  }
+
+  body.home-shell-active:has(> .home-shell:not([hidden]) > .hs-focus--open) > .just-in-rail .just-in-row {
+    padding-block: 2px;
+    min-height: 24px;
+    line-height: 1.25;
+  }
+
+  body.home-shell-active:has(> .just-in-rail:not([hidden]) > .just-in-row) > .home-shell > .hs-focus--open {
+    --hs-alert-step: 24px;
+    scroll-padding-block: 2px;
+  }
+
+  body.home-shell-active:has(> .just-in-rail:not([hidden]) > .just-in-row) .hs-focus--open .hs-focus-header {
+    gap: 4px;
+    padding: 0 6px;
+    line-height: 1.1;
+  }
+
+  body.home-shell-active:has(> .just-in-rail:not([hidden]) > .just-in-row) .hs-focus--open .hs-focus-actions button {
+    min-height: 24px;
+    line-height: 1.1;
+    padding: 3px 6px;
+  }
+
+  body.home-shell-active:has(> .just-in-rail:not([hidden]) > .just-in-row) .hs-focus--open .hs-focus-body {
+    padding-block: 2px;
+    min-height: 32px;
+  }
+}
+
 /* Neutralize grid sizing + harmonize the hosted panel with the shell.
    The span-N rules use !important, so these must too. */
 .hs-focus-body .panel {

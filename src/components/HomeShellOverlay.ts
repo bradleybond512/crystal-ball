@@ -212,7 +212,20 @@ export class HomeShellOverlay {
   private readonly postureBandLoader: () => Promise<typeof HomePostureBand>;
   private readonly commitPostureMove: (move: SurvivalMove) => void;
 
+  private readonly revealTopbarAction = (): void => {
+    const button = document.activeElement;
+    if (!this.visible || !(button instanceof HTMLButtonElement) || button.disabled) return;
+    const bar = this.headerEl?.querySelector('.home-shell-topbar');
+    if (!bar?.contains(button) || !isVisible(button)) return;
+    const left = bar.getBoundingClientRect().left + bar.clientLeft;
+    const right = left + bar.clientWidth;
+    const rect = button.getBoundingClientRect();
+    if (rect.left < left) bar.scrollLeft += Math.floor(rect.left - left);
+    else if (rect.right > right) bar.scrollLeft += Math.ceil(rect.right - right);
+  };
+
   private readonly measureHeader = (): void => {
+    this.revealTopbarAction();
     const height = this.headerEl?.offsetHeight;
     if (height) this.root?.style.setProperty('--hs-topbar-h', `${height}px`);
   };
@@ -323,6 +336,7 @@ export class HomeShellOverlay {
     this.ribbonEl = el('footer', 'home-shell-ribbon');
     const header = el('div', 'home-shell-header');
     this.headerEl = header;
+    topbar.addEventListener('focusin', this.revealTopbarAction);
     this.unmountGhostNotice = mountGhostModeNotice(header);
     header.prepend(topbar);
     scroll.append(header, viewport, this.contextualEl, this.deckEl, this.ribbonEl);
@@ -418,8 +432,11 @@ export class HomeShellOverlay {
     document.body.classList.add('home-shell-active');
     this.measureHeader();
     if (this.headerEl && typeof ResizeObserver !== 'undefined') {
-      this.headerObserver = new ResizeObserver(this.measureHeader);
-      this.headerObserver.observe(this.headerEl);
+      const observer = new ResizeObserver(() => {
+        if (this.headerObserver === observer) this.measureHeader();
+      });
+      this.headerObserver = observer;
+      observer.observe(this.headerEl);
     }
     document.addEventListener('keydown', this.captureMapEscape, true);
     document.addEventListener('keydown', this.onKeydown);
@@ -467,6 +484,7 @@ export class HomeShellOverlay {
     this.unmountImessageNotice?.();
     this.unmountImessageNotice = null;
     this.deckEl?.removeEventListener('keydown', this.onDeckKeydown);
+    this.headerEl?.querySelector('.home-shell-topbar')?.removeEventListener('focusin', this.revealTopbarAction);
     this.unmountGhostNotice?.();
     this.unmountGhostNotice = null;
     if (this._onOpenDossier) {

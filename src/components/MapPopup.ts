@@ -328,7 +328,8 @@ export class MapPopup {
 
  const target = e.target as HTMLElement | null;
  const popupBody = this.popup.querySelector('.popup-body');
- if (target?.closest('.popup-body') && popupBody && popupBody.scrollTop > 0) {
+ if ((this.popup.scrollTop > 0 && !target?.closest('.map-popup-sheet-handle'))
+ || (target?.closest('.popup-body') && popupBody && popupBody.scrollTop > 0)) {
  this.sheetTouchStartY = null;
  return;
  }

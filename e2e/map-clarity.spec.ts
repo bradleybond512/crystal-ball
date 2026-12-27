@@ -600,4 +600,73 @@ test.describe('Map features window resize', () => {
     expect(oversized.title).toMatchObject({ contained: true, withinHeader: true });
     expect(oversized.closeInside, 'Close remains reachable beside oversized badge').toBe(true);
   });
+
+  async function openLongDataCenter(page: Page) {
+    const entry = page.getByRole('button', { name: 'Map features', exact: true });
+    await entry.focus();
+    await page.keyboard.press('Enter');
+    const panel = page.getByRole('region', { name: 'Map features', exact: true });
+    await panel.getByRole('searchbox', { name: 'Search map features' }).fill('datacenter:dc-283');
+    await page.keyboard.press('Tab');
+    await expect(panel.locator('[data-feature-id="datacenter:dc-283"]')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await panel.getByRole('button', { name: 'More data center details', exact: true }).focus();
+    await page.keyboard.press('Enter');
+
+    const viewer = page.locator('.map-popup-from-features');
+    const close = viewer.locator('.popup-close');
+    await expect(close).toBeFocused();
+    return { entry, viewer, close };
+  }
+
+  test.describe('Touch scrolling', () => {
+    test.use({ hasTouch: true });
+
+    for (const width of [320, 390]) {
+      test(`downward swipe returns to earlier map details (${width}x256)`, async ({ page }) => {
+        await page.routeWebSocket(/.*/, socket => socket.close());
+        await page.setViewportSize({ width, height: 256 });
+        await prepare(page);
+        const { entry, viewer, close } = await openLongDataCenter(page);
+        await expect(viewer).toHaveClass(/map-popup-sheet/);
+        const original = await viewer.evaluateHandle(async node => {
+          await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+          await Promise.all(node.getAnimations().map(animation => animation.finished));
+          node.scrollTop = node.scrollHeight;
+          return { node, text: node.textContent, offset: node.scrollTop };
+        });
+        const offset = await original.evaluate(state => state.offset);
+        expect(offset).toBeGreaterThan(0);
+
+        const session = await page.context().newCDPSession(page);
+        const swipeDown = async (target: string, distanceFromTop: number) => {
+          const { x, y, hit } = await viewer.evaluate((node, { target, distanceFromTop }) => {
+            const rect = node.getBoundingClientRect();
+            const x = rect.x + rect.width / 2;
+            const y = Math.ceil(rect.top) + distanceFromTop;
+            return { x, y, hit: node.querySelector(target)?.contains(document.elementFromPoint(x, y)) };
+          }, { target, distanceFromTop });
+          expect(hit, `swipe starts on ${target}`).toBe(true);
+          await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+          for (let step = 1; step <= 8; step++) {
+            await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + step * 15 }] });
+            await page.waitForTimeout(24);
+          }
+          await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        };
+        await swipeDown('.popup-body', 48);
+        expect(await original.evaluate(({ node }) => node.isConnected), 'scrolled sheet remains open after downward swipe').toBe(true);
+        await expect.poll(() => viewer.evaluate(node => node.scrollTop)).toBeLessThan(offset);
+        expect(await original.evaluate(({ node, text }) => node.textContent === text)).toBe(true);
+        await expect(close).toBeFocused();
+
+        await viewer.evaluate(node => { node.scrollTop = node.scrollHeight; });
+        expect(await viewer.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+        await swipeDown('.map-popup-sheet-handle', 14);
+        await expect(viewer).toHaveCount(0);
+        await expect(entry).toBeFocused();
+        expect(cameraImageAttempts.get(page)).toEqual([]);
+      });
+    }
+  });
 });

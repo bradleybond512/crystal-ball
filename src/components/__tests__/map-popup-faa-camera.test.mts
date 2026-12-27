@@ -12,6 +12,7 @@ Object.assign(globals, {
   Element: happyWindow.Element,
   Node: happyWindow.Node,
   Event: happyWindow.Event,
+  KeyboardEvent: happyWindow.KeyboardEvent,
   CustomEvent: happyWindow.CustomEvent,
   localStorage: happyWindow.localStorage,
   sessionStorage: happyWindow.sessionStorage,
@@ -232,3 +233,39 @@ test('feature viewer close does not take focus back from another control or rest
   popup.hide();
   assert.ok(document.activeElement === document.body, 'a disconnected entry is never focused');
 }));
+
+for (const reason of ['consumed', 'repeated'] as const) {
+  test(`map details stay open on a ${reason} Escape until a fresh press`, async t => {
+    const popup = mountPopup();
+    t.after(() => popup.hide());
+    const entry = document.createElement('button');
+    entry.className = 'map-feature-list-entry';
+    document.body.append(entry);
+    entry.focus();
+    let closes = 0;
+    popup.setOnClose(() => { closes++; });
+    withoutNetwork(() => popup.show({
+      type: 'faaCamera', data: { ...CAMERA, imageUrl: '' }, x: 100, y: 100, fromFeatureList: true,
+    }));
+    await settle();
+    const close = document.querySelector<HTMLButtonElement>('.map-popup-from-features .popup-close');
+    assert.ok(close && document.activeElement === close);
+
+    const escape = (repeat: boolean) => new KeyboardEvent('keydown', {
+      key: 'Escape', bubbles: true, cancelable: true, repeat,
+    });
+    if (reason === 'consumed') close.addEventListener('keydown', event => event.preventDefault(), { once: true });
+    const ignored = escape(reason === 'repeated');
+    close.dispatchEvent(ignored);
+    assert.equal(ignored.defaultPrevented, reason === 'consumed');
+    assert.equal(closes, 0);
+    assert.ok(close.isConnected && document.activeElement === close);
+
+    const fresh = escape(false);
+    close.dispatchEvent(fresh);
+    assert.equal(fresh.defaultPrevented, false);
+    assert.equal(closes, 1);
+    assert.equal(document.querySelector('.map-popup'), null);
+    assert.ok(document.activeElement === entry);
+  });
+}

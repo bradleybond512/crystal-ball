@@ -8,8 +8,7 @@
  * Complements the US-only NRC nuclear service with global coverage.
  */
 
-/* eslint-disable sonarjs/slow-regex -- regexes parse bounded IAEA RSS text */
-
+import { replaceNonemptyAngleSpans } from '@/utils/angle-span-text';
 import { dataFreshness } from './data-freshness';
 
 export interface IaeaEvent {
@@ -66,8 +65,10 @@ function extractCountry(title: string, description: string): string {
   const text = title + ' ' + description;
   const parenMatch = /\(([A-Z][a-zA-Z\s]+)\)/.exec(text);
   if (parenMatch?.[1]) return parenMatch[1].trim();
-  const inMatch = /\bin\s+([A-Z][a-zA-Z\s]+?)(?:\s*[-–,.]|\s*$)/.exec(text);
-  if (inMatch?.[1]) return inMatch[1].trim();
+  for (const match of text.matchAll(/\bin\s+([A-Z][a-zA-Z\s]+)/g)) {
+    const end = match.index + match[0].length;
+    if (end === text.length || /[-–,.]/.test(text[end]!)) return match[1]!.trim();
+  }
   return 'Unknown';
 }
 
@@ -85,7 +86,7 @@ async function fetchFeed(feedUrl: string): Promise<IaeaEvent[]> {
 
  for (const item of items) {
  const title = item.querySelector('title')?.textContent?.trim() ?? '';
- const description = (item.querySelector('description')?.textContent ?? '').replace(/<[^>]+>/g, '').trim();
+ const description = replaceNonemptyAngleSpans(item.querySelector('description')?.textContent ?? '', '').trim();
  const link = item.querySelector('link')?.textContent?.trim() ?? '';
  const pubDateStr = item.querySelector('pubDate')?.textContent?.trim() ?? '';
 

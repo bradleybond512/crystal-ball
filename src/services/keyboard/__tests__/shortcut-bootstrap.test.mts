@@ -265,6 +265,68 @@ for (const modifier of ['metaKey', 'ctrlKey']) {
   });
 }
 
+function libraryFixture() {
+  const launcher = button();
+  const library = document.createElement('div');
+  library.className = 'library-overlay';
+  const decoy = library.cloneNode() as HTMLElement;
+  decoy.hidden = true;
+  document.body.append(decoy, library);
+  const close = button(library);
+  return { launcher, library, close };
+}
+
+for (const modifier of ['metaKey', 'ctrlKey']) {
+  test(`visible Library defers globe and ${modifier}+Shift+A until dismissal`, () => {
+    const globe = count('cb:toggle-gods-vision');
+    const hud = count('cb:toggle-analyst-hud');
+    handles = installShortcuts();
+    const { launcher, library, close } = libraryFixture();
+    const pressHud = () => key({ key: 'A', shiftKey: true, [modifier]: true });
+    for (const target of [close, launcher]) {
+      target.focus();
+      assert.equal(key({ key: 'g' }).defaultPrevented, false);
+      assert.equal(pressHud().defaultPrevented, false);
+      assert.deepEqual([globe(), hud()], [0, 0]);
+      assert.ok(document.activeElement === target);
+    }
+    library.hidden = true;
+    assert.equal(key({ key: 'g' }).defaultPrevented, true);
+    assert.equal(pressHud().defaultPrevented, true);
+    assert.deepEqual([globe(), hud()], [1, 1]);
+  });
+
+  test(`visible Library consumes ${modifier}+Shift+O until dismissal`, () => {
+    const home = count('cb:toggle-home-shell');
+    handles = installShortcuts({ isDesktopApp: true });
+    const { launcher, library, close } = libraryFixture();
+    const press = () => key({ key: 'O', shiftKey: true, [modifier]: true });
+    for (const target of [close, launcher]) {
+      target.focus();
+      assert.equal(press().defaultPrevented, true);
+      assert.equal(home(), 0);
+      assert.ok(document.activeElement === target);
+    }
+    library.hidden = true;
+    assert.equal(press().defaultPrevented, true);
+    assert.equal(home(), 1);
+  });
+}
+
+test('visible Library preserves both Ghost shortcuts and the distinct desktop callback', () => {
+  let legacy = 0;
+  const ghost = count('wm:toggle-ghost-mode');
+  handles = installShortcuts({ isDesktopApp: true, toggleLegacyGhost: () => legacy++ });
+  const { close } = libraryFixture();
+  assert.equal(key({ key: 'G', metaKey: true, shiftKey: true }).defaultPrevented, true);
+  assert.equal(key({ key: 'G', ctrlKey: true, shiftKey: true }).defaultPrevented, true);
+  assert.deepEqual([ghost(), legacy], [2, 0]);
+  assert.equal(key({ key: 'm', metaKey: true }).defaultPrevented, true);
+  assert.equal(key({ key: 'm', ctrlKey: true }).defaultPrevented, false);
+  assert.deepEqual([ghost(), legacy], [2, 1]);
+  assert.ok(document.activeElement === close);
+});
+
 function helpFixture() {
   handles = installShortcuts({ isDesktopApp: true });
   const help = new HelpOverlay(handles.registry);

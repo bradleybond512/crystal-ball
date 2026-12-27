@@ -2759,7 +2759,7 @@ Review after: 2026-12-31
 Shrinking the window can hide a focused warning button inside the scrollable shelf. Reveal the focused control without moving focus or scrolling the page.
 
 Status: MONITOR
-Evidence: [#2209](https://github.com/bradleybond512/crystal-ball/pull/2209) tests keyboard focus and shelf scrolling after window resizing.
+Evidence: [#2244](https://github.com/bradleybond512/crystal-ball/pull/2244) tests keyboard focus and shelf scrolling after window resizing.
 Exit condition: On a signed Mac, Tab to Dismiss in a full warning shelf. Shrink the window and confirm the same button remains focused and visible. Repeat with VoiceOver.
 Review after: 2026-12-31
 
@@ -3222,7 +3222,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-244 | Require a fresh Escape before confirming setup dismissal | MONITOR | [#2241](https://github.com/bradleybond512/crystal-ball/pull/2241) covers repeat suppression and fresh confirmation. Signed Mac verification remains open. |
 | UX-245 | Keep Home open when dismissing map details | MONITOR | [#2242](https://github.com/bradleybond512/crystal-ball/pull/2242) covers map dismissal in both listener orders. Signed Mac verification remains open. |
 | UX-246 | Keep keyboard focus in the foreground Story dialog | MONITOR | [#2243](https://github.com/bradleybond512/crystal-ball/pull/2243) covers Story focus and Library keyboard handling. Signed Mac verification remains open. |
-| UX-252 | Keep focused warning controls visible on resize | MONITOR | [#2209](https://github.com/bradleybond512/crystal-ball/pull/2209) covers focused warning controls. Signed Mac verification remains open. |
+| UX-252 | Keep focused warning controls visible on resize | MONITOR | [#2244](https://github.com/bradleybond512/crystal-ball/pull/2244) covers focused warning controls. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

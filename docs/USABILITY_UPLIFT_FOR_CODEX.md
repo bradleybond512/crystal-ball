@@ -2628,6 +2628,10 @@ Evidence: [#2188](https://github.com/bradleybond512/crystal-ball/pull/2188) chec
 Exit condition: In Home and Classic on a signed Mac build, open the palette from the Library Close button. Hold Escape and verify only the palette closes. Release and press Escape again to close Library. Repeat with VoiceOver.
 Review after: 2026-12-31
 
+### UX-251 — Keep map sheets open while scrolling back to the top
+
+A downward swipe on scrolled map details dismisses the sheet. Allow scrolling back to the top while preserving intentional dismissal from the handle or the top.
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3073,6 +3077,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-230 | Preserve composition and undo during sanctions search refreshes | MONITOR | [#2186](https://github.com/bradleybond512/crystal-ball/pull/2186) checks native undo and simulated composition across result refreshes. Signed Mac, input method and VoiceOver checks remain open. All three controls passed. |
 | UX-231 | Keep a new summary visible when an earlier error expires | MONITOR | [#2187](https://github.com/bradleybond512/crystal-ball/pull/2187) checks retry visibility and error expiry. Signed Mac verification remains open. |
 | UX-232 | Keep Library open when Escape repeats after palette dismissal | MONITOR | [#2188](https://github.com/bradleybond512/crystal-ball/pull/2188) checks held and fresh Escape events. Signed Mac and VoiceOver checks remain open. |
+| UX-251 | Keep map sheets open while scrolling back to the top | IN PROGRESS | Offline Chromium on 0ded9fde64 reproduced eight unintended dismissals across Home and Classic. Twelve dismissal controls passed. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

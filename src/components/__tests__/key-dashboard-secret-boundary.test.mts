@@ -315,3 +315,63 @@ test('real dated receipt is stale at 24 hours and removal clears the visible evi
     else Reflect.deleteProperty(globalThis, 'localStorage');
   }
 });
+
+test('wizard consumes held Escape after palette dismissal until a fresh confirmation', () => {
+  const opener = document.createElement('button');
+  document.body.replaceChildren(opener);
+  opener.focus();
+  let closes = 0;
+  const wizard = new wizardModule.SetupWizard(document.body, { isSet: () => false, onClose: () => closes++ });
+  const confirmBefore = Object.getOwnPropertyDescriptor(globalThis, 'confirm');
+  let prompts = 0;
+  let accept = false;
+  globalThis.confirm = () => { prompts++; return accept; };
+  let leaked = 0;
+  const lower = () => leaked++;
+  const palette = document.createElement('input');
+  palette.className = 'cmdk-v2-overlay';
+  const escape = (repeat: boolean) => {
+    const event = new browser.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, repeat });
+    document.activeElement!.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  try {
+    wizard.open();
+    const field = document.querySelector<HTMLInputElement>('.setup-wizard-input')!;
+    field.value = 'synthetic-only';
+    document.body.append(palette);
+    palette.focus();
+    palette.addEventListener('keydown', event => { event.preventDefault(); palette.hidden = true; }, { once: true });
+    assert.equal(escape(false), true);
+    assert.ok(palette.hidden);
+    assert.equal(prompts, 0);
+
+    window.addEventListener('keydown', lower, true);
+    for (let i = 0; i < 2; i++) {
+      assert.equal(escape(true), true);
+      assert.equal(prompts, 0);
+      assert.equal(leaked, 0);
+    }
+    assert.equal(escape(false), true);
+    assert.equal(prompts, 1);
+    assert.equal(closes, 0);
+    assert.ok(field.isConnected);
+    assert.equal(field.value, 'synthetic-only');
+    assert.equal(escape(true), true);
+    assert.equal(prompts, 1);
+    accept = true;
+    assert.equal(escape(false), true);
+    assert.equal(prompts, 2);
+    assert.equal(closes, 1);
+    assert.equal(leaked, 0);
+    assert.ok(document.activeElement === opener);
+    assert.equal(escape(false), false);
+    assert.equal(leaked, 1);
+  } finally {
+    window.removeEventListener('keydown', lower, true);
+    if (!closes) wizard.close();
+    palette.remove();
+    if (confirmBefore) Object.defineProperty(globalThis, 'confirm', confirmBefore);
+    else Reflect.deleteProperty(globalThis, 'confirm');
+  }
+});

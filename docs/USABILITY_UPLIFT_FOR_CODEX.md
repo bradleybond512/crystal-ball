@@ -2727,6 +2727,15 @@ Evidence: [#2240](https://github.com/bradleybond512/crystal-ball/pull/2240) test
 Exit condition: On a signed Mac with synthetic replies, destroy a panel during generation and confirm the late reply cannot change the replacement’s summary or cache.
 Review after: 2026-12-31
 
+### UX-244 — Require a fresh Escape before confirming setup dismissal
+
+After the palette closes, holding Escape can repeatedly open the setup confirmation. Consume repeated Escape without prompting. Preserve the fresh confirmation and cancellation behavior.
+
+Status: MONITOR
+Evidence: [#2201](https://github.com/bradleybond512/crystal-ball/pull/2201) checks palette priority, repeated Escape, fresh cancellation and confirmation. All 14 focused tests passed.
+Exit condition: On a signed Mac with a synthetic draft, hold Escape after dismissing the palette. Check that only a fresh press prompts for confirmation.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3183,6 +3192,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-241 | Return focus after closing a News summary | MONITOR | [#2198](https://github.com/bradleybond512/crystal-ball/pull/2198) 51 News panel tests passed, including owned dismissal, stale buttons and repeated Enter. Signed Mac verification remains open. |
 | UX-242 | Keep map details open when dismissing the command palette | MONITOR | [#2239](https://github.com/bradleybond512/crystal-ball/pull/2239) Nine popup tests passed, including canceled and repeated Escape, and 28 related map checks passed. Signed Mac verification remains open. |
 | UX-243 | Ignore News summaries delivered after panel destruction | MONITOR | [#2240](https://github.com/bradleybond512/crystal-ball/pull/2240) covers delayed replies and replacement caches. Signed Mac verification remains open. |
+| UX-244 | Require a fresh Escape before confirming setup dismissal | MONITOR | [#2201](https://github.com/bradleybond512/crystal-ball/pull/2201) covers repeat suppression and fresh confirmation. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

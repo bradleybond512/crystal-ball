@@ -472,3 +472,174 @@ for (const result of ['success', 'miss']) {
     });
   }
 }
+
+type Enrichment = 'stock' | 'market' | 'bank' | 'remote' | 'summary';
+
+function countryBriefEnrichmentFixture(failure?: 'closed', held?: Enrichment) {
+  const gate = deferred();
+  const calls: Enrichment[] = [];
+  const signals: AbortSignal[] = [];
+  const waitFor = async (stage: Enrichment) => {
+    const first = !calls.includes(stage);
+    calls.push(stage);
+    if (stage === held && first) await gate.promise;
+    return first ? 'first' : 'second';
+  };
+  const logs: unknown[][] = [];
+  const rawErrors: unknown[][] = [];
+  const failures: string[] = [];
+  const fail = (stage: string) => {
+    failures.push(stage);
+    throw new Error('private fixture payload');
+  };
+  const events: string[] = [];
+  class Page {
+    code: string | null = null;
+    close!: () => void;
+    onClose(fn: () => void) { this.close = fn; }
+    setShareStoryHandler() {}
+    setExportImageHandler() {}
+    showLoading() { this.code = 'loading'; }
+    signal = new AbortController().signal;
+    show(_name: string, code: string) { this.code = code; this.signal = new AbortController().signal; }
+    hide() { this.code = null; this.close(); }
+    getCode() { return this.code; }
+    getTimelineMount() { return null; }
+    stocks: string[] = [];
+    markets: string[][] = [];
+    briefs: string[] = [];
+    updateStock(data: { indexName: string }) { this.stocks.push(data.indexName); }
+    updateMarkets(data: string[]) { this.markets.push(data); }
+    updateNews() {}
+    updateInfrastructure() {}
+    error?: string;
+    updateBrief(data: { error?: string; brief: string }) { this.error = data.error; this.briefs.push(data.brief); }
+  }
+  const deps = {
+    CountryBriefPage: Page,
+    getCountryAtCoordinates: () => null, hasCountryGeometry: () => false,
+    TIER1_COUNTRIES: {}, calculateCII: () => [], getCountryData: () => null,
+    signalAggregator: { getCountryClusters: () => [], getRegionalConvergence: () => [] },
+    fetchCountryMarkets: async () => [await waitFor('market')],
+    fetchWorldBankProfile: async () => {
+      await waitFor('bank');
+      return failure === 'closed' ? {} : null;
+    },
+    formatWorldBankContext: () => {
+      if (failure === 'closed') ctx.countryBriefPage!.hide();
+      return fail('fetch');
+    },
+    t: (key: string) => key,
+    mlWorker: {
+      isAvailable: true, isModelLoaded: () => true,
+      summarize: async () => [await waitFor('summary') + ' local summary for Testland'],
+    },
+    slog: (...args: unknown[]) => logs.push(args),
+    MarketServiceClient: class {
+      async getCountryStockIndex() { return { available: false, indexName: await waitFor('stock') }; }
+    },
+    trackCountryBriefOpened: (code: string) => events.push('opened ' + code),
+  };
+  const exports: any = {};
+  new Function('require', 'exports', 'fetch', 'console', 'Intl', candidateCountryBrief)(
+    () => deps, exports, async (_url: string, init: RequestInit) => {
+      if (init.signal) signals.push(init.signal);
+      const label = await waitFor('remote');
+      return { ok: !!held && held !== 'summary', json: async () => ({ brief: label }) };
+    }, { error: (...args: unknown[]) => rawErrors.push(args) }, { DisplayNames: class { of(code: string) { return code; } } },
+  );
+  const ctx = {
+    countryBriefPage: null as Page | null,
+    allNews: held ? [{ title: 'Testland one' }, { title: 'Testland two' }] : [],
+    latestClusters: [], intelligenceCache: {}, panels: {},
+    map: {
+      onCountryClicked() {},
+      setRenderPaused: (paused: boolean) => events.push('pause ' + paused),
+      highlightCountry: (code: string) => events.push('highlight ' + code),
+      clearCountryHighlight: () => events.push('clear'),
+    },
+  };
+  const manager = new exports.CountryIntelManager(ctx);
+  manager.init();
+  return { manager, ctx, events, logs, rawErrors, failures, calls, gate, signals };
+}
+
+for (const stage of ['stock', 'market', 'bank', 'remote', 'summary'] as const) {
+  for (const result of ['resolve', 'reject'] as const) {
+    test(`Country Brief ignores stale ${stage} ${result} after reopening the same country`, async () => {
+      const { manager, ctx, logs, calls, gate, signals } = countryBriefEnrichmentFixture(undefined, stage);
+      const first = manager.openCountryBriefByCode('ZZ', 'Testland');
+      await nextTurn();
+      assert.ok(calls.includes(stage), 'first brief reached the deferred stage');
+      const page = ctx.countryBriefPage!;
+      const prior = page.signal;
+      await manager.openCountryBriefByCode('ZZ', 'Testland');
+      await nextTurn();
+      assert.notEqual(page.signal, prior);
+      assert.equal(page.stocks.at(-1), 'second');
+      assert.deepEqual(page.markets.at(-1), ['second']);
+      assert.equal(signals.at(-1), page.signal);
+      const current = page.briefs.at(-1);
+      if (stage === 'summary') assert.equal(current, 'second local summary for Testland');
+      else assert.equal(current, stage === 'stock' || stage === 'bank' ? 'first' : 'second');
+      const before = [page.stocks.length, page.markets.length, page.briefs.length];
+      const issued = calls.length;
+      if (result === 'reject') gate.reject(new Error('late failure'));
+      else gate.resolve();
+      await first;
+      await nextTurn();
+      assert.equal(page.stocks.length, before[0], 'stale stock update');
+      assert.equal(page.markets.length, before[1], 'stale market update');
+      assert.equal(calls.length, issued, 'stale follow-up request');
+      assert.equal(page.briefs.length, before[2], 'stale brief update');
+      assert.deepEqual(logs, []);
+    });
+  }
+}
+
+for (const change of ['page', 'code', 'destroy'] as const) {
+  test(`Country Brief discards pending summary after ${change} change`, async () => {
+    const { manager, ctx, logs, calls, gate } = countryBriefEnrichmentFixture(undefined, 'summary');
+    const first = manager.openCountryBriefByCode('ZZ', 'Testland');
+    await nextTurn();
+    assert.ok(calls.includes('summary'));
+    const page = ctx.countryBriefPage!;
+    if (change === 'page') {
+      manager.init();
+      ctx.countryBriefPage!.show('Testland', 'ZZ');
+      assert.notEqual(ctx.countryBriefPage, page);
+    } else if (change === 'code') page.showLoading();
+    else manager.destroy();
+    gate.reject(new Error('late summary failure'));
+    await first;
+    assert.deepEqual(logs, [], 'stale summary failure logged');
+    assert.deepEqual(page.briefs, [], 'stale fallback written to original page');
+    if (ctx.countryBriefPage) assert.deepEqual(ctx.countryBriefPage.briefs, [], 'stale fallback written to current page');
+  });
+}
+
+test('Country Brief closing during context failure suppresses stale error output', async () => {
+  const { manager, ctx, logs, failures } = countryBriefEnrichmentFixture('closed');
+  await manager.openCountryBriefByCode('ZZ', 'Testland');
+  assert.deepEqual(failures, ['fetch']);
+  assert.equal(ctx.countryBriefPage!.code, null);
+  assert.deepEqual(logs, [], 'stale context failure logged');
+  assert.deepEqual(ctx.countryBriefPage!.briefs, [], 'stale context error rendered');
+});
+
+for (const stage of ['market', 'remote', 'summary'] as const) {
+  test(`Country Brief retains current ${stage} failure handling`, async () => {
+    const { manager, ctx, calls, logs, gate } = countryBriefEnrichmentFixture(undefined, stage);
+    const opened = manager.openCountryBriefByCode('ZZ', 'Testland');
+    await nextTurn();
+    assert.ok(calls.includes(stage));
+    gate.reject(new Error('unavailable'));
+    await opened;
+    await nextTurn();
+    const page = ctx.countryBriefPage!;
+    if (stage === 'market') assert.deepEqual(page.markets, [[]]);
+    if (stage === 'remote') assert.deepEqual(page.briefs, ['first local summary for Testland']);
+    if (stage === 'summary') assert.match(page.briefs[0]!, /Testland one/);
+    assert.deepEqual(logs, []);
+  });
+}

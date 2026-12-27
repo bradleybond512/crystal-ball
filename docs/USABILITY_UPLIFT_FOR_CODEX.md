@@ -2871,6 +2871,15 @@ Evidence: [#2257](https://github.com/bradleybond512/crystal-ball/pull/2257) chec
 Exit condition: In a signed Mac build, select a country while a previous map lookup is pending. Confirm the selection stays open after that lookup resolves. Repeat with VoiceOver.
 Review after: 2026-12-31
 
+### UX-269 — Keep late updates out of a reopened Country Brief
+
+Tie stock, market and summary updates to the Country Brief that requested them.
+
+Status: MONITOR
+Evidence: [#2258](https://github.com/bradleybond512/crystal-ball/pull/2258) checks delayed stock, market and summary updates after reopening a brief.
+Exit condition: In a signed Mac build, open a brief, close it and reopen the same country. Confirm older responses leave the new content intact. Repeat with VoiceOver.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3343,6 +3352,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-257 | Keep globe, HUD and Home shortcuts out of Library | MONITOR | [#2254](https://github.com/bradleybond512/crystal-ball/pull/2254) covers Library shortcut ownership. Signed Mac verification remains open. |
 | UX-258 | Keep focused Home header actions visible | MONITOR | [#2255](https://github.com/bradleybond512/crystal-ball/pull/2255) covers Home header focus. Signed Mac verification remains open. |
 | UX-268 | Preserve newer Country Brief selections during geocoding | MONITOR | [#2257](https://github.com/bradleybond512/crystal-ball/pull/2257) covers Country Brief selection ordering. Signed Mac verification remains open. |
+| UX-269 | Keep late updates out of a reopened Country Brief | MONITOR | [#2258](https://github.com/bradleybond512/crystal-ball/pull/2258) covers stale Country Brief updates. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

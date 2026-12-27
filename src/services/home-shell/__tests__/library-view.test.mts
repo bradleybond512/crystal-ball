@@ -490,3 +490,63 @@ test('Enter routes the current unique Library query once before its delayed redr
   assert.deepEqual(panels, ['emergency-readiness']);
   assert.ok(document.activeElement === outside);
 });
+
+function coverLibraryWithStory() {
+  const story = document.createElement('div');
+  story.className = 'story-modal-overlay';
+  const hidden = story.cloneNode() as HTMLElement;
+  hidden.hidden = true;
+  document.body.append(hidden, story);
+  return story;
+}
+
+test('Library yields Tab and Escape to a visible Story until it closes', async t => {
+  const { overlay, search, close, key } = await library(t);
+  const story = coverLibraryWithStory();
+  assert.equal(key('Tab'), false);
+  assert.equal(key('Tab', { shiftKey: true }), false);
+  assert.equal(key('Escape', { repeat: true }), false);
+  assert.equal(key('Escape'), false);
+  assert.ok(overlay.isVisible() && document.activeElement === search);
+  story.hidden = true;
+  assert.equal(key('Tab'), true);
+  assert.ok(document.activeElement === close);
+  assert.equal(key('Escape'), true);
+  assert.equal(overlay.isVisible(), false);
+});
+
+test('Story blocks Enter on a covered unique Library query without losing the query', async t => {
+  const { overlay, search, key, filter } = await library(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const panels: string[] = [];
+  const navigate = (event: Event) => panels.push((event as CustomEvent).detail.panelKey);
+  document.addEventListener('cb:navigate-panel', navigate);
+  t.after(() => document.removeEventListener('cb:navigate-panel', navigate));
+  filter('emergency-readiness');
+  const story = coverLibraryWithStory();
+  assert.equal(key('Enter'), false);
+  assert.deepEqual(panels, []);
+  assert.ok(overlay.isVisible() && document.activeElement === search);
+  story.remove();
+  assert.equal(key('Enter'), true);
+  assert.deepEqual(panels, ['emergency-readiness']);
+  assert.equal(overlay.isVisible(), false);
+});
+
+test('Library toggle neither closes nor opens Library under a visible Story', async t => {
+  const { overlay, outside, search } = await library(t);
+  const story = coverLibraryWithStory();
+  outside.focus();
+  overlay.toggle();
+  assert.equal(overlay.isVisible(), true);
+  story.style.display = 'none';
+  overlay.toggle();
+  assert.equal(overlay.isVisible(), false);
+  story.style.display = '';
+  overlay.toggle();
+  assert.equal(overlay.isVisible(), false);
+  assert.ok(document.activeElement === outside);
+  story.remove();
+  overlay.toggle();
+  assert.ok(overlay.isVisible() && document.activeElement === search);
+});

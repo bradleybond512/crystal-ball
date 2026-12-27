@@ -88,7 +88,9 @@ jobs:
             if (!Array.isArray(referenced) || referenced.some((number) => !Number.isSafeInteger(number) || number < 1)) {
               throw new Error('roadmap reference export is invalid');
             }
-            if (referenced.length > 256) throw new Error('roadmap references exceed the 256-PR snapshot bound');
+            if (referenced.length > 320 || (referenced.length > 256 && new Set(referenced).size !== referenced.length)) {
+              throw new Error('roadmap references are limited to 320 PRs and must be unique above 256');
+            }
             const limit = 256;
             const open = [];
             for (let page = 1; open.length <= limit; page += 1) {
@@ -262,7 +264,9 @@ jobs:
             if (!Array.isArray(referenced) || referenced.some((number) => !Number.isSafeInteger(number) || number < 1)) {
               throw new Error('roadmap reference export is invalid');
             }
-            if (referenced.length > 256) throw new Error('roadmap references exceed the 256-PR snapshot bound');
+            if (referenced.length > 320 || (referenced.length > 256 && new Set(referenced).size !== referenced.length)) {
+              throw new Error('roadmap references are limited to 320 PRs and must be unique above 256');
+            }
             const limit = 256;
             const open = [];
             for (let page = 1; open.length <= limit; page += 1) {

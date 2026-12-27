@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "785bf10a955cbd142681fd30f215bc0bb7dcb4cc",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-27T03:36:26.567Z",
+  "evidence": "**Blocking findings: 0**\n\n**Verdict on 785bf10a955cbd142681fd30f215bc0bb7dcb4cc (base 837c8ec2): APPROVE.** The gate logic is correct and identical in both jobs. The limit is exactly \"≤256 any, 257–320 only if distinct, >320 rejected\". Both jobs reject before any `pulls.list` or GraphQL call, and the only write is the single `writeFileSync` after all lookups. The tests exercise both extracted scripts. I could not run anything, so the pass counts and mutation table are the author's claims, not something I checked."
+}

@@ -71,11 +71,13 @@ function stripHtml(html: string): string {
 
 function parseAdvisoryTitle(title: string): { country: string; level: AdvisoryLevel } | null {
   // Matches: "Chad - Level 3: Reconsider Travel" or with en-dash.
-  // eslint-disable-next-line sonarjs/slow-regex -- bounded State Dept advisory titles
-  const match = /^(.+?)\s*[-\u2013\u2014]\s*Level\s*(\d)/i.exec(title);
+  if (!/^./.test(title)) return null;
+  const match = /[-\u2013\u2014]\s*Level\s*(\d)/i.exec(title.slice(1));
   if (!match) return null;
-  const country = match[1]!.trim();
-  const levelNum = Number.parseInt(match[2]!, 10);
+  const prefix = title.slice(0, match.index + 1).trimEnd();
+  if (/[\r\n\u2028\u2029]/.test(prefix)) return null;
+  const country = prefix.trimStart();
+  const levelNum = Number.parseInt(match[1]!, 10);
   if (levelNum < 1 || levelNum > 4) return null;
   return { country, level: levelNum as AdvisoryLevel };
 }

@@ -19,8 +19,9 @@
  *  - Real-time fixes via NHC Vortex Data Messages (VDMs)
  */
 
-/* eslint-disable sonarjs/slow-regex, sonarjs/regex-complexity, sonarjs/cognitive-complexity, sonarjs/no-nested-template-literals -- file-level: regexes parse bounded NHC VDM RSS text + NDBC station XML, complexity is in the parsers */
+/* eslint-disable sonarjs/regex-complexity, sonarjs/cognitive-complexity, sonarjs/no-nested-template-literals -- file-level: regexes parse bounded NHC VDM RSS text + NDBC station XML, complexity is in the parsers */
 
+import { replaceNonemptyAngleSpans } from '@/utils/angle-span-text';
 import { dataFreshness } from './data-freshness';
 
 export interface BuoyObservation {
@@ -292,14 +293,14 @@ async function fetchReconRss(): Promise<HurricaneReconFix[]> {
 
  for (const item of items) {
  const title = item.querySelector('title')?.textContent?.trim() ?? '';
- const description = (item.querySelector('description')?.textContent ?? '').replace(/<[^>]+>/g, ' ').trim();
+ const description = replaceNonemptyAngleSpans(item.querySelector('description')?.textContent ?? '').trim();
  const pubDateStr = item.querySelector('pubDate')?.textContent?.trim() ?? '';
  const guid = item.querySelector('guid')?.textContent?.trim() ?? '';
 
  const fullText = title + ' ' + description;
 
- const latMatch = /(\d+\.\d+)\s*[Nn]/.exec(fullText);
- const lonMatch = /(\d+\.\d+)\s*[Ww]/.exec(fullText);
+ const latMatch = /(?:^|\D)(\d+\.\d+)\s*[Nn]/.exec(fullText);
+ const lonMatch = /(?:^|\D)(\d+\.\d+)\s*[Ww]/.exec(fullText);
  const pressMatch = /MSLP[:\s]+(\d+)\s*MB/i.exec(fullText);
  const surfWindMatch = /SFC\s+WND[:\s]+(\d+)\s*KT/i.exec(fullText);
  const flWindMatch = /(?:FL|FLVL)\s+WND[:\s]+(\d+)\s*KT/i.exec(fullText);

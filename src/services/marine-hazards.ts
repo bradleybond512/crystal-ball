@@ -4,8 +4,6 @@
  * Data source: NWS Alerts API (direct — CORS enabled) + High Seas Forecasts
  */
 
-/* eslint-disable sonarjs/slow-regex -- regexes parse bounded NWS alert text */
-
 import { dataFreshness } from './data-freshness';
 
 export type MarineHazardType =
@@ -96,13 +94,13 @@ function classifyHazardType(event: string): MarineHazardType {
 }
 
 function extractWaveHeight(text: string): string | null {
-  const m = /(\d+)\s*(?:to\s*(\d+))?\s*f(?:ee)?t/i.exec(text);
+  const m = /(?:^|\D)(\d+)\s*(?:to\s*(\d+)\s*)?(?=f(?:ee)?t)/i.exec(text);
   if (!m) return null;
   return m[2] ? `${m[1]} to ${m[2]} ft` : `${m[1]} ft`;
 }
 
 function extractWindSpeed(text: string): string | null {
-  const m = /(\d+)\s*(?:to\s*(\d+))?\s*mph/i.exec(text);
+  const m = /(?:^|\D)(\d+)\s*(?:to\s*(\d+)\s*)?(?=mph)/i.exec(text);
   if (!m) return null;
   return m[2] ? `${m[1]} to ${m[2]} mph` : `${m[1]} mph`;
 }
@@ -232,7 +230,7 @@ async function checkHighSeasForecasts(): Promise<boolean> {
  const text = textJson.productText ?? '';
 
  // Check for wave heights > 20ft
- const waveMatches = text.matchAll(/(\d+)\s*(?:to\s*(\d+))?\s*f(?:ee)?t/gi);
+ const waveMatches = text.matchAll(/(?:^|\D)(\d+)\s*(?:to\s*(\d+)\s*)?(?=f(?:ee)?t)/gi);
  for (const m of waveMatches) {
  const high = m[2] ? Number.parseInt(m[2], 10) : Number.parseInt(m[1] ?? '0', 10);
  if (high > 20) return true;

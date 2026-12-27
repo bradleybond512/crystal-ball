@@ -73,8 +73,7 @@ function isLargeSpill(quantity: string | null, description: string): boolean {
 
   if (/million\s*gall/.test(text)) return true;
 
-  // eslint-disable-next-line sonarjs/slow-regex -- input is bounded NOAA description string
-  const gallonsMatch = /([0-9,]+)\s*gall/.exec(text);
+  const gallonsMatch = /(?:^|[^0-9,])([0-9,]+)\s*gall/.exec(text);
   if (gallonsMatch) {
  const gallons = Number.parseInt((gallonsMatch[1] ?? '0').replace(/,/g, ''), 10);
  if (!Number.isNaN(gallons) && gallons > 10_000) return true;

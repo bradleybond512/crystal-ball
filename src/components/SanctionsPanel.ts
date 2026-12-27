@@ -57,6 +57,14 @@ export class SanctionsPanel extends Panel {
     return this.scroller;
   }
 
+  public override destroy(): void {
+    if (this.searchDebounceTimer !== null) clearTimeout(this.searchDebounceTimer);
+    this.searchDebounceTimer = null;
+    this.searchAbort?.abort();
+    this.searchAbort = null;
+    super.destroy();
+  }
+
   private async ensureTabData(tab: Tab): Promise<void> {
     if (tab === 'vessels' && !this.vesselsLoaded) {
       this.vesselsLoaded = true;
@@ -84,6 +92,7 @@ export class SanctionsPanel extends Panel {
   }
 
   private async runSearch(query: string): Promise<void> {
+    if (this.signal.aborted) return;
     if (this.searchAbort) this.searchAbort.abort();
     const controller = new AbortController();
     this.searchAbort = controller;
@@ -252,9 +261,13 @@ export class SanctionsPanel extends Panel {
     this.content.insertAdjacentHTML('beforebegin', this.renderSearchInput(escapeHtml(this.query)));
     const input = this.scroller.querySelector<HTMLInputElement>('.sanc-search-input')!;
     input.addEventListener('input', () => {
+      if (this.signal.aborted) return;
       const value = input.value;
-      if (this.searchDebounceTimer) clearTimeout(this.searchDebounceTimer);
-      this.searchDebounceTimer = setTimeout(() => { void this.runSearch(value); }, 200);
+      if (this.searchDebounceTimer !== null) clearTimeout(this.searchDebounceTimer);
+      this.searchDebounceTimer = setTimeout(() => {
+        this.searchDebounceTimer = null;
+        void this.runSearch(value);
+      }, 200);
     });
     if (!enterSearch) return;
     input.focus({ preventScroll: true });

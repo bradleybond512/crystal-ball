@@ -233,6 +233,20 @@
 }
 
 @media (max-height: 480px) {
+  .map-popup-from-features > .popup-header.datacenter:not(.cluster) {
+    position: relative;
+    align-items: flex-start;
+  }
+
+  .map-popup-from-features > .popup-header.datacenter:not(.cluster) > :is(.popup-title, .popup-badge) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .map-popup-from-features > .popup-header.datacenter:not(.cluster) > .popup-badge {
+    max-width: 40%;
+  }
+
   .map-feature-list-header,
   .map-feature-list-filters,
   .map-feature-list-pagination {

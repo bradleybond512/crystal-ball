@@ -477,4 +477,127 @@ test.describe('Map features window resize', () => {
       await expect(entry).toBeFocused();
     });
   }
+
+  for (const mode of ['resized desktop', 'mobile sheet']) {
+    test(`long data center details remain readable (${mode})`, async ({ page }) => {
+      await page.routeWebSocket(/.*/, socket => socket.close());
+      const compact = { width: 320, height: 256 };
+      const sheet = mode === 'mobile sheet';
+      await page.setViewportSize(sheet ? compact : { width: 1280, height: 720 });
+      await prepare(page);
+
+      const entry = page.getByRole('button', { name: 'Map features', exact: true });
+      await entry.focus();
+      await page.keyboard.press('Enter');
+      const panel = page.getByRole('region', { name: 'Map features', exact: true });
+      await panel.getByRole('searchbox', { name: 'Search map features' }).fill('datacenter:dc-283');
+      await page.keyboard.press('Tab');
+      await expect(panel.locator('[data-feature-id="datacenter:dc-283"]')).toBeFocused();
+      await page.keyboard.press('Enter');
+      await panel.getByRole('button', { name: 'More data center details', exact: true }).focus();
+      await page.keyboard.press('Enter');
+
+      const viewer = page.locator('.map-popup-from-features');
+      const close = viewer.locator('.popup-close');
+      await expect(close).toBeFocused();
+      if (!sheet) await page.setViewportSize(compact);
+      await viewer.evaluate(async node => {
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        await Promise.all(node.getAnimations().map(animation => animation.finished));
+      });
+      expect(await viewer.evaluate(node => node.matches('.map-popup-sheet'))).toBe(sheet);
+      await expect(viewer.locator('.popup-title')).toContainText('Japan Atomic Energy Agency and Quantum and Radiological Science and Technology HPE SGI8600');
+      await expect(viewer.locator('.popup-body')).toContainText('NVIDIA Tesla V100 SXM2');
+      const reachable = (element: Element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
+          && element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      };
+      expect.soft(await close.evaluate(reachable), 'initial Close fully on screen').toBe(true);
+      const titleEnd = await viewer.locator('.popup-title').evaluate(node => {
+        node.scrollIntoView({ block: 'end' });
+        const text = document.createRange();
+        text.selectNodeContents(node);
+        const lines = text.getClientRects();
+        const last = lines[lines.length - 1]!;
+        return node.contains(document.elementFromPoint(last.x + last.width / 2, last.y + last.height / 2));
+      });
+      expect.soft(titleEnd, 'final title line reachable').toBe(true);
+      const value = viewer.getByText('NVIDIA Tesla V100 SXM2', { exact: true });
+      await value.evaluate(node => node.scrollIntoView({ block: 'center' }));
+      expect.soft(await value.evaluate(reachable), 'chip details reachable after scrolling').toBe(true);
+      await viewer.evaluate(node => { node.scrollTop = node.scrollHeight; });
+      expect(await viewer.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+      expect(await viewer.locator('.popup-attribution').evaluate(reachable), 'attribution reachable at end of scroll').toBe(true);
+      await viewer.evaluate(node => { node.scrollTop = 0; });
+      expect(await close.evaluate(reachable), 'Close reachable again at the top').toBe(true);
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(viewer).toHaveCount(0);
+      await expect(entry).toBeFocused();
+      expect(cameraImageAttempts.get(page)).toEqual([]);
+    });
+  }
+
+  test('compact data center header wraps an unbroken title and bounds an oversized badge', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      return url.origin === baseURL && !url.pathname.startsWith('/api/') ? route.continue() : route.abort();
+    });
+    await page.routeWebSocket(/.*/, socket => socket.close());
+    await page.goto('/tests/runtime-harness.html');
+    await page.addStyleTag({ url: '/src/styles/main.css' });
+    await page.addStyleTag({ url: '/src/styles/map-feature-list.css' });
+    // Match the actual data-center viewer header, but vary the provider name
+    // and localized status label independently to exercise each sizing rule.
+    await page.evaluate(() => {
+      document.body.innerHTML = '<div class="map-popup map-popup-from-features" style="top: 60px">' +
+        '<div class="popup-header datacenter operational"><span class="popup-title"></span>' +
+        '<span class="popup-badge low"></span><button class="popup-close">×</button></div>' +
+        '<div class="popup-body">Fixture details</div></div>';
+    });
+    const measure = (title: string, badge: string) => page.locator('.popup-header.datacenter').evaluate((header, labels) => {
+      const title = header.querySelector('.popup-title')!;
+      const badge = header.querySelector('.popup-badge')!;
+      const close = header.querySelector('.popup-close')!;
+      title.textContent = labels.title;
+      badge.textContent = labels.badge;
+      const bounds = header.getBoundingClientRect();
+      const style = getComputedStyle(header);
+      const innerWidth = bounds.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const text = (node: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const lines = [...range.getClientRects()];
+        const box = node.getBoundingClientRect();
+        return {
+          lines: lines.length,
+          contained: lines.every(line => line.left >= box.left - 1 && line.right <= box.right + 1),
+          withinHeader: box.left >= bounds.left && box.right <= bounds.right,
+        };
+      };
+      const closeBox = close.getBoundingClientRect();
+      const popupBox = header.parentElement!.getBoundingClientRect();
+      return {
+        title: text(title), badge: text(badge),
+        badgeWidth: badge.getBoundingClientRect().width,
+        innerWidth,
+        closeInside: closeBox.left >= bounds.left && closeBox.right <= bounds.right &&
+          closeBox.top >= Math.max(0, popupBox.top) && closeBox.bottom <= Math.min(window.innerHeight, popupBox.bottom) &&
+          close.contains(document.elementFromPoint(closeBox.left + closeBox.width / 2, closeBox.top + closeBox.height / 2)),
+      };
+    }, { title, badge });
+    const unbroken = await measure('DataCenterIdentifier'.repeat(18), 'Live');
+    expect(unbroken.title.lines, 'unbroken title wraps').toBeGreaterThan(1);
+    expect(unbroken.title).toMatchObject({ contained: true, withinHeader: true });
+    expect(unbroken.closeInside, 'Close remains reachable beside unbroken title').toBe(true);
+
+    const oversized = await measure('Data Center', 'LongLocalizedOperationalStatus'.repeat(5));
+    expect(oversized.badge.lines, 'oversized status label wraps').toBeGreaterThan(1);
+    expect(oversized.badge).toMatchObject({ contained: true, withinHeader: true });
+    expect(oversized.badgeWidth, 'localized status reserves room for title and Close').toBeLessThanOrEqual(oversized.innerWidth * 0.4 + 1);
+    expect(oversized.title).toMatchObject({ contained: true, withinHeader: true });
+    expect(oversized.closeInside, 'Close remains reachable beside oversized badge').toBe(true);
+  });
 });

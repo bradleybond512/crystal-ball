@@ -465,6 +465,73 @@ test.describe('Library keyboard', () => {
     await expect(frame).toHaveCount(0);
   });
 
+  for (const dir of ['ltr', 'rtl']) test(`Library panel controls remain reachable during Just In arrivals (${dir})`, async ({ page, baseURL }) => {
+    if (!baseURL) throw new Error('Loopback baseURL required');
+    await openFromHome(page, baseURL);
+    await enterBeforeRender(page, 'Tactical Comms');
+    const frame = page.locator('.hs-focus--open');
+    await expect(frame).toBeFocused();
+    await page.evaluate(direction => {
+      document.documentElement.dir = direction;
+      document.body.classList.add('is-desktop-macos');
+    }, dir);
+    await page.setViewportSize({ width: 640, height: 360 });
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    const close = frame.locator('[data-action="close"]');
+    const info = frame.locator('.hs-focus-body [data-panel="comms-plan"] .panel-info-btn');
+    const rows = page.locator('.just-in-rail > .just-in-row');
+    for (const count of [0, 1, 2, 3]) {
+      if (count) await page.evaluate(async index => {
+        const path = '/src/services/unified-alerts.ts';
+        const { unifiedAlertStore } = await import(/* @vite-ignore */ path);
+        unifiedAlertStore.ingest([{
+          id: `fixture-just-in-${index}`, source: 'hazard', severity: 'medium', timestamp: Date.now(),
+          title: `Synthetic recent hazard for Home layout ${index}`, body: 'Fixture only',
+          relevanceScore: 0, acknowledged: false, pinned: false,
+        }], { live: false });
+      }, count);
+      await expect(rows).toHaveCount(count, { timeout: 5000 });
+      if (count) {
+        const { gap, rowHeight } = await frame.evaluate(async host => {
+          const alerts = [...document.querySelectorAll('.just-in-rail > .just-in-row')];
+          await Promise.all(alerts.flatMap(row => row.getAnimations().map(animation => animation.finished)));
+          await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+          const boxes = alerts.map(row => row.getBoundingClientRect());
+          return {
+            gap: Math.min(...boxes.map(box => box.top)) - host.getBoundingClientRect().bottom,
+            rowHeight: Math.max(...boxes.map(box => box.height)),
+          };
+        });
+        expect(gap, `Home panel must end above Just In alerts (${dir}, ${count} rows)`).toBeGreaterThanOrEqual(0);
+        // In a compact window, unnecessary reservation reduces space for the hosted panel.
+        // Keep the panel within one visible alert row of the stack, not a hardcoded CSS value.
+        expect(gap, `Home panel must not waste an entire alert row of space (${dir}, ${count} rows)`).toBeLessThan(rowHeight);
+      }
+      await expect.poll(() => frame.evaluate(host => {
+        const controls = [
+          host.querySelector('[data-action="classic"]')!,
+          host.querySelector('[data-action="close"]')!,
+          host.querySelector('.hs-focus-body .panel-info-btn')!,
+          ...document.querySelectorAll('.just-in-row'),
+        ];
+        return controls.filter(node => {
+          const box = node.getBoundingClientRect();
+          return box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight ||
+            !node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+        }).map(node => node.getAttribute('data-action') || node.className);
+      }), { message: `Just In must leave Home controls reachable (${dir}, ${count} rows)`, timeout: 2500 }).toEqual([]);
+      await expect(close).toBeFocused();
+    }
+    await info.click();
+    await expect(info).toHaveAttribute('aria-expanded', 'true');
+    await close.click();
+    await expect(frame).toHaveCount(0);
+    await expect(page.locator('.home-shell-library')).toBeFocused();
+    await expect(rows).toHaveCount(3);
+    expect((await readReceipt(page)).events).toEqual([{ type: 'cb:open-panel', panelKey: 'comms-plan' }]);
+  });
+
   test('Enter opens the sole current Library match before its rendered results catch up', async ({ page, baseURL }) => {
     if (!baseURL) throw new Error('Loopback baseURL required');
     await openFromHome(page, baseURL);

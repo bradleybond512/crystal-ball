@@ -2655,6 +2655,10 @@ Evidence: [#2191](https://github.com/bradleybond512/crystal-ball/pull/2191) chec
 Exit condition: In Home and Classic on a signed Mac, press Command+1 from the Analyst HUD Close button. Verify panel navigation waits for dismissal and works after a fresh press. Repeat with VoiceOver.
 Review after: 2026-12-31
 
+### UX-256 — Keep Home panel controls clear of Just In alerts
+
+Just In alerts can cover Close, Open in classic and hosted controls. Reserve space for visible rows while a Home panel is open.
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3103,6 +3107,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-233 | Keep Settings open when Escape repeats after palette dismissal | MONITOR | [#2189](https://github.com/bradleybond512/crystal-ball/pull/2189) checks held and fresh Escape events. Signed Mac and VoiceOver checks remain open. |
 | UX-234 | Keep reverse keyboard navigation in Library after palette dismissal | MONITOR | [#2190](https://github.com/bradleybond512/crystal-ball/pull/2190) checks keyboard navigation after palette dismissal. Signed Mac and VoiceOver checks remain open. |
 | UX-235 | Keep panel shortcuts from moving the grid behind the Analyst HUD | MONITOR | [#2191](https://github.com/bradleybond512/crystal-ball/pull/2191) checks registered panel navigation while the HUD is visible. Signed Mac and VoiceOver checks remain open. |
+| UX-256 | Keep Home panel controls clear of Just In alerts | IN PROGRESS | On 26ba875f5c Close received 5 of 16 center hits with three alerts and 16 of 16 without alerts. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

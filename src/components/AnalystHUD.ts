@@ -382,12 +382,16 @@ export class AnalystHUD {
     }
     if (shouldIgnoreKey(e)) return;
     if (this.handleGlobalKey(e)) return;
+    const settingsButton = e.target instanceof HTMLElement && this.root.contains(e.target)
+      && e.target.matches('.analyst-hud-settings-btn-inline, .analyst-hud-settings-card button');
+    if (settingsButton && e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+    if (this.settingsOpen || (settingsButton && e.key === 'Enter')) return;
     this.handleNavigationKey(e);
   }
 
   private handleGlobalKey(e: KeyboardEvent): boolean {
     if (e.key === 'Escape') {
-      if (this.settingsOpen) { this.settingsOpen = false; this.render(); }
+      if (this.settingsOpen) this.setSettingsOpen(false);
       else this.dismiss();
       e.preventDefault();
       return true;
@@ -397,17 +401,28 @@ export class AnalystHUD {
       return true;
     }
     if (e.key === ',' && (e.metaKey || e.ctrlKey)) {
-      this.settingsOpen = !this.settingsOpen;
-      this.render();
+      if (e.defaultPrevented || e.isComposing || hasHigherOwner()) return true;
       e.preventDefault();
+      if (!e.repeat) this.setSettingsOpen(!this.settingsOpen);
       return true;
     }
     return false;
   }
 
+  private setSettingsOpen(open: boolean): void {
+    if (!this.visible || open === this.settingsOpen || hasHigherOwner()) return;
+    const owned = this.ownsReturnFocus();
+    this.settingsOpen = open;
+    this.render();
+    if (!owned || !this.ownsReturnFocus() || hasHigherOwner()) return;
+    const selector = open ? '.analyst-hud-settings-card' : '.analyst-hud-settings-btn-inline';
+    this.root.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+  }
+
   /** Minimal focus trap: Tab cycles within the HUD while it's open. */
   private trapFocus(e: KeyboardEvent): void {
-    const focusables = [...this.root.querySelectorAll<HTMLElement>(
+    const scope = this.root.querySelector<HTMLElement>('.analyst-hud-settings-card') ?? this.root;
+    const focusables = [...scope.querySelectorAll<HTMLElement>(
       'button:not([disabled]), input:not([disabled]), select, textarea, [href], [tabindex]:not([tabindex="-1"]), .forecast-unverified summary',
     )].filter((el) => el.offsetParent !== null);
     if (focusables.length === 0) return;
@@ -417,7 +432,7 @@ export class AnalystHUD {
     // Treat focus on the dialog root itself (show() parks focus there) as
     // "not inside a control", so the first Tab / Shift+Tab wraps to first/last
     // instead of escaping behind the modal.
-    const inside = active !== null && active !== this.root && this.root.contains(active);
+    const inside = active !== null && active !== scope && scope.contains(active);
     if (e.shiftKey) {
       if (!inside || active === first) { last.focus(); e.preventDefault(); }
     } else if (!inside || active === last) {
@@ -487,7 +502,8 @@ export class AnalystHUD {
     this.render();
     // Focus the dialog container (tabindex=-1) so Esc/Tab land inside it
     // immediately, regardless of what was focused before.
-    this.root.focus({ preventScroll: true });
+    const target = this.root.querySelector<HTMLElement>('.analyst-hud-settings-card') ?? this.root;
+    target.focus({ preventScroll: true });
     document.dispatchEvent(new CustomEvent<{ visible: boolean }>('cb:analyst-hud-visibility', { detail: { visible: true } }));
   }
 
@@ -557,7 +573,16 @@ export class AnalystHUD {
       this.buildFooter(),
     );
     if (this.settingsOpen) card.append(this.buildSettingsOverlay());
+    const active = document.activeElement;
+    const selector = this.settingsOpen
+      ? '.analyst-hud-settings-card, .analyst-hud-settings-card input, .analyst-hud-settings-card button'
+      : '.analyst-hud-settings-btn-inline';
+    const index = active instanceof HTMLElement && this.root.contains(active) && active !== this.root
+      ? [...this.root.querySelectorAll<HTMLElement>(selector)].indexOf(active) : -1;
     replaceChildren(this.root, card);
+    if (index >= 0 && !active?.isConnected && document.activeElement === document.body && !hasHigherOwner()) {
+      this.root.querySelectorAll<HTMLElement>(selector)[index]?.focus({ preventScroll: true });
+    }
   }
 
   private buildHeader(): HTMLElement {
@@ -580,10 +605,9 @@ export class AnalystHUD {
     settings.className = 'analyst-hud-settings-btn-inline';
     settings.textContent = '⚙';
     settings.title = 'Settings (⌘,)';
-    settings.addEventListener('click', () => {
-      this.settingsOpen = !this.settingsOpen;
-      this.render();
-    });
+    settings.setAttribute('aria-label', 'Analyst HUD settings');
+    settings.setAttribute('aria-haspopup', 'dialog');
+    settings.addEventListener('click', () => this.setSettingsOpen(true));
 
     const close = document.createElement('button');
     close.className = 'analyst-hud-close';
@@ -812,14 +836,15 @@ export class AnalystHUD {
     const overlay = document.createElement('div');
     overlay.className = 'analyst-hud-settings';
     overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) {
-        this.settingsOpen = false;
-        this.render();
-      }
+      if (e.target === overlay) this.setSettingsOpen(false);
     });
 
     const card = document.createElement('div');
     card.className = 'analyst-hud-settings-card';
+    card.tabIndex = -1;
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-label', 'Analyst HUD settings');
 
     const title = document.createElement('h3');
     title.textContent = 'Analyst HUD settings';
@@ -848,10 +873,7 @@ export class AnalystHUD {
     const close = document.createElement('button');
     close.className = 'analyst-hud-settings-close';
     close.textContent = 'Close (Esc)';
-    close.addEventListener('click', () => {
-      this.settingsOpen = false;
-      this.render();
-    });
+    close.addEventListener('click', () => this.setSettingsOpen(false));
     card.append(close);
 
     overlay.append(card);
@@ -888,6 +910,7 @@ export class AnalystHUD {
     slider.min = '0';
     slider.max = '500';
     slider.step = '5';
+    slider.setAttribute('aria-label', 'Daily cloud-LLM cap');
     slider.value = String(budget.cap);
     slider.addEventListener('input', () => {
       value.textContent = slider.value;

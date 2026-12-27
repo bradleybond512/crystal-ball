@@ -2723,7 +2723,7 @@ Review after: 2026-12-31
 After a News panel is destroyed, its delayed result can replace a newer summary cached by a panel with the same ID. Ignore work from destroyed panels without changing how live panels handle headline changes.
 
 Status: MONITOR
-Evidence: [#2200](https://github.com/bradleybond512/crystal-ball/pull/2200) tests detached controls and delayed results after destruction, including simulated replacements with identical and different headlines.
+Evidence: [#2240](https://github.com/bradleybond512/crystal-ball/pull/2240) tests detached controls and delayed results after destruction, including simulated replacements with identical and different headlines.
 Exit condition: On a signed Mac with synthetic replies, destroy a panel during generation and confirm the late reply cannot change the replacement’s summary or cache.
 Review after: 2026-12-31
 
@@ -3182,7 +3182,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-240 | Preserve Saved Place drafts when Escape repeats | MONITOR | [#2197](https://github.com/bradleybond512/crystal-ball/pull/2197) passed 81 keyboard tests. Signed Mac verification remains open. |
 | UX-241 | Return focus after closing a News summary | MONITOR | [#2198](https://github.com/bradleybond512/crystal-ball/pull/2198) 51 News panel tests passed, including owned dismissal, stale buttons and repeated Enter. Signed Mac verification remains open. |
 | UX-242 | Keep map details open when dismissing the command palette | MONITOR | [#2239](https://github.com/bradleybond512/crystal-ball/pull/2239) Nine popup tests passed, including canceled and repeated Escape, and 28 related map checks passed. Signed Mac verification remains open. |
-| UX-243 | Ignore News summaries delivered after panel destruction | MONITOR | [#2200](https://github.com/bradleybond512/crystal-ball/pull/2200) covers delayed replies and replacement caches. Signed Mac verification remains open. |
+| UX-243 | Ignore News summaries delivered after panel destruction | MONITOR | [#2240](https://github.com/bradleybond512/crystal-ball/pull/2240) covers delayed replies and replacement caches. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

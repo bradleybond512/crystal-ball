@@ -3080,7 +3080,9 @@ body.panel-resize-active iframe {
   flex-direction: column;
   align-items: center;
   gap: 20px;
-  max-height: 95vh;
+  margin-top: 44px;
+  max-height: calc(95vh - 44px);
+  max-width: calc(100vw - 24px);
 }
 
 .story-close-x {
@@ -3155,6 +3157,9 @@ body.panel-resize-active iframe {
 
 .story-share-bar {
   display: flex;
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow-x: auto;
   gap: 6px;
   background: var(--overlay-light);
   padding: 8px 12px;
@@ -3176,6 +3181,12 @@ body.panel-resize-active iframe {
   font-size: 11px;
   font-family: inherit;
   transition: background 0.2s, color 0.2s;
+}
+
+@media (max-width: 440px) {
+  .story-share-btn {
+    padding-inline: 4px;
+  }
 }
 
 .story-share-btn:hover {

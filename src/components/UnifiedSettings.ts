@@ -165,7 +165,7 @@ export class UnifiedSettings {
  if (e.key === 'Escape') {
  e.preventDefault();
  e.stopImmediatePropagation();
- this.close();
+ if (!e.repeat) this.close();
  } else if (e.key === 'Tab') {
  this.containTab(e);
  }

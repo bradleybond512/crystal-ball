@@ -19454,7 +19454,7 @@ body:has(.replay-scrubber:not([hidden])) .community-widget {
   flex-direction: column;
   gap: 4px;
   pointer-events: none;
-  max-width: 360px;
+  max-width: min(var(--just-in-width, 360px), 100vw - 24px);
 }
 /* Resolve the shared origin on body so it includes the desktop toolbar. */
 body.is-desktop-macos {
@@ -19475,7 +19475,6 @@ body.is-desktop-macos:has(.just-in-rail:not([hidden]) > .just-in-row) {
 body.is-desktop-macos .just-in-rail {
   right: auto;
   inset-inline-end: 12px;
-  max-width: var(--just-in-width);
 }
 body.is-desktop-macos:dir(rtl) .just-in-rail {
   --just-in-slide-x: -20px;

@@ -313,7 +313,7 @@ export class MapPopup {
   };
 
   private handleEscapeKey = (e: KeyboardEvent): void => {
- if (e.key === 'Escape') {
+ if (e.key === 'Escape' && !e.defaultPrevented && !e.repeat) {
  this.hide();
  }
   };

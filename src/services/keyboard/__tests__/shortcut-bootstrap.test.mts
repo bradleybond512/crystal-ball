@@ -769,3 +769,53 @@ for (const modifier of ['metaKey', 'ctrlKey']) {
     assert.deepEqual(visits, ['weather', 'fire', 'weather']);
   });
 }
+
+for (const modifier of ['metaKey', 'ctrlKey']) {
+  test(`visible Library consumes ${modifier} panel numbers outside Search until dismissal`, () => {
+    document.body.innerHTML = `
+      <aside class="mac-sidebar">
+        <button class="mac-sidebar-panel-item" data-panel-key="weather"></button>
+        <button class="mac-sidebar-panel-item" data-panel-key="fire"></button>
+      </aside>
+      <div class="library-overlay" hidden></div>
+      <div class="library-overlay" hidden>
+        <input type="search" class="library-search" value="weather">
+        <button class="library-close">Close</button>
+      </div>`;
+    const sidebar = document.querySelector('aside')!;
+    const close = document.querySelector<HTMLButtonElement>('.library-close')!;
+    const library = close.parentElement!;
+    const search = document.querySelector<HTMLInputElement>('.library-search')!;
+    const launcher = button();
+    handles = installShortcuts({ isDesktopApp: true });
+    const visits: string[] = [];
+    const record = (event: Event) => visits.push((event as CustomEvent).detail.panelKey);
+    document.addEventListener('cb:navigate-panel', record);
+    cleanups.push(() => document.removeEventListener('cb:navigate-panel', record));
+    const press = () => key({ key: '1', [modifier]: true }).defaultPrevented;
+    assert.equal(press(), true);
+    assert.deepEqual(visits, ['weather']);
+
+    library.hidden = false;
+    search.focus();
+    search.setSelectionRange(1, 4);
+    assert.equal(press(), false);
+    assert.ok(document.activeElement === search);
+    assert.deepEqual([search.selectionStart, search.selectionEnd], [1, 4]);
+    assert.deepEqual(visits, ['weather']);
+    close.focus();
+    assert.equal(press(), true);
+    assert.ok(document.activeElement === close);
+    assert.deepEqual(visits, ['weather']);
+    sidebar.prepend(sidebar.lastElementChild!);
+    observers[0]!.callback();
+    flushFrames();
+    assert.equal(press(), true);
+    assert.deepEqual(visits, ['weather']);
+
+    library.hidden = true;
+    launcher.focus();
+    assert.equal(press(), true);
+    assert.deepEqual(visits, ['weather', 'fire']);
+  });
+}

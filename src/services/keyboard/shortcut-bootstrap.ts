@@ -165,7 +165,7 @@ export function installShortcuts(options: ShortcutBootstrapOptions = {}): Bootst
     }
     const bindings = buildPanelFocusBindings(keys, (key) => {
       const owners = document.querySelectorAll<HTMLElement>(
-        '.help-overlay, #unifiedSettingsModal.active, [role="dialog"][aria-labelledby="cb-welcome-title"], .analyst-hud',
+        '.help-overlay, #unifiedSettingsModal.active, [role="dialog"][aria-labelledby="cb-welcome-title"], .analyst-hud, .library-overlay',
       );
       for (const owner of owners) {
         if (isVisibleOwner(owner)) return;

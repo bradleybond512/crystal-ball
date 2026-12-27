@@ -44,6 +44,7 @@ export class NotificationStack {
     parent.append(this.element);
     this.ro?.disconnect();
     this.ro = new ResizeObserver(() => {
+      this.revealFocusedControl();
       document.documentElement.style.setProperty(
         CSS_VAR,
         `${this.element.offsetHeight}px`,
@@ -52,6 +53,17 @@ export class NotificationStack {
     this.ro.observe(this.element);
     // Publish initial height synchronously.
     document.documentElement.style.setProperty(CSS_VAR, '0px');
+  }
+
+  private revealFocusedControl(): void {
+    const active = document.activeElement;
+    if (!active || active === this.element || !this.element.contains(active)) return;
+    const control = active.getBoundingClientRect();
+    if (!control.width || !control.height || getComputedStyle(active).visibility !== 'visible') return;
+    const shelf = this.element.getBoundingClientRect();
+    if (control.height > shelf.height) return;
+    if (control.top < shelf.top) this.element.scrollTop += Math.floor(control.top - shelf.top);
+    else if (control.bottom > shelf.bottom) this.element.scrollTop += Math.ceil(control.bottom - shelf.bottom);
   }
 
   destroy(): void {

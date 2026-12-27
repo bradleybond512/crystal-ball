@@ -61,6 +61,7 @@ export class SetupWizard {
     if (ev.key === 'Escape') {
       ev.preventDefault();
       ev.stopImmediatePropagation();
+      if (ev.repeat) return;
       if (confirm('Close the setup wizard? Your progress is saved.')) this.close();
       return;
     }

@@ -302,7 +302,12 @@ export class MapPopup {
  top = Math.min(top, maxTop);
  }
 
+ if (data.fromFeatureList) {
+ this.popup.style.left = `clamp(10px, ${left}px, calc(100vw - ${popupWidth + 20}px))`;
+ this.popup.style.transform = `translateY(clamp(${topBuffer - top}px, calc(100vh - ${top + bottomBuffer}px - 100%), 0px))`;
+ } else {
  this.popup.style.left = `${left}px`;
+ }
  this.popup.style.top = `${top}px`;
   }
 

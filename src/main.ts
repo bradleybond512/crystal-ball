@@ -1,4 +1,4 @@
-/* eslint-disable no-console, @typescript-eslint/prefer-nullish-coalescing, sonarjs/no-nested-conditional, sonarjs/slow-regex, sonarjs/anchor-precedence, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-empty-function, unicorn/prefer-top-level-await */
+/* eslint-disable no-console, @typescript-eslint/prefer-nullish-coalescing, sonarjs/no-nested-conditional, sonarjs/anchor-precedence, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-empty-function, unicorn/prefer-top-level-await */
 import './styles/base-layer.css';
 import './styles/happy-theme.css';
 import './styles/gods-eye-4d.css';
@@ -106,7 +106,8 @@ Sentry.init({
  /reading 'style'.*HTMLImageElement/,
  /can't access property "write", \w+ is undefined/,
  /AbortError: The user aborted a request/,
- /\w+ is not a function.*\/uv\/service\//,
+ // Commit to the first marker on each line so repeated markers never rescan the same suffix.
+ /^(?=(.*?\w is not a function))\1.*\/uv\/service\//m,
  /__isInQueue__/,
  /^(?:LIDNotify(?:Id)?|onWebViewAppeared|onGetWiFiBSSID) is not defined$/,
  /hybridExecute is not defined/,

@@ -700,3 +700,72 @@ for (const modifier of ['metaKey', 'ctrlKey']) {
     });
   }
 }
+
+for (const modifier of ['metaKey', 'ctrlKey']) {
+  test(`visible Analyst HUD consumes ${modifier} panel numbers through reorder until dismissal`, () => {
+    document.body.innerHTML = `
+      <aside class="mac-sidebar">
+        <button class="mac-sidebar-panel-item" data-panel-key="weather"></button>
+        <button class="mac-sidebar-panel-item" data-panel-key="fire"></button>
+      </aside>
+      <div class="analyst-hud" hidden></div>
+      <section>
+        <div class="analyst-hud" tabindex="-1" hidden>
+          <button class="analyst-hud-settings-btn-inline"></button>
+          <button class="analyst-hud-close"></button>
+        </div>
+      </section>`;
+    const sidebar = document.querySelector('aside')!;
+    const wrapper = document.querySelector('section')!;
+    const hud = wrapper.querySelector<HTMLElement>('.analyst-hud')!;
+    const launcher = button();
+    handles = installShortcuts({ isDesktopApp: true });
+    const visits: string[] = [];
+    const record = (event: Event) => visits.push((event as CustomEvent).detail.panelKey);
+    document.addEventListener('cb:navigate-panel', record);
+    cleanups.push(() => document.removeEventListener('cb:navigate-panel', record));
+    const press = (digit: string, options: KeyboardEventInit = {}) =>
+      key({ key: digit, [modifier]: true, ...options }).defaultPrevented;
+    assert.equal(press('1'), true);
+    assert.deepEqual(visits, ['weather']);
+
+    hud.hidden = false;
+    for (const target of [hud, ...hud.querySelectorAll('button')]) {
+      target.focus();
+      assert.equal(press('1'), true);
+      assert.deepEqual(visits, ['weather']);
+      assert.ok(document.activeElement === target);
+    }
+    sidebar.prepend(sidebar.lastElementChild!);
+    observers[0]!.callback();
+    flushFrames();
+    const card = document.createElement('div');
+    card.className = 'analyst-hud-settings-card';
+    card.tabIndex = -1;
+    hud.append(card);
+    card.focus();
+    assert.equal(press('1'), true);
+    assert.equal(press('2'), true);
+    assert.equal(press('1', { repeat: true }), true);
+    assert.equal(press('3'), false);
+    assert.ok(document.activeElement === card);
+    assert.deepEqual(visits, ['weather']);
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    card.append(checkbox);
+    checkbox.focus();
+    assert.equal(press('1'), false);
+    assert.ok(document.activeElement === checkbox);
+    launcher.focus();
+    assert.equal(press('1'), true);
+    assert.deepEqual(visits, ['weather']);
+    wrapper.style.visibility = 'hidden';
+    assert.equal(press('1'), true);
+    assert.deepEqual(visits, ['weather', 'fire']);
+    wrapper.style.visibility = '';
+    hud.hidden = true;
+    assert.equal(press('2'), true);
+    assert.deepEqual(visits, ['weather', 'fire', 'weather']);
+  });
+}

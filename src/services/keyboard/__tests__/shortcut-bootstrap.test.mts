@@ -819,3 +819,57 @@ for (const modifier of ['metaKey', 'ctrlKey']) {
     assert.deepEqual(visits, ['weather', 'fire']);
   });
 }
+
+for (const modifier of ['metaKey', 'ctrlKey']) {
+  test(`Saved Place consumes ${modifier} panel numbers only while the ordinary editor is visible`, () => {
+    document.body.innerHTML = `
+      <aside class="mac-sidebar">
+        <button class="mac-sidebar-panel-item" data-panel-key="weather"></button>
+        <button class="mac-sidebar-panel-item" data-panel-key="fire"></button>
+      </aside>
+      <div id="savedPlaceModal" class="modal-overlay" role="dialog">
+        <button class="modal-close" data-action="close">Close</button>
+        <input id="spm-name" type="text" value="Fixture">
+      </div>`;
+    const sidebar = document.querySelector('aside')!;
+    const editor = document.getElementById('savedPlaceModal')!;
+    const close = editor.querySelector('button')!;
+    const name = editor.querySelector('input')!;
+    const launcher = button();
+    handles = installShortcuts({ isDesktopApp: true });
+    const visits: string[] = [];
+    const record = (event: Event) => visits.push((event as CustomEvent).detail.panelKey);
+    document.addEventListener('cb:navigate-panel', record);
+    cleanups.push(() => document.removeEventListener('cb:navigate-panel', record));
+    const press = () => key({ key: '1', [modifier]: true }).defaultPrevented;
+    editor.classList.add('active');
+    name.focus();
+    name.setSelectionRange(1, 4);
+    assert.equal(press(), false);
+    assert.ok(document.activeElement === name);
+    assert.deepEqual([name.selectionStart, name.selectionEnd], [1, 4]);
+    assert.deepEqual(visits, []);
+    close.focus();
+    assert.equal(press(), true);
+    assert.ok(document.activeElement === close);
+    assert.deepEqual(visits, []);
+
+    launcher.focus();
+    editor.classList.add('spm-pick-mode');
+    assert.equal(press(), true);
+    assert.deepEqual(visits, ['weather']);
+    editor.classList.remove('spm-pick-mode');
+    editor.hidden = true;
+    assert.equal(press(), true);
+    assert.deepEqual(visits, ['weather', 'weather']);
+    editor.hidden = false;
+    sidebar.prepend(sidebar.lastElementChild!);
+    observers[0]!.callback();
+    flushFrames();
+    assert.equal(press(), true);
+    assert.deepEqual(visits, ['weather', 'weather']);
+    editor.classList.remove('active');
+    assert.equal(press(), true);
+    assert.deepEqual(visits, ['weather', 'weather', 'fire']);
+  });
+}

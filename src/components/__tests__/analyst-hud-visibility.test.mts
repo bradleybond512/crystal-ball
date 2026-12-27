@@ -66,7 +66,7 @@ function hudKeyFixture(t: import('node:test').TestContext, ownerClass: string) {
     Object.defineProperty(control, 'offsetParent', { value: control === first || control === last ? root : null });
   }
   control.focus();
-  return { root, owner, container, control, first, last };
+  return { hud, root, owner, container, control, first, last };
 }
 
 function pressHudKey(key: string, shiftKey = false, repeat = false) {
@@ -522,4 +522,161 @@ test('HUD preferences and the HUD each require a fresh Escape to dismiss', t => 
   assert.equal(pressHudKey('Escape').defaultPrevented, true);
   assert.equal(root.hidden, true);
   assert.equal(localStorage.getItem(OPEN_KEY), '0');
+});
+
+function hudPreferences(t: TestContext) {
+  const fixture = hudKeyFixture(t, 'library-overlay');
+  const { owner, first, root } = fixture;
+  owner.hidden = true;
+  first.focus();
+  const cog = () => root.querySelector<HTMLButtonElement>('.analyst-hud-settings-btn-inline')!;
+  const card = () => root.querySelector<HTMLElement>('.analyst-hud-settings-card')!;
+  const close = () => card().querySelector<HTMLButtonElement>('.analyst-hud-settings-close')!;
+  const redraw = () => document.dispatchEvent(new CustomEvent('cb:hypothesis-feedback'));
+  return { ...fixture, card, cog, close, redraw };
+}
+
+for (const entry of ['pointer', 'metaKey', 'ctrlKey']) {
+  test(`HUD preferences focus a named dialog via ${entry} and return to the rebuilt cog`, t => {
+    const { root, first, card, cog, close } = hudPreferences(t);
+    if (entry === 'pointer') first.click();
+    else {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: ',', [entry]: true });
+      first.dispatchEvent(event);
+      assert.equal(event.defaultPrevented, true);
+    }
+    assert.ok(document.activeElement === card());
+    assert.equal(card().getAttribute('role'), 'dialog');
+    assert.equal(card().getAttribute('aria-modal'), 'true');
+    assert.equal(cog().getAttribute('aria-haspopup'), 'dialog');
+    assert.equal(card().getAttribute('tabindex'), '-1');
+    assert.equal(card().getAttribute('aria-label'), 'Analyst HUD settings');
+    assert.equal(cog().getAttribute('aria-label'), 'Analyst HUD settings');
+    assert.equal(card().querySelector('input[type="range"]')?.getAttribute('aria-label'), 'Daily cloud-LLM cap');
+    if (entry === 'pointer') root.querySelector<HTMLElement>('.analyst-hud-settings')!.click();
+    else if (entry === 'metaKey') close().click();
+    else {
+      assert.equal(pressHudKey('Escape', false, true).defaultPrevented, true);
+      assert.ok(document.activeElement === card());
+      assert.equal(pressHudKey('Escape').defaultPrevented, true);
+    }
+    assert.ok(!first.isConnected && !card() && !root.hidden);
+    assert.ok(document.activeElement === cog());
+    assert.equal(pressHudKey('Escape', false, true).defaultPrevented, true);
+    assert.ok(document.activeElement === cog());
+    assert.equal(pressHudKey('Escape').defaultPrevented, true);
+    assert.ok(root.hidden);
+  });
+}
+
+test('HUD preferences cycle Tab at the card edges without reaching covered controls', t => {
+  const { first, root, card, close, cog } = hudPreferences(t);
+  first.click();
+  // Give all controls layout, including the ones underneath preferences.
+  for (const control of root.querySelectorAll('button, input')) {
+    Object.defineProperty(control, 'offsetParent', { value: root });
+  }
+  const checkbox = card().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  for (const [from, reverse, to] of [
+    [card(), false, checkbox], [card(), true, close()],
+    [checkbox, true, close()], [close(), false, checkbox],
+    [cog(), false, checkbox],
+  ] as const) {
+    from.focus();
+    assert.equal(pressHudKey('Tab', reverse).defaultPrevented, true);
+    assert.ok(document.activeElement === to);
+  }
+  checkbox.focus();
+  assert.equal(pressHudKey('Tab').defaultPrevented, false);
+});
+
+test('HUD preferences keep the same owned control through redraws and defer to newer focus', t => {
+  const { first, owner, control, card, redraw } = hudPreferences(t);
+  first.click();
+  const targets = () => [card(), ...card().querySelectorAll<HTMLElement>('input, button')];
+  for (const i of targets().keys()) {
+    const old = targets()[i]!;
+    old.focus();
+    redraw();
+    assert.ok(!old.isConnected && document.activeElement === targets()[i]);
+  }
+  const outside = document.createElement('button');
+  document.body.append(outside);
+  t.after(() => outside.remove());
+  outside.focus();
+  redraw();
+  assert.ok(document.activeElement === outside);
+  card().querySelector('input')!.focus();
+  owner.hidden = false;
+  redraw();
+  assert.ok(!card().contains(document.activeElement));
+  control.focus();
+  redraw();
+  assert.ok(document.activeElement === control);
+  assert.equal(pressHudKey('Escape').defaultPrevented, false);
+  assert.ok(document.activeElement === control && card().isConnected);
+});
+
+test('HUD cog and preferences keep native activation with a selected hypothesis', t => {
+  const { first, hud, redraw, cog, card, close, root } = hudPreferences(t);
+  const id = 'fixture';
+  const timestamp = 1_700_000_000_000;
+  const internals = hud as unknown as {
+    snapshot: import('@/services/analyst-loop').AnalystSnapshot;
+    analogCache: Map<string, { recalls: never[]; loadedAt: number }>;
+  };
+  internals.analogCache.set(id, { recalls: [], loadedAt: Date.now() });
+  internals.snapshot = { timestamp, aiEnriched: false, hypotheses: [
+    { id, kind: 'cross-domain-cluster', statement: 'Offline fixture', confidence: 0.8, risk: 'high', evidence: [], timestamp },
+  ] };
+  redraw();
+  assert.ok(!first.isConnected && root.querySelector('.analyst-hud-hyp-selected'));
+  for (const target of [cog, close]) {
+    const button = target();
+    button.focus();
+    for (const key of ['Enter', ' ']) {
+      assert.equal(pressHudKey(key).defaultPrevented, false);
+      assert.equal(pressHudKey(key, false, true).defaultPrevented, true);
+    }
+    assert.ok(document.activeElement === button && button.isConnected);
+    if (card()) {
+      assert.equal(pressHudKey('ArrowDown').defaultPrevented, false);
+      assert.ok(document.activeElement === button);
+    }
+    button.click();
+  }
+  assert.ok(!card() && document.activeElement === cog());
+  assert.equal(pressHudKey(' ', false, true).defaultPrevented, true);
+  assert.ok(!card() && document.activeElement === cog());
+});
+
+test('HUD preferences honor canceled, composing, held and covered shortcuts', t => {
+  const { first, owner, control, card, cog, hud, redraw } = hudPreferences(t);
+  const press = (init: KeyboardEventInit = {}, cancel = false) => {
+    const event = new KeyboardEvent('keydown', { key: ',', metaKey: true, bubbles: true, cancelable: true, ...init });
+    if (cancel) event.preventDefault();
+    document.activeElement!.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  redraw();
+  assert.ok(!first.isConnected && document.activeElement === cog());
+  assert.equal(press({}, true), true);
+  assert.ok(!card());
+  assert.equal(press({ isComposing: true }), false);
+  assert.ok(!card());
+  assert.equal(press({ repeat: true }), true);
+  assert.ok(!card());
+  owner.hidden = false;
+  control.focus();
+  assert.equal(press(), false);
+  assert.ok(document.activeElement === control && !card());
+  owner.hidden = true;
+  cog().focus();
+  assert.equal(press(), true);
+  assert.ok(document.activeElement === card());
+  hud.hide(false);
+  hud.show(false);
+  assert.ok(document.activeElement === card());
+  assert.equal(press(), true);
+  assert.ok(!card() && document.activeElement === cog());
 });

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 
 import { parseOfacSdnXml } from '../ofac-parser.ts';
@@ -136,6 +137,59 @@ test('parser: dedups + lowercases programs', () => {
   const out = parseOfacSdnXml(FIXTURE_XML);
   const sergei = out.find((e) => e.uid === '1001')!;
   assert.deepEqual(sergei.programs, ['russia-eo14024', 'sdgt']);
+});
+
+test('parser: strips CDATA wrappers and adjacent tags without splitting names or program codes', () => {
+  const [entry] = parseOfacSdnXml(`<sdnEntry>
+    <uid>42</uid>
+    <lastName><![CDATA[ A<b>B</b><i>C</i>D ]]></lastName>
+    <programList>
+      <program>SD<b>G</b><i>T</i></program>
+      <program><![CDATA[ sdgt ]]></program>
+      <program>IRAN</program>
+    </programList>
+    <remarks><![CDATA[ keep<>literal<<tail ]]></remarks>
+  </sdnEntry>`);
+  assert.ok(entry);
+  assert.equal(entry.name, 'ABCD');
+  assert.deepEqual(entry.programs, ['sdgt', 'iran']);
+  assert.equal(entry.remarks, 'keep<>literal<<tail');
+});
+
+test('parser: unmatched opening angles in remarks remain intact within a bounded time', async () => {
+  const parser = new URL('../ofac-parser.ts', import.meta.url);
+  const code = `
+    import { parseOfacSdnXml } from ${JSON.stringify(parser.href)};
+    const input = '<'.repeat(200000);
+    const xml = '<sdnEntry><uid>42</uid><lastName>Test</lastName><remarks>' + input + '</remarks></sdnEntry>';
+    console.log('READY');
+    process.stdin.once('data', () => {
+      if (parseOfacSdnXml(xml)[0]?.remarks !== input) process.exitCode = 2;
+      process.stdin.pause();
+    });`;
+  const child = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', code]);
+  let ready = false;
+  let stdout = '';
+  let stderr = '';
+  let error: string | undefined;
+  let timer = setTimeout(() => { error = 'separate startup exceeded 15s'; child.kill('SIGKILL'); }, 15000);
+  child.stdout.on('data', (chunk: Buffer) => {
+    stdout += chunk.toString();
+    if (!ready && stdout.includes('READY\n')) {
+      ready = true;
+      clearTimeout(timer);
+      timer = setTimeout(() => { error = 'OFAC parser work exceeded 2s after READY'; child.kill('SIGKILL'); }, 2000);
+      child.stdin.end('go\n');
+    }
+  });
+  child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
+  const status = await new Promise<number | null>((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', resolve);
+  }).finally(() => clearTimeout(timer));
+  assert.equal(ready, true, stderr || error);
+  assert.equal(error, undefined, error);
+  assert.equal(status, 0, stderr);
 });
 
 test('parser: vessel entry pulls callSign / flag / owner / IMO', () => {

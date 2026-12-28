@@ -84,8 +84,8 @@ Crystal Ball ships four product variants from one codebase. The variant is chose
 | `finance` | Markets, forex, bonds, commodities, crypto, central banks | `npm run desktop:build:finance` |
 | `happy` | Positive news, progress, science, conservation | `VITE_VARIANT=happy npm run dev` |
 
-The source catalogs contain 409 unique full entries (408 default-enabled and one
-disabled), 35 tech, 31 finance and 10 happy entries. These are catalog sizes, not
+The [generated source inventory](../README.md#by-the-numbers) lists the panel catalogs and default-enabled
+entries by variant. These are catalog sizes, not
 counts of working feeds. `SITE_VARIANT` is the internal constant; the environment
 variable is `VITE_VARIANT`. See the [release guide](RELEASE_PACKAGING.md) for the
 Draft #1811 integration dependency, native identity safeguards and packaged
@@ -479,10 +479,11 @@ deliberate user operation; this guide does not authorize running it.
 
 ## 11. Claude Code & the MCP Server
 
-The desktop app ships an **MCP server** that gives Claude Code direct access to every
-feed and the in-app reasoning state. The canonical registry has 64 tools across 10
-categories; configured tools register when you open a
-Claude Code session in this repo.
+The desktop app ships an **MCP server** that gives Claude Code access to available
+app data within its configured profile. The [generated source inventory](../README.md#by-the-numbers) lists
+the canonical tool definitions and categories, not proof that every feed or tool
+is currently available. The server uses the read-only profile by default; check
+[Agent Access](AGENT_ACCESS.md) for the available profiles.
 
 **Prerequisites:** Crystal Ball (desktop) must be running — the MCP server discovers the
 sidecar's port and bearer token from local files on disk (the token file is written

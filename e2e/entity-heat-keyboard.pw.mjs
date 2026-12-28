@@ -16,7 +16,8 @@ const entry = `
   window.filterEvents = [];
   document.addEventListener('cb:entity-filter', e => window.filterEvents.push(e.detail));
   window.setAlertRows([['us-1', 'USA'], ['jp-1', 'Japan']], false);
-  new EntityHeatRail().mount(document.querySelector('main'));
+  window.rail = new EntityHeatRail();
+  window.rail.mount(document.querySelector('main'));
 `;
 const services = {
   'unified-alerts': `
@@ -196,5 +197,76 @@ for (const state of ['removed', 'hidden']) {
     await usa.focus();
     await page.keyboard.press('Space');
     assert.deepEqual(await filterEvents(page), [{ entity: 'USA', alertIds: ['us-new'] }]);
+  });
+}
+
+for (const via of ['subscriber', 'timer']) {
+  test(`held Enter stays local across ${via} reorder`, async ({ page }) => {
+    const usa = page.locator('[data-entity="USA"]');
+    await usa.focus();
+    const keys = await page.evaluateHandle(() => {
+      const observed = { presses: [], clicks: [], bubbled: 0 };
+      document.activeElement.addEventListener('keydown', event => {
+        observed.presses.push([event.isTrusted, event.repeat]);
+      });
+      document.activeElement.addEventListener('click', event => observed.clicks.push(event.isTrusted));
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Enter') observed.bubbled++;
+      });
+      return observed;
+    });
+    await page.keyboard.down('Enter');
+    assert.deepEqual(await filterEvents(page), [{ entity: 'USA', alertIds: ['us-1'] }]);
+    await update(page, [['jp-2', 'Japan'], ['jp-3', 'Japan'], ['us-2', 'USA']], via === 'subscriber');
+    if (via === 'timer') await page.clock.fastForward(30_000);
+    assert.equal(await page.locator('[data-entity]').first().getAttribute('data-entity'), 'Japan');
+    assert.equal(await active(page), 'USA');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    assert.equal((await filterEvents(page)).length, 1, 'held filter count');
+    await page.keyboard.press('Enter');
+    const observed = await keys.jsonValue();
+    assert.equal(observed.bubbled, 0, 'Enter bubbling');
+    assert.deepEqual(observed.presses, [[true, false], [true, true], [true, false]]);
+    assert.deepEqual(observed.clicks, [true, true]);
+    assert.deepEqual(await filterEvents(page), [
+      { entity: 'USA', alertIds: ['us-1'] },
+      { entity: 'USA', alertIds: ['us-2'] },
+    ]);
+  });
+}
+
+for (const reason of ['canceled', 'composing', '229', 'Space', 'anomaly', 'nested', 'unrelated', 'destroyed']) {
+  test(`Entity Heat yields ${reason}`, async ({ page }) => {
+    const result = await page.evaluate(reason => {
+      const rail = window.rail.getElement();
+      let target = rail.querySelector('[data-entity="USA"]');
+      if (reason === 'anomaly') target = rail.querySelector('.ehr-anomaly');
+      if (reason === 'nested') {
+        const wrapper = document.createElement('div');
+        rail.append(wrapper);
+        wrapper.append(target);
+      }
+      if (reason === 'unrelated') {
+        target = document.createElement('button');
+        rail.append(target);
+      }
+      if (reason === 'destroyed') {
+        window.rail.destroy();
+        document.querySelector('main').append(rail);
+      }
+      const event = new KeyboardEvent('keydown', {
+        bubbles: true, cancelable: true, key: reason === 'Space' ? ' ' : 'Enter', repeat: true,
+        isComposing: reason === 'composing', keyCode: reason === '229' ? 229 : 0,
+      });
+      if (reason === 'canceled') event.preventDefault();
+      let bubbled = false;
+      document.addEventListener('keydown', e => { if (e === event) bubbled = true; }, { once: true });
+      target.dispatchEvent(event);
+      return { bubbled, canceled: event.defaultPrevented };
+    }, reason);
+    assert.equal(result.bubbled, true, 'event bubbles');
+    assert.equal(result.canceled, reason === 'canceled');
+    assert.deepEqual(await filterEvents(page), []);
   });
 }

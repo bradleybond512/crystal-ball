@@ -2943,6 +2943,15 @@ Evidence: [#2222](https://github.com/bradleybond512/crystal-ball/pull/2222) chec
 Exit condition: In a signed Mac build, open a sanctions list, close the panel while it loads and verify late responses leave no updates. Reopen the panel and check both tabs. Repeat with VoiceOver.
 Review after: 2026-12-31
 
+### UX-266 — Load the saved sanctions list when the panel becomes visible
+
+A restored vessel or aircraft tab can stay on Loading. Request only the selected list once the panel becomes visible.
+
+Status: MONITOR
+Evidence: [#2223](https://github.com/bradleybond512/crystal-ball/pull/2223) checks restored vessel and aircraft tabs on first visibility.
+Exit condition: In a signed Mac build, restore each sanctions list and verify it loads when shown without switching tabs. Repeat with VoiceOver.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3423,6 +3432,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-263 | Keep keyboard focus inside the active Country Brief | MONITOR | [#2220](https://github.com/bradleybond512/crystal-ball/pull/2220) covers Country Brief focus containment. Signed Mac verification remains open. |
 | UX-264 | Keep workspace shortcuts out of Country Brief | MONITOR | [#2221](https://github.com/bradleybond512/crystal-ball/pull/2221) covers Country Brief shortcut ownership. Signed Mac verification remains open. |
 | UX-265 | Ignore late sanctions lists after panel teardown | MONITOR | [#2222](https://github.com/bradleybond512/crystal-ball/pull/2222) covers late sanctions responses. Signed Mac verification remains open. |
+| UX-266 | Load the saved sanctions list when the panel becomes visible | MONITOR | [#2223](https://github.com/bradleybond512/crystal-ball/pull/2223) covers restored sanctions tabs. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

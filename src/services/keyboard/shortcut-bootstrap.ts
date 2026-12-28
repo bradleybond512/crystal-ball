@@ -56,9 +56,9 @@ function hasVisibleClassicSearch(): boolean {
   return false;
 }
 
-function hasVisibleLibrary(): boolean {
-  for (const library of document.querySelectorAll<HTMLElement>('.library-overlay')) {
-    if (isVisibleOwner(library)) return true;
+function hasVisibleLibraryOrBrief(): boolean {
+  for (const owner of document.querySelectorAll<HTMLElement>('.library-overlay, .country-brief-overlay.active')) {
+    if (isVisibleOwner(owner)) return true;
   }
   return false;
 }
@@ -71,7 +71,7 @@ function canTogglePalette(event: KeyboardEventLike): boolean {
 /** Only the migrated feature toggles observe this foreground-action policy. */
 function canRunFeature(event: KeyboardEventLike, action: 'hud' | 'ghost' | 'globe'): boolean {
   if (event.defaultPrevented || event.repeat || event.isComposing || isTypingTarget(document.activeElement)) return false;
-  if (action !== 'ghost' && hasVisibleLibrary()) return false;
+  if (action !== 'ghost' && hasVisibleLibraryOrBrief()) return false;
   const owners = document.querySelectorAll<HTMLElement>(
     '#unifiedSettingsModal.active, .cmdk-v2-overlay, .help-overlay, .analyst-hud, [role="dialog"][aria-labelledby="cb-welcome-title"]',
   );
@@ -128,7 +128,7 @@ export function installShortcuts(options: ShortcutBootstrapOptions = {}): Bootst
       run: () => {
         const settings = document.querySelector<HTMLElement>('#unifiedSettingsModal.active');
         if (settings && isVisibleOwner(settings)) return;
-        if (hasVisibleClassicSearch() || hasVisibleLibrary()) return;
+        if (hasVisibleClassicSearch() || hasVisibleLibraryOrBrief()) return;
         const owners = document.querySelectorAll<HTMLElement>('.help-overlay, [role="dialog"][aria-labelledby="cb-welcome-title"]');
         for (const owner of owners) {
           if (isVisibleOwner(owner)) return;
@@ -173,7 +173,7 @@ export function installShortcuts(options: ShortcutBootstrapOptions = {}): Bootst
     }
     const bindings = buildPanelFocusBindings(keys, (key) => {
       const owners = document.querySelectorAll<HTMLElement>(
-        '.help-overlay, #unifiedSettingsModal.active, [role="dialog"][aria-labelledby="cb-welcome-title"], .analyst-hud, .library-overlay, #savedPlaceModal.active:not(.spm-pick-mode)',
+        '.help-overlay, #unifiedSettingsModal.active, [role="dialog"][aria-labelledby="cb-welcome-title"], .analyst-hud, .library-overlay, .country-brief-overlay.active, #savedPlaceModal.active:not(.spm-pick-mode)',
       );
       for (const owner of owners) {
         if (isVisibleOwner(owner)) return;

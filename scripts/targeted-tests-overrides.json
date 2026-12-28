@@ -283,6 +283,16 @@
     "test:port-publication",
     "test:desktop-identity"
   ],
+  "src-tauri/src/credential_lookup.rs": [
+    "test:vault-writer",
+    "test:native-boundaries",
+    "test:native-ci-driver"
+  ],
+  "src-tauri/src/credential_store.rs": [
+    "test:vault-writer",
+    "test:native-boundaries",
+    "test:secret-boundary"
+  ],
   "src-tauri/src/updater_policy.rs": [
     "test:native-boundaries",
     "test:desktop-updater",

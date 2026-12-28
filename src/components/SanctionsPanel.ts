@@ -82,8 +82,8 @@ export class SanctionsPanel extends Panel {
   }
 
   private async loadList(path: string, kind: 'vessels' | 'aircraft'): Promise<void> {
-    const data = await fetchJson(path);
-    if (!data) return;
+    const data = await fetchJson(path, this.signal);
+    if (this.signal.aborted || !data) return;
     const list = (data as Record<string, unknown>)[kind];
     if (!Array.isArray(list)) return;
     if (kind === 'vessels') {
@@ -301,6 +301,7 @@ export class SanctionsPanel extends Panel {
   private wireTabs(): void {
     for (const btn of this.scroller.querySelectorAll<HTMLButtonElement>('.sanc-tab')) {
       btn.addEventListener('click', (event) => {
+        if (this.signal.aborted || !this.scroller.contains(btn)) return;
         const tab = btn.dataset.tab as Tab | undefined;
         if (!tab || tab === this.activeTab) return;
         if (tab === 'search' && event.isTrusted && document.activeElement === document.body) btn.focus({ preventScroll: true });
@@ -335,10 +336,10 @@ function humanAge(seconds: number): string {
   return `${Math.floor(seconds / 86_400)}d`;
 }
 
-async function fetchJson(path: string): Promise<unknown> {
+async function fetchJson(path: string, signal: AbortSignal): Promise<unknown> {
   try {
     const r = await fetch(`${getApiBaseUrl()}${path}`, { headers: { Accept: 'application/json' } });
-    if (!r.ok) return null;
+    if (signal.aborted || !r.ok) return null;
     return await r.json() as unknown;
   } catch {
     return null;

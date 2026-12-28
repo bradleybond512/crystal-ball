@@ -21,22 +21,24 @@ These supported arguments do not change their experimental product status.
 
 ## Platform support (source inventory)
 
-This matrix describes the current source and configured build targets, not the
-features of any downloaded installer. macOS is the primary platform; Windows
-and Linux remain experimental. **Not verified** means packaged runtime evidence
-is missing, not that the feature is necessarily absent. **Unsupported** means
-the cited source explicitly returns an unsupported outcome.
+This source inventory was checked against commit
+`425a1e48faac0f651e7e11a0f345ee73b774f971`; recheck the linked source paths as
+the code changes. No packaged runtime behavior, including macOS, was verified
+by this inventory. macOS is the primary platform; Windows and Linux remain
+experimental. **Not verified** means packaged runtime evidence is missing, not
+that the feature is necessarily absent. **Unsupported** means the cited source
+explicitly returns an unsupported outcome.
 
 | Capability | macOS (primary) | Windows (experimental) | Linux (experimental) | Source and evidence boundary |
 | --- | --- | --- | --- | --- |
 | Install packages | Apple Silicon and Intel; app/DMG targets | x64 NSIS/MSI targets | x64 and ARM64 AppImage targets | [Build matrix](../.github/workflows/build-desktop.yml#L113-L139); the [clean-machine checklist](#release-checklist-clean-machine) still applies to each offered artifact. |
 | Automatic updates | Full app only; native staging/apply paths | Full-app version check can direct to browser; automatic apply unsupported | Same as Windows | [Native staging](../src-tauri/src/main.rs#L2308-L2330) and [apply](../src-tauri/src/main.rs#L2630-L2642); Tech/Finance automatic channels are unavailable. Actual upgrades, signer continuity and rollback require separate verification. |
-| Credential storage | Native Apple keyring backend; machine-bound encrypted shadow recovery path | Native Windows keyring backend configured; no macOS shadow recovery | Native Linux persistent keyring backend configured; no macOS shadow recovery | [Keyring configuration](../src-tauri/Cargo.toml#L18), [shadow key implementation](../src-tauri/src/main.rs#L790-L813); backend availability, permission prompts and persistence on packaged non-Mac builds are not verified. |
-| Native notifications and iMessage | Native notification command hands off to macOS; iMessage integration exists | Native notification command unsupported; iMessage unavailable | Same as Windows | [Native command and platform branches](../src-tauri/src/main.rs#L1843-L1891); handoff does not prove a notification was displayed. This row does not describe in-app or browser notices. |
-| Current location | Native request path; permission and availability dependent | Native request unsupported | Native request unsupported | [Native location command](../src-tauri/src/current_location_native.rs#L12-L33) and [desktop/browser selection](../src/services/location.ts#L180-L182); desktop does not automatically fall back to browser geolocation. |
-| Node.js sidecar | Bundled Node release runtime expected | Bundled Node release runtime expected, with Windows resource-layout handling | Bundled Node release runtime expected | [Native runtime resolution](../src-tauri/src/main.rs#L4041-L4102); release builds do not fall back to system Node. Startup, health and recovery are not established for a particular artifact by these paths. |
+| Credential storage | Native Apple keyring backend configured; encrypted shadow copy uses a machine-derived key | Native Windows keyring backend configured; no macOS shadow recovery | Native Linux persistent keyring backend configured; no macOS shadow recovery | [Keyring configuration](../src-tauri/Cargo.toml#L18), [shadow implementation](../src-tauri/src/main.rs#L790-L858); no hardware-backed protection claim. Backend availability, permission prompts and persistence require packaged verification. |
+| Native notifications and iMessage | Native notification handoff to macOS can be rate-limited; iMessage integration exists | Native notification command unsupported; iMessage unavailable | Same as Windows | [Native command and platform branches](../src-tauri/src/main.rs#L1843-L1891); handoff does not prove a notification was displayed. This row does not describe in-app or browser notices. |
+| Current location | Native request path; permission and availability dependent | Native request unsupported | Native request unsupported | [Native location command](../src-tauri/src/current_location_native.rs#L12-L33) and [native request](../src/services/location.ts#L139-L147) and [desktop/browser selection](../src/services/location.ts#L180-L182); the desktop service selects native and returns its response or error, without retrying through the browser. |
+| Node.js sidecar | Bundled Node runtime expected in non-debug builds | Bundled Node runtime expected in non-debug builds, with Windows resource-layout handling | Bundled Node runtime expected in non-debug builds | [Native runtime resolution](../src-tauri/src/main.rs#L4041-L4102); non-debug builds do not fall back to system Node. Startup, health and recovery are not established for a particular artifact by these paths. |
 | MCP companion | Separately installed; [documented macOS workflow](AGENT_ACCESS.md#requirements) requires the desktop app | Companion integration not verified | Companion integration not verified | [Runtime file discovery](../tools/mcp-server/sidecar-client.mjs#L5-L15) defaults to the Mac app's published runtime files; no equivalent non-Mac support claim. |
-| Globe | Shared Cesium/WebGL source path | Shared source path; packaged performance and compatibility not verified | Shared source path; packaged performance and compatibility not verified | [Globe initialization](../src/components/GodsVisionView.ts#L145-L165) handles WebGL failure. Build success does not prove rendering, interaction or GPU/WebView support on any particular machine. |
+| Globe | Shared Cesium/WebGL source path | Shared source path; packaged performance and compatibility not verified | Shared source path; packaged performance and compatibility not verified | [Globe initialization](../src/components/GodsVisionView.ts#L145-L165) logs initialization failures and tears down the view. Build success does not prove rendering, interaction or GPU/WebView support on any particular machine. |
 
 The web edition has no desktop credential store or sidecar and cannot host the
 MCP server. See the [desktop/web boundary in the operator manual](USER_MANUAL.md#1-getting-started).
@@ -48,16 +50,18 @@ checksum, and observed result for each offered package. CI is not a substitute
 for that record:
 
 - The Windows build's [installer existence check](../.github/workflows/build-desktop.yml#L362-L366)
-  is not installation or startup evidence.
+  requires at least one NSIS or MSI artifact. It is not installation or
+  startup evidence.
 - The Linux [AppImage smoke step](../.github/workflows/build-desktop.yml#L368-L396)
   launches under Xvfb, attempts a screenshot, and checks process survival after
   a short wait. That is not a complete rendering or feature test, nor does it
-  establish behavior on another Linux distribution or desktop session.
+  establish behavior on another Linux distribution or desktop session. Retain
+  the existing WebKit sandbox warning/refusal acceptance in the readiness ledger.
 - macOS identity, signature and notarization checks are distinct from clean-machine
   launch, update/rollback, credential prompts and native interaction checks.
 
-Use the [release readiness ledger](releases/2.25.148-readiness.md) for the current
-release hold and unresolved acceptance. The per-artifact record must distinguish
+See the [2.25.148 release readiness ledger](releases/2.25.148-readiness.md) for
+that candidate's hold and unresolved acceptance. The per-artifact record must distinguish
 not run, failed and passed for installation/startup, sidecar readiness/recovery,
 credential storage, the applicable update and native notification/location paths,
 MCP companion setup, and globe rendering/interaction. Do not describe an artifact
@@ -205,10 +209,12 @@ Signing, notarization and artifact integrity are separate evidence:
   result; signing success alone does not establish it.
 - The [desktop build workflow](../.github/workflows/build-desktop.yml) supports
   build-only candidates that may fall back to ad-hoc signing when credentials are
-  unavailable. Publish mode requires Apple signing and notarization prerequisites;
-  source-level release pauses remain in force. A green build-only run does not
-  establish Developer ID signing, notarization or public-release acceptance. See
-  the [release readiness ledger](releases/2.25.148-readiness.md).
+  unavailable. Publish mode checks for the required Apple Developer ID signing
+  and notarization credentials before building; credential presence is not an
+  outcome. A green run in either mode does not by itself establish Developer ID
+  signing, notarization/stapling or public-release acceptance. Record the evidence
+  separately and consult the [2.25.148 release readiness ledger](releases/2.25.148-readiness.md)
+  for its source-level pauses and acceptance requirements.
 
 ### macOS Apple Developer signing + notarization
 

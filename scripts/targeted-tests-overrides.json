@@ -1079,6 +1079,8 @@
   "scripts/release-capabilities.mjs": [
     "test:release-capabilities"
   ],
+  "scripts/release-provenance.mjs": ["test:release-capabilities"],
+  "tests/release-provenance.test.mjs": ["test:release-capabilities"],
   "scripts/release-manifest.mjs": [
     "test:release-capabilities",
     "test:desktop-identity"

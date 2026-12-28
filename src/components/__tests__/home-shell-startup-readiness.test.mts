@@ -2074,3 +2074,49 @@ for (const state of ['ordinary', 'hidden']) {
     assert.equal(shell.isVisible(), false);
   });
 }
+
+for (const order of ['Home first', 'brief first']) {
+  for (const target of ['Close', 'BODY']) {
+    test(`Escape dismisses Country Brief before Home (${order}, ${target})`, async t => {
+      const { shell, map, classic, destroy } = await homeMapFixture();
+      t.after(destroy);
+      const { CountryBriefPage } = await import('../CountryBriefPage.ts');
+      if (order === 'Home first') shell.show();
+      const brief = new CountryBriefPage();
+      if (order === 'brief first') shell.show();
+      const closed = t.mock.fn();
+      brief.onClose(closed);
+      brief.showLoading();
+      const close = document.querySelector<HTMLButtonElement>('.country-brief-overlay.active .cb-close')!;
+      if (target === 'Close') close.focus();
+      assert.ok(document.activeElement === (target === 'Close' ? close : document.body));
+      assert.equal(document.querySelector('.hs-focus--open'), null);
+      assert.ok(map.closest('.home-shell-map'));
+      assert.equal(pressEscape(), false);
+      assert.equal(brief.isVisible(), false);
+      assert.equal(closed.mock.callCount(), 1);
+      assert.equal(shell.isVisible(), true, 'Home stays open after Country Brief dismissal');
+      assert.ok(map.closest('.home-shell-map'));
+      assert.equal(pressEscape(), false);
+      assert.equal(shell.isVisible(), false);
+      assert.ok(map.parentElement === classic);
+      assert.equal(closed.mock.callCount(), 1);
+    });
+  }
+}
+
+for (const state of ['inactive', 'hidden']) {
+  test(`Home Escape ignores the ${state} Country Brief`, async t => {
+    const { shell, map, classic, destroy } = await homeMapFixture();
+    t.after(destroy);
+    const { CountryBriefPage } = await import('../CountryBriefPage.ts');
+    shell.show();
+    const brief = new CountryBriefPage();
+    brief.showLoading();
+    if (state === 'inactive') brief.hide();
+    else document.querySelector<HTMLElement>('.country-brief-overlay.active')!.hidden = true;
+    assert.equal(pressEscape(), false);
+    assert.equal(shell.isVisible(), false);
+    assert.ok(map.parentElement === classic);
+  });
+}

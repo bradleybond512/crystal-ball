@@ -1,4 +1,6 @@
 {
+  "src/app/lazy-library.ts": ["test:ux282"],
+  "src/app/__tests__/lazy-library.test.mts": ["test:ux282"],
   "src/settings-window.ts": ["test:ux282"],
   "src/components/__tests__/welcome-flow-sources.test.mts": ["test:ux282"],
   "src/services/home-shell/__tests__/deck-view.test.mts": ["test:ux282"],

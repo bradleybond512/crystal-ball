@@ -97,7 +97,8 @@ acceptance requirements before distributing tech/finance builds.
 1. **Launch.** New Full profiles in the current source tree use the curated Daily overview
    content panels, with the existing map defaults. Other or previously configured
    profiles may differ. Use Settings → Panels to change visibility and Library to
-   browse; optional credentials are not required to finish onboarding. Packaged
+   browse. The Library presentation loads on its first deliberate open;
+   optional credentials are not required to finish onboarding. Packaged
    macOS acceptance and cross-variant layout preservation remain unverified.
    Older versions can run legacy layout migrations, so downgrade preservation
    is not guaranteed. Do not reset or delete your saved preferences to switch

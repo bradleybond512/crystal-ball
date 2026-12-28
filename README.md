@@ -369,7 +369,7 @@ All sounds are synthesized with Web Audio API -- no audio files in the repo:
 These are source inventories, not proof of live feeds, installed-app availability, or release parity.
 Regenerate with `npm run metrics:generate`; check with `npm run metrics:check`.
 New Full profiles in this source tree start with the curated Daily overview;
-the full catalog remains available in Settings and Library. This source behavior
+the full catalog remains available in Settings and the on-demand Library. This source behavior
 is not yet packaged Mac or live-feed acceptance.
 
 <!-- BEGIN GENERATED PUBLIC METRICS -->

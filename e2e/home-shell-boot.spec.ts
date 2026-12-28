@@ -136,6 +136,38 @@ test.describe('home shell default boot', () => {
       expect(text).not.toMatch(/provider (?:is )?(?:available|live|healthy)/i);
       if (isExactZeroWorkingStatus(status)) expect(text).toMatch(/not an all-clear signal/i);
     }
+
+    // The catalog is still reachable, but its hidden presentation is not
+    // mounted at startup. Exercise the first keyboard open and warm mouse
+    // open without changing any actual saved panel selection or provider.
+    const library = page.locator('.library-overlay');
+    const libraryButton = shell.locator('.home-shell-library');
+    await expect(library).toHaveCount(0);
+    await libraryButton.focus();
+    await page.keyboard.press('Enter');
+    await expect(library).toBeVisible();
+    const search = library.locator('.library-search');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(library.locator('.library-close')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(library.locator('button').last()).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(search).toBeFocused();
+    await search.fill('commodities');
+    await expect(library.locator('[data-panel-key="commodities"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(library).toBeHidden();
+    await expect(shell).toBeVisible();
+    await libraryButton.click();
+    await expect(library).toBeVisible();
+    await expect(search).toBeFocused();
+    await search.fill('commodities');
+    await library.locator('[data-panel-key="commodities"]').click();
+    await expect(library).toBeHidden();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('crystalball-panels') ?? '{}').commodities?.enabled)).toBe(false);
   });
 
   test('fresh audited data makes a Deck card useful while the classic grid remains unrendered', async ({ page }) => {

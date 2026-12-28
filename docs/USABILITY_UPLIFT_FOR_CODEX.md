@@ -3087,7 +3087,7 @@ Review after: 2026-12-31
 
 Priority: S
 Status: MONITOR — HIGH ASSURANCE
-Evidence: [#2274](https://github.com/bradleybond512/crystal-ball/pull/2274) implements the source-only fresh Full seed, absent-only interrupted storage recovery, existing Full read-only preference projection, explicit empty pins and optional onboarding guidance. Source and isolated browser evidence do not prove per-variant layout isolation, constructor savings, polling reduction, signed Mac acceptance or live source usefulness.
+Evidence: [#2274](https://github.com/bradleybond512/crystal-ball/pull/2274) implements the source-only fresh Full seed, absent-only interrupted storage recovery, existing Full read-only preference projection, explicit empty pins, optional onboarding guidance and first-request-only Library presentation loading. Source and isolated browser evidence do not prove per-variant layout isolation, constructor savings, polling reduction, signed Mac acceptance or live source usefulness.
 Exit condition: Source and offline UI regressions prove a curated fresh Full workspace, preserved existing preferences, keyless onboarding and explicit catalog enablement; separately verify the signed macOS app using an approved disposable synthetic profile. Native acceptance remains open until actually demonstrated.
 Review after: 2027-01-04
 

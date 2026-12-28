@@ -90,7 +90,7 @@ import { TodayView } from '@/components/TodayView';
 import { WatchlistEditor } from '@/components/WatchlistEditor';
 import { CommandPalettePanel } from '@/components/CommandPalettePanel';
 import { HomeShellOverlay } from '@/components/HomeShellOverlay';
-import { LibraryOverlay } from '@/components/LibraryOverlay';
+import { LazyLibrary } from '@/app/lazy-library';
 import { isHomeShellDefaultOn, isHomeShellAvailable, CLASSIC_VIEW_KEY } from '@/services/home-shell/shell-gate';
 import { getCommandRegistry } from '@/services/command-palette/command-registry';
 import { installPlaceCommands } from '@/services/command-palette/place-commands';
@@ -778,7 +778,7 @@ export class PanelLayoutManager implements AppModule {
   private analystHud: AnalystHUD | null = null;
   private homeShell: HomeShellOverlay | null = null;
   private _onHomeShellToggle: (() => void) | null = null;
-  private libraryOverlay: LibraryOverlay | null = null;
+  private libraryOverlay: LazyLibrary | null = null;
   private _onLibraryToggle: (() => void) | null = null;
   private _uninstallPlaceCommands: (() => void) | null = null;
   private _onFocusPlace: ((e: Event) => void) | null = null;
@@ -932,7 +932,8 @@ export class PanelLayoutManager implements AppModule {
  if (this.analystHud) { this.analystHud.destroy(); this.analystHud = null; }
  if (this.homeShell) { this.homeShell.destroy(); this.homeShell = null; }
  if (this._onHomeShellToggle) { document.removeEventListener('cb:toggle-home-shell', this._onHomeShellToggle); this._onHomeShellToggle = null; }
- if (this.libraryOverlay) { this.libraryOverlay.destroy(); this.libraryOverlay = null; }
+ this.libraryOverlay?.destroy();
+ this.libraryOverlay = null;
  if (this._onLibraryToggle) { document.removeEventListener('cb:toggle-library', this._onLibraryToggle); this._onLibraryToggle = null; }
  if (this._uninstallPlaceCommands) { this._uninstallPlaceCommands(); this._uninstallPlaceCommands = null; }
  if (this._onFocusPlace) { document.removeEventListener('cb:focus-place', this._onFocusPlace); this._onFocusPlace = null; }
@@ -1603,12 +1604,19 @@ export class PanelLayoutManager implements AppModule {
  this._onCmdkToggle = (event) => this.cmdkPanel?.toggle((event as CustomEvent<{ launcher?: HTMLElement } | null>).detail?.launcher);
  document.addEventListener('cb:toggle-cmdk', this._onCmdkToggle);
 
- // Library (Phase 2 UI re-imagination) — browsable panel catalog. Mounted
- // unconditionally (before the Home Shell flag gate below); today only the
- // Home Shell topbar button dispatches cb:toggle-library — the classic-view
- // entry point is the ⌘K "Open Library" command (Task 5 wiring).
- this.libraryOverlay = new LibraryOverlay();
- this.libraryOverlay.mount(document.body);
+ // The catalog remains available from Home and the command palette, but
+ // does not download or mount its hidden presentation until first requested.
+ let libraryLoadingNotice: ReturnType<typeof setTimeout> | undefined;
+ this.libraryOverlay = new LazyLibrary(document, () => import('@/components/LibraryOverlay').then(({ LibraryOverlay }) => () => {
+ const overlay = new LibraryOverlay();
+ overlay.mount(document.body);
+ return overlay;
+ }), (pending) => {
+ clearTimeout(libraryLoadingNotice);
+ if (pending) libraryLoadingNotice = setTimeout(() => {
+ showToast({ title: 'Loading Library', message: 'Preparing the panel catalog…', severity: 'normal' });
+ }, 200);
+ }, () => showToast({ title: 'Library unavailable', message: 'Open Library again to retry.', severity: 'normal' }));
  this._onLibraryToggle = () => this.libraryOverlay?.toggle();
  document.addEventListener('cb:toggle-library', this._onLibraryToggle);
 

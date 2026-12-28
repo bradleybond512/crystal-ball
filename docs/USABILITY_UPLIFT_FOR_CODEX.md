@@ -2961,6 +2961,15 @@ Evidence: [#2224](https://github.com/bradleybond512/crystal-ball/pull/2224) chec
 Exit condition: In a signed Mac build, open the palette over a Country Brief, press and hold Escape and confirm only the palette closes. Press Escape again to dismiss the brief. Repeat with VoiceOver.
 Review after: 2026-12-31
 
+### UX-270 — Stop waiting indefinitely for a sanctions search
+
+Give the current SDN search 15 seconds from dispatch through response decoding. Show the existing unavailable state if it expires.
+
+Status: MONITOR
+Evidence: [#2227](https://github.com/bradleybond512/crystal-ball/pull/2227) checks the 15-second sanctions search deadline through response decoding.
+Exit condition: In a signed Mac build, use a stalled offline search and verify it becomes unavailable after 15 seconds. Check that late results cannot replace a newer search. Repeat with VoiceOver.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3443,6 +3452,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-265 | Ignore late sanctions lists after panel teardown | MONITOR | [#2222](https://github.com/bradleybond512/crystal-ball/pull/2222) covers late sanctions responses. Signed Mac verification remains open. |
 | UX-266 | Load the saved sanctions list when the panel becomes visible | MONITOR | [#2223](https://github.com/bradleybond512/crystal-ball/pull/2223) covers restored sanctions tabs. Signed Mac verification remains open. |
 | UX-267 | Keep the Country Brief open when Escape dismisses the palette | MONITOR | [#2224](https://github.com/bradleybond512/crystal-ball/pull/2224) covers palette and Country Brief dismissal. Signed Mac verification remains open. |
+| UX-270 | Stop waiting indefinitely for a sanctions search | MONITOR | [#2227](https://github.com/bradleybond512/crystal-ball/pull/2227) covers the sanctions search deadline. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

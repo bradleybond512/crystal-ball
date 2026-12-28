@@ -1554,3 +1554,139 @@ for (const kind of ['vessels', 'aircraft'] as const) {
     expect(await requests()).toEqual(expected);
   });
 }
+
+async function pendingSanctionsSearch(page: Page, baseURL: string) {
+  const controls = await sanctionsFixture(page, baseURL);
+  const deadlines = await page.evaluateHandle(() => {
+    const browser: Window = window;
+    const timers = new Set<number>();
+    const schedule = browser.setTimeout.bind(window);
+    const cancel = browser.clearTimeout.bind(window);
+    browser.setTimeout = (handler, delay, ...args) => {
+      const id = schedule(handler, delay, ...args);
+      if (delay === 15_000) timers.add(id);
+      return id;
+    };
+    browser.clearTimeout = id => {
+      if (id !== undefined) timers.delete(id);
+      cancel(id);
+    };
+    return () => timers.size;
+  });
+  await controls.input.fill('Alpha');
+  await page.clock.runFor(200);
+  expect(await controls.requests()).toEqual(['/api/sanctions/search?q=Alpha&limit=50']);
+  const signal = await controls.fixture.evaluateHandle(f => f.signal()!);
+  return { ...controls, signal, deadlines };
+}
+
+for (const stage of ['fetch', 'body']) {
+  test(`Sanctions deadline expires during ${stage}`, async ({ page, baseURL }) => {
+    const { fixture, input, signal, requests } = await pendingSanctionsSearch(page, baseURL!);
+    const late = await fixture.evaluateHandle(f => {
+      let finish!: () => void;
+      const ready = new Promise<void>(resolve => { finish = resolve; });
+      const response = Response.json({ hits: [], meta: { total: 777 } });
+      const decode = response.json.bind(response);
+      let reads = 0;
+      response.json = async () => {
+        reads++;
+        await ready;
+        return decode();
+      };
+      return { headers: () => f.respond(response), reads: () => reads, finish };
+    });
+    await page.clock.fastForward(14_900);
+    if (stage === 'body') await late.evaluate(f => f.headers());
+    const reads = stage === 'body' ? 1 : 0;
+    expect(await late.evaluate(f => f.reads())).toBe(reads);
+    await page.clock.runFor(99);
+    const status = page.locator('.panel-empty[role=status]');
+    expect(await status.textContent()).toBe('Searching the SDN list…');
+    expect(await signal.evaluate(s => s.aborted)).toBe(false);
+    await page.clock.runFor(1);
+    expect(await signal.evaluate(s => s.aborted), 'deadline abort').toBe(true);
+    await page.clock.runFor(200);
+    expect(await status.textContent() === 'Search unavailable. Please try again.', 'deadline unavailable').toBe(true);
+    if (stage === 'fetch') await late.evaluate(f => f.headers());
+    await late.evaluate(f => f.finish());
+    await page.clock.runFor(200);
+    expect(await late.evaluate(f => f.reads()), 'stale response reads').toBe(reads);
+    expect(await status.textContent(), 'late completion ignored').toBe('Search unavailable. Please try again.');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('Alpha');
+    expect(await requests()).toHaveLength(1);
+  });
+}
+
+for (const action of ['success', 'failure', 'replace', 'destroy']) {
+  test(`Sanctions deadline clears after ${action}`, async ({ page, baseURL }) => {
+    const { fixture, input, signal, deadlines, respond } = await pendingSanctionsSearch(page, baseURL!);
+    expect(await deadlines.evaluate(count => count()), 'deadline registered').toBe(1);
+    if (action === 'success') await respond('Alpha result');
+    if (action === 'failure') await fixture.evaluate(f => f.respond(new Response(null, { status: 503 })));
+    if (action === 'replace') await input.fill('Bravo');
+    if (action === 'destroy') await fixture.evaluate(f => f.panel.destroy());
+    expect(await deadlines.evaluate(count => count()), 'deadline released').toBe(0);
+    expect(await signal.evaluate(s => s.aborted)).toBe(action === 'replace' || action === 'destroy');
+    if (action === 'replace') {
+      await page.clock.runFor(200);
+      await respond('Alpha result');
+      expect(await deadlines.evaluate(count => count()), 'replacement deadline retained').toBe(1);
+      await respond('Bravo result');
+      await page.clock.runFor(200);
+      await expect(page.locator('tbody strong')).toHaveText('Bravo result');
+    }
+  });
+}
+
+test('Sanctions deadline defers errors on Vessels', async ({ page, baseURL }) => {
+  const { tab, input, signal, fixture } = await pendingSanctionsSearch(page, baseURL!);
+  await tab('Vessels').press('Enter');
+  await page.clock.runFor(200);
+  const renders = await fixture.evaluateHandle(({ panel }) => {
+    const setContent = panel.setContent.bind(panel);
+    let count = 0;
+    panel.setContent = (...args: unknown[]) => {
+      count++;
+      return setContent(...args);
+    };
+    return () => count;
+  });
+  await page.clock.fastForward(14_800);
+  expect(await renders.evaluate(count => count()), 'inactive renders').toBe(0);
+  expect(await signal.evaluate(s => s.aborted), 'deadline abort').toBe(true);
+  await page.clock.runFor(200);
+  await expect(tab('Vessels')).toBeFocused();
+  await expect(page.locator('.panel-empty')).toContainText('No vessel entries returned.');
+  await tab('Search').press('Enter');
+  await page.clock.runFor(200);
+  await expect(input).toHaveValue('Alpha');
+  expect(await page.locator('.panel-empty[role=status]').textContent()).toBe('Search unavailable. Please try again.');
+});
+
+test('Sanctions deadline preserves replacement during abort', async ({ page, baseURL }) => {
+  const { input, signal, requests, respond, fixture } = await pendingSanctionsSearch(page, baseURL!);
+  const revoked = await fixture.evaluateHandle(({ panel, signal }) => {
+    let released = false;
+    signal()!.addEventListener('abort', () => {
+      released = panel.searchAbort === null;
+      const field = document.querySelector<HTMLInputElement>('.sanc-search-input')!;
+      field.value = 'Bravo';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }, { once: true });
+    return () => released;
+  });
+  await page.clock.fastForward(15_000);
+  expect(await signal.evaluate(s => s.aborted), 'deadline abort').toBe(true);
+  expect(await revoked.evaluate(read => read()), 'deadline revoked').toBe(true);
+  await page.clock.runFor(199);
+  expect(await page.locator('.panel-empty[role=status]').textContent(), 'replacement stays pending').toBe('Searching the SDN list…');
+  await page.clock.runFor(1);
+  expect(await requests()).toHaveLength(2);
+  await respond('Bravo result', 1);
+  await respond('Alpha result');
+  await page.clock.runFor(200);
+  await expect(input).toHaveValue('Bravo');
+  await expect(page.locator('tbody strong')).toHaveText('Bravo result');
+});

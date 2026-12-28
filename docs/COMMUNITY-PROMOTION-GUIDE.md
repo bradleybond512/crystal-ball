@@ -8,7 +8,7 @@ Thank you for helping spread the word about Crystal Ball! This guide provides ta
 
 **One-line pitch**: A free, open-source, real-time global intelligence dashboard — like Bloomberg Terminal meets OSINT, for everyone.
 
-**Longer description**: Crystal Ball aggregates 150+ news feeds, military tracking, financial markets, conflict data, protest monitoring, satellite imagery, comprehensive weather intelligence, and AI-powered analysis into a single unified dashboard with an interactive globe. Available as a web app, Tauri desktop build, and installable PWA.
+**Longer description**: Crystal Ball aggregates news feeds, military tracking, financial markets, conflict data, protest monitoring, satellite imagery, comprehensive weather intelligence, and AI-powered analysis into a single unified dashboard with an interactive globe. Available as a web app, Tauri desktop build, and installable PWA.
 
 ---
 
@@ -26,7 +26,7 @@ Thank you for helping spread the word about Crystal Ball! This guide provides ta
 
 ## Must-See Features (Top 10)
 
-### 1. Interactive Globe with 35+ Data Layers
+### 1. Interactive Globe with Selectable Map Layers
 
 The centerpiece. A WebGL-accelerated globe (deck.gl) with toggleable layers for conflicts, military bases, nuclear facilities, undersea cables, pipelines, satellite fires, protests, cyber threats, and more. Zoom in and the detail layers progressively reveal.
 
@@ -44,9 +44,9 @@ Click any country on the map for a full-page intelligence brief: instability sco
 
 **Show**: Click a country (e.g., Japan, Ukraine, or Iran) → full dossier page.
 
-### 4. 19 Languages Support
+### 4. Interface Language Support
 
-Full UI in 19 languages, including Japanese, Korean, Greek, Thai, and Vietnamese. Regional news feeds auto-adapt, and language bundles are lazy-loaded for fast performance.
+The interface has registered language options, including Japanese, Korean, Greek, Thai, and Vietnamese. See the [generated source inventory](../README.md#by-the-numbers) for registered interface languages and locale-file inventory; locale files alone do not establish language support. Regional news feeds auto-adapt, and language bundles are lazy-loaded for fast performance.
 
 **Show**: Switch language to Japanese in the settings. Note how feeds change.
 

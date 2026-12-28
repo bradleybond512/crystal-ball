@@ -8,7 +8,7 @@ Crystal Ball exposes its local intelligence surface to MCP-compatible agents wit
 MCP-compatible agent
   | stdio / JSON-RPC
   v
-Crystal Ball MCP server (64 tools across 10 categories)
+Crystal Ball MCP server (configured tool profile)
   | authenticated HTTP on 127.0.0.1
   v
 Crystal Ball desktop sidecar
@@ -16,6 +16,9 @@ Crystal Ball desktop sidecar
   v
 Direct intelligence providers and local analysis
 ```
+
+The [generated source inventory](../README.md#by-the-numbers) lists canonical tool definitions and categories,
+not the tools or data available in every running session.
 
 The agent starts `crystalball-mcp` as a child process. The server discovers the current sidecar port and per-session bearer token from owner-only runtime files. Every sidecar request is constrained to loopback and authenticated. The stdio MCP transport opens no listening network port.
 

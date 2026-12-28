@@ -2089,6 +2089,7 @@ for (const order of ['Home first', 'brief first']) {
       brief.showLoading();
       const close = document.querySelector<HTMLButtonElement>('.country-brief-overlay.active .cb-close')!;
       if (target === 'Close') close.focus();
+      else close.blur();
       assert.ok(document.activeElement === (target === 'Close' ? close : document.body));
       assert.equal(document.querySelector('.hs-focus--open'), null);
       assert.ok(map.closest('.home-shell-map'));

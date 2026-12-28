@@ -166,6 +166,127 @@ for (const phase of ['loading', 'rendered']) {
   });
 }
 
+function briefKey(init: KeyboardEventInit = {}) {
+  const event = new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, ...init });
+  document.activeElement!.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+test('Country Brief focuses Close on loading and owned replacement', t => {
+  const page = countryPage(t);
+  const opener = document.createElement('button');
+  document.body.append(opener);
+  t.after(() => opener.remove());
+  opener.focus();
+  page.showLoading();
+  const close = activePage().querySelector<HTMLButtonElement>('.cb-close')!;
+  assert.equal(document.activeElement === close, true, 'loading owns Close');
+  assert.equal(briefKey(), true, 'loading wraps forward');
+  assert.equal(briefKey({ shiftKey: true }), true, 'loading wraps backward');
+  assert.ok(document.activeElement === close);
+  page.show('Fixture', 'ZZ', null, emptySignals);
+  assert.equal(close.isConnected, false);
+  assert.equal(document.activeElement === activePage().querySelector('.cb-close'), true, 'replacement owns Close');
+  opener.focus();
+  page.show('Updated', 'ZZ', null, emptySignals);
+  assert.equal(document.activeElement === opener, true, 'refresh respects newer focus');
+  assert.equal(briefKey(), false, 'outside focus remains independent');
+});
+
+test('Country Brief focuses Close on direct render', t => {
+  const page = countryPage(t);
+  page.show('Fixture', 'ZZ', null, emptySignals);
+  assert.equal(document.activeElement === activePage().querySelector('.cb-close'), true, 'direct render owns Close');
+  assert.equal(activePage().getAttribute('role'), 'dialog');
+  assert.equal(activePage().getAttribute('aria-modal'), 'true');
+  assert.equal(activePage().getAttribute('aria-label'), 'Fixture');
+});
+
+test('Country Brief wraps live Tab boundaries and leaves interior navigation native', t => {
+  const page = countryPage(t);
+  page.show('Fixture', 'ZZ', null, emptySignals);
+  const root = activePage();
+  const close = root.querySelector<HTMLButtonElement>('.cb-close')!;
+  const first = root.querySelector<HTMLButtonElement>('.cb-watch-btn')!;
+  close.focus();
+  for (const init of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { isComposing: true }]) {
+    assert.equal(briefKey(init), false);
+    assert.ok(document.activeElement === close);
+  }
+  close.addEventListener('keydown', event => event.preventDefault(), { once: true });
+  assert.equal(briefKey(), true);
+  assert.ok(document.activeElement === close);
+  assert.equal(briefKey(), true, 'forward boundary wraps');
+  assert.ok(document.activeElement === first);
+  assert.equal(briefKey(), false, 'interior Tab stays native');
+  assert.equal(briefKey({ shiftKey: true }), true, 'reverse boundary wraps');
+  assert.ok(document.activeElement === close);
+  page.updateNews([{ title: 'Fixture', source: 'Fixture', link: 'https://example.test/news', pubDate: new Date(0) }] as never);
+  const link = root.querySelector<HTMLAnchorElement>('.cb-news-card')!;
+  assert.equal(briefKey(), false, 'new link extends tab order');
+  link.focus();
+  first.disabled = true;
+  assert.equal(briefKey(), true, 'live link wraps');
+  assert.equal(document.activeElement === root.querySelector('.cb-share-btn'), true, 'disabled first control skipped');
+  link.closest<HTMLElement>('.cb-news-section')!.hidden = true;
+  assert.equal(briefKey({ shiftKey: true }), true);
+  assert.equal(document.activeElement === close, true, 'hidden link skipped');
+  close.blur();
+  assert.equal(briefKey({ shiftKey: true }), true, 'body recovers backward');
+  assert.ok(document.activeElement === close);
+  page.hide();
+  close.blur();
+  assert.equal(briefKey(), false, 'inactive overlay yields Tab');
+});
+
+test('Country Brief defers to higher owners on open and Tab', async t => {
+  const page = countryPage(t);
+  const owner = document.createElement('div');
+  owner.className = 'cmdk-v2-overlay';
+  const command = document.createElement('button');
+  owner.append(command);
+  document.body.append(owner);
+  t.after(() => owner.remove());
+  command.focus();
+  page.showLoading();
+  assert.equal(document.activeElement === command, true, 'palette retains focus');
+  const close = activePage().querySelector<HTMLButtonElement>('.cb-close')!;
+  close.focus();
+  assert.equal(briefKey(), false, 'palette owns Tab');
+  owner.hidden = true;
+  assert.equal(briefKey(), true, 'hidden palette releases Tab');
+  assert.ok(document.activeElement === close);
+
+  const { CommandPalettePanel } = await import('../CommandPalettePanel.ts');
+  const { createCommandRegistry } = await import('../../services/command-palette/command-registry.ts');
+  const palette = new CommandPalettePanel({ registry: createCommandRegistry() });
+  palette.mount(document.body);
+  t.after(() => palette.unmount());
+  page.show('Fixture', 'ZZ', null, emptySignals);
+  const input = palette.element().querySelector('input')!;
+  const renderedClose = activePage().querySelector<HTMLButtonElement>('.cb-close')!;
+  renderedClose.focus();
+  for (const shiftKey of [false, true]) {
+    palette.show();
+    input.focus();
+    palette.hide();
+    assert.ok(palette.element().hidden && document.activeElement === input);
+    assert.equal(briefKey({ shiftKey }), true, `hidden palette input releases ${shiftKey ? 'reverse' : 'forward'} Tab`);
+    assert.ok(document.activeElement === (shiftKey ? renderedClose : activePage().querySelector('.cb-watch-btn')));
+  }
+});
+
+test('Country Brief suppresses held Enter on Close without changing other actions', t => {
+  const page = countryPage(t);
+  page.show('Fixture', 'ZZ', null, emptySignals);
+  activePage().querySelector<HTMLButtonElement>('.cb-close')!.focus();
+  assert.equal(briefKey({ key: 'Enter', repeat: true }), true, 'held Enter cannot dismiss the brief');
+  assert.equal(briefKey({ key: 'Enter' }), false);
+  assert.equal(briefKey({ key: ' ', repeat: true }), false);
+  activePage().querySelector<HTMLButtonElement>('.cb-export-btn')!.focus();
+  assert.equal(briefKey({ key: 'Enter', repeat: true }), false);
+});
+
 // Independent legacy algorithm deliberately operates on UTF-16 units.
 function legacyFlag(code: string): string {
   try { return code.toUpperCase().split('').map(unit => String.fromCodePoint(0x1F1E6 + unit.charCodeAt(0) - 65)).join(''); }

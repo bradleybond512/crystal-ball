@@ -11,11 +11,12 @@ import {
 } from '../server/crystalball/news/v1/_shared.ts';
 import { summarizeArticle } from '../server/crystalball/news/v1/summarize-article.ts';
 
-type VersionReply = { status: number; body?: unknown } | 'drop';
+type VersionReply = { status: number; body?: unknown } | 'drop' | 'malformed' | 'stall';
 
 async function fakeBackend(versionReplies: VersionReply[]) {
   const chatBodies: Record<string, unknown>[] = [];
   const probeAuth: (string | undefined)[] = [];
+  const probeHeaderNames: string[][] = [];
   const server = createServer((req: IncomingMessage, res) => {
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => chunks.push(c));
@@ -23,7 +24,10 @@ async function fakeBackend(versionReplies: VersionReply[]) {
       if (req.url === '/api/version') {
         const reply = versionReplies[Math.min(probeAuth.length, versionReplies.length - 1)]!;
         probeAuth.push(req.headers.authorization);
+        probeHeaderNames.push(Object.keys(req.headers));
         if (reply === 'drop') { req.socket.destroy(); return; }
+        if (reply === 'malformed') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"version":'); return; }
+        if (reply === 'stall') { res.writeHead(200, { 'content-type': 'application/json' }); res.write('{"version":"0.4'); return; }
         res.writeHead(reply.status, { 'content-type': 'application/json' });
         res.end(reply.body === undefined ? '' : JSON.stringify(reply.body));
         return;
@@ -47,7 +51,8 @@ async function fakeBackend(versionReplies: VersionReply[]) {
     base: `http://127.0.0.1:${port}`,
     chatBodies,
     probeAuth,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    probeHeaderNames,
+    close: () => new Promise<void>((resolve) => { server.close(() => resolve()); server.closeAllConnections(); }),
   };
 }
 
@@ -63,13 +68,18 @@ afterEach(() => {
 
 describe('ollamaVersionAcceptsReasoningNone', () => {
   it('accepts Ollama 0.12.4 and newer', () => {
-    for (const v of ['0.12.4', '0.12.10', '0.13.0', '1.0.0', 'v0.40.25', '0.12.4-rc1']) {
+    for (const v of ['0.12.4', '0.12.10', '0.13.0', '1.0.0', 'v0.40.25', '0.13.0-rc1', ' 0.12.5 ']) {
       assert.equal(ollamaVersionAcceptsReasoningNone(v), true, v);
     }
   });
-  it('rejects older or unparseable versions', () => {
-    for (const v of ['0.12.3', '0.12.0', '0.11.99', '0.0.0', 'dev', '']) {
+  it('rejects older versions and prereleases of 0.12.4', () => {
+    for (const v of ['0.12.3', '0.12.0', '0.11.99', '0.0.0', '0.12.4-rc1', '0.12.4-rc5']) {
       assert.equal(ollamaVersionAcceptsReasoningNone(v), false, v);
+    }
+  });
+  it('treats malformed versions as inconclusive', () => {
+    for (const v of ['0.12.4junk', '0.13.0+meta', '0.12', 'dev', '', '0.12.4-']) {
+      assert.equal(ollamaVersionAcceptsReasoningNone(v), null, v);
     }
   });
 });
@@ -89,7 +99,15 @@ describe('ollamaAcceptsReasoningNone', () => {
     } finally { await b.close(); }
   });
 
-  for (const [label, failure] of [['503', { status: 503 }], ['401', { status: 401 }], ['a dropped connection', 'drop']] as const) {
+  for (const [label, failure] of [
+    ['503', { status: 503 }],
+    ['401', { status: 401 }],
+    ['a dropped connection', 'drop'],
+    ['a malformed 200 body', 'malformed'],
+    ['a 200 without a version', { status: 200, body: { ok: true } }],
+    ['a malformed version string', { status: 200, body: { version: '0.12.4junk' } }],
+    ['a body that stalls past the timeout', 'stall'],
+  ] as const) {
     it(`retries after ${label} and recovers`, async () => {
       const b = await fakeBackend([failure, ollama('0.40.25')]);
       try {
@@ -105,7 +123,22 @@ describe('ollamaAcceptsReasoningNone', () => {
     try {
       assert.equal(await ollamaAcceptsReasoningNone(b.base, { 'Content-Type': 'application/json', Authorization: 'Bearer k' }), true);
       assert.deepEqual(b.probeAuth, ['Bearer k']);
+      assert.equal(b.probeHeaderNames[0]!.includes('content-type'), false);
     } finally { await b.close(); }
+  });
+
+  it('caches 0.12.4-rc1 as unsupported until the TTL expires', async () => {
+    const b = await fakeBackend([ollama('0.12.4-rc1'), ollama('0.12.4')]);
+    const realNow = Date.now;
+    try {
+      assert.equal(await ollamaAcceptsReasoningNone(b.base), false);
+      assert.equal(await ollamaAcceptsReasoningNone(b.base), false);
+      assert.equal(b.probeAuth.length, 1);
+      const later = realNow() + 5 * 60_000 + 1;
+      Date.now = () => later;
+      assert.equal(await ollamaAcceptsReasoningNone(b.base), true);
+      assert.equal(b.probeAuth.length, 2);
+    } finally { Date.now = realNow; await b.close(); }
   });
 });
 

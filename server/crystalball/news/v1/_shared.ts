@@ -153,20 +153,23 @@ export interface ProviderCredentials {
 // Gates `reasoning_effort: 'none'` so only backends known to accept it get it.
 // /api/version is Ollama-only (LM Studio and other OpenAI-compatible servers
 // 404 it), and Ollama before 0.12.4 rejects "none" with HTTP 400. Only
-// definitive answers are cached, and only for a TTL: auth failures, 5xx,
-// timeouts and network errors are retried on the next request.
+// definitive answers (a well-formed version, or 404) are cached, and only for
+// a TTL: auth failures, 5xx, timeouts, network errors and malformed or
+// truncated bodies are retried on the next request.
 const REASONING_NONE_MIN_OLLAMA: readonly [number, number, number] = [0, 12, 4];
 const OLLAMA_PROBE_TTL_MS = 5 * 60_000;
 const ollamaProbeCache = new Map<string, { accepts: boolean; expiresAt: number }>();
 
-export function ollamaVersionAcceptsReasoningNone(version: string): boolean {
-  const m = version.trim().match(/^v?(\d+)\.(\d+)\.(\d+)/);
-  if (!m) return false;
+// null = not a well-formed Ollama version, so the probe is inconclusive.
+// Prereleases of the minimum (e.g. 0.12.4-rc1) predate "none" support.
+export function ollamaVersionAcceptsReasoningNone(version: string): boolean | null {
+  const m = version.trim().match(/^v?(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$/);
+  if (!m) return null;
   const parts = [Number(m[1]), Number(m[2]), Number(m[3])];
   for (let i = 0; i < 3; i++) {
     if (parts[i] !== REASONING_NONE_MIN_OLLAMA[i]) return parts[i]! > REASONING_NONE_MIN_OLLAMA[i]!;
   }
-  return true;
+  return m[4] === undefined;
 }
 
 export function resetOllamaProbeCache(): void {
@@ -183,8 +186,10 @@ export async function ollamaAcceptsReasoningNone(apiUrl: string, headers: Record
     const authHeaders: Record<string, string> = headers.Authorization ? { Authorization: headers.Authorization } : {};
     const r = await fetch(new URL('/api/version', key).toString(), { headers: authHeaders, signal: AbortSignal.timeout(2000) });
     if (r.ok) {
-      const j = await r.json().catch(() => null) as { version?: unknown } | null;
-      accepts = typeof j?.version === 'string' && ollamaVersionAcceptsReasoningNone(j.version);
+      const j = await r.json() as { version?: unknown } | null;
+      const verdict = typeof j?.version === 'string' ? ollamaVersionAcceptsReasoningNone(j.version) : null;
+      if (verdict === null) return false;
+      accepts = verdict;
     } else if (r.status === 404) {
       accepts = false;
     } else {

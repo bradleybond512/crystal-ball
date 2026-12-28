@@ -4778,7 +4778,8 @@ test('validation rejects machine-local bearer before any provider request',async
 });
 
 // versionReplies: one entry per /api/version probe; the last repeats.
-// Each entry is { status, body } or 'drop' (close the socket).
+// Each entry is { status, body }, 'drop' (close the socket), 'malformed'
+// (truncated JSON) or 'stall' (200 whose body never finishes).
 async function runOllamaStreamAgainstFakeBackend({ versionReplies, requests = 1 }) {
   const chatBodies = [];
   let probes = 0;
@@ -4790,6 +4791,8 @@ async function runOllamaStreamAgainstFakeBackend({ versionReplies, requests = 1 
         const reply = versionReplies[Math.min(probes, versionReplies.length - 1)];
         probes++;
         if (reply === 'drop') { req.socket.destroy(); return; }
+        if (reply === 'malformed') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"version":'); return; }
+        if (reply === 'stall') { res.writeHead(200, { 'content-type': 'application/json' }); res.write('{"version":"0.4'); return; }
         res.writeHead(reply.status, { 'content-type': 'application/json' });
         res.end(reply.body === undefined ? '' : JSON.stringify(reply.body));
         return;
@@ -4822,7 +4825,7 @@ async function runOllamaStreamAgainstFakeBackend({ versionReplies, requests = 1 
     return { chatBodies, probes };
   } finally {
     await app.close();
-    await new Promise((resolve) => backend.close(resolve));
+    await new Promise((resolve) => { backend.close(resolve); backend.closeAllConnections(); });
     for (const [k, v] of [['OLLAMA_API_URL', saved.url], ['OLLAMA_MODEL', saved.model]]) {
       if (v === undefined) delete process.env[k]; else process.env[k] = v;
     }
@@ -4832,11 +4835,14 @@ async function runOllamaStreamAgainstFakeBackend({ versionReplies, requests = 1 
 const ollamaVersion = (version) => ({ status: 200, body: { version } });
 
 test('ollamaVersionAcceptsReasoningNone requires Ollama 0.12.4 or newer', () => {
-  for (const v of ['0.12.4', '0.12.10', '0.13.0', '1.0.0', 'v0.40.25', '0.12.4-rc1']) {
+  for (const v of ['0.12.4', '0.12.10', '0.13.0', '1.0.0', 'v0.40.25', '0.13.0-rc1']) {
     assert.equal(ollamaVersionAcceptsReasoningNone(v), true, v);
   }
-  for (const v of ['0.12.3', '0.12.0', '0.11.99', '0.0.0', 'dev', '', 'abc']) {
+  for (const v of ['0.12.3', '0.12.0', '0.11.99', '0.0.0', '0.12.4-rc1']) {
     assert.equal(ollamaVersionAcceptsReasoningNone(v), false, v);
+  }
+  for (const v of ['0.12.4junk', '0.12', 'dev', '', 'abc']) {
+    assert.equal(ollamaVersionAcceptsReasoningNone(v), null, v);
   }
 });
 
@@ -4848,10 +4854,12 @@ test('ollama-stream disables thinking on Ollama versions that accept reasoning_e
   assert.equal('think' in chatBodies[0], false);
 });
 
-test('ollama-stream omits reasoning_effort on Ollama older than 0.12.4', async () => {
-  const { chatBodies } = await runOllamaStreamAgainstFakeBackend({ versionReplies: [ollamaVersion('0.12.0')] });
-  assert.equal('reasoning_effort' in chatBodies[0], false);
-});
+for (const version of ['0.12.0', '0.12.4-rc1']) {
+  test(`ollama-stream omits reasoning_effort on Ollama ${version}`, async () => {
+    const { chatBodies } = await runOllamaStreamAgainstFakeBackend({ versionReplies: [ollamaVersion(version)] });
+    assert.equal('reasoning_effort' in chatBodies[0], false);
+  });
+}
 
 test('ollama-stream sends an unchanged body to non-Ollama backends', async () => {
   const { chatBodies, probes } = await runOllamaStreamAgainstFakeBackend({ versionReplies: [{ status: 404 }], requests: 2 });
@@ -4861,7 +4869,14 @@ test('ollama-stream sends an unchanged body to non-Ollama backends', async () =>
   assert.equal(probes, 1, 'a definitive 404 is cached');
 });
 
-for (const [label, failure] of [['503', { status: 503 }], ['401', { status: 401 }], ['a dropped connection', 'drop']]) {
+for (const [label, failure] of [
+  ['503', { status: 503 }],
+  ['401', { status: 401 }],
+  ['a dropped connection', 'drop'],
+  ['a malformed 200 body', 'malformed'],
+  ['a malformed version string', { status: 200, body: { version: '0.12.4junk' } }],
+  ['a body that stalls past the timeout', 'stall'],
+]) {
   test(`ollama-stream retries the probe after ${label} instead of caching it`, async () => {
     const { chatBodies, probes } = await runOllamaStreamAgainstFakeBackend({
       versionReplies: [failure, ollamaVersion('0.40.25')],

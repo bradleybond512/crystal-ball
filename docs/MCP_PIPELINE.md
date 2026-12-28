@@ -31,8 +31,11 @@ The agent starts `crystalball-mcp` as a child process. The server discovers the 
 5. The sidecar validates the token before serving protected routes.
 6. The app removes session runtime credentials on exit.
 
-Native credential storage supplies the sidecar; a separate renderer allowlist exposes
-17 values required by frontend features. MCP results, doctor output, safeguard
+Native credential storage supplies the sidecar; a separate 18-entry renderer allowlist
+admits 12 editable settings and six client credential slots. Editable account
+identifiers and URLs may still be sensitive. See the
+[renderer-readable inventory](DESKTOP_CONFIGURATION.md#renderer-readable-inventory).
+MCP results, doctor output, safeguard
 demonstrations, monitor projections, and Evidence Packet exports must not contain
 credentials. Intelligence/evidence results delivered over stdio are available to the
 connected agent and may be sent to its model or other services under that agent's

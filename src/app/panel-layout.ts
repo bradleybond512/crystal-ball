@@ -755,6 +755,7 @@ export class PanelLayoutManager implements AppModule {
   private summaryStrip: SummaryStrip | null = null;
   private triageBar: TriageBar | null = null;
   private disposeRelatedRails: (() => void) | null = null;
+  private alertTimeline: AlertTimeline | null = null;
   private disposeProximityToggle: (() => void) | null = null;
   private sidebarHeat: SidebarHeatController | null = null;
   private stormMode: PersonalStormMode | null = null;
@@ -973,6 +974,8 @@ export class PanelLayoutManager implements AppModule {
  if (this.triageBar) { this.triageBar.destroy(); this.triageBar = null; }
  this.disposeRelatedRails?.();
  this.disposeRelatedRails = null;
+ this.alertTimeline?.destroy();
+ this.alertTimeline = null;
  this.sidebarHeat?.destroy();
  this.sidebarHeat = null;
  if (this._onStormDecision) { document.removeEventListener('cb:storm-decision', this._onStormDecision); this._onStormDecision = null; }
@@ -1155,6 +1158,13 @@ export class PanelLayoutManager implements AppModule {
  const enabled = this.ctx.panelSettings[key]?.enabled ?? false;
  item.classList.toggle('is-disabled', !enabled);
  });
+  }
+
+  private mountAlertTimeline(): void {
+ if (this.destroyed) return;
+ this.alertTimeline?.destroy();
+ this.alertTimeline = new AlertTimeline();
+ this.alertTimeline.mount(document.body);
   }
 
   private mountAlertShelf(): void {
@@ -1393,8 +1403,7 @@ export class PanelLayoutManager implements AppModule {
  this.disposeRelatedRails?.();
  this.disposeRelatedRails = mountRelatedRails(document.body);
  startAlertGeoClustering();
- const alertTimeline = new AlertTimeline();
- alertTimeline.mount(document.body);
+ this.mountAlertTimeline();
  const statusOverlay = new StatusOverlay();
  statusOverlay.mount(document.body);
  document.addEventListener('cb:toggle-status', () => statusOverlay.toggle());

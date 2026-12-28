@@ -3006,6 +3006,15 @@ Evidence: [#2231](https://github.com/bradleybond512/crystal-ball/pull/2231) chec
 Exit condition: In a signed Mac build, open a populated timeline bucket and resize the window. Confirm the menu stays above the rail and scroll to the last row.
 Review after: 2026-12-31
 
+### UX-275 — Remove stale Alert Timeline controls when the layout closes
+
+Give the layout ownership of its timeline and retire the popup, listeners, refresh timer and subscription together.
+
+Status: MONITOR
+Evidence: [#2232](https://github.com/bradleybond512/crystal-ball/pull/2232) checks timeline ownership and cleanup on layout teardown.
+Exit condition: In a signed Mac build, open a populated timeline bucket, leave the workspace and reopen it. Confirm only one timeline remains and old rows cannot route actions.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3493,6 +3502,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-272 | Announce completed sanctions searches without reading the table | MONITOR | [#2229](https://github.com/bradleybond512/crystal-ball/pull/2229) covers sanctions outcome announcements. Signed Mac verification remains open. |
 | UX-273 | Keep header and summary controls clear of breaking alerts | MONITOR | [#2230](https://github.com/bradleybond512/crystal-ball/pull/2230) covers breaking alert clearance. Signed Mac verification remains open. |
 | UX-274 | Keep Alert Timeline rows within reach | MONITOR | [#2231](https://github.com/bradleybond512/crystal-ball/pull/2231) covers Alert Timeline placement. Signed Mac verification remains open. |
+| UX-275 | Remove stale Alert Timeline controls when the layout closes | MONITOR | [#2232](https://github.com/bradleybond512/crystal-ball/pull/2232) covers Alert Timeline cleanup. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

@@ -55,8 +55,10 @@ test('all old and new Rust crypto cases remain in the strict binary inventory', 
   for (const name of added) assert.ok(names.includes(name), name);
   const target = inventory.targets.find(target => target.name === 'crystalball');
   assert.deepEqual(target.tests.filter(name => name.startsWith('vault_shadow_crypto_tests::')).sort(), names.map(name => `vault_shadow_crypto_tests::${name}`).sort());
-  assert.equal(target.tests.length, 126);
-  assert.equal(target.tests.length + target.darwinOnly.length, 129);
+  const credentialCases = ['duplicate_items_are_rejected_even_if_one_is_locked', 'errors_are_not_absence_and_do_not_trigger_fallback', 'exact_match_does_not_search_legacy', 'first_write_unlocks_only_locked_collection_and_propagates_error', 'identifiers_match_existing_keyring_attributes', 'true_absence_searches_default_collection_once'].map(name => `credential_lookup::tests::${name}`);
+  assert.deepEqual(target.tests.filter(name => name.startsWith('credential_lookup::tests::')).sort(), credentialCases.sort());
+  assert.equal(target.tests.length, 126 + credentialCases.length);
+  assert.equal(target.tests.length + target.darwinOnly.length, 129 + credentialCases.length);
   assert.equal(inventory.targets.length, 10);
   assert.match(cryptoTests, /serde_json::from_str\(ZERO_NONCE_ENVELOPE\)/);
   assert.match(cryptoTests, /envelope\.n\.resize\(length, 0\)/);

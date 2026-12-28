@@ -154,3 +154,83 @@ test('standalone settings projection and cross-window changes preserve disabled 
   assert.deepEqual(storage.writes, []);
   assert.equal(storage.getItem(WORKSPACE_KEYS.panels), raw);
 });
+
+test('pending intent survives ordinary startup/onboarding evidence without overwriting edited preferences', () => {
+  const storage = new MemoryStorage(); storage.failAt = 2;
+  assert.equal(initializeFullWorkspace(storage, defaults).seedStatus, 'ephemeral');
+  assert.equal(storage.getItem(WORKSPACE_KEYS.panels), null);
+  storage.map.set('panel-order', '["markets"]');
+  storage.map.set('cb:onboarding-complete', 'true');
+  storage.failAt = -1; storage.writes.length = 0;
+  const retry = initializeFullWorkspace(storage, defaults);
+  assert.equal(retry.seedStatus, 'persisted');
+  assert.deepEqual(enabled(retry.settings), ids);
+  assert.deepEqual(storage.writes, [WORKSPACE_KEYS.panels, WORKSPACE_KEYS.pins, WORKSPACE_KEYS.complete]);
+  assert.equal(storage.getItem('panel-order'), '["markets"]');
+  assert.equal(storage.getItem('cb:onboarding-complete'), 'true');
+});
+
+test('a pending intent never resumes across conflicting variant provenance', () => {
+  const storage = new MemoryStorage(); storage.failAt = 2;
+  initializeFullWorkspace(storage, defaults);
+  storage.map.set('crystalball-variant', 'tech');
+  storage.failAt = -1; storage.writes.length = 0;
+  const retry = initializeFullWorkspace(storage, defaults);
+  assert.equal(retry.seedStatus, 'existing');
+  assert.equal(storage.getItem(WORKSPACE_KEYS.panels), null);
+  assert.deepEqual(storage.writes, []);
+});
+
+
+test('an edited explicit pin list prevents interrupted recovery and remains untouched', () => {
+  const storage = new MemoryStorage(); storage.failAt = 2;
+  initializeFullWorkspace(storage, defaults);
+  storage.map.set(WORKSPACE_KEYS.pins, '[]');
+  storage.failAt = -1; storage.writes.length = 0;
+  const retry = initializeFullWorkspace(storage, defaults);
+  assert.equal(retry.seedStatus, 'existing');
+  assert.deepEqual(enabled(retry.settings), ids);
+  assert.equal(retry.initialPins, undefined);
+  assert.equal(storage.getItem(WORKSPACE_KEYS.pins), '[]');
+  assert.equal(storage.getItem(WORKSPACE_KEYS.panels), null);
+  assert.deepEqual(storage.writes, []);
+  assert.deepEqual(enabled(readFullWorkspaceSettings(storage, defaults)), ids);
+});
+
+test('explicit Full settings save preserves unknown entries and untouched per-panel fields', async () => {
+  const { persistFullWorkspaceChoices } = await import('../curated-workspace.ts');
+  const raw = '{"markets":{"name":"old name","enabled":true,"futureFlag":"keep"},"future-panel":{"enabled":true},"other":{"enabled":true,"futureOption":7}}';
+  const storage = new MemoryStorage({ [WORKSPACE_KEYS.panels]: raw });
+  const settings = readFullWorkspaceSettings(storage, defaults);
+  settings.markets!.enabled = false;
+  assert.equal(persistFullWorkspaceChoices(storage, settings, ['markets']), true);
+  assert.deepEqual(JSON.parse(storage.getItem(WORKSPACE_KEYS.panels)!), {
+    markets: { name: 'old name', enabled: false, futureFlag: 'keep' },
+    'future-panel': { enabled: true },
+    other: { enabled: true, futureOption: 7 },
+  });
+});
+
+test('explicit save refuses malformed raw layout and reports storage failures', async () => {
+  const { persistFullWorkspaceChoices } = await import('../curated-workspace.ts');
+  for (const raw of ['null', '[]', '{bad']) {
+    const storage = new MemoryStorage({ [WORKSPACE_KEYS.panels]: raw });
+    assert.equal(persistFullWorkspaceChoices(storage, defaults, ['markets']), false);
+    assert.equal(storage.getItem(WORKSPACE_KEYS.panels), raw);
+    assert.deepEqual(storage.writes, []);
+  }
+  const storage = new MemoryStorage(); storage.failAt = 1;
+  assert.equal(persistFullWorkspaceChoices(storage, defaults, ['markets']), false);
+  assert.equal(storage.getItem(WORKSPACE_KEYS.panels), null);
+});
+
+
+test('unknown completed seed version preserves choices and does not enable future missing entries', () => {
+  const raw = '{"markets":{"enabled":true}}';
+  const storage = new MemoryStorage({ [WORKSPACE_KEYS.complete]: 'future-version', [WORKSPACE_KEYS.panels]: raw });
+  const result = initializeFullWorkspace(storage, defaults);
+  assert.equal(result.seedStatus, 'existing');
+  assert.equal(result.settings.markets?.enabled, true);
+  assert.equal(result.settings.other?.enabled, false);
+  assert.deepEqual(storage.writes, []);
+});

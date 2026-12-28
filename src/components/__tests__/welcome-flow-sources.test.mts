@@ -538,7 +538,7 @@ test('only a curated new Full workspace shows the optional customization notice'
     fixture.step = 2;
     fixture.renderStep();
     assert.equal(fixture.backdrop.textContent.includes('Daily overview'), curatedWorkspace !== undefined);
-    assert.equal(fixture.backdrop.textContent.includes('could not be saved'), curatedWorkspace === 'ephemeral');
+    assert.equal(fixture.backdrop.textContent.includes('not fully saved'), curatedWorkspace === 'ephemeral');
     assert.ok([...fixture.backdrop.querySelectorAll('button')].some(button => button.textContent === 'Skip for now'));
     fixture.backdrop.remove();
   }

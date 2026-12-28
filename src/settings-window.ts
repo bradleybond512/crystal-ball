@@ -4,7 +4,7 @@
  */
 import type { PanelConfig } from '@/types';
 import { DEFAULT_PANELS, SITE_VARIANT, STORAGE_KEYS } from '@/config';
-import { readFullWorkspaceSettings } from '@/app/curated-workspace';
+import { persistFullWorkspaceChoices, readFullWorkspaceSettings } from '@/app/curated-workspace';
 import { loadFromStorage, saveToStorage } from '@/utils';
 import { t } from '@/services/i18n';
 import { escapeHtml } from '@/utils/sanitize';
@@ -60,7 +60,14 @@ export function initSettingsWindow(): void {
  const config = panelSettings[panelKey];
  if (config) {
  config.enabled = !config.enabled;
- saveToStorage(STORAGE_KEYS.panels, panelSettings);
+ const status = document.getElementById('panelSettingsSaveStatus');
+ if (SITE_VARIANT === 'full' && !persistFullWorkspaceChoices(localStorage, panelSettings, [panelKey])) {
+ config.enabled = !config.enabled;
+ if (status) status.textContent = 'Panel settings could not be saved. Existing preferences were kept.';
+ return;
+ }
+ if (SITE_VARIANT !== 'full') saveToStorage(STORAGE_KEYS.panels, panelSettings);
+ if (status) status.textContent = '';
  render();
  }
  });
@@ -77,6 +84,7 @@ export function initSettingsWindow(): void {
  </div>
  <button type="button" class="modal-close" id="settingsWindowClose">×</button>
  </div>
+ <p id="panelSettingsSaveStatus" role="status"></p>
  <div class="panel-toggle-grid" id="panelToggles"></div>
  </div>
   `;

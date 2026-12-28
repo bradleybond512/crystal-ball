@@ -483,7 +483,7 @@ export class WelcomeFlow {
     if (this.options.curatedWorkspace) {
       const workspace = document.createElement('p');
       workspace.textContent = 'Daily overview — start with a curated workspace. Customize it in Settings → Panels or browse the Library; API keys are optional.';
-      if (this.options.curatedWorkspace === 'ephemeral') workspace.textContent += ' Your workspace could not be saved; this session uses temporary defaults.';
+      if (this.options.curatedWorkspace === 'ephemeral') workspace.textContent += ' Your workspace setup was not fully saved; check Settings after restarting.';
       this.stepEl.append(workspace);
     }
     this.stepEl.append(groups, btnRow);

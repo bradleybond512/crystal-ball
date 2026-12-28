@@ -70,11 +70,39 @@ export function projectFullSettings(defaults: Settings, raw: string | null, cura
 export function readFullWorkspaceSettings(storage: Pick<Storage, 'getItem'>, defaults: Settings, rawOverride?: string): Settings {
   try {
     const raw = rawOverride ?? storage.getItem(WORKSPACE_KEYS.panels);
-    const curated = storage.getItem(WORKSPACE_KEYS.complete) === SEED_VERSION || storage.getItem(WORKSPACE_KEYS.pending) === SEED_VERSION;
-    return projectFullSettings(defaults, raw, curated);
+    const complete = storage.getItem(WORKSPACE_KEYS.complete);
+    const pending = storage.getItem(WORKSPACE_KEYS.pending);
+    if (raw === null && complete === null && pending === SEED_VERSION && storage.getItem('crystalball-variant') === null) {
+      return starterSettings(defaults);
+    }
+    return projectFullSettings(defaults, raw, complete !== null || pending === SEED_VERSION);
   } catch {
     return projectFullSettings(defaults, null, false);
   }
+}
+
+/** Explicit Full edits retain unknown raw fields rather than rewriting the catalog projection. */
+export function persistFullWorkspaceChoices(storage: StorageBoundary, settings: Settings, changedKeys: readonly string[]): boolean {
+  try {
+    const raw = storage.getItem(WORKSPACE_KEYS.panels);
+    let merged: Record<string, unknown> = { ...settings };
+    if (raw !== null) {
+      const stored: unknown = JSON.parse(raw);
+      if (stored === null || typeof stored !== 'object' || Array.isArray(stored)) return false;
+      merged = { ...stored };
+      for (const key of changedKeys) {
+        if (!Object.prototype.hasOwnProperty.call(settings, key)) continue;
+        const config = settings[key]!;
+        const previous = merged[key];
+        merged[key] = previous !== null && typeof previous === 'object' && !Array.isArray(previous)
+          ? { ...previous, enabled: config.enabled }
+          : { ...config };
+      }
+    }
+    const value = JSON.stringify(merged);
+    storage.setItem(WORKSPACE_KEYS.panels, value);
+    return storage.getItem(WORKSPACE_KEYS.panels) === value;
+  } catch { return false; }
 }
 
 function starterSettings(defaults: Settings): Settings {
@@ -96,21 +124,36 @@ export function initializeFullWorkspace(storage: StorageBoundary, defaults: Sett
   let pending: string | null;
   let complete: string | null;
   let priorEvidence: boolean;
+  let variantEvidence: string | null;
   try {
     raw = storage.getItem(WORKSPACE_KEYS.panels);
     pins = storage.getItem(WORKSPACE_KEYS.pins);
     pending = storage.getItem(WORKSPACE_KEYS.pending);
     complete = storage.getItem(WORKSPACE_KEYS.complete);
+    variantEvidence = storage.getItem('crystalball-variant');
     priorEvidence = EXISTING_PROFILE_KEYS.some(key => storage.getItem(key) !== null);
   } catch {
     return { settings: projectFullSettings(defaults, null, false), seedStatus: 'unavailable' };
   }
-  const existing = (): FullWorkspace => ({
-    settings: projectFullSettings(defaults, raw, complete === SEED_VERSION || pending === SEED_VERSION),
-    seedStatus: 'existing',
-  });
-  if (complete !== null || priorEvidence || (pending !== null && pending !== SEED_VERSION)) return existing();
-  if (pending === null && (raw !== null || pins !== null)) return existing();
+  const existing = (): FullWorkspace => {
+    const ownedPending = complete === null && pending === SEED_VERSION && variantEvidence === null;
+    const settings = raw === null && ownedPending
+      ? starterSettings(defaults)
+      : projectFullSettings(defaults, raw, complete !== null || pending === SEED_VERSION);
+    return {
+      settings,
+      // When a pending seed cannot resume, use only enabled starter pins in
+      // memory if none were saved. Never replace an explicit or edited list.
+      ...(ownedPending && pins === null ? { initialPins: CURATED_PANEL_IDS.filter(id => settings[id]?.enabled) } : {}),
+      seedStatus: 'existing',
+    };
+  };
+  if (complete !== null || (pending !== null && pending !== SEED_VERSION)) return existing();
+  if (pending === null && (priorEvidence || raw !== null || pins !== null)) return existing();
+  // The intent can only be written before any existing-profile evidence.
+  // Ordinary startup and onboarding may add evidence after a failed seed.
+  // A variant choice is different: it signals uncertain workspace ownership.
+  if (pending === SEED_VERSION && variantEvidence !== null) return existing();
 
   const settings = starterSettings(defaults);
   const starterPins = CURATED_PANEL_IDS.filter(id => Object.prototype.hasOwnProperty.call(defaults, id));

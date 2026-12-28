@@ -34,6 +34,7 @@ export class SanctionsPanel extends Panel {
   private vessels: SdnEntry[] = [];
   private aircraft: SdnEntry[] = [];
   private meta: CacheMeta = {};
+  private retryButton: HTMLButtonElement | null = null;
   private searchAbort: AbortController | null = null;
   private searchDeadlineTimer: ReturnType<typeof setTimeout> | null = null;
   private searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -53,6 +54,8 @@ export class SanctionsPanel extends Panel {
     this.content = document.createElement('div');
     this.content.append(...this.scroller.childNodes);
     this.scroller.append(this.content);
+    this.content.addEventListener('click', this.retrySearch);
+    this.content.addEventListener('keydown', this.onRetryKeyDown);
     this.render();
     if (this.activeTab !== 'search' && typeof IntersectionObserver !== 'undefined') {
       document.addEventListener('visibilitychange', this.observeRestoredList);
@@ -69,6 +72,9 @@ export class SanctionsPanel extends Panel {
   }
 
   public override destroy(): void {
+    this.content.removeEventListener('click', this.retrySearch);
+    this.content.removeEventListener('keydown', this.onRetryKeyDown);
+    this.retryButton = null;
     this.stopRestoredList();
     if (this.searchDebounceTimer !== null) clearTimeout(this.searchDebounceTimer);
     this.searchDebounceTimer = null;
@@ -139,6 +145,23 @@ export class SanctionsPanel extends Panel {
     return controller;
   }
 
+  private readonly onRetryKeyDown = (event: KeyboardEvent): void => {
+    if (event.target === this.retryButton && event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+    }
+  };
+
+  private readonly retrySearch = (event: MouseEvent): void => {
+    if (event.defaultPrevented || this.signal.aborted || this.activeTab !== 'search' || this.searchState !== 'unavailable') return;
+    const button = this.retryButton;
+    if (!button?.isConnected || event.target !== button || !this.content.contains(button)) return;
+    const input = this.scroller.querySelector<HTMLInputElement>('.sanc-search-input');
+    if (input?.value !== this.query || !this.query.trim()) return;
+    const restoreFocus = document.activeElement === button;
+    this.queueSearch(this.query);
+    if (restoreFocus && document.activeElement === document.body) input.focus({ preventScroll: true });
+  };
+
   private queueSearch(query: string): void {
     if (this.searchDebounceTimer !== null) clearTimeout(this.searchDebounceTimer);
     this.searchDebounceTimer = null;
@@ -150,6 +173,7 @@ export class SanctionsPanel extends Panel {
     // A tab switch may already have queued a list while the field is still mounted.
     if (this.activeTab === 'search') this.discardPendingContent();
     if (previous !== this.searchState) {
+      this.retryButton = null;
       this.content.innerHTML = this.renderSearchTab();
       this.invalidateContentCache();
     }
@@ -207,7 +231,10 @@ export class SanctionsPanel extends Panel {
   private renderSearchTab(): string {
     if (this.searchState === 'pending' || this.searchState === 'unavailable') {
       const message = this.searchState === 'pending' ? 'Searching the SDN list…' : 'Search unavailable. Please try again.';
-      return `<div class="panel-empty" role="status" style="padding:16px 0;text-align:center;opacity:0.7">${message}</div>`;
+      const retry = this.searchState === 'unavailable'
+        ? '<button type="button" class="panel-state-retry sanc-search-retry">Retry search</button>'
+        : '';
+      return `<div class="panel-empty" role="status" style="padding:16px 0;text-align:center;opacity:0.7">${message}</div>${retry}`;
     }
     const queryAttr = escapeHtml(this.query);
     const meta = this.renderMeta();
@@ -317,6 +344,8 @@ export class SanctionsPanel extends Panel {
   }
 
   private syncControls(): void {
+    this.retryButton = this.activeTab === 'search' && this.searchState === 'unavailable'
+      ? this.content.querySelector<HTMLButtonElement>('button.sanc-search-retry') : null;
     if (this.renderedTab === this.activeTab) return;
     if (this.renderedTab === null) {
       this.content.insertAdjacentHTML('beforebegin', this.renderTabStrip());

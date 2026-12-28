@@ -108,7 +108,7 @@ test('strict synthetic schema rejects private or arbitrary input without echoing
     { ...original, notes: 'secret-canary' }, { ...original, details: { ...original.details, eventId: 'secret-canary' } }, { ...original, coverage: { observed: 18, expected: 18, latitude: 1 } },
     { ...original, details: { ...original.details, value: Infinity } }, { ...original, details: { ...original.details, value: 'https://secret-canary' } },
     { ...original, window: { start: '2026-02-30', end: '2026-03-04' } }, { ...original, window: { start: '2026-02-01', end: '2026-01-01' } },
-    { ...original, window: { start: '2026-12-29', end: '2027-01-01' } }, { ...original, coverage: { observed: 20, expected: 18 } },
+    { ...original, window: { start: '2026-12-29', end: '2027-01-01' } }, { ...original, coverage: { observed: 18, expected: 17 } },
     { ...original, source: 'https://secret-canary' }, { ...original, domain: 'civilian_weather,other' }, { ...original, coverage: undefined },
   ]) rejected(candidate);
   rejected({ ...original, [Symbol('unexpected')]: true });

@@ -94,6 +94,40 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+test('Help credits World Monitor and retains the Crystal Ball source and license links', () => {
+  const { settings, overlay } = mount();
+  settings.open();
+  overlay.querySelector<HTMLButtonElement>('[data-tab="help"]')!.click();
+  const section = [...overlay.querySelectorAll('.us-help-section')].find(candidate =>
+    candidate.querySelector('h3')?.textContent === 'Open Source & Contributing');
+  assert.ok(section, 'Open Source & Contributing is present in Help');
+  assert.match(section.textContent ?? '', /World Monitor by Elie Habib/);
+  const credit = section.querySelector<HTMLAnchorElement>('a[href="https://github.com/koala73/worldmonitor"]');
+  assert.equal(credit?.textContent, 'World Monitor');
+  assert.equal(credit?.target, '_blank');
+  assert.equal(credit?.rel, 'noopener');
+  const links = [...section.querySelectorAll<HTMLAnchorElement>('a')];
+  for (const href of [
+    'https://github.com/bradleybond512/crystal-ball',
+    'https://github.com/bradleybond512/crystal-ball/blob/main/LICENSE',
+    'https://github.com/bradleybond512/crystal-ball/blob/main/NOTICE.md',
+  ]) {
+    const link = links.find(candidate => candidate.getAttribute('href') === href);
+    assert.equal(link?.target, '_blank');
+    assert.equal(link?.rel, 'noopener');
+  }
+  assert.match(section.textContent ?? '', /AGPL-3\.0 License/);
+  assert.doesNotMatch(section.textContent ?? '', /Originally forked from bradleybond512/);
+});
+
+test('README attribution links the existing license and notice', () => {
+  const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8');
+  const attribution = readme.slice(readme.indexOf('## License and Attribution'));
+  assert.match(attribution, /\[koala73\/worldmonitor\]\(https:\/\/github\.com\/koala73\/worldmonitor\) by Elie Habib/);
+  assert.match(attribution, /\[LICENSE\]\(LICENSE\)/);
+  assert.match(attribution, /\[NOTICE\]\(NOTICE\.md\)/);
+});
+
 test('opening identifies a modal and focuses a named close button', () => {
   const { settings, overlay } = mount();
   settings.open();

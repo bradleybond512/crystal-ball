@@ -23,6 +23,10 @@ const method = klass.members
   .find((n) => n.name?.getText(source) === "renderCriticalBanner")
   .getText(source);
 const stubs = {
+  "@/config": "export const SITE_VARIANT='full';",
+  "@/services/unified-alerts": "export const unifiedAlertStore={getOperationalAlerts:()=>[],subscribe:()=>()=>{}};",
+  "@/services/data-freshness": "export const dataFreshness={getAllSources:()=>[]};",
+  "@/services/cognition/regime-monitor": "export const getActiveRegimeShifts=()=>({}), REGIME_SHIFT_EVENT='fixture';",
   "@/services/breaking-news-alerts":
     "export const getAlertSettings=()=>({soundEnabled:false});",
   "@/services/i18n": "export const t=(key)=>key;",
@@ -30,6 +34,9 @@ const stubs = {
   "../services/datacenter/datacenter-state": `let site=null, posture=null, listeners=[]; export const getDatacenterSite=()=>site; export const getDatacenterPosture=()=>posture; export const subscribeDatacenterPosture=f=>{listeners.push(f);return()=>listeners=listeners.filter(x=>x!==f)}; export const set=(s,p)=>{site=s;posture=p;listeners.forEach(f=>f(p))};`,
 };
 const entry = `
+import {buildDesktopLayout, buildWebLayout} from './src/app/layout/html';
+import {DEFAULT_PANELS} from './src/config/panels';
+import {SummaryStrip} from './src/components/SummaryStrip';
 import {notificationStack, NotificationStack} from ${JSON.stringify(`${repo}/src/components/NotificationStack.ts`)};
 import {BreakingNewsBanner} from ${JSON.stringify(`${repo}/src/components/BreakingNewsBanner.ts`)};
 import {DataCenterPinnedStrip} from ${JSON.stringify(`${repo}/src/components/DataCenterPinnedStrip.ts`)};
@@ -44,11 +51,32 @@ window.subject=new Subject();window.breaking=new BreakingNewsBanner();
 window.expand=0;window.dc=new DataCenterPinnedStrip(()=>window.expand++);document.querySelector('.cb-summary-strip').after(window.dc.getElement());
 window.posture={postureLevel:'critical',strikeCapable:true,headline:'Critical posture',totalAircraft:4,summary:'Test region',theaterId:'test',theaterName:'Test region',centerLat:0,centerLon:0};
 window.setDc=(level='warning',stale=false)=>set({id:'test'}, {site:{name:'Test data center'},overall:level,headline:'Readiness state '.repeat(20),actions:[],staleInputs:stale?['weather']:[]});
+window.mountClassic = (web, dir, empty) => {
+  window.breaking.destroy();
+  document.documentElement.dir = dir;
+  document.body.insertAdjacentHTML('afterbegin', '<div class="eew-status-bar"></div>');
+  if (empty) document.getElementById('lower-row').remove();
+  document.getElementById('app').innerHTML = (web ? buildWebLayout : buildDesktopLayout)({
+    panelSettings: DEFAULT_PANELS, isDesktopApp: !web, updateState: null,
+  });
+  const grid = document.getElementById('panelsGrid');
+  grid.style.minHeight = '2000px';
+  window.actions = [];
+  const summary = new SummaryStrip({
+    subscribeStatus: cb => { cb({label:'CHECKING',color:'gray'}); return () => {}; },
+    onStatusClick: () => actions.push('status'),
+  });
+  grid.before(summary.getElement());
+  document.getElementById('searchBtn').addEventListener('click', () => actions.push('search'));
+  document.querySelector('.main-content').scrollTop = 800;
+  window.breaking = new BreakingNewsBanner();
+};
 window.ready=true;
 `;
 const out = await build({
   stdin: { contents: entry, loader: "ts", resolveDir: repo },
   bundle: true,
+  define: { __APP_VERSION__: '"offline"', 'import.meta.env': '{}' },
   write: false,
   format: "iife",
   plugins: [
@@ -345,10 +373,10 @@ try {
       before.height,
     );
   });
-  const activate = async (p) => {
-    await p.evaluate(() => document.dispatchEvent(new CustomEvent('wm:breaking-news', {detail: {
-      id: 'ordinary', threatLevel: 'high', headline: 'Synthetic warning', source: 'Fixture', timestamp: new Date(),
-    }})));
+  const activate = async (p, id = 'ordinary') => {
+    await p.evaluate(id => document.dispatchEvent(new CustomEvent('wm:breaking-news', {detail: {
+      id, threatLevel: 'high', headline: 'Synthetic warning', source: 'Fixture', timestamp: new Date(),
+    }})), id);
     await settle(p);
   };
   const attached = async (p) => {
@@ -367,8 +395,85 @@ try {
     new MutationObserver(rs => incidental.classes += rs.length).observe(document.body, {attributes:true,attributeFilter:['class']});
     window.addEventListener('resize', () => incidental.resize++);
   });
+  const overlayTops = p => p.evaluate(() => {
+    const tops = {};
+    for (const [name, cls] of [['Just In', 'just-in-rail'], ['Entity Heat', 'entity-heat-rail'], ['Related', 'related-strip']]) {
+      const rail = document.createElement('div');
+      rail.className = cls;
+      document.body.append(rail);
+      tops[name] = rail.getBoundingClientRect().top;
+      rail.remove();
+    }
+    const toolbar = document.querySelector('.mac-content-toolbar');
+    if (toolbar) {
+      const control = document.createElement('div');
+      control.className = 'playback-control';
+      control.innerHTML = '<div class="playback-panel"></div>';
+      toolbar.prepend(control);
+      tops.Playback = control.firstElementChild.getBoundingClientRect().top;
+      control.remove();
+    }
+    return tops;
+  });
   for (const web of [false, true]) {
     const variant = web ? 'web' : 'native-style';
+    for (const dir of ['ltr', 'rtl']) for (const shelf of ['empty', 'occupied']) {
+      await test(`${variant} ${dir} ${shelf} breaking alerts leave header and sticky summary reachable`, async p => {
+        await p.evaluate(args => mountClassic(...args), [web, dir, shelf === 'empty']);
+        await settle(p);
+        const header = web ? '.header' : '.mac-content-toolbar';
+        const margin = () => p.locator('#panelsGrid').evaluate(el => getComputedStyle(el).marginTop);
+        const originalMargin = await margin();
+        const originalTops = await overlayTops(p);
+        const top = await rect(p, '#cb-notification-stack');
+        assert.equal(top.height > 0, shelf === 'occupied');
+        const check = async count => {
+          await attached(p);
+          const shelfBox = await rect(p, '#cb-notification-stack');
+          const banner = await rect(p, '.breaking-news-container');
+          const bar = await rect(p, header);
+          const summary = await rect(p, '.cb-summary-strip');
+          assert.deepEqual(shelfBox, top);
+          assert.equal(await p.locator('.breaking-alert').count(), count);
+          assert.equal(banner.height > 0, count > 0);
+          if (web) {
+            assert.ok(Math.abs(bar.top - banner.bottom) < 1, 'web header clears breaking alerts');
+            assert.ok(Math.abs(summary.top - bar.bottom) < 1, 'web summary stays below header');
+            assert.ok(Math.abs((await rect(p, '#app')).bottom - p.viewportSize().height) < 1, 'web app fits viewport');
+          } else {
+            assert.ok(Math.abs(summary.top - banner.bottom) < 1, 'desktop summary clears breaking alerts');
+            if (count) assert.ok(Math.abs(banner.left - top.left) < 1 && Math.abs(banner.right - top.right) < 1,
+              'breaking alerts respect sidebar');
+          }
+          assert.equal(await margin(), originalMargin, 'grid keeps its normal margin');
+          const tops = await overlayTops(p);
+          for (const [name, y] of Object.entries(originalTops)) {
+            assert.ok(Math.abs(tops[name] - y - banner.height) < 1, `${name} follows breaking alerts`);
+          }
+          assert.ok(await p.locator('.main-content').evaluate(el => el.scrollTop > 500));
+          const blocked = await p.locator('#searchBtn, #regionSelect, .cb-summary-strip button:visible, .breaking-alert-dismiss')
+            .evaluateAll(nodes => nodes.filter(node => {
+              const b = node.getBoundingClientRect();
+              return !node.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+            }).map(node => node.id || node.dataset.seg || node.className));
+          assert.deepEqual(blocked, [], 'header, summary and dismiss controls receive center hits');
+        };
+        await check(0);
+        await activate(p);
+        await check(1);
+        await activate(p, 'second');
+        await activate(p, 'third');
+        await check(3);
+        for (const count of [3, 2, 1]) {
+          await p.locator('#searchBtn').click({timeout: 1500});
+          await p.locator('[data-seg=status]').click({timeout: 1500});
+          await p.locator('.breaking-alert-dismiss').first().click({timeout: 1500});
+          await settle(p);
+          await check(count - 1);
+        }
+        assert.deepEqual(await p.evaluate(() => actions), ['search', 'status', 'search', 'status', 'search', 'status']);
+      }, {web, width: 1440});
+    }
     for (const [transition, height] of [['grow',140],['shrink',12],['remove',0]]) {
       await test(`${variant} ordinary row ${transition} follows shelf without incidental triggers`, async p => {
         // Start each independently counted transition at its actual prior size.

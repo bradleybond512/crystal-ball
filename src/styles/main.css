@@ -300,9 +300,14 @@ canvas,
   bottom: 0;
 }
 
+/* The breaking banner starts at --below-banners, directly after the warning shelf. */
+body.has-breaking-alert:not(.home-shell-active) {
+  --classic-breaking-h: var(--breaking-alert-offset, 0px);
+}
+
 body:not(.is-desktop-macos) #app {
-  top: var(--below-banners);
-  height: calc(100% - var(--below-banners));
+  top: calc(var(--below-banners) + var(--classic-breaking-h, 0px));
+  height: calc(100% - var(--below-banners) - var(--classic-breaking-h, 0px));
   min-height: 0;
 }
 
@@ -899,14 +904,8 @@ body:not(.is-desktop-macos) #app {
   overflow-x: hidden;
   background: var(--bg);
   width: 100%;
-  /* The fixed NotificationStack (staleness / critical / offline / breaking
-     banners) floats over the top of this scroll container, whose first child
-     is .map-section. Offset the scroll content by the stack's live height so
-     no banner state occludes the first row. --notification-stack-h is 0px when
-     the stack is empty (published by NotificationStack's ResizeObserver), so
-     there is no gap at rest. Replaces the old per-banner .panels-grid rules,
-     which offset the wrong (lower, nested) element and left the map occluded. */
-  padding-top: var(--notification-stack-h);
+  /* Desktop reserves both fixed surfaces here. Web shifts #app instead. */
+  padding-top: calc(var(--notification-stack-h) + var(--classic-breaking-h, 0px));
 }
 
 body:not(.is-desktop-macos) .main-content {
@@ -914,14 +913,8 @@ body:not(.is-desktop-macos) .main-content {
 }
 
 /* ── At-a-glance summary strip (Wave 5b) ─────────────────────────────────
-   One slim row docked above the panels grid, inside the .main-content
-   scroll container (so at rest it sits below the container's
-   --notification-stack-h padding, exactly like the grid).
-   Sticky at top:0 — NOT top:var(--notification-stack-h). WebKit/Blink
-   measure a sticky offset from the scroll container's padding edge, and
-   .main-content already carries padding-top: var(--notification-stack-h).
-   Adding the stack height again double-counted it, pinning the strip a
-   full banner-stack height below the banners (floating mid-panel). */
+   Sticky top: 0 uses the scroll container's padding edge. Adding the
+   banner heights again here would leave a gap below the alerts. */
 .cb-summary-strip {
   position: sticky;
   top: 0;
@@ -15852,11 +15845,6 @@ body:has(> #unifiedSettingsModal.active) .home-shell-scroll {
   background: rgba(255, 255, 255, 0.3);
 }
 
-body.has-breaking-alert .panels-grid {
-  margin-top: var(--breaking-alert-offset, 0px);
-  transition: margin-top 0.3s ease;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .breaking-alert {
  animation: none;
@@ -19447,7 +19435,7 @@ body:has(.replay-scrubber:not([hidden])) .community-widget {
 /* ── Just-In rail ──────────────────────────────────────────────────── */
 .just-in-rail {
   position: fixed;
-  top: calc(var(--below-banners) + var(--web-header-h) + 8px);
+  top: calc(var(--below-banners) + var(--classic-breaking-h, 0px) + var(--web-header-h) + 8px);
   right: 12px;
   z-index: 10002;
   display: flex;
@@ -19458,7 +19446,7 @@ body:has(.replay-scrubber:not([hidden])) .community-widget {
 }
 /* Resolve the shared origin on body so it includes the desktop toolbar. */
 body.is-desktop-macos {
-  --desktop-rail-top: calc(var(--below-eew) + var(--notification-stack-h) + var(--desktop-summary-h, 0px));
+  --desktop-rail-top: calc(var(--below-eew) + var(--notification-stack-h) + var(--classic-breaking-h, 0px) + var(--desktop-summary-h, 0px));
   --desktop-rail-start: 12px;
   --desktop-rail-end: 12px;
   --just-in-width: 360px;
@@ -19624,7 +19612,7 @@ body:has(> .country-brief-overlay.active:not([hidden]), > .corr-overlay:not([hid
 /* ─── Entity heat rail ─── */
 .entity-heat-rail {
   position: fixed;
-  top: calc(var(--below-banners) + 8px);
+  top: calc(var(--below-banners) + var(--classic-breaking-h, 0px) + 8px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -20057,7 +20045,7 @@ body.gods-vision-lock .replay-scrubber { display: none; }
 /* ── Related Strip ──────────────────────────────────────────────── */
 .related-strip {
   position: fixed;
-  top: calc(var(--below-banners) + 4px + var(--related-entity-clearance, 0px));
+  top: calc(var(--below-banners) + var(--classic-breaking-h, 0px) + 4px + var(--related-entity-clearance, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 1060;

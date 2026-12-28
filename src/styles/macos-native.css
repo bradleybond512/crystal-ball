@@ -878,6 +878,12 @@ body.is-desktop-macos.sidebar-collapsed #cb-notification-stack {
   inset-inline-start: 0 !important;
 }
 
+@media (width > 720px) {
+  body.is-desktop-macos:not(.sidebar-collapsed, .home-shell-active) > .breaking-news-container {
+    inset-inline-start: var(--mac-sidebar-width);
+  }
+}
+
 /* Toolbar overflow controls — shown when sidebar is collapsed */
 .mac-toolbar-sidebar-overflow {
   display: none;
@@ -963,7 +969,7 @@ body.is-desktop-macos:has(> .just-in-rail:not([hidden]) > .just-in-row) {
 }
 
 body.is-desktop-macos .mac-content-toolbar > .playback-control > .playback-panel {
-  --playback-clearance: calc(var(--notification-stack-h) + var(--playback-summary-h, 0px) + var(--playback-rail-h, 0px));
+  --playback-clearance: calc(var(--notification-stack-h) + var(--classic-breaking-h, 0px) + var(--playback-summary-h, 0px) + var(--playback-rail-h, 0px));
   right: auto;
   inset-inline-start: 0;
   margin-top: calc(8px + var(--playback-clearance));

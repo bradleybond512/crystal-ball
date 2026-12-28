@@ -1099,3 +1099,146 @@ test.describe('Alert Timeline dropdown', () => {
     });
   }
 });
+
+test.describe('Alert Timeline keyboard', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test.beforeEach(async ({ page, baseURL }) => {
+    await page.clock.install();
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      return url.origin === baseURL && !url.pathname.startsWith('/api/') ? route.continue() : route.abort();
+    });
+    await page.routeWebSocket('**/*', socket => socket.close());
+    await page.goto('/tests/runtime-harness.html');
+    await page.addStyleTag({ url: '/src/styles/main.css' });
+    await page.evaluate(async () => {
+      const load = (path: string) => import(/* @vite-ignore */ path);
+      const { unifiedAlertStore } = await load('/src/services/unified-alerts.ts');
+      const { AlertTimeline } = await load('/src/components/AlertTimeline.ts');
+      document.body.innerHTML = '<button id="before">Before</button>';
+      document.body.dataset.routes = '';
+      document.body.dataset.keys = '';
+      document.addEventListener('cb:focus-map', e => { document.body.dataset.routes += (e as CustomEvent).detail.lat; });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === 'Escape') document.body.dataset.keys += e.key;
+      });
+      const now = Date.now();
+      unifiedAlertStore.ingest(['Details', 'Navigate'].map((title, index) => ({
+        id: 'timeline-' + index, source: 'hazard', severity: 'high', timestamp: now - 60000 - index,
+        title, body: 'Offline fixture', location: { lat: index, lon: 0 },
+        relevanceScore: 0, acknowledged: false, pinned: false,
+        explanation: index ? undefined : {
+          why: 'Synthetic reason', confidence: 'high', relatedEvents: [], sources: ['Offline'],
+        },
+      })), { live: false });
+      new AlertTimeline().mount(document.body);
+      document.body.insertAdjacentHTML('beforeend', '<button id="after">After</button>');
+    });
+    await page.locator('#before').focus();
+    await page.keyboard.press('Tab');
+  });
+
+  test('opens one bucket and toggles details once per press', async ({ page }) => {
+    const bucket = page.locator('.at-sev-3');
+    expect(await bucket.evaluate(node => node.tagName), 'native populated bucket').toBe('BUTTON');
+    expect(await bucket.evaluate(node => node === document.activeElement), 'quiet buckets skipped').toBe(true);
+    await expect(bucket).toHaveAccessibleName(/5m ago: 2 alerts/);
+    expect(await bucket.evaluate(node => getComputedStyle(node).outlineStyle), 'bucket focus ring').not.toBe('none');
+    await expect(bucket).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    const details = page.locator('.at-row').first();
+    expect(await details.evaluate(node => node.tagName), 'native explanation row').toBe('BUTTON');
+    expect(await details.evaluate(node => node === document.activeElement), 'keyboard opens on first row').toBe(true);
+    expect(await details.getAttribute('aria-expanded'), 'held Enter leaves details collapsed').toBe('false');
+    expect(await bucket.getAttribute('aria-expanded'), 'bucket announces expansion').toBe('true');
+    await expect(details).toHaveAccessibleName(/hazard.*Details/i);
+    expect(await details.evaluate(node => getComputedStyle(node).outlineStyle), 'row focus ring').not.toBe('none');
+    await page.keyboard.press('Space');
+    expect(await details.getAttribute('aria-expanded'), 'expanded details announced').toBe('true');
+    await expect(details.locator('.at-row-explain')).toBeVisible();
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(details.locator('.at-row-explain')).toBeHidden();
+    expect(await details.getAttribute('aria-expanded'), 'held Enter toggles once').toBe('false');
+    expect(await page.locator('body').getAttribute('data-keys'), 'timeline Enter stays local').toBe('');
+    expect(await page.locator('body').getAttribute('data-routes')).toBe('');
+  });
+
+  for (const key of ['Enter', 'Space']) test(`routes one alert with ${key}`, async ({ page }) => {
+    await page.keyboard.press('Space');
+    expect(await page.locator('.at-row').count(), 'Space opens the bucket').toBe(2);
+    await page.keyboard.press('Tab');
+    const route = page.locator('.at-row').last();
+    expect(await route.evaluate(node => node.tagName), 'native route row').toBe('BUTTON');
+    await expect(route).toBeFocused();
+    await expect(route).toHaveAccessibleName(/hazard.*Navigate/i);
+    await page.keyboard.press(key);
+    expect(await page.locator('body').getAttribute('data-routes'), 'single route').toBe('1');
+    expect(await page.locator('body').getAttribute('data-keys'), 'route Enter stays local').toBe('');
+    expect(await page.locator('.at-dropdown').count()).toBe(0);
+    expect(await page.locator('.at-sev-3').getAttribute('aria-expanded'), 'route resets bucket').toBe('false');
+  });
+
+  test('preserves focus through refresh and scopes Escape', async ({ page }) => {
+    const bucket = page.locator('.at-sev-3');
+    await page.clock.fastForward(300_000);
+    expect(await bucket.evaluate(node => node === document.activeElement), 'focus follows aging bucket').toBe(true);
+    await expect(bucket).toHaveAccessibleName(/10m ago: 2 alerts/);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await page.clock.fastForward(300_000);
+    await expect(bucket).toHaveAccessibleName(/15m ago: 2 alerts/);
+    expect(await bucket.getAttribute('aria-expanded'), 'refreshed launcher stays expanded').toBe('true');
+    await expect(page.locator('.at-row').last()).toBeFocused();
+    expect(await page.locator('body').getAttribute('data-keys'), 'launcher Enter stays local').toBe('');
+    const rejected = await page.locator('.at-row').last().evaluate(row => {
+      const retained = [];
+      for (const init of [{}, { isComposing: true }, { keyCode: 229 }, { repeat: true }]) {
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...init });
+        if (Object.keys(init).length === 0) event.preventDefault();
+        row.dispatchEvent(event);
+        retained.push(row.isConnected && row === document.activeElement);
+      }
+      document.body.dataset.keys = '';
+      return retained;
+    });
+    expect(rejected.filter(Boolean).length, 'ignored Escape preserves popup').toBe(4);
+    await page.keyboard.press('Escape');
+    expect(await page.locator('.at-dropdown').count(), 'Escape closes dropdown').toBe(0);
+    expect(await bucket.evaluate(node => node === document.activeElement), 'Escape restores refreshed launcher').toBe(true);
+    expect(await bucket.getAttribute('aria-expanded'), 'Escape resets bucket').toBe('false');
+    expect(await page.locator('body').getAttribute('data-keys'), 'timeline Escape stays local').toBe('');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#after')).toBeFocused();
+    await page.keyboard.press('Escape');
+    expect(await page.locator('body').getAttribute('data-keys'), 'external Escape remains available').toBe('Escape');
+  });
+
+  for (const cover of ['home-shell-active', 'country-brief-overlay active', 'corr-overlay']) {
+    test(`yields to ${cover}`, async ({ page }) => {
+      await page.keyboard.press('Enter');
+      expect(await page.locator('.at-row').count(), 'keyboard row count').toBe(2);
+      await page.evaluate(name => {
+        if (name === 'home-shell-active') document.body.classList.add(name);
+        else {
+          const overlay = document.createElement('div');
+          overlay.className = name;
+          document.body.append(overlay);
+        }
+      }, cover);
+      await page.locator('#before').focus();
+      await page.keyboard.press('Tab');
+      expect(await page.locator('#after').evaluate(node => node === document.activeElement), 'covered bucket skipped').toBe(true);
+      expect(await page.locator('.at-row').last().isVisible(), 'covered rows hidden').toBe(false);
+      await page.locator('.at-row').last().evaluate(node => (node as HTMLButtonElement).click());
+      expect(await page.locator('body').getAttribute('data-routes'), 'covered row cannot route').toBe('');
+      const original = await page.locator('.at-dropdown').evaluateHandle(node => node);
+      await page.locator('.at-sev-3').evaluate(node => (node as HTMLButtonElement).click());
+      expect(await original.evaluate(node => node.isConnected), 'covered bucket cannot reopen').toBe(true);
+    });
+  }
+});

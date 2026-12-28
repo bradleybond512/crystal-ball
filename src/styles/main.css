@@ -19696,6 +19696,9 @@ body.has-triage-bar .related-strip {
   backdrop-filter: blur(12px);
   z-index: 44;
 }
+body:is(.home-shell-active, :has(> .country-brief-overlay.active:not([hidden]), > .corr-overlay:not([hidden]))) > :is(.alert-timeline, .at-dropdown) {
+  visibility: hidden;
+}
 .at-label {
   font-size: 11px;
   font-weight: 700;
@@ -19717,6 +19720,16 @@ body.has-triage-bar .related-strip {
   border-radius: 1px;
   cursor: default;
 }
+button.at-bar {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+button.at-bar:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 1px;
+}
 .at-bar.at-sev-1 { background: rgba(150, 200, 255, 0.6); }
 .at-bar.at-sev-2 { background: rgba(255, 210, 60, 0.7); cursor: pointer; }
 .at-bar.at-sev-3 { background: rgba(255, 140, 40, 0.85); cursor: pointer; }
@@ -19737,11 +19750,21 @@ body.has-triage-bar .related-strip {
 }
 .at-row {
   display: flex;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
   gap: 6px;
   padding: 4px 6px;
   font-size: 11px;
   cursor: pointer;
   border-radius: var(--r-xs);
+}
+.at-row:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: -2px;
 }
 .at-row:hover { background: rgba(100, 200, 255, 0.15); }
 .at-row-src {
@@ -19753,6 +19776,7 @@ body.has-triage-bar .related-strip {
   padding-top: 1px;
 }
 .at-row-title { color: rgba(255, 255, 255, 0.9); }
+.at-row-explain > span { display: block; }
 .at-row-critical .at-row-src { color: #ff4040; }
 .at-row-high .at-row-src { color: #ff8c28; }
 

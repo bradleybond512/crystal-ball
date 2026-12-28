@@ -55,7 +55,32 @@ function saveFacet(d: Domain): void {
   try { localStorage.setItem(FACET_KEY, d); } catch { /* noop */ }
 }
 
+function isVisible(element: HTMLElement): boolean {
+  if (!element.isConnected || element.closest('[hidden], [inert], [aria-hidden="true"], .hidden, .closing')) return false;
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+  }
+  return true;
+}
+
+function hasHigherOwner(): boolean {
+  const owners = document.querySelectorAll<HTMLElement>(
+    '.cmdk-v2-overlay, .help-overlay, .setup-wizard-overlay, [role="dialog"][aria-labelledby="cb-welcome-title"]',
+  );
+  return [...owners].some(owner => isVisible(owner));
+}
+
+function isComposing(event: { isComposing: boolean; keyCode: number }): boolean {
+  return event.isComposing || event.keyCode === 229;
+}
+
 export class TriageBar {
+  private correlation: {
+    overlay: HTMLElement;
+    previous: HTMLElement | null;
+    onKey: (e: KeyboardEvent) => void;
+  } | null = null;
   private element: HTMLElement;
   private unsubscribe: (() => void) | null = null;
   private refreshTimer: number | null = null;
@@ -96,6 +121,7 @@ export class TriageBar {
   }
 
   destroy(): void {
+    this.closeCorrelation(false);
     this.unsubscribe?.();
     if (this.refreshTimer != null) window.clearInterval(this.refreshTimer);
     document.removeEventListener(REGIME_SHIFT_EVENT, this.onRegimeShift);
@@ -444,7 +470,60 @@ export class TriageBar {
     return svg;
   }
 
+  private closeCorrelation(restore = true): void {
+    if (!this.correlation) return;
+    const { overlay, previous, onKey } = this.correlation;
+    this.correlation = null;
+    document.removeEventListener('keydown', onKey, true);
+    overlay.remove();
+    if (!restore || document.activeElement !== document.body || this.correlation || hasHigherOwner()) return;
+    this.restoreCorrelationFocus(previous);
+  }
+
+  private restoreCorrelationFocus(previous: HTMLElement | null): void {
+    const briefs = document.querySelectorAll<HTMLElement>('.country-brief-overlay.active');
+    const brief = [...briefs].find(candidate => isVisible(candidate));
+    if (previous && previous.tabIndex >= 0 && (!brief || brief.contains(previous))
+      && !previous.matches(':disabled, .triage-dismiss-btn, .triage-bar-ack') && isVisible(previous)) {
+      previous.focus({ preventScroll: true });
+      return;
+    }
+    const fallback = brief
+      ? brief.querySelector<HTMLButtonElement>('.cb-close')
+      : this.element.querySelector<HTMLSelectElement>('.triage-bar-facet-select');
+    if (fallback && !fallback.disabled && isVisible(fallback)) fallback.focus({ preventScroll: true });
+  }
+
+  private onCorrelationKey(overlay: HTMLElement, e: KeyboardEvent): void {
+    if (this.correlation?.overlay !== overlay || e.defaultPrevented || isComposing(e)) return;
+    if (e.key !== 'Escape' && e.key !== 'Tab' && e.key !== 'Enter') return;
+    if (!isVisible(overlay) || hasHigherOwner()) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) this.closeCorrelation();
+    } else if (e.key === 'Enter') {
+      e.stopPropagation();
+      if (e.repeat || !overlay.contains(document.activeElement)) e.preventDefault();
+    } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+      this.wrapCorrelationTab(overlay, e);
+    }
+  }
+
+  private wrapCorrelationTab(overlay: HTMLElement, e: KeyboardEvent): void {
+    const buttons = [...overlay.querySelectorAll('button')].filter(button => !button.disabled && isVisible(button));
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    const active = document.activeElement;
+    if (active instanceof HTMLButtonElement && buttons.includes(active) && active !== (e.shiftKey ? first : last)) return;
+    e.preventDefault();
+    (e.shiftKey ? last : first)?.focus();
+  }
+
   private showCorrelationDetails(a: UnifiedAlert): void {
+    const active = document.activeElement;
+    const previous = this.correlation?.previous ?? (active instanceof HTMLElement ? active : null);
+    this.closeCorrelation(false);
     const all = unifiedAlertStore.getAll();
     const byId = new Map(all.map(x => [x.id, x]));
     const memberIds = a.correlationMembers ?? [];
@@ -452,41 +531,51 @@ export class TriageBar {
     const staleCount = memberIds.length - members.length;
     const overlay = document.createElement('div');
     overlay.className = 'corr-overlay';
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', a.title || 'Correlation details');
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay && this.correlation?.overlay === overlay) this.closeCorrelation();
+    });
     const card = document.createElement('div');
     card.className = 'corr-card';
     const h = document.createElement('div'); h.className = 'corr-header';
     const title = document.createElement('h3'); title.textContent = a.title;
     const close = document.createElement('button'); close.className = 'corr-close'; close.textContent = '✕';
-    close.addEventListener('click', () => overlay.remove());
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close');
+    close.addEventListener('click', () => {
+      if (this.correlation?.overlay === overlay) this.closeCorrelation();
+    });
     h.append(title, close);
     const meta = document.createElement('div'); meta.className = 'corr-meta';
     const pair = a.correlationPair ? `${a.correlationPair[0]} → ${a.correlationPair[1]}` : '—';
     meta.textContent = `Causal pair: ${pair}  ·  members: ${members.length}${staleCount > 0 ? ` (${staleCount} expired)` : ''}  ·  confidence ${a.relevanceScore}%`;
     const list = document.createElement('div'); list.className = 'corr-list';
     for (const m of members) {
-      const row = document.createElement('div'); row.className = 'corr-row';
+      const row = document.createElement('button'); row.className = 'corr-row'; row.type = 'button';
       const src = document.createElement('span'); src.className = 'corr-row-src'; src.textContent = m.source;
       const mt = document.createElement('span'); mt.className = 'corr-row-title'; mt.textContent = m.title;
       row.append(src, mt);
       row.addEventListener('click', () => {
+        if (this.correlation?.overlay !== overlay || !overlay.contains(row) || !isVisible(row) || hasHigherOwner()) return;
         const pid = panelForAlert(m);
         jumpToPanel(pid); flashPanel(pid);
         if (m.location) {
           document.dispatchEvent(new CustomEvent('cb:focus-map', { detail: { lat: m.location.lat, lon: m.location.lon, zoom: 5 } }));
           pulseAlertOnMap(m);
         }
-        overlay.remove();
+        if (this.correlation?.overlay === overlay) this.closeCorrelation();
       });
       list.append(row);
     }
     card.append(h, meta, list);
     overlay.append(card);
+    const onKey = (e: KeyboardEvent): void => this.onCorrelationKey(overlay, e);
+    this.correlation = { overlay, previous, onKey };
     document.body.append(overlay);
-    const onKey = (ev: KeyboardEvent): void => {
-      if (ev.key === 'Escape') { overlay.remove(); document.removeEventListener('keydown', onKey); }
-    };
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
+    if (!hasHigherOwner()) close.focus({ preventScroll: true });
   }
 
   private showContextMenu(e: MouseEvent, alert: UnifiedAlert): void {

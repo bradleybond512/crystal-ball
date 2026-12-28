@@ -116,6 +116,136 @@ test('fixed alert chrome stays clear of web header controls', async ({ page }) =
   expect(geometry.controlReceivesPointer).toBe(true);
 });
 
+test.describe('Just In keyboard', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  async function publish(index: number) {
+    const path = '/src/services/unified-alerts.ts';
+    const { unifiedAlertStore } = await import(/* @vite-ignore */ path);
+    unifiedAlertStore.ingest([{
+      id: `key-${index}`, source: 'hazard', severity: 'medium', timestamp: Date.now(),
+      title: `Synthetic hazard ${index}`, body: 'Offline fixture', location: { lat: index, lon: 0 },
+      relevanceScore: 0, acknowledged: false, pinned: false,
+    }], { live: false });
+  }
+
+  test.beforeEach(async ({ page, baseURL }) => {
+    await page.clock.install();
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      return url.origin === baseURL && !url.pathname.startsWith('/api/') ? route.continue() : route.abort();
+    });
+    await page.routeWebSocket('**/*', socket => socket.close());
+    await page.goto('/tests/runtime-harness.html');
+    await page.addStyleTag({ url: '/src/styles/main.css' });
+    await page.evaluate(async () => {
+      const path = '/src/components/JustInRail.ts';
+      const { JustInRail } = await import(/* @vite-ignore */ path);
+      document.body.className = 'home-shell-active';
+      document.body.innerHTML = '<button id="after">After</button>';
+      new JustInRail().mount(document.body);
+      document.body.insertAdjacentHTML('afterbegin', '<button id="before">Before</button>');
+      document.body.dataset.routes = '';
+      document.body.dataset.enter = '';
+      document.addEventListener('cb:open-panel', event => { document.body.dataset.routes += (event as CustomEvent).detail.panelKey; });
+      document.addEventListener('cb:focus-map', event => { document.body.dataset.routes += (event as CustomEvent).detail.lat; });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Enter') document.body.dataset.enter += 'Enter';
+      });
+    });
+    for (const index of [1, 2, 3]) await page.evaluate(publish, index);
+    const rows = page.locator('.just-in-row');
+    await expect(rows).toHaveCount(3);
+    expect(await rows.first().evaluate(row => row.tagName), 'Just In rows must be native buttons').toBe('BUTTON');
+    await rows.evaluateAll(nodes => Promise.all(nodes.flatMap(row => row.getAnimations().map(a => a.finished))));
+    await page.locator('#before').focus();
+  });
+
+  test('routes native activation once', async ({ page }) => {
+    const rows = page.locator('.just-in-row');
+    const routes = () => page.locator('body').getAttribute('data-routes');
+    for (const index of [3, 2, 1]) {
+      await page.keyboard.press('Tab');
+      await expect(page.locator(`[data-alert-id="key-${index}"]`)).toBeFocused();
+    }
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#after')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(rows.last()).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    expect(await routes(), 'Held Enter routes once').toBe('situation-awareness1');
+    expect(await page.locator('body').getAttribute('data-enter'), 'Enter must not reach the document HUD handler').toBe('');
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Space');
+    await rows.first().click();
+    expect(await routes()).toBe('situation-awareness1situation-awareness2situation-awareness3');
+  });
+
+  test('retains focus and name while fading', async ({ page }) => {
+    await page.keyboard.press('Tab');
+    const row = page.locator('.just-in-row').first();
+    await expect(row, 'Age must not change the alert name').toHaveAccessibleName(/^hazard Synthetic hazard 3$/i, { timeout: 1500 });
+    await page.clock.fastForward(26_000);
+    await expect(row).toHaveClass(/fading/);
+    await expect(row).toBeFocused();
+    await expect(row, 'Age must not change the alert name').toHaveAccessibleName(/^hazard Synthetic hazard 3$/i, { timeout: 1500 });
+    await row.evaluate(node => Promise.all(node.getAnimations().map(a => a.finished)));
+    expect(await row.evaluate(node => getComputedStyle(node).opacity), 'Fading focus remains opaque').toBe('1');
+    expect(await row.evaluate(node => getComputedStyle(node).outlineStyle)).not.toBe('none');
+  });
+
+  test('yields to covering overlays', async ({ page }) => {
+    for (const overlay of ['country-brief-overlay active', 'corr-overlay']) {
+      await page.keyboard.press('Tab');
+      const row = page.locator('.just-in-row').first();
+      await expect(row).toBeFocused();
+      await page.evaluate(className => {
+        const cover = document.createElement('div');
+        cover.id = 'cover';
+        cover.className = className;
+        document.body.append(cover);
+      }, overlay);
+      expect(await row.evaluate(node => getComputedStyle(node).visibility), 'Covered alerts leave Tab order').toBe('hidden');
+      await row.evaluate(node => (node as HTMLButtonElement).click());
+      expect(await page.locator('body').getAttribute('data-routes'), 'Covered alerts must not activate').toBe('');
+      await page.locator('#before').focus();
+      await page.keyboard.press('Tab');
+      await expect(page.locator('#after')).toBeFocused();
+      await page.locator('#cover').evaluate(node => node.remove());
+      await page.locator('#before').focus();
+    }
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.just-in-row').first()).toBeFocused();
+  });
+
+  test('rejects expired and evicted activations', async ({ page }) => {
+    const rows = page.locator('.just-in-row');
+    await page.locator('#after').focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(rows.last()).toBeFocused();
+    const evicted = await rows.last().evaluateHandle(node => node as HTMLButtonElement);
+    await page.keyboard.down('Space');
+    await page.evaluate(publish, 4);
+    await expect(page.locator('[data-alert-id="key-4"]')).toBeVisible();
+    await expect(page.locator('[data-alert-id="key-1"]')).toHaveCount(0);
+    await page.keyboard.up('Space');
+    await evicted.evaluate(node => node.click());
+    expect(await page.locator('body').getAttribute('data-routes'), 'Evicted alerts must not activate').toBe('');
+    await page.locator('#before').focus();
+    await page.keyboard.press('Tab');
+    await expect(rows.first()).toBeFocused();
+    const expired = await rows.first().evaluateHandle(node => node as HTMLButtonElement);
+    await page.keyboard.down('Space');
+    await page.clock.fastForward(36_000);
+    await expect(rows).toHaveCount(0);
+    await page.keyboard.up('Space');
+    await expired.evaluate(node => node.click());
+    expect(await page.locator('body').getAttribute('data-routes'), 'Expired alerts must not activate').toBe('');
+  });
+});
+
 test('macOS Just In rail stays below the dynamic alert stack', async ({ page }) => {
   await page.goto('/tests/runtime-harness.html');
   await page.evaluate(async () => {

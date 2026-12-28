@@ -234,7 +234,7 @@ export class HomeShellOverlay {
 
   private readonly captureMapEscape = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
-    const viewers = document.querySelectorAll<HTMLElement>('.map-popup.map-popup-from-features');
+    const viewers = document.querySelectorAll<HTMLElement>('.map-popup.map-popup-from-features, .country-brief-overlay.active');
     if ([...viewers].some(viewer => isVisible(viewer))) this.mapDetailEscapes.add(e);
   };
 

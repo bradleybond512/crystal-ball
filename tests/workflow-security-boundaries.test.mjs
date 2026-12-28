@@ -72,6 +72,33 @@ test('build and publish modes restore no Rust or npm caches before secret-bearin
   assert.equal(setups, 3);
 });
 
+test('required integrity-checks reject public metrics drift on PR, main and merge queue without install hooks', () => {
+  const wf = workflow('release-integrity.yml');
+  for (const event of ['pull_request', 'push', 'merge_group']) {
+    assert.ok(Object.hasOwn(wf.on, event), `missing ${event} trigger`);
+  }
+  assert.deepEqual(wf.on.push.branches, ['main']);
+  assert.deepEqual(wf.permissions, { contents: 'read' });
+  const job = wf.jobs['integrity-checks'];
+  assert.equal(job.if, undefined);
+  assert.equal(job['continue-on-error'], undefined);
+  assert.equal(job.needs, undefined);
+  assert.equal(job.permissions, undefined);
+  const steps = job.steps;
+  const install = steps.findIndex(step => step.run === 'npm ci --ignore-scripts');
+  const check = steps.findIndex(step => step.run === 'node scripts/generate-public-metrics.mjs --check');
+  const tests = steps.findIndex(step => step.run === 'npm run test:public-metrics');
+  const lock = steps.findIndex(step => step.run === 'node scripts/check-package-lock.mjs');
+  const sidecar = steps.findIndex(step => step.run === 'node scripts/check-sidecar-bundle.mjs');
+  const prOnly = steps.findIndex(step => step.if === "github.event_name == 'pull_request'");
+  assert.ok(lock >= 0 && sidecar >= 0 && install > Math.max(lock, sidecar), 'install only after lock and sidecar checks');
+  assert.ok(check > install && tests > check, 'install, fail-closed drift check, then metrics tests');
+  assert.ok(prOnly > tests, 'metrics checks also run on main and merge queue');
+  for (const index of [install, check, tests]) {
+    assert.deepEqual(Object.keys(steps[index]).sort(), ['name', 'run'], 'unconditional steps, no error suppression or environment override');
+  }
+});
+
 test('merge queue runs strict release-doctor instead of an empty job', () => {
   const steps = workflow('release-integrity.yml').jobs['release-doctor'].steps;
   const strict = steps.filter((step) => String(step.if ?? '').includes("github.event_name == 'merge_group'"));

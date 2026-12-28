@@ -35,6 +35,17 @@ jobs:
       - name: Check sidecar bundle completeness
         run: node scripts/check-sidecar-bundle.mjs
 
+      # The public inventory generator parses source using the locked TypeScript
+      # dev dependency. Do not run dependency lifecycle scripts.
+      - name: Install dependencies for public metrics
+        run: npm ci --ignore-scripts
+
+      - name: Check generated public metrics
+        run: node scripts/generate-public-metrics.mjs --check
+
+      - name: Test public metrics
+        run: npm run test:public-metrics
+
       - name: Check install-script drift (R4-SEC-002)
         if: github.event_name == 'pull_request'
         env:

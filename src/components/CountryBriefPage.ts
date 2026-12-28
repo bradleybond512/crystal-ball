@@ -104,9 +104,14 @@ export class CountryBriefPage {
  if ((e.target as HTMLElement).classList.contains('country-brief-overlay')) this.hide();
  });
  document.addEventListener('keydown', (e) => {
- if (e.key === 'Escape' && this.overlay.classList.contains('active')) this.hide();
- else if (this.isVisible() && !e.defaultPrevented && !e.isComposing) this.handleFocusKey(e);
+ if (!this.isVisible() || e.defaultPrevented || e.isComposing) return;
+ if (e.key === 'Escape') this.handleEscape(e);
+ else this.handleFocusKey(e);
  });
+  }
+
+  private handleEscape(event: { repeat: boolean; keyCode: number }): void {
+ if (!event.repeat && event.keyCode !== 229 && this.ownsKeyboard()) this.hide();
   }
 
   private ownsKeyboard(): boolean {

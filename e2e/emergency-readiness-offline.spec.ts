@@ -1828,3 +1828,140 @@ test('Sanctions retry leaves body focus alone', async ({ page, baseURL }) => {
   await page.clock.runFor(200);
   expect(await requests()).toEqual([path, path]);
 });
+
+async function sanctionsOutcome(page: Page, baseURL: string) {
+  const controls = await sanctionsFixture(page, baseURL);
+  const region = page.locator('.sanc-search-outcome');
+  expect(await region.count(), 'live region').toBe(1);
+  const node = (await region.elementHandle())!;
+  expect(await node.getAttribute('aria-live') === 'polite', 'polite region').toBe(true);
+  expect(await node.getAttribute('aria-atomic') === 'true', 'atomic region').toBe(true);
+  const changes = await node.evaluateHandle(el => {
+    const messages: string[] = [];
+    new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === 'characterData' && record.target.textContent) messages.push(record.target.textContent);
+        for (const added of record.addedNodes) if (added.textContent) messages.push(added.textContent);
+      }
+    }).observe(el, { childList: true, characterData: true, subtree: true });
+    return messages;
+  });
+  const text = () => node.textContent();
+  const messages = () => changes.evaluate(items => items.slice());
+  const search = async (query: string) => {
+    await controls.input.fill(query);
+    await page.clock.runFor(200);
+  };
+  expect(await text() === '', 'initial outcome').toBe(true);
+  return { ...controls, node, text, messages, search };
+}
+
+for (const [count, announcement] of [
+  [0, 'No SDN matches.'], [1, 'Showing 1 SDN match.'], [3, 'Showing 3 SDN matches.'],
+] as const) {
+  test(`Sanctions outcome announces ${count} matches`, async ({ page, baseURL }) => {
+    const { fixture, node, text, messages, search, input, selection, tab } = await sanctionsOutcome(page, baseURL!);
+    await search('Private query');
+    await input.evaluate((el: HTMLInputElement) => el.setSelectionRange(1, 4, 'backward'));
+    await fixture.evaluate((f, count) => {
+      const hits = Array.from({ length: count }, (_, i) => ({
+        entry: { type: 'entity', name: 'Private name ' + i, countries: [], programs: [] }, score: 1,
+      }));
+      f.respond(Response.json({ hits, meta: { entryCount: 91234 } }));
+    }, count);
+    await page.clock.runFor(149);
+    expect(await text() === '', 'before render').toBe(true);
+    await page.clock.runFor(2);
+    expect(await text() === announcement, 'after render').toBe(true);
+    expect(await page.locator('tbody strong').count()).toBe(count);
+    if (!count) await expect(page.locator('.panel-empty')).toContainText('Private query');
+    expect(await node.evaluate(el => el.isConnected && !el.closest('[hidden],[inert],[aria-hidden=true]'))).toBe(true);
+    await expect(input).toBeFocused();
+    expect(await selection()).toEqual([1, 4, 'backward']);
+    await tab('Search').press('Enter');
+    await page.clock.runFor(200);
+    expect(await messages()).toEqual([announcement]);
+  });
+}
+
+test('Sanctions outcome repeats equal counts after an edit', async ({ page, baseURL }) => {
+  const { search, input, respond, messages, text } = await sanctionsOutcome(page, baseURL!);
+  await search('First');
+  await respond('Old');
+  await page.clock.runFor(200);
+  await input.fill('Second');
+  expect(await text() === '', 'edit clears outcome').toBe(true);
+  await page.clock.runFor(200);
+  await respond('New');
+  await page.clock.runFor(200);
+  expect(await messages()).toEqual(['Showing 1 SDN match.', 'Showing 1 SDN match.']);
+  await input.clear();
+  expect(await text()).toBe('');
+});
+
+test('Sanctions outcome waits for Search', async ({ page, baseURL }) => {
+  const { search, respond, messages, text, tab, fixture } = await sanctionsOutcome(page, baseURL!);
+  await search('First');
+  await respond('Old');
+  await page.clock.runFor(200);
+  await tab('Vessels').press('Enter');
+  expect(await text() === '', 'tab clears outcome').toBe(true);
+  await page.clock.runFor(200);
+  expect(await text() === '', 'inactive outcome').toBe(true);
+  await tab('Search').press('Enter');
+  await page.clock.runFor(200);
+  expect(await text()).toBe('Showing 1 SDN match.');
+  await search('Second');
+  await tab('Vessels').press('Enter');
+  await page.clock.runFor(200);
+  await fixture.evaluate(f => f.finishLate());
+  await page.clock.runFor(200);
+  expect(await text() === '', 'inactive outcome').toBe(true);
+  await tab('Search').press('Enter');
+  await page.clock.runFor(200);
+  expect(await messages()).toEqual(['Showing 1 SDN match.', 'Showing 1 SDN match.', 'No SDN matches.']);
+});
+
+test('Sanctions outcome drops stale work', async ({ page, baseURL }) => {
+  const { search, release, respond, fixture, messages, download } = await sanctionsOutcome(page, baseURL!);
+  await search('Queued');
+  await release();
+  await search('Stale');
+  await search('Current');
+  await fixture.evaluate(f => f.respond(new Response(null, { status: 503 }), 1));
+  await page.clock.runFor(200);
+  await page.getByRole('button', { name: 'Retry search' }).press('Enter');
+  await page.clock.runFor(200);
+  await download.focus();
+  await respond('Obsolete');
+  await page.clock.runFor(200);
+  expect(await messages()).toEqual([]);
+  await respond('Current');
+  await page.clock.runFor(200);
+  expect(await messages()).toEqual(['Showing 1 SDN match.']);
+  await expect(download).toBeFocused();
+});
+
+test('Sanctions outcome ignores teardown', async ({ page, baseURL }) => {
+  const { search, fixture, release, messages } = await sanctionsOutcome(page, baseURL!);
+  await search('Queued');
+  await release();
+  await fixture.evaluate(f => f.panel.destroy());
+  await page.clock.runFor(200);
+  expect(await messages()).toEqual([]);
+});
+
+test('Sanctions outcome ignores duplicate presentation', async ({ page, baseURL }) => {
+  const { search, fixture, respond, messages } = await sanctionsOutcome(page, baseURL!);
+  await search('Private query');
+  await respond('Private name');
+  await page.clock.runFor(200);
+  const row = await page.locator('tbody strong').elementHandle();
+  await fixture.evaluate(({ panel }) => {
+    panel.invalidateContentCache();
+    panel.render();
+  });
+  await page.clock.runFor(200);
+  expect(await row!.evaluate(el => el.isConnected)).toBe(false);
+  expect((await messages()).length, 'announcements').toBe(1);
+});

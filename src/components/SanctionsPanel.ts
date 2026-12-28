@@ -26,6 +26,7 @@ interface CacheMeta {
 
 export class SanctionsPanel extends Panel {
   private readonly scroller = this.content;
+  private readonly searchOutcome = document.createElement('span');
   private activeTab: Tab = readStoredTab();
   private renderedTab: Tab | null = null;
   private query = '';
@@ -53,7 +54,10 @@ export class SanctionsPanel extends Panel {
     // Only the results participate in Panel's debounced HTML replacement.
     this.content = document.createElement('div');
     this.content.append(...this.scroller.childNodes);
-    this.scroller.append(this.content);
+    this.searchOutcome.className = 'critical-ui-announcer sanc-search-outcome';
+    this.searchOutcome.setAttribute('aria-live', 'polite');
+    this.searchOutcome.setAttribute('aria-atomic', 'true');
+    this.scroller.append(this.content, this.searchOutcome);
     this.content.addEventListener('click', this.retrySearch);
     this.content.addEventListener('keydown', this.onRetryKeyDown);
     this.render();
@@ -163,6 +167,7 @@ export class SanctionsPanel extends Panel {
   };
 
   private queueSearch(query: string): void {
+    this.setSearchOutcome('');
     if (this.searchDebounceTimer !== null) clearTimeout(this.searchDebounceTimer);
     this.searchDebounceTimer = null;
     const previousSearch = this.releaseSearch();
@@ -343,7 +348,20 @@ export class SanctionsPanel extends Panel {
     this.setContent(body, () => this.syncControls());
   }
 
+  private setSearchOutcome(message: string): void {
+    if (this.searchOutcome.textContent !== message) this.searchOutcome.textContent = message;
+  }
+
+  private announceSearchOutcome(): void {
+    if (this.activeTab === 'search' && this.searchState === 'ready') {
+      const count = this.hits.length;
+      const noun = count === 1 ? 'match' : 'matches';
+      this.setSearchOutcome(count === 0 ? 'No SDN matches.' : `Showing ${count} SDN ${noun}.`);
+    }
+  }
+
   private syncControls(): void {
+    this.announceSearchOutcome();
     this.retryButton = this.activeTab === 'search' && this.searchState === 'unavailable'
       ? this.content.querySelector<HTMLButtonElement>('button.sanc-search-retry') : null;
     if (this.renderedTab === this.activeTab) return;
@@ -390,6 +408,7 @@ export class SanctionsPanel extends Panel {
         }
         this.stopRestoredList();
         if (tab === 'search' && event.isTrusted && document.activeElement === document.body) btn.focus({ preventScroll: true });
+        this.setSearchOutcome('');
         this.activeTab = tab;
         this.invalidateContentCache();
         try { localStorage.setItem(TAB_STORAGE_KEY, tab); } catch { /* noop */ }

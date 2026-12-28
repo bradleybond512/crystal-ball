@@ -100,3 +100,36 @@ test('webviews still have no Tauri event permission (the late outcome is pulled)
     assert.doesNotMatch(readFileSync(path.join(dir, file), 'utf8'), /core:event/, file);
   }
 });
+
+// Static platform/security wiring checks; the portable Rust policy tests and
+// the separate hosted synthetic Linux evaluation supply behavioral evidence.
+function assertLinuxStoreBoundary(source) {
+  assert.match(source, /SecretService::connect\(EncryptionType::Dh\)\.map_err\(platform_failure\)/);
+  assert.doesNotMatch(source, /EncryptionType::Plain/);
+  assert.match(source, /exact_then_legacy\([\s\S]*?service\s*\.search_items\(attributes\(&self\.service, &self\.user, true\)\)[\s\S]*?let default = service\.get_default_collection\(\)\.map_err\(decode_error\)\?;\s*let found = default\s*\.search_items\(attributes\(&self\.service, &self\.user, false\)\)/);
+  assert.equal(occurrences(source, '.search_items('), 2);
+  assert.match(source, /DbusError::Locked \| DbusError::NoResult \| DbusError::Prompt => \{\s*Error::NoStorageAccess/);
+  assert.match(source, /\.ok_or\(Error::NoEntry\)/);
+  assert.match(source, /attrs.insert\("application", "rust-keyring"\)/);
+  assert.match(source, /create_item\(&label, attrs, password\.as_bytes\(\), true, "text\/plain"\)/);
+  const constructor = source.slice(source.indexOf('pub(crate) fn new('), source.indexOf('fn connect()'));
+  assert.doesNotMatch(constructor, /SecretService::|Self::connect\(|get_default_collection\(/);
+}
+
+test('Linux credential adapter preserves DH, strict default-collection fallback and old item identity', () => {
+  const source = read('src-tauri/src/credential_store.rs');
+  assertLinuxStoreBoundary(source);
+  // Negative controls are strings only; no weak encryption or store runs.
+  assert.throws(() => assertLinuxStoreBoundary(source.replace('EncryptionType::Dh', 'EncryptionType::Plain')));
+  assert.throws(() => assertLinuxStoreBoundary(source.replace(/let found = default\s*\.search_items/, 'let found = service.search_items')));
+  assert.throws(() => assertLinuxStoreBoundary(source.replace('Error::NoStorageAccess(Box::new(error))', 'Error::NoEntry')));
+});
+
+test('native keyring imports stay unchanged and only Linux selects the direct encrypted adapter', () => {
+  assert.match(main, /#\[cfg\(target_os = "linux"\)\]\s*use credential_store as keyring;\s*use keyring::Entry;/);
+  const manifest = read('src-tauri/Cargo.toml');
+  assert.match(manifest, /\[target\.'cfg\(target_os = "macos"\)'\.dependencies\.keyring\]\s*version = "=3\.6\.3"\s*features = \["apple-native"\]/);
+  assert.match(manifest, /\[target\.'cfg\(target_os = "windows"\)'\.dependencies\.keyring\]\s*version = "=3\.6\.3"\s*features = \["windows-native"\]/);
+  assert.match(manifest, /\[target\.'cfg\(target_os = "linux"\)'\.dependencies\]\s*dbus-secret-service = \{ version = "=4\.2\.1", features = \["crypto-rust"\] \}/);
+  assert.doesNotMatch(manifest, /linux-native-sync-persistent|async-secret-service/);
+});

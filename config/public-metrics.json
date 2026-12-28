@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "panels": {
+    "full": {
+      "catalog": 409,
+      "defaultEnabled": 408
+    },
+    "tech": {
+      "catalog": 35,
+      "defaultEnabled": 35
+    },
+    "finance": {
+      "catalog": 31,
+      "defaultEnabled": 31
+    },
+    "happy": {
+      "catalog": 10,
+      "defaultEnabled": 10
+    }
+  },
+  "fullMapLayers": 78,
+  "mcp": {
+    "total": 64,
+    "read": 54,
+    "analystAdditional": 10,
+    "categories": 10
+  },
+  "locales": {
+    "supportedCount": 18,
+    "fileCount": 19
+  },
+  "keySlots": 78,
+  "openApiPairs": 21,
+  "ciWorkflowFiles": 25,
+  "desktopBuildFamilies": 3,
+  "variants": 4
+}

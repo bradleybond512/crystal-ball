@@ -84,7 +84,7 @@ export function initSettingsWindow(): void {
  </div>
  <button type="button" class="modal-close" id="settingsWindowClose">×</button>
  </div>
- <p id="panelSettingsSaveStatus" role="status"></p>
+ <div id="panelSettingsSaveStatus" role="status"></div>
  <div class="panel-toggle-grid" id="panelToggles"></div>
  </div>
   `;

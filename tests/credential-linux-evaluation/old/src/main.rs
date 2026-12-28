@@ -20,11 +20,11 @@ fn private_fixture() -> bool {
             .file_name()
             .and_then(|n| n.to_str())
             .is_some_and(|n| n.starts_with("cb-credential-fixture."))
-        && std::env::var("HOME").ok().as_deref() == Some(&format!("{root}/home"))
+        && std::env::var("HOME").ok().as_deref() == Some(format!("{root}/home").as_str())
         && std::env::var("DBUS_SESSION_BUS_ADDRESS").ok().as_deref()
-            == Some(&format!("unix:path={root}/bus.sock"))
+            == Some(format!("unix:path={root}/bus.sock").as_str())
         && std::env::var("DBUS_SYSTEM_BUS_ADDRESS").ok().as_deref()
-            == Some(&format!("unix:path={root}/nonexistent-system-bus"))
+            == Some(format!("unix:path={root}/nonexistent-system-bus").as_str())
         && std::env::var("GITHUB_ACTIONS").ok().as_deref() == Some("true")
         && std::env::var("RUNNER_ENVIRONMENT").ok().as_deref() == Some("github-hosted")
 }
@@ -40,6 +40,16 @@ fn main() -> std::process::ExitCode {
         Ok(e) => e,
         Err(e) => return code(e).into(),
     };
+    // Exact published 3.6.3 combo-feature default builder returns
+    // SsCredential, not the keyutils wrapper. Assert the actual runtime type
+    // before touching storage; if upstream behavior differs HOLD, never
+    // exercise kernel keyrings outside this private D-Bus fixture.
+    if !entry
+        .get_credential()
+        .is::<keyring::secret_service::SsCredential>()
+    {
+        return 7.into();
+    }
     let result = match args[1].as_str() {
         "get" => entry.get_password().map(|value| value == args[3]),
         "set" => entry.set_password(&args[3]).map(|_| true),

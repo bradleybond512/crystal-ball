@@ -31,16 +31,16 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 # Compile, with no product manifest or lock and no app process.
-export CARGO_TARGET_DIR="$base/target"
+build_env=(env -i PATH="$PATH" LANG=C HOME="$base/home" CARGO_HOME="$base/cargo" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_TARGET_DIR="$base/target" CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse)
 for variant in old new; do
-  cargo +1.93.1 build --locked --manifest-path "$root/$variant/Cargo.toml"
+  "${build_env[@]}" cargo +1.93.1 build --locked --manifest-path "$root/$variant/Cargo.toml"
 done
 old="$base/target/debug/credential-compat-old"
 new="$base/target/debug/credential-compat-new"
 # Negative-control candidate is isolated by name and feature; restore normal
 # binary before tests so no broadened search is in the baseline client.
 cp "$new" "$base/new-normal"
-cargo +1.93.1 build --locked --features mutation-global-legacy --manifest-path "$root/new/Cargo.toml"
+"${build_env[@]}" cargo +1.93.1 build --locked --features mutation-global-legacy --manifest-path "$root/new/Cargo.toml"
 cp "$new" "$base/new-mutant"
 new="$base/new-normal"
 # A private custom bus with no service-activation directories. No default or
@@ -72,18 +72,34 @@ stop_daemon() {
   echo 'Private service did not stop'; return 1
 }
 checks=0
+# Synchronize against the monitor before/after each actual client operation.
+# GetId is a harmless call on this PRIVATE bus and is separately matched.
+# The client's synchronous calls complete before the trailing barrier, so
+# delayed lines from the previous command cannot satisfy the next one.
+marker() {
+  local previous current
+  previous=$(grep -c 'member=GetId' "$base/handshakes" || true)
+  for _ in {1..30}; do
+    "${isolated[@]}" gdbus call --address "unix:path=$base/bus.sock" --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetId >/dev/null
+    current=$(grep -c 'member=GetId' "$base/handshakes" || true)
+    [[ $current -gt $previous ]] && return 0
+    sleep .1
+  done
+  echo 'Monitor barrier not observed'; return 1
+}
 expect() {
-  local label=$1 wanted=$2 rc=0 client=$3 before after; shift 3
+  local label=$1 wanted=$2 rc=0 client=$3 before after dh_before dh_after; shift 3
+  marker
   before=$(grep -c 'member=OpenSession' "$base/handshakes" || true)
+  dh_before=$(grep -c 'string "dh-ietf1024-sha256-aes128-cbc-pkcs7"' "$base/handshakes" || true)
   # No raw secret/output logged. Timeout is not an accepted storage error.
   "${isolated[@]}" timeout --kill-after=2 15 "$client" "$@" >/dev/null 2>&1 || rc=$?
   [[ $rc == "$wanted" ]] || { printf 'FAIL %s (expected %s got %s)\n' "$label" "$wanted" "$rc"; return 1; }
+  marker
+  after=$(grep -c 'member=OpenSession' "$base/handshakes" || true)
+  dh_after=$(grep -c 'string "dh-ietf1024-sha256-aes128-cbc-pkcs7"' "$base/handshakes" || true)
+  [[ $((after-before)) == "$((dh_after-dh_before))" ]] || { echo "FAIL non-DH session for $label"; return 1; }
   if [[ -n $daemon_pid ]]; then
-    for _ in {1..30}; do
-      after=$(grep -c 'member=OpenSession' "$base/handshakes" || true)
-      [[ $after -gt $before ]] && break
-      sleep .1
-    done
     [[ $after -gt $before ]] || { echo "FAIL no actual OpenSession for $label"; return 1; }
   fi
   checks=$((checks+1)); printf 'PASS %s\n' "$label"
@@ -91,8 +107,8 @@ expect() {
 start_daemon
 # Monitor only OpenSession method arguments, no secret value traffic; each
 # operation must negotiate DH (the public DH value is discarded, never logged).
-"${isolated[@]}" stdbuf -oL dbus-monitor --address "unix:path=$base/bus.sock" "type='method_call',interface='org.freedesktop.Secret.Service',member='OpenSession'" >"$base/handshakes" 2>/dev/null & monitor_pid=$!
-sleep .3; kill -0 "$monitor_pid"
+"${isolated[@]}" stdbuf -oL dbus-monitor --address "unix:path=$base/bus.sock" "type='method_call',interface='org.freedesktop.Secret.Service',member='OpenSession'" "type='method_call',interface='org.freedesktop.DBus',member='GetId'" >"$base/handshakes" 2>/dev/null & monitor_pid=$!
+kill -0 "$monitor_pid"; marker
 expect old-missing 3 "$old" get fixture-absent unused
 expect new-missing 3 "$new" get fixture-absent unused
 expect old-create 0 "$old" set fixture-normal first

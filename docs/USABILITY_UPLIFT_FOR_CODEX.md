@@ -3024,6 +3024,15 @@ Evidence: [#2233](https://github.com/bradleybond512/crystal-ball/pull/2233) chec
 Exit condition: In a signed Mac build, use Tab, Enter, Space and Escape to open a bucket, read a disclosure and return to the launcher. Check the same flow with VoiceOver.
 Review after: 2026-12-31
 
+### UX-277 — Keep Just In clear of the web summary controls
+
+Reserve the visible summary height above the Just In rail in Classic web layouts.
+
+Status: MONITOR
+Evidence: [#2234](https://github.com/bradleybond512/crystal-ball/pull/2234) checks web summary controls beside populated Just In rows.
+Exit condition: In a signed Mac build, confirm desktop geometry remains unchanged. On web, check that a visible or collapsed summary clears Just In and hiding it releases that space.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3513,6 +3522,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-274 | Keep Alert Timeline rows within reach | MONITOR | [#2231](https://github.com/bradleybond512/crystal-ball/pull/2231) covers Alert Timeline placement. Signed Mac verification remains open. |
 | UX-275 | Remove stale Alert Timeline controls when the layout closes | MONITOR | [#2232](https://github.com/bradleybond512/crystal-ball/pull/2232) covers Alert Timeline cleanup. Signed Mac verification remains open. |
 | UX-276 | Make Alert Timeline buckets and rows keyboard accessible | MONITOR | [#2233](https://github.com/bradleybond512/crystal-ball/pull/2233) covers Alert Timeline keyboard access. Signed Mac verification remains open. |
+| UX-277 | Keep Just In clear of the web summary controls | MONITOR | [#2234](https://github.com/bradleybond512/crystal-ball/pull/2234) covers web summary clearance. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

@@ -19435,7 +19435,7 @@ body:has(.replay-scrubber:not([hidden])) .community-widget {
 /* ── Just-In rail ──────────────────────────────────────────────────── */
 .just-in-rail {
   position: fixed;
-  top: calc(var(--below-banners) + var(--classic-breaking-h, 0px) + var(--web-header-h) + 8px);
+  top: calc(var(--below-banners) + var(--classic-breaking-h, 0px) + var(--web-header-h) + var(--web-just-in-summary-h, 0px) + 8px);
   right: 12px;
   z-index: 10002;
   display: flex;
@@ -19443,6 +19443,9 @@ body:has(.replay-scrubber:not([hidden])) .community-widget {
   gap: 4px;
   pointer-events: none;
   max-width: min(var(--just-in-width, 360px), 100vw - 24px);
+}
+body:not(.is-desktop-macos):not(.home-shell-active):has(.cb-summary-strip:not([hidden])) > .just-in-rail {
+  --web-just-in-summary-h: var(--cb-summary-strip-h);
 }
 /* Resolve the shared origin on body so it includes the desktop toolbar. */
 body.is-desktop-macos {

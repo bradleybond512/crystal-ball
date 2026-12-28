@@ -119,3 +119,40 @@ test('real checkout snapshot and README match canonical source inventory', () =>
   assert.deepEqual(checkMetricsFiles({ metrics, snapshot, readme }), []);
   assert.ok(readme.includes('| `Cmd+' + String.fromCodePoint(92) + '` | Toggle sidebar |'));
 });
+
+const inventoryLink = '[generated source inventory](../README.md#by-the-numbers)';
+
+function publicDoc(name) {
+  return readFileSync(new URL(`../docs/${name}`, import.meta.url), 'utf8');
+}
+
+test('operator manual links catalog and MCP counts to canonical source inventory', () => {
+  const manual = publicDoc('USER_MANUAL.md');
+  assert.equal(manual.split(inventoryLink).length - 1, 2);
+  assert.doesNotMatch(manual, /The source catalogs contain \d+ unique full entries/);
+  assert.doesNotMatch(manual, /canonical registry has \d+ tools across \d+/);
+  assert.doesNotMatch(manual, /direct access to every\s+feed/);
+  assert.match(manual, /catalog sizes, not\s+counts of working feeds/);
+  assert.match(manual, /read-only profile by default/);
+});
+
+test('agent and pipeline docs link inventory without repeating mutable tool counts', () => {
+  const agent = publicDoc('AGENT_ACCESS.md');
+  const pipeline = publicDoc('MCP_PIPELINE.md');
+  assert.ok(agent.includes(inventoryLink));
+  assert.ok(pipeline.includes(inventoryLink));
+  assert.doesNotMatch(agent, /registers only the \d+ tools/);
+  assert.doesNotMatch(agent, /give one client the \d+ tools/);
+  assert.doesNotMatch(pipeline, /MCP server \(\d+ tools across \d+ categories\)/);
+  assert.match(agent, /\*\*read\*\* profile/);
+});
+
+test('community copy uses the canonical inventory rather than stale source counts', () => {
+  const guide = publicDoc('COMMUNITY-PROMOTION-GUIDE.md');
+  assert.ok(guide.includes(inventoryLink));
+  assert.doesNotMatch(guide, /\b\d+\+ news feeds/);
+  assert.doesNotMatch(guide, /Interactive Globe with \d+\+ Data Layers/);
+  assert.doesNotMatch(guide, /Full UI in \d+ languages/);
+  assert.doesNotMatch(guide, /^### 4\. \d+ Languages Support/m);
+  assert.match(guide, /registered interface languages and locale-file inventory/);
+});

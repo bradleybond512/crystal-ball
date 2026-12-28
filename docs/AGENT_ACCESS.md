@@ -77,12 +77,13 @@ Restart the client after changing its MCP configuration. Ask it to call `check_f
 
 ### Profiles: read-only by default
 
-The server starts in the **read** profile. It registers only the 54 tools that
+The server starts in the **read** profile. It registers only the tools that
 do not change state, so an agent that was misled by feed text cannot change
 watchlists, alert rules, monitor runs, reports, hypothesis feedback, or app settings.
 
-To give one client the 10 tools that change state, add the profile to that
-client's entry:
+The [generated source inventory](../README.md#by-the-numbers) lists the canonical read-only and non-read-only
+tool definition counts. To give one client the additional tools that change state,
+add the profile to that client's entry:
 
 ```json
 {

@@ -10,6 +10,15 @@
 > [`docs/ROADMAP_CONSOLIDATION_FOR_CODEX.md`](docs/ROADMAP_CONSOLIDATION_FOR_CODEX.md)
 > turns this file into an index.
 
+## Current product delivery phase
+
+Read the [December 27 Codex Address List](docs/plans/2026-12-27-public-trust-and-release.md)
+for Bradley's 15 prioritized objectives for public release, trust, focus and
+releasability. The P0 freeze prohibits new panels or data providers while P0
+items remain open unless Bradley explicitly overrides it. Its priorities and
+acceptance criteria guide both live task boards; it does not replace their
+controller-checked task claims, evidence or status markers.
+
 This file was the canonical to-do list through July 2026; do not update its status markers.
 
 ## Status

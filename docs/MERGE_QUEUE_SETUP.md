@@ -1,12 +1,13 @@
 # GitHub Merge Queue — Setup & Operation
 
-This repo uses GitHub's native **merge queue** for strict, serialized,
-always-validated merges into `main`. The queue builds a temporary branch that
-combines `main` + the queued PRs **in order**, runs the required checks against
-that combined state, and only then fast-forwards `main`. This is the stronger
-ordering guarantee over the lighter "auto-update branches" approach
-(`auto-update-pr-branches.yml`): two PRs that each pass on their own but
-conflict semantically when combined are caught *before* they land, not after.
+This guide describes an optional future GitHub native **merge queue** setup.
+The current repository uses strict, up-to-date required checks and protected
+PR closeout; native merge queue is not enabled. A native queue would build a
+temporary branch that combines `main` + the queued PRs **in order**, runs the
+required checks against the combined state, and only then integrates them.
+Enabling it would require a separate owner-approved migration; no branch
+protection or required-check changes are part of the current branch-update
+workflow.
 
 ## What the workflows already do
 
@@ -36,19 +37,21 @@ the `merge_group` event:
 
 ### Cross-agent gate special case
 
-A `merge_group` event has no PR and no `head_ref`, so the cross-agent review
-*marker* cannot be re-verified inside the queue. It doesn't need to be: the gate
-is enforced when the PR is created/updated, i.e. *before* it can enter the
-queue. In a `merge_group` event the job runs a single no-op step and reports
-success, which keeps the required check green without weakening the PR-time
-enforcement.
+The current cross-agent gate verifies a SHA-pinned verdict (or the separately
+configured CI review path) on the PR before protected delivery. A
+`merge_group` event has no individual PR head, so its existing special case
+does not replace the PR-time gate. A future queue migration must preserve and
+verify the individual PR review requirement; the branch updater does not
+change the verifier, required checks or merge-group behavior.
 
 ## One-time admin setup (must be done in repo Settings)
 
 The `merge_group` triggers above are inert until the queue is actually enabled
-on `main`. This is a branch-protection / ruleset toggle that **a repo admin
-must set in the GitHub UI** — it cannot be flipped from a workflow or from
-Claude's GitHub tools.
+on `main`. The following is a future setup reference, not current operating
+instructions. Change the branch-protection / ruleset settings only as part of
+a separately approved and validated migration by the repository owner. Keep
+the current strict up-to-date requirement and all required checks unchanged
+outside that migration.
 
 1. **Settings → Branches → Branch protection rules → `main`** (or **Settings →
    Rules → Rulesets** if you use rulesets).
@@ -72,21 +75,35 @@ Claude's GitHub tools.
 
 ## Interaction with the existing auto-merge workflows
 
-- **`auto-merge-agent-branches.yml`** (#1217) — still correct. "Enable
-  auto-merge" on a PR now means "add to the merge queue when checks pass," which
-  is exactly the desired behavior.
-- **`auto-update-pr-branches.yml`** (#1237) — becomes **redundant** once the
-  queue is enabled, because the queue handles ordering and up-to-dateness
-  itself. It's left in place (it no-ops when nothing is behind) so there's no
-  gap during rollout. Once the queue is confirmed healthy, this workflow can be
-  deleted or disabled to avoid duplicate branch-update churn.
+- **`auto-merge-agent-branches.yml`** — reports explicitly published PRs,
+  applies branch labels and disables auto-merge for sensitive changes. It
+  does not arm auto-merge automatically.
+- **`auto-update-pr-branches.yml`** — on a push to `main`, updates eligible
+  auto-merge-enabled, non-draft **non-agent** PRs as before. It does not
+  call `updateBranch` for `claude/*`, `codex/*` or `copilot/*` heads.
+  An automatic branch update creates a new tip beyond the exact code and
+  receipt reviewed by the other agent, invalidating the cross-agent verdict.
+  The workflow records preserved PR numbers in its step summary, not raw
+  branch names or a claim that every listed PR is behind.
+
+For a behind agent PR, preserve the original history, integrate the actual
+current `main`, validate the exact candidate, obtain and record a fresh
+independent review, and then use `bash scripts/pr-closeout.sh` once the
+required checks pass. Do not force-push or copy a stale receipt. Sensitive
+workflow/dependency changes still require the owner's scoped approval and
+the existing protected owner closeout. GitHub's approval requirement for
+workflow runs triggered by a bot branch update is not a reason to change
+tokens, settings, or weaken checks.
+
+A future native queue could make the automatic branch updater redundant,
+but removing it or changing merge settings is a separate owner decision.
 
 ## How to use it day-to-day
 
-Nothing changes for contributors. Open a PR, get it green + reviewed, click
-**Merge when ready** (or let auto-merge do it). GitHub adds it to the queue,
-validates the combined result, and merges it in order. If the combined build
-fails, GitHub kicks that PR out of the queue and continues with the rest.
+With the current strict protection, get the PR green and independently
+reviewed at its actual current head, and follow the protected closeout path
+above. If a native queue is enabled in the future, GitHub can validate and
+integrate queued PRs in order; that behavior is not active today.
 
 ## Rollback
 

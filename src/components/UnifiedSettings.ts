@@ -1371,7 +1371,7 @@ export class UnifiedSettings {
 
  <div class="us-help-section">
  <h3>Open Source &amp; Contributing</h3>
- <p>Crystal Ball is free and open source under the AGPL-3.0 License. Originally forked from <a href="https://github.com/bradleybond512/crystal-ball" target="_blank" rel="noopener">bradleybond512/crystal-ball</a>.</p>
+ <p>Crystal Ball is free and open source under the AGPL-3.0 License. Built on <a href="https://github.com/koala73/worldmonitor" target="_blank" rel="noopener">World Monitor</a> by Elie Habib. See the <a href="https://github.com/bradleybond512/crystal-ball/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a> and <a href="https://github.com/bradleybond512/crystal-ball/blob/main/NOTICE.md" target="_blank" rel="noopener">NOTICE</a> for license text and attribution.</p>
  <ul>
  <li><a href="https://crystal-ball-observatory.bradleybond512.chatgpt.site/" target="_blank" rel="noopener">Website</a></li>
  <li><a href="https://github.com/bradleybond512/crystal-ball" target="_blank" rel="noopener">GitHub Repository</a></li>

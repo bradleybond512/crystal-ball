@@ -470,4 +470,4 @@ Crystal Ball is free and open source. If it is useful to you, you can support on
 
 ## License and Attribution
 
-Licensed under AGPL-3.0-only. This desktop project builds on top of [koala73/worldmonitor](https://github.com/koala73/worldmonitor) by Elie Habib.
+Licensed under AGPL-3.0-only. This desktop project builds on top of [koala73/worldmonitor](https://github.com/koala73/worldmonitor) by Elie Habib. See [LICENSE](LICENSE) and [NOTICE](NOTICE.md) for license text and attribution.

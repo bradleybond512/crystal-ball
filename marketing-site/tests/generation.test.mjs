@@ -1,23 +1,66 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { derivePanels, deriveMcp, deriveSpecs, generateSiteData, resolveRelease } from '../scripts/generate-site-data.mjs';
+import { mkdtemp, mkdir, readFile, writeFile, access, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { deriveSpecs, projectMetrics, generateSiteData, generateFromFiles, resolveRelease } from '../scripts/generate-site-data.mjs';
 
 const github = 'https://github.com/bradleybond512/crystal-ball';
-const panelsSource = `const FULL_PANELS = { a: {name:'A'}, 'b': {name:'B'} };\nconst TECH_PANELS = { c: {name:'C'} };\nexport const DEFAULT_PANELS = active ? TECH_PANELS : FULL_PANELS;`;
-const toolCatalog = { query: { category: 'Read', annotations: {readOnlyHint: true} }, change: { category: 'Write', annotations: {readOnlyHint: false} } };
+const metrics = { schemaVersion: 1, panels: { full: { catalog: 2, defaultEnabled: 1 }, tech: { catalog: 1, defaultEnabled: 1 }, finance: { catalog: 1, defaultEnabled: 0 }, happy: { catalog: 1, defaultEnabled: 1 } }, mcp: { total: 3, read: 2, analystAdditional: 1, categories: 2 }, variants: 4, desktopBuildFamilies: 2 };
 const workflowSource = `node_target: 'aarch64-apple-darwin'\nnode_target: 'x86_64-apple-darwin'\nnode_target: 'x86_64-pc-windows-msvc'`;
 const base = { urls: { github }, release: { version: 'old', appleSilicon: 'stale.dmg' }, counts: { panels: { full: -1 } } };
-const input = { base, panelsSource, toolCatalog, tauriConfig: { bundle: { macOS: {} } }, workflowSource };
+const input = { base, metrics, tauriConfig: { bundle: { macOS: {} } }, workflowSource };
 const asset = { name: 'Crystal.Ball_3.0_arm64.dmg', size: 12345, browser_download_url: `${github}/releases/download/v3.0/Crystal.Ball_3.0_arm64.dmg` };
 const manifestAsset = { name: 'release-manifest.json', size: 200, browser_download_url: `${github}/releases/download/v3.0/release-manifest.json` };
 const latest = { tag_name: 'v3.0', published_at: '2026-10-18T00:00:00Z', assets: [asset, manifestAsset] };
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
 
-test('catalog parsing counts adjacent properties and rejects duplicates or spread', () => {
-  assert.deepEqual(derivePanels(panelsSource), { full: 2, tech: 1 });
-  assert.throws(() => derivePanels(`const FULL_PANELS = { a: {}, a: {} };`), /unique/);
-  assert.throws(() => derivePanels(`const FULL_PANELS = { ...other };`), /explicit/);
-  assert.deepEqual(deriveMcp(toolCatalog), { total: 2, read: 1, analyst: 1, categories: 2 });
+test('canonical metrics preserve catalog versus configured default, and MCP profile counts', () => {
+  assert.deepEqual(projectMetrics(metrics), { panels: { full: 2, tech: 1, finance: 1, happy: 1 }, mcp: { total: 3, read: 2, analyst: 1, categories: 2 }, editions: 4, platforms: 2 });
+});
+
+test('invalid canonical metrics fail before release discovery', async () => {
+  for (const mutate of [m => { m.schemaVersion++; }, m => { delete m.panels.tech; }, m => { m.panels.full.defaultEnabled = 3; }, m => { m.mcp.analystAdditional++; }, m => { m.variants--; }, m => { m.desktopBuildFamilies++; }]) {
+    const invalid = structuredClone(metrics);
+    mutate(invalid);
+    let calls = 0;
+    await assert.rejects(generateSiteData({ ...input, metrics: invalid, fetchImpl: async () => { calls++; return json(latest); } }));
+    assert.equal(calls, 0);
+  }
+});
+
+test('file generation rejects stale inventory or README before fetch or output', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'cb-public-metrics-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const site = path.join(root, 'marketing-site');
+  const files = ['config/public-metrics.json', 'README.md', 'src-tauri/tauri.conf.json', '.github/workflows/build-desktop.yml', 'marketing-site/data/site.json'];
+  for (const name of files) {
+    const destination = path.join(root, name);
+    await mkdir(path.dirname(destination), { recursive: true });
+    await writeFile(destination, await readFile(new URL(`../../${name}`, import.meta.url)));
+  }
+  const snapshot = path.join(root, 'config/public-metrics.json');
+  const readme = path.join(root, 'README.md');
+  const pristine = await readFile(snapshot, 'utf8');
+  const originalReadme = await readFile(readme, 'utf8');
+  let calls = 0;
+  const fetchImpl = async () => { calls++; return json({}, 503); };
+  const output = path.join(site, 'data/generated.json');
+  const options = { fetchImpl };
+  const changed = JSON.parse(pristine);
+  changed.panels.full.catalog++;
+  await writeFile(snapshot, JSON.stringify(changed, null, 2) + '\n');
+  await assert.rejects(generateFromFiles(site, options), /public-metrics.json is stale/);
+  await writeFile(snapshot, pristine);
+  await writeFile(readme, originalReadme.replace('<!-- BEGIN GENERATED PUBLIC METRICS -->', 'missing marker'));
+  await assert.rejects(generateFromFiles(site, options), /metrics start marker/);
+  assert.equal(calls, 0);
+  await assert.rejects(access(output), { code: 'ENOENT' });
+  await writeFile(readme, originalReadme);
+  const generated = await generateFromFiles(site, options);
+  assert.equal(calls, 1);
+  assert.deepEqual(generated.counts, projectMetrics(JSON.parse(pristine)));
+  assert.deepEqual(JSON.parse(await readFile(output, 'utf8')), generated);
 });
 
 test('specs use explicit minimums and build targets, not runner OS versions', () => {
@@ -41,7 +84,9 @@ test('latest release assets and checksums come from API and matching manifest', 
   assert.equal(data.release.assets.appleSilicon.sizeBytes, asset.size);
   assert.equal(data.release.assets.appleSilicon.sha256, 'a'.repeat(64));
   assert.equal(data.release.signingStatus, 'unverified');
+  assert.deepEqual(data.counts, projectMetrics(metrics));
   assert.equal(data.counts.editions, Object.keys(data.counts.panels).length);
+  assert.deepEqual(data.editions[0], { id: 'full', panelCount: 2 });
   assert.equal(data.counts.platforms, data.specs.platforms.length);
   assert.equal(calls.length, 2);
   assert.ok(calls.every((url) => !url.endsWith('.dmg')), 'no binary downloads');

@@ -1,4 +1,4 @@
-/* eslint-disable unicorn/consistent-function-scoping, @typescript-eslint/no-empty-function, sonarjs/no-selector-parameter, sonarjs/cognitive-complexity, sonarjs/no-try-promise, @typescript-eslint/no-unsafe-return, @typescript-eslint/prefer-nullish-coalescing */
+/* eslint-disable unicorn/consistent-function-scoping, @typescript-eslint/no-empty-function, sonarjs/no-selector-parameter, sonarjs/cognitive-complexity, sonarjs/no-try-promise, @typescript-eslint/prefer-nullish-coalescing */
 import { isDesktopRuntime, getApiBaseUrl } from '../services/runtime';
 import { isFeatureAvailable, type RuntimeFeatureId } from '../services/runtime-config';
 import { invokeTauri } from '../services/tauri-bridge';

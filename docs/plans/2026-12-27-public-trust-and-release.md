@@ -341,3 +341,79 @@ Scope acceptance work to general-purpose informational research, public
 documentation, consumer usability, reliability, privacy, and transparent
 evidence; do not introduce or enhance weapon-specific or tactical functionality.
 Preserve all early-access and not-for-safety-critical-use limitations.
+
+## Evidence checkpoint: December 28, 2026
+
+Bradley's priorities are to finish release/security acceptance and consolidate
+existing usability work rather than expand the task list. This audit used
+`main` at `6ce3673b3bdad7113b87ed66579c36e8632cb5c7` and the then-current
+reviewed draft heads. It records source and hosted-check evidence, not a
+runtime, installed-app, deployed-site or public-release acceptance report.
+All 15 objectives remain open. Exact-main hosted Release Integrity
+([52367144284](https://github.com/bradleybond512/crystal-ball/actions/runs/52367144284)),
+Variant E2E (all four identity jobs) and Accessibility passed; Security Audit
+failed and Smoke was still running at the snapshot. No new tests against live
+providers, private user data or installed artifacts were performed for this
+audit.
+
+| Objective | Evidence and current state | Outstanding acceptance |
+| --- | --- | --- |
+| P0 #1 Release | **Blocked.** Public v2.25.147 remains the latest; the 2.25.148 [readiness notes](../releases/2.25.148-readiness.md) and changelog supplement (#2278) are on main, and automated publication is hard-paused. A historical v2.25.147 manifest named a different commit than the peeled tag; metadata matched, but artifact bytes were not checked. This is a provenance discrepancy, not evidence of compromise. #2281 (`1163045f`) passed hosted npm high-severity audit and owner dependency gate on its draft head, but the hosted Mac runner was not acquired and the Cargo advisory remains. | Security remediation, required evidence and current-main integration, independently verified tag/manifest/source and artifact identity, signing/notarization, checksums, clean upgrade/rollback, and separately authorized acceptance and publication. Build-only output is not a signed/notarized guarantee or a public beta; beta delivery still needs its separately approved acceptance design. Do not unpause release automation here. |
+| P0 #2 Public metrics | **Partial.** [Generated source inventory](../../config/public-metrics.json), README/manual links, repository marketing copy and count-free repository description are in place; #2277 adds required drift checks in [Release Integrity](../../.github/workflows/release-integrity.yml). #2282 remains a reviewed draft repairing the stale documentation map. | Verify actual public site copy, define deterministic per-suite test counts, and distinguish configured catalog/defaults from measured live and experimental/disabled availability. Do not substitute source counts for runtime evidence. |
+| P0 #3 License and attribution | **Partial.** [NOTICE](../../NOTICE.md) now contains copyright, attribution and a factual source modification inventory (#2265, #2268). #2280 (`1631409a`) is a layout-only draft preserving the existing text/grant; GitHub still reports `NOASSERTION` on main. | Verify detection after actual merge and reconcile the existing version-3-or-later vs version-3-only wording with an owner-approved provenance/legal determination. No license grant change or legal conclusion in this audit. |
+| P0 #4 Curated workspace | **Draft / native acceptance pending.** Main still has the broad default configuration; #2274 (`98cb6f82`) is the reviewed fresh-Full curated workspace draft with 14 existing panels, preservation checks and synthetic/browser evidence. It is not on main. | Complete protected integration and native checks; verify useful first keyless briefing, mission-preset choice, existing/ambiguous/legacy and other-variant layouts, verified first-run imagery, and measured constructor/refresh/polling work. |
+| P0 #5 Reliability scorecard | **Draft / evidence unavailable.** #2276 (`03a4fbab`) is a civilian retrospective report-only template with methodology and three engineering failure examples. All 11 empirical rows have unavailable values and null sample/period/coverage fields; tests are synthetic, not actual outcomes. | Complete protected integration, then separately authorize a privacy-safe civilian aggregate evidence design. Report observed sample sizes, dates, coverage, limitations and actual values only from qualifying evidence. No real data collection, scoring change, or accuracy claim authorized by this template. |
+| P1 #6 MCP default permissions | **Partial.** [Profile registration](../../tools/mcp-server/profile.mjs) defaults to read-only, rejects unknown names, and the registry supplies generic permission labels; existing source fixtures cover default denial and explicit profile selection. | Broad client opt-in is not scoped per-call authorization; metadata-only local call audit and denial/escalation evidence are not established. Any new security boundary requires separately approved design and isolated tests. No tool activation or runtime access was tested. |
+| P1 #7 Renderer secrets and CSP | **Partial.** #2269 updates the [configuration boundary](../DESKTOP_CONFIGURATION.md) and [CSP audit](../CSP_AUDIT.md) using current source declarations, existing parity evidence and historical rationale. | Per-value necessity and safe boundary reduction, current necessity/removability of exceptions, per-directive verification, complete threat model and packaged runtime acceptance remain open. No permission, credential or policy change here. |
+| P1 #8 Performance budget | **Partial.** Static bundle/precache bounds and synthetic browser startup checks exist; earlier measurements are historical, not a current named-Mac baseline. | Measure current cold-start usability, idle/active CPU, memory at 5/60 minutes, network workload, globe-open/closed rendering and Low Power Mode on an identified test configuration, with a repeatable budget and realistic hardware guidance. No current measurements claimed. |
+| P1 #9 README outcomes | **Partial.** [README](../../README.md) already describes the Mac product, local/outbound-data caveats, warnings and download/web/manual links, but explicitly remains the feature catalog. The core workflow descriptions are separated further down. | Once core experience is accepted, lead with the three informational operator loops and verified current screenshots, with catalog below; retain prominent caveats. No feature expansion or unverified artifact imagery. |
+| P1 #10 Feed states | **Partial.** #2271 adds [operator guidance](../USER_MANUAL.md#reading-feed-health); source freshness/health and health contract fixtures cover several status/failure distinctions. | Comprehensive per-surface live/stale/cached/degraded/unavailable/unconfigured/error behavior, source vs fetch times, stale-input annotation, health coverage and timeout/malformed/empty/partial-cache fixtures remain unverified. No model/threshold or operational behavior change here. |
+| P2 #11 Variants | **Partial.** Four source web variants and three supported desktop identities; current [Variant E2E](https://github.com/bradleybond512/crystal-ball/actions/runs/52367144395) passed all four identity jobs, not full workflow parity. Repository marketing copy describes audiences. | Owner-approved rationale/support tiers, shared-runtime release/test matrix, experimental download labels and retain/pause/disposition decision. Do not infer artifact release parity or drop variants from identity tests. |
+| P2 #12 Platforms | **Partial.** #2272 provides the [source capability matrix](../RELEASE_PACKAGING.md#platform-support-source-inventory) across install, updates, credentials, notifications, location, sidecar, companion and rendering; cited source paths remain unchanged. Repository download copy labels Windows/Linux experimental. | Verify actual deployed download labels and per-published-artifact install/runtime smoke, signing/trust and known gaps on supported platforms; neither packaging targets nor browser tests establish that evidence. |
+| P2 #13 Contributors | **Partial.** #2273 updates [CONTRIBUTING](../../CONTRIBUTING.md) with external-fork and authentic review/maintainer handoff instructions. Observed queue classification remains incomplete; private candidate descriptions are not public `good first issue` entries. | Reconcile active work against source/claim evidence, classify the live queue, justify any separately approved closure with preserved history, and publish five scoped starter issues with tests only after checking for duplicates and obtaining authorization. No issue changes in this audit. |
+| P2 #14 Accessibility | **Partial.** Existing merged general-interface keyboard/focus repairs and hosted Accessibility passed. #2283 (`0153f5e7`) is a reviewed source accessibility-label draft, not merged. The signed-package tracker still contains individual MONITOR conditions. | Verify core general UI accessibility on an accepted signed candidate with keyboard and VoiceOver, visible focus/status alternatives, reduced-motion and Low Power behavior; record per-condition results. Browser tests are not native accessibility evidence. |
+| P2 #15 Private activation | **Partial.** Existing consent/Ghost Mode source safeguards and policy distinguish optional telemetry; #2284 (`955e04be`) is the reviewed disclosure-parity draft, with synthetic tests, not merged. It changes no collection or consent behavior. | Full opt-in funnel, minimization/revocation acceptance, authorized aggregate evidence and monthly friction review are not established. No new data collection or backfill; separate approval of privacy-preserving design before implementing one. |
+
+The #2274 and #2276 ordinary source checks and Linux native checks had passed;
+macOS jobs were cancelled before execution due to hosted runner capacity. Their
+aggregate native evidence gates therefore failed. Reconcile current-base
+comparisons and all applicable gates before merge; never treat a missing Mac
+receipt or stale comparison as permission to bypass a check.
+
+### Delivery focus and signed-candidate acceptance
+
+Freeze new minor UX claims while the security and signed-candidate acceptance
+bottlenecks remain. Finish already claimed approved work without opening new
+incremental tasks merely to increase a count. If a concrete regression blocks
+acceptance, reconcile the existing task first. Keep the original controller
+headings, IDs, statuses, dependencies, claim history and evidence; do not
+remove, renumber, reclassify or close tasks/PRs from this checkpoint. Continue
+one task per PR and the existing exact-review and protected-delivery rules.
+
+The usability tracker has 178 MONITOR rows at this source snapshot; 130 exit
+conditions explicitly mention signed Mac/macOS and 95 also mention VoiceOver.
+These are conditions, not results or claims that a single build satisfies
+them. High-assurance, performance, data/privacy, variant, platform and live or
+other special acceptance remain separate.
+
+One conservative group of 26 already-merged general-interface tasks can share
+an eventual separately authorized Full Mac candidate: UX-032, UX-081, UX-144,
+UX-145, UX-148, UX-160, UX-169, UX-170, UX-182, UX-204, UX-209, UX-211,
+UX-212, UX-213, UX-216, UX-217, UX-219, UX-221, UX-223, UX-225, UX-229,
+UX-232, UX-233, UX-234, UX-236 and UX-244. Each has an existing tracker exit
+condition and merged PR evidence; none was native-accepted in this audit.
+Freeze one exact source SHA and verify the actual candidate artifact digest,
+provenance, signing and notarization before use. In an approved isolated test
+profile with synthetic benign data, record each task's actual exit condition,
+artifact/source identity, app/OS context, keyboard/VoiceOver conditions where
+applicable, command or reproduction, observed result and remaining gaps. A
+shared artifact does not imply a shared pass. Do not use a real personal
+profile, live credentials or operational data, or mark a MONITOR row DONE
+without its required evidence. Use the existing task evidence and signed
+candidate records rather than creating additional tiny task claims.
+
+This checkpoint changes neither release policy nor approvals. Actual build or
+signing, upgrade/installation, publication, public site deployment, new data
+collection and High Assurance implementation still require the existing
+separate approvals and verified acceptance. Keep early-access and
+not-for-safety-critical-use limitations.

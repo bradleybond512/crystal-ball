@@ -1,0 +1,19 @@
+[package]
+name = "credential-compat-old"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+keyring = { version = "=3.6.3", features = ["apple-native", "windows-native", "linux-native-sync-persistent", "crypto-rust"] }
+dbus-secret-service = { version = "=4.1.0", features = ["crypto-rust"] }
+# Reproduce activated original application credential subtree features.
+bitflags = { version = "=2.11.0", features = ["serde"] }
+serde_core = { version = "=1.0.230", default-features = false, features = ["alloc", "rc", "result", "std"] }
+num-traits = "=0.2.19"
+typenum = { version = "=1.20.0", features = ["const-generics"] }
+
+[build-dependencies]
+proc-macro2 = { version = "=1.0.106", features = ["span-locations"] }
+serde_core = "=1.0.230"
+syn = { version = "=2.0.117", features = ["fold"] }

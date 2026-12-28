@@ -1,0 +1,4350 @@
+{
+  "target": "x86_64-unknown-linux-gnu",
+  "rust": "1.93.1",
+  "production_sources": {
+    "credential_store.rs": "3f77d7a09e98a72eda0cd2121e8956ab591ef68aff13bf6fa3c0cb4d8d358a48",
+    "credential_lookup.rs": "5eef00063e101a2b40a7572b21e9d9b6f70477b16744fc5f5dd910d00ff80238"
+  },
+  "old": {
+    "source_commit": "561b61090112a0046b0be133e79f731132585be8",
+    "source_manifest_sha256": "e00bb19f9c79ae7e85d524f4c24837598ca1a44dfd985e101dff3d4e099351c2",
+    "source_lock_sha256": "b8e6777f9cfea53283a7194e15f5456e580b284dbf775ece094bc48b97469442",
+    "fixture_lock_sha256": "45cad0b638a9dfe6cbf4d2f68ced9043e9a1996df2ed0c831da90dee3c0b4513",
+    "full_fixture_registry_records": 151,
+    "graph": {
+      "packages": [
+        {
+          "name": "aes",
+          "version": "0.8.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "b169f7a6d4742236a0a00c541b845991d0ac43e546831af1249753ab4c3aa3a0",
+          "metadata_features": [],
+          "selected_metadata_edges": [
+            [
+              "cfg_if",
+              "cfg-if",
+              "1.0.4",
+              "normal",
+              ""
+            ],
+            [
+              "cipher",
+              "cipher",
+              "0.4.4",
+              "normal",
+              ""
+            ],
+            [
+              "cpufeatures",
+              "cpufeatures",
+              "0.2.17",
+              "normal",
+              "cfg(any(target_arch = \"aarch64\", target_arch = \"x86_64\", target_arch = \"x86\"))"
+            ]
+          ]
+        },
+        {
+          "name": "autocfg",
+          "version": "1.5.0",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "c08606f8c3cbf4ce6ec8e28fb0014a2c086708fe954eaa885384a6165172e7e8",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "bitflags",
+          "version": "2.11.0",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "843867be96c8daad0d758b57df9392b6d8d271134fce549de6ce169ff98a92af",
+          "metadata_features": [
+            "serde",
+            "serde_core",
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "serde_core",
+              "serde_core",
+              "1.0.230",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "block-buffer",
+          "version": "0.10.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71",
+          "metadata_features": [],
+          "selected_metadata_edges": [
+            [
+              "generic_array",
+              "generic-array",
+              "0.14.7",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "block-padding",
+          "version": "0.3.3",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "a8894febbff9f758034a5b8e12d87918f56dfc64a8e1fe757d65e29041538d93",
+          "metadata_features": [
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "generic_array",
+              "generic-array",
+              "0.14.7",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "cbc",
+          "version": "0.1.2",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "26b52a9543ae338f279b96b0b9fed9c8093744685043739079ce85cd58f289a6",
+          "metadata_features": [
+            "alloc",
+            "block-padding",
+            "default"
+          ],
+          "selected_metadata_edges": [
+            [
+              "cipher",
+              "cipher",
+              "0.4.4",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "cfg-if",
+          "version": "1.0.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "cipher",
+          "version": "0.4.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad",
+          "metadata_features": [
+            "alloc",
+            "block-padding"
+          ],
+          "selected_metadata_edges": [
+            [
+              "crypto_common",
+              "crypto-common",
+              "0.1.7",
+              "normal",
+              ""
+            ],
+            [
+              "inout",
+              "inout",
+              "0.1.4",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "cpufeatures",
+          "version": "0.2.17",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "crypto-common",
+          "version": "0.1.7",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a",
+          "metadata_features": [
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "generic_array",
+              "generic-array",
+              "0.14.7",
+              "normal",
+              ""
+            ],
+            [
+              "typenum",
+              "typenum",
+              "1.20.0",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "dbus",
+          "version": "0.9.10",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "21b3aa68d7e7abee336255bd7248ea965cc393f3e70411135a6f6a4b651345d4",
+          "metadata_features": [],
+          "selected_metadata_edges": [
+            [
+              "libc",
+              "libc",
+              "0.2.184",
+              "normal",
+              ""
+            ],
+            [
+              "libdbus_sys",
+              "libdbus-sys",
+              "0.2.7",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "dbus-secret-service",
+          "version": "4.1.0",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "708b509edf7889e53d7efb0ffadd994cc6c2345ccb62f55cfd6b0682165e4fa6",
+          "metadata_features": [
+            "crypto-rust"
+          ],
+          "selected_metadata_edges": [
+            [
+              "aes",
+              "aes",
+              "0.8.4",
+              "normal",
+              ""
+            ],
+            [
+              "block_padding",
+              "block-padding",
+              "0.3.3",
+              "normal",
+              ""
+            ],
+            [
+              "cbc",
+              "cbc",
+              "0.1.2",
+              "normal",
+              ""
+            ],
+            [
+              "dbus",
+              "dbus",
+              "0.9.10",
+              "normal",
+              ""
+            ],
+            [
+              "fastrand",
+              "fastrand",
+              "2.4.1",
+              "normal",
+              ""
+            ],
+            [
+              "hkdf",
+              "hkdf",
+              "0.12.4",
+              "normal",
+              ""
+            ],
+            [
+              "num",
+              "num",
+              "0.4.3",
+              "normal",
+              ""
+            ],
+            [
+              "once_cell",
+              "once_cell",
+              "1.21.4",
+              "normal",
+              ""
+            ],
+            [
+              "sha2",
+              "sha2",
+              "0.10.9",
+              "normal",
+              ""
+            ],
+            [
+              "zeroize",
+              "zeroize",
+              "1.8.2",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "digest",
+          "version": "0.10.7",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292",
+          "metadata_features": [
+            "alloc",
+            "block-buffer",
+            "core-api",
+            "default",
+            "mac",
+            "std",
+            "subtle"
+          ],
+          "selected_metadata_edges": [
+            [
+              "block_buffer",
+              "block-buffer",
+              "0.10.4",
+              "normal",
+              ""
+            ],
+            [
+              "crypto_common",
+              "crypto-common",
+              "0.1.7",
+              "normal",
+              ""
+            ],
+            [
+              "subtle",
+              "subtle",
+              "2.6.1",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "fastrand",
+          "version": "2.4.1",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "9f1f227452a390804cdb637b74a86990f2a7d7ba4b7d5693aac9b4dd6defd8d6",
+          "metadata_features": [
+            "alloc",
+            "default",
+            "std"
+          ],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "generic-array",
+          "version": "0.14.7",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a",
+          "metadata_features": [
+            "more_lengths"
+          ],
+          "selected_metadata_edges": [
+            [
+              "typenum",
+              "typenum",
+              "1.20.0",
+              "normal",
+              ""
+            ],
+            [
+              "version_check",
+              "version_check",
+              "0.9.5",
+              "build",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "hkdf",
+          "version": "0.12.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "7b5f8eb2ad728638ea2c7d47a21db23b7b58a72ed6a38256b8a1849f15fbbdf7",
+          "metadata_features": [],
+          "selected_metadata_edges": [
+            [
+              "hmac",
+              "hmac",
+              "0.12.1",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "hmac",
+          "version": "0.12.1",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e",
+          "metadata_features": [],
+          "selected_metadata_edges": [
+            [
+              "digest",
+              "digest",
+              "0.10.7",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "inout",
+          "version": "0.1.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01",
+          "metadata_features": [
+            "block-padding"
+          ],
+          "selected_metadata_edges": [
+            [
+              "block_padding",
+              "block-padding",
+              "0.3.3",
+              "normal",
+              ""
+            ],
+            [
+              "generic_array",
+              "generic-array",
+              "0.14.7",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "keyring",
+          "version": "3.6.3",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "eebcc3aff044e5944a8fbaf69eb277d11986064cba30c468730e8b9909fb551c",
+          "metadata_features": [
+            "apple-native",
+            "crypto-rust",
+            "linux-native",
+            "linux-native-sync-persistent",
+            "sync-secret-service",
+            "windows-native"
+          ],
+          "selected_metadata_edges": [
+            [
+              "dbus_secret_service",
+              "dbus-secret-service",
+              "4.1.0",
+              "normal",
+              "cfg(target_os = \"freebsd\")"
+            ],
+            [
+              "dbus_secret_service",
+              "dbus-secret-service",
+              "4.1.0",
+              "normal",
+              "cfg(target_os = \"linux\")"
+            ],
+            [
+              "dbus_secret_service",
+              "dbus-secret-service",
+              "4.1.0",
+              "normal",
+              "cfg(target_os = \"openbsd\")"
+            ],
+            [
+              "linux_keyutils",
+              "linux-keyutils",
+              "0.2.5",
+              "normal",
+              "cfg(target_os = \"linux\")"
+            ],
+            [
+              "log",
+              "log",
+              "0.4.29",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "libc",
+          "version": "0.2.184",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "48f5d2a454e16a5ea0f4ced81bd44e4cfc7bd3a507b61887c99fd3538b28e4af",
+          "metadata_features": [
+            "default",
+            "extra_traits",
+            "std"
+          ],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "libdbus-sys",
+          "version": "0.2.7",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "328c4789d42200f1eeec05bd86c9c13c7f091d2ba9a6ea35acdf51f31bc0f043",
+          "metadata_features": [
+            "default",
+            "pkg-config"
+          ],
+          "selected_metadata_edges": [
+            [
+              "pkg_config",
+              "pkg-config",
+              "0.3.32",
+              "build",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "linux-keyutils",
+          "version": "0.2.5",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "83270a18e9f90d0707c41e9f35efada77b64c0e6f3f1810e71c8368a864d5590",
+          "metadata_features": [
+            "default",
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "bitflags",
+              "bitflags",
+              "2.11.0",
+              "normal",
+              ""
+            ],
+            [
+              "libc",
+              "libc",
+              "0.2.184",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "log",
+          "version": "0.4.29",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "5e5032e24019045c762d3c0f28f5b6b8bbf38563a65908389bf7978758920897",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "num",
+          "version": "0.4.3",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "35bd024e8b2ff75562e5f34e7f4905839deb4b22955ef5e73d2fea1b9813cb23",
+          "metadata_features": [
+            "default",
+            "num-bigint",
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "num_bigint",
+              "num-bigint",
+              "0.4.6",
+              "normal",
+              ""
+            ],
+            [
+              "num_complex",
+              "num-complex",
+              "0.4.6",
+              "normal",
+              ""
+            ],
+            [
+              "num_integer",
+              "num-integer",
+              "0.1.46",
+              "normal",
+              ""
+            ],
+            [
+              "num_iter",
+              "num-iter",
+              "0.1.45",
+              "normal",
+              ""
+            ],
+            [
+              "num_rational",
+              "num-rational",
+              "0.4.2",
+              "normal",
+              ""
+            ],
+            [
+              "num_traits",
+              "num-traits",
+              "0.2.19",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "num-bigint",
+          "version": "0.4.6",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "a5e44f723f1133c9deac646763579fdb3ac745e418f2a7af9cd0c431da1f20b9",
+          "metadata_features": [
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "num_integer",
+              "num-integer",
+              "0.1.46",
+              "normal",
+              ""
+            ],
+            [
+              "num_traits",
+              "num-traits",
+              "0.2.19",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "num-complex",
+          "version": "0.4.6",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "73f88a1307638156682bada9d7604135552957b7818057dcef22705b4d509495",
+          "metadata_features": [
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "num_traits",
+              "num-traits",
+              "0.2.19",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "num-integer",
+          "version": "0.1.46",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "7969661fd2958a5cb096e56c8e1ad0444ac2bbcd0061bd28660485a44879858f",
+          "metadata_features": [
+            "i128",
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "num_traits",
+              "num-traits",
+              "0.2.19",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "num-iter",
+          "version": "0.1.45",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "1429034a0490724d0075ebb2bc9e875d6503c3cf69e235a8941aa757d83ef5bf",
+          "metadata_features": [
+            "i128",
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "autocfg",
+              "autocfg",
+              "1.5.0",
+              "build",
+              ""
+            ],
+            [
+              "num_integer",
+              "num-integer",
+              "0.1.46",
+              "normal",
+              ""
+            ],
+            [
+              "num_traits",
+              "num-traits",
+              "0.2.19",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "num-rational",
+          "version": "0.4.2",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "f83d14da390562dca69fc84082e73e548e1ad308d24accdedd2720017cb37824",
+          "metadata_features": [
+            "num-bigint",
+            "num-bigint-std",
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "num_bigint",
+              "num-bigint",
+              "0.4.6",
+              "normal",
+              ""
+            ],
+            [
+              "num_integer",
+              "num-integer",
+              "0.1.46",
+              "normal",
+              ""
+            ],
+            [
+              "num_traits",
+              "num-traits",
+              "0.2.19",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "num-traits",
+          "version": "0.2.19",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841",
+          "metadata_features": [
+            "default",
+            "i128",
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "autocfg",
+              "autocfg",
+              "1.5.0",
+              "build",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "once_cell",
+          "version": "1.21.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50",
+          "metadata_features": [
+            "alloc",
+            "default",
+            "race",
+            "std"
+          ],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "pkg-config",
+          "version": "0.3.32",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "7edddbd0b52d732b21ad9a5fab5c704c14cd949e5e9a1ec5929a24fded1b904c",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "proc-macro2",
+          "version": "1.0.106",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "8fd00f0bb2e90d81d1044c2b32617f68fcb9fa3bb7640c23e9c748e53fb30934",
+          "metadata_features": [
+            "default",
+            "proc-macro",
+            "span-locations"
+          ],
+          "selected_metadata_edges": [
+            [
+              "unicode_ident",
+              "unicode-ident",
+              "1.0.24",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "quote",
+          "version": "1.0.45",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "41f2619966050689382d2b44f664f4bc593e129785a36d6ee376ddf37259b924",
+          "metadata_features": [
+            "default",
+            "proc-macro"
+          ],
+          "selected_metadata_edges": [
+            [
+              "proc_macro2",
+              "proc-macro2",
+              "1.0.106",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "serde_core",
+          "version": "1.0.230",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28",
+          "metadata_features": [
+            "alloc",
+            "default",
+            "rc",
+            "result",
+            "std"
+          ],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "sha2",
+          "version": "0.10.9",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283",
+          "metadata_features": [
+            "default",
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "cfg_if",
+              "cfg-if",
+              "1.0.4",
+              "normal",
+              ""
+            ],
+            [
+              "cpufeatures",
+              "cpufeatures",
+              "0.2.17",
+              "normal",
+              "cfg(any(target_arch = \"aarch64\", target_arch = \"x86_64\", target_arch = \"x86\"))"
+            ],
+            [
+              "digest",
+              "digest",
+              "0.10.7",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "subtle",
+          "version": "2.6.1",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "syn",
+          "version": "2.0.117",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "e665b8803e7b1d2a727f4023456bbbbe74da67099c585258af0ad9c5013b9b99",
+          "metadata_features": [
+            "clone-impls",
+            "default",
+            "derive",
+            "extra-traits",
+            "fold",
+            "full",
+            "parsing",
+            "printing",
+            "proc-macro",
+            "visit",
+            "visit-mut"
+          ],
+          "selected_metadata_edges": [
+            [
+              "proc_macro2",
+              "proc-macro2",
+              "1.0.106",
+              "normal",
+              ""
+            ],
+            [
+              "quote",
+              "quote",
+              "1.0.45",
+              "normal",
+              ""
+            ],
+            [
+              "unicode_ident",
+              "unicode-ident",
+              "1.0.24",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "typenum",
+          "version": "1.20.0",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "40ce102ab67701b8526c123c1bab5cbe42d7040ccfd0f64af1a385808d2f43de",
+          "metadata_features": [
+            "const-generics"
+          ],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "unicode-ident",
+          "version": "1.0.24",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "version_check",
+          "version": "0.9.5",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "zeroize",
+          "version": "1.8.2",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "b97154e67e32c85465826e8bcc1c59429aaaf107c1e4a9e53c8d8ccd5eff88d0",
+          "metadata_features": [
+            "alloc",
+            "default",
+            "derive",
+            "zeroize_derive"
+          ],
+          "selected_metadata_edges": [
+            [
+              "zeroize_derive",
+              "zeroize_derive",
+              "1.4.3",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "zeroize_derive",
+          "version": "1.4.3",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "85a5b4158499876c763cb03bc4e49185d3cccbabb15b33c627f7884f43db852e",
+          "metadata_features": [],
+          "selected_metadata_edges": [
+            [
+              "proc_macro2",
+              "proc-macro2",
+              "1.0.106",
+              "normal",
+              ""
+            ],
+            [
+              "quote",
+              "quote",
+              "1.0.45",
+              "normal",
+              ""
+            ],
+            [
+              "syn",
+              "syn",
+              "2.0.117",
+              "normal",
+              ""
+            ]
+          ]
+        }
+      ],
+      "active_units": [
+        "aes v0.8.4 []",
+        "autocfg v1.5.0 []",
+        "bitflags v2.11.0 [serde,serde_core,std]",
+        "block-buffer v0.10.4 []",
+        "block-padding v0.3.3 [std]",
+        "cbc v0.1.2 [alloc,block-padding,default]",
+        "cfg-if v1.0.4 []",
+        "cipher v0.4.4 [alloc,block-padding]",
+        "cpufeatures v0.2.17 []",
+        "crypto-common v0.1.7 [std]",
+        "dbus v0.9.10 []",
+        "dbus-secret-service v4.1.0 [crypto-rust]",
+        "digest v0.10.7 [alloc,block-buffer,core-api,default,mac,std,subtle]",
+        "fastrand v2.4.1 [alloc,default,std]",
+        "generic-array v0.14.7 [more_lengths]",
+        "hkdf v0.12.4 []",
+        "hmac v0.12.1 []",
+        "inout v0.1.4 [block-padding]",
+        "keyring v3.6.3 [apple-native,crypto-rust,linux-native,linux-native-sync-persistent,sync-secret-service,windows-native]",
+        "libc v0.2.184 [default,std]",
+        "libdbus-sys v0.2.7 [default,pkg-config]",
+        "linux-keyutils v0.2.5 [default,std]",
+        "log v0.4.29 []",
+        "num v0.4.3 [default,num-bigint,std]",
+        "num-bigint v0.4.6 [std]",
+        "num-complex v0.4.6 [std]",
+        "num-integer v0.1.46 [i128,std]",
+        "num-iter v0.1.45 [i128,std]",
+        "num-rational v0.4.2 [num-bigint,num-bigint-std,std]",
+        "num-traits v0.2.19 [default,i128,std]",
+        "once_cell v1.21.4 [alloc,default,race,std]",
+        "pkg-config v0.3.32 []",
+        "proc-macro2 v1.0.106 [default,proc-macro,span-locations]",
+        "quote v1.0.45 [default,proc-macro]",
+        "serde_core v1.0.230 [alloc,rc,result,std]",
+        "sha2 v0.10.9 [default,std]",
+        "subtle v2.6.1 []",
+        "syn v2.0.117 [clone-impls,default,derive,extra-traits,fold,full,parsing,printing,proc-macro,visit]",
+        "typenum v1.20.0 [const-generics]",
+        "unicode-ident v1.0.24 []",
+        "version_check v0.9.5 []",
+        "zeroize v1.8.2 [alloc,default,derive,zeroize_derive]",
+        "zeroize_derive v1.4.3 (proc-macro) []"
+      ],
+      "normal_build_edges": [
+        [
+          "aes v0.8.4 []",
+          "cfg-if v1.0.4 []"
+        ],
+        [
+          "aes v0.8.4 []",
+          "cipher v0.4.4 [alloc,block-padding]"
+        ],
+        [
+          "aes v0.8.4 []",
+          "cpufeatures v0.2.17 []"
+        ],
+        [
+          "bitflags v2.11.0 [serde,serde_core,std]",
+          "serde_core v1.0.230 [alloc,rc,result,std]"
+        ],
+        [
+          "block-buffer v0.10.4 []",
+          "generic-array v0.14.7 [more_lengths]"
+        ],
+        [
+          "block-padding v0.3.3 [std]",
+          "generic-array v0.14.7 [more_lengths]"
+        ],
+        [
+          "cbc v0.1.2 [alloc,block-padding,default]",
+          "cipher v0.4.4 [alloc,block-padding]"
+        ],
+        [
+          "cipher v0.4.4 [alloc,block-padding]",
+          "crypto-common v0.1.7 [std]"
+        ],
+        [
+          "cipher v0.4.4 [alloc,block-padding]",
+          "inout v0.1.4 [block-padding]"
+        ],
+        [
+          "crypto-common v0.1.7 [std]",
+          "generic-array v0.14.7 [more_lengths]"
+        ],
+        [
+          "crypto-common v0.1.7 [std]",
+          "typenum v1.20.0 [const-generics]"
+        ],
+        [
+          "dbus v0.9.10 []",
+          "libc v0.2.184 [default,std]"
+        ],
+        [
+          "dbus v0.9.10 []",
+          "libdbus-sys v0.2.7 [default,pkg-config]"
+        ],
+        [
+          "dbus-secret-service v4.1.0 [crypto-rust]",
+          "aes v0.8.4 []"
+        ],
+        [
+          "dbus-secret-service v4.1.0 [crypto-rust]",
+          "block-padding v0.3.3 [std]"
+        ],
+        [
+          "dbus-secret-service v4.1.0 [crypto-rust]",
+          "cbc v0.1.2 [alloc,block-padding,default]"
+        ],
+        [
+          "dbus-secret-service v4.1.0 [crypto-rust]",
+          "dbus v0.9.10 []"
+        ],
+        [
+          "dbus-secret-service v4.1.0 [crypto-rust]",
+          "fastrand v2.4.1 [alloc,default,std]"
+        ],
+        [
+          "dbus-secret-service v4.1.0 [crypto-rust]",
+          "hkdf v0.12.4 []"
+        ],
+        [
+          "dbus-secret-service v4.1.0 [crypto-rust]",
+          "num v0.4.3 [default,num-bigint,std]"
+        ],
+        [
+          "dbus-secret-service v4.1.0 [crypto-rust]",
+          "once_cell v1.21.4 [alloc,default,race,std]"
+        ],
+        [
+          "dbus-secret-service v4.1.0 [crypto-rust]",
+          "sha2 v0.10.9 [default,std]"
+        ],
+        [
+          "dbus-secret-service v4.1.0 [crypto-rust]",
+          "zeroize v1.8.2 [alloc,default,derive,zeroize_derive]"
+        ],
+        [
+          "digest v0.10.7 [alloc,block-buffer,core-api,default,mac,std,subtle]",
+          "block-buffer v0.10.4 []"
+        ],
+        [
+          "digest v0.10.7 [alloc,block-buffer,core-api,default,mac,std,subtle]",
+          "crypto-common v0.1.7 [std]"
+        ],
+        [
+          "digest v0.10.7 [alloc,block-buffer,core-api,default,mac,std,subtle]",
+          "subtle v2.6.1 []"
+        ],
+        [
+          "generic-array v0.14.7 [more_lengths]",
+          "typenum v1.20.0 [const-generics]"
+        ],
+        [
+          "generic-array v0.14.7 [more_lengths]",
+          "version_check v0.9.5 []"
+        ],
+        [
+          "hkdf v0.12.4 []",
+          "hmac v0.12.1 []"
+        ],
+        [
+          "hmac v0.12.1 []",
+          "digest v0.10.7 [alloc,block-buffer,core-api,default,mac,std,subtle]"
+        ],
+        [
+          "inout v0.1.4 [block-padding]",
+          "block-padding v0.3.3 [std]"
+        ],
+        [
+          "inout v0.1.4 [block-padding]",
+          "generic-array v0.14.7 [more_lengths]"
+        ],
+        [
+          "keyring v3.6.3 [apple-native,crypto-rust,linux-native,linux-native-sync-persistent,sync-secret-service,windows-native]",
+          "dbus-secret-service v4.1.0 [crypto-rust]"
+        ],
+        [
+          "keyring v3.6.3 [apple-native,crypto-rust,linux-native,linux-native-sync-persistent,sync-secret-service,windows-native]",
+          "linux-keyutils v0.2.5 [default,std]"
+        ],
+        [
+          "keyring v3.6.3 [apple-native,crypto-rust,linux-native,linux-native-sync-persistent,sync-secret-service,windows-native]",
+          "log v0.4.29 []"
+        ],
+        [
+          "libdbus-sys v0.2.7 [default,pkg-config]",
+          "pkg-config v0.3.32 []"
+        ],
+        [
+          "linux-keyutils v0.2.5 [default,std]",
+          "bitflags v2.11.0 [serde,serde_core,std]"
+        ],
+        [
+          "linux-keyutils v0.2.5 [default,std]",
+          "libc v0.2.184 [default,std]"
+        ],
+        [
+          "num v0.4.3 [default,num-bigint,std]",
+          "num-bigint v0.4.6 [std]"
+        ],
+        [
+          "num v0.4.3 [default,num-bigint,std]",
+          "num-complex v0.4.6 [std]"
+        ],
+        [
+          "num v0.4.3 [default,num-bigint,std]",
+          "num-integer v0.1.46 [i128,std]"
+        ],
+        [
+          "num v0.4.3 [default,num-bigint,std]",
+          "num-iter v0.1.45 [i128,std]"
+        ],
+        [
+          "num v0.4.3 [default,num-bigint,std]",
+          "num-rational v0.4.2 [num-bigint,num-bigint-std,std]"
+        ],
+        [
+          "num v0.4.3 [default,num-bigint,std]",
+          "num-traits v0.2.19 [default,i128,std]"
+        ],
+        [
+          "num-bigint v0.4.6 [std]",
+          "num-integer v0.1.46 [i128,std]"
+        ],
+        [
+          "num-bigint v0.4.6 [std]",
+          "num-traits v0.2.19 [default,i128,std]"
+        ],
+        [
+          "num-complex v0.4.6 [std]",
+          "num-traits v0.2.19 [default,i128,std]"
+        ],
+        [
+          "num-integer v0.1.46 [i128,std]",
+          "num-traits v0.2.19 [default,i128,std]"
+        ],
+        [
+          "num-iter v0.1.45 [i128,std]",
+          "autocfg v1.5.0 []"
+        ],
+        [
+          "num-iter v0.1.45 [i128,std]",
+          "num-integer v0.1.46 [i128,std]"
+        ],
+        [
+          "num-iter v0.1.45 [i128,std]",
+          "num-traits v0.2.19 [default,i128,std]"
+        ],
+        [
+          "num-rational v0.4.2 [num-bigint,num-bigint-std,std]",
+          "num-bigint v0.4.6 [std]"
+        ],
+        [
+          "num-rational v0.4.2 [num-bigint,num-bigint-std,std]",
+          "num-integer v0.1.46 [i128,std]"
+        ],
+        [
+          "num-rational v0.4.2 [num-bigint,num-bigint-std,std]",
+          "num-traits v0.2.19 [default,i128,std]"
+        ],
+        [
+          "num-traits v0.2.19 [default,i128,std]",
+          "autocfg v1.5.0 []"
+        ],
+        [
+          "proc-macro2 v1.0.106 [default,proc-macro,span-locations]",
+          "unicode-ident v1.0.24 []"
+        ],
+        [
+          "quote v1.0.45 [default,proc-macro]",
+          "proc-macro2 v1.0.106 [default,proc-macro,span-locations]"
+        ],
+        [
+          "sha2 v0.10.9 [default,std]",
+          "cfg-if v1.0.4 []"
+        ],
+        [
+          "sha2 v0.10.9 [default,std]",
+          "cpufeatures v0.2.17 []"
+        ],
+        [
+          "sha2 v0.10.9 [default,std]",
+          "digest v0.10.7 [alloc,block-buffer,core-api,default,mac,std,subtle]"
+        ],
+        [
+          "syn v2.0.117 [clone-impls,default,derive,extra-traits,fold,full,parsing,printing,proc-macro,visit]",
+          "proc-macro2 v1.0.106 [default,proc-macro,span-locations]"
+        ],
+        [
+          "syn v2.0.117 [clone-impls,default,derive,extra-traits,fold,full,parsing,printing,proc-macro,visit]",
+          "quote v1.0.45 [default,proc-macro]"
+        ],
+        [
+          "syn v2.0.117 [clone-impls,default,derive,extra-traits,fold,full,parsing,printing,proc-macro,visit]",
+          "unicode-ident v1.0.24 []"
+        ],
+        [
+          "zeroize v1.8.2 [alloc,default,derive,zeroize_derive]",
+          "zeroize_derive v1.4.3 (proc-macro) []"
+        ],
+        [
+          "zeroize_derive v1.4.3 (proc-macro) []",
+          "proc-macro2 v1.0.106 [default,proc-macro,span-locations]"
+        ],
+        [
+          "zeroize_derive v1.4.3 (proc-macro) []",
+          "quote v1.0.45 [default,proc-macro]"
+        ],
+        [
+          "zeroize_derive v1.4.3 (proc-macro) []",
+          "syn v2.0.117 [clone-impls,default,derive,extra-traits,fold,full,parsing,printing,proc-macro,visit]"
+        ]
+      ],
+      "feature_nodes": [
+        "aes feature \"default\"",
+        "aes v0.8.4",
+        "autocfg feature \"default\"",
+        "autocfg v1.5.0",
+        "bitflags feature \"std\"",
+        "bitflags v2.11.0",
+        "block-buffer feature \"default\"",
+        "block-buffer v0.10.4",
+        "block-padding feature \"default\"",
+        "block-padding feature \"std\"",
+        "block-padding v0.3.3",
+        "cbc feature \"alloc\"",
+        "cbc feature \"block-padding\"",
+        "cbc feature \"default\"",
+        "cbc v0.1.2",
+        "cfg-if feature \"default\"",
+        "cfg-if v1.0.4",
+        "cipher feature \"alloc\"",
+        "cipher feature \"block-padding\"",
+        "cipher feature \"default\"",
+        "cipher v0.4.4",
+        "cpufeatures feature \"default\"",
+        "cpufeatures v0.2.17",
+        "crypto-common feature \"default\"",
+        "crypto-common feature \"std\"",
+        "crypto-common v0.1.7",
+        "dbus feature \"default\"",
+        "dbus v0.9.10",
+        "dbus-secret-service feature \"default\"",
+        "dbus-secret-service v4.1.0",
+        "digest feature \"alloc\"",
+        "digest feature \"block-buffer\"",
+        "digest feature \"core-api\"",
+        "digest feature \"default\"",
+        "digest feature \"mac\"",
+        "digest feature \"std\"",
+        "digest feature \"subtle\"",
+        "digest v0.10.7",
+        "fastrand feature \"alloc\"",
+        "fastrand feature \"default\"",
+        "fastrand feature \"std\"",
+        "fastrand v2.4.1",
+        "generic-array feature \"default\"",
+        "generic-array feature \"more_lengths\"",
+        "generic-array v0.14.7",
+        "hkdf feature \"default\"",
+        "hkdf v0.12.4",
+        "hmac feature \"default\"",
+        "hmac v0.12.1",
+        "inout feature \"block-padding\"",
+        "inout feature \"default\"",
+        "inout v0.1.4",
+        "keyring v3.6.3",
+        "libc feature \"default\"",
+        "libc feature \"std\"",
+        "libc v0.2.184",
+        "libdbus-sys feature \"default\"",
+        "libdbus-sys feature \"pkg-config\"",
+        "libdbus-sys v0.2.7",
+        "linux-keyutils feature \"default\"",
+        "linux-keyutils feature \"std\"",
+        "linux-keyutils v0.2.5",
+        "log feature \"default\"",
+        "log v0.4.29",
+        "num feature \"default\"",
+        "num feature \"num-bigint\"",
+        "num feature \"std\"",
+        "num v0.4.3",
+        "num-bigint feature \"std\"",
+        "num-bigint v0.4.6",
+        "num-complex feature \"std\"",
+        "num-complex v0.4.6",
+        "num-integer feature \"i128\"",
+        "num-integer feature \"std\"",
+        "num-integer v0.1.46",
+        "num-iter feature \"i128\"",
+        "num-iter feature \"std\"",
+        "num-iter v0.1.45",
+        "num-rational feature \"num-bigint\"",
+        "num-rational feature \"num-bigint-std\"",
+        "num-rational feature \"std\"",
+        "num-rational v0.4.2",
+        "num-traits feature \"i128\"",
+        "num-traits feature \"std\"",
+        "num-traits v0.2.19",
+        "once_cell feature \"alloc\"",
+        "once_cell feature \"default\"",
+        "once_cell feature \"race\"",
+        "once_cell feature \"std\"",
+        "once_cell v1.21.4",
+        "pkg-config feature \"default\"",
+        "pkg-config v0.3.32",
+        "proc-macro2 feature \"default\"",
+        "proc-macro2 feature \"proc-macro\"",
+        "proc-macro2 v1.0.106",
+        "quote feature \"default\"",
+        "quote feature \"proc-macro\"",
+        "quote v1.0.45",
+        "serde_core v1.0.230",
+        "sha2 feature \"default\"",
+        "sha2 feature \"std\"",
+        "sha2 v0.10.9",
+        "subtle v2.6.1",
+        "syn feature \"clone-impls\"",
+        "syn feature \"default\"",
+        "syn feature \"derive\"",
+        "syn feature \"extra-traits\"",
+        "syn feature \"full\"",
+        "syn feature \"parsing\"",
+        "syn feature \"printing\"",
+        "syn feature \"proc-macro\"",
+        "syn feature \"visit\"",
+        "syn v2.0.117",
+        "typenum feature \"default\"",
+        "typenum v1.20.0",
+        "unicode-ident feature \"default\"",
+        "unicode-ident v1.0.24",
+        "version_check feature \"default\"",
+        "version_check v0.9.5",
+        "zeroize feature \"alloc\"",
+        "zeroize feature \"default\"",
+        "zeroize feature \"derive\"",
+        "zeroize feature \"zeroize_derive\"",
+        "zeroize v1.8.2",
+        "zeroize_derive feature \"default\"",
+        "zeroize_derive v1.4.3 (proc-macro)"
+      ],
+      "feature_edges": [
+        [
+          "aes feature \"default\"",
+          "aes v0.8.4"
+        ],
+        [
+          "aes v0.8.4",
+          "cfg-if feature \"default\""
+        ],
+        [
+          "aes v0.8.4",
+          "cipher feature \"default\""
+        ],
+        [
+          "aes v0.8.4",
+          "cpufeatures feature \"default\""
+        ],
+        [
+          "autocfg feature \"default\"",
+          "autocfg v1.5.0"
+        ],
+        [
+          "bitflags feature \"std\"",
+          "bitflags v2.11.0"
+        ],
+        [
+          "bitflags v2.11.0",
+          "serde_core v1.0.230"
+        ],
+        [
+          "block-buffer feature \"default\"",
+          "block-buffer v0.10.4"
+        ],
+        [
+          "block-buffer v0.10.4",
+          "generic-array feature \"default\""
+        ],
+        [
+          "block-padding feature \"default\"",
+          "block-padding v0.3.3"
+        ],
+        [
+          "block-padding feature \"std\"",
+          "block-padding v0.3.3"
+        ],
+        [
+          "block-padding v0.3.3",
+          "generic-array feature \"default\""
+        ],
+        [
+          "cbc feature \"alloc\"",
+          "cbc v0.1.2"
+        ],
+        [
+          "cbc feature \"alloc\"",
+          "cipher feature \"alloc\""
+        ],
+        [
+          "cbc feature \"block-padding\"",
+          "cbc v0.1.2"
+        ],
+        [
+          "cbc feature \"block-padding\"",
+          "cipher feature \"block-padding\""
+        ],
+        [
+          "cbc feature \"default\"",
+          "cbc feature \"block-padding\""
+        ],
+        [
+          "cbc feature \"default\"",
+          "cbc v0.1.2"
+        ],
+        [
+          "cbc v0.1.2",
+          "cipher feature \"default\""
+        ],
+        [
+          "cfg-if feature \"default\"",
+          "cfg-if v1.0.4"
+        ],
+        [
+          "cipher feature \"alloc\"",
+          "cipher v0.4.4"
+        ],
+        [
+          "cipher feature \"block-padding\"",
+          "cipher v0.4.4"
+        ],
+        [
+          "cipher feature \"block-padding\"",
+          "inout feature \"block-padding\""
+        ],
+        [
+          "cipher feature \"default\"",
+          "cipher v0.4.4"
+        ],
+        [
+          "cipher v0.4.4",
+          "crypto-common feature \"default\""
+        ],
+        [
+          "cipher v0.4.4",
+          "inout feature \"default\""
+        ],
+        [
+          "cpufeatures feature \"default\"",
+          "cpufeatures v0.2.17"
+        ],
+        [
+          "crypto-common feature \"default\"",
+          "crypto-common v0.1.7"
+        ],
+        [
+          "crypto-common feature \"std\"",
+          "crypto-common v0.1.7"
+        ],
+        [
+          "crypto-common v0.1.7",
+          "generic-array feature \"default\""
+        ],
+        [
+          "crypto-common v0.1.7",
+          "generic-array feature \"more_lengths\""
+        ],
+        [
+          "crypto-common v0.1.7",
+          "typenum feature \"default\""
+        ],
+        [
+          "dbus feature \"default\"",
+          "dbus v0.9.10"
+        ],
+        [
+          "dbus v0.9.10",
+          "libc feature \"default\""
+        ],
+        [
+          "dbus v0.9.10",
+          "libdbus-sys feature \"default\""
+        ],
+        [
+          "dbus-secret-service feature \"default\"",
+          "dbus-secret-service v4.1.0"
+        ],
+        [
+          "dbus-secret-service v4.1.0",
+          "aes feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.1.0",
+          "block-padding feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.1.0",
+          "block-padding feature \"std\""
+        ],
+        [
+          "dbus-secret-service v4.1.0",
+          "cbc feature \"alloc\""
+        ],
+        [
+          "dbus-secret-service v4.1.0",
+          "cbc feature \"block-padding\""
+        ],
+        [
+          "dbus-secret-service v4.1.0",
+          "cbc feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.1.0",
+          "dbus feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.1.0",
+          "fastrand feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.1.0",
+          "hkdf feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.1.0",
+          "num feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.1.0",
+          "once_cell feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.1.0",
+          "sha2 feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.1.0",
+          "zeroize feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.1.0",
+          "zeroize feature \"derive\""
+        ],
+        [
+          "digest feature \"alloc\"",
+          "digest v0.10.7"
+        ],
+        [
+          "digest feature \"block-buffer\"",
+          "digest v0.10.7"
+        ],
+        [
+          "digest feature \"core-api\"",
+          "digest feature \"block-buffer\""
+        ],
+        [
+          "digest feature \"core-api\"",
+          "digest v0.10.7"
+        ],
+        [
+          "digest feature \"default\"",
+          "digest feature \"core-api\""
+        ],
+        [
+          "digest feature \"default\"",
+          "digest v0.10.7"
+        ],
+        [
+          "digest feature \"mac\"",
+          "digest feature \"subtle\""
+        ],
+        [
+          "digest feature \"mac\"",
+          "digest v0.10.7"
+        ],
+        [
+          "digest feature \"std\"",
+          "crypto-common feature \"std\""
+        ],
+        [
+          "digest feature \"std\"",
+          "digest feature \"alloc\""
+        ],
+        [
+          "digest feature \"std\"",
+          "digest v0.10.7"
+        ],
+        [
+          "digest feature \"subtle\"",
+          "digest v0.10.7"
+        ],
+        [
+          "digest v0.10.7",
+          "block-buffer feature \"default\""
+        ],
+        [
+          "digest v0.10.7",
+          "crypto-common feature \"default\""
+        ],
+        [
+          "digest v0.10.7",
+          "subtle v2.6.1"
+        ],
+        [
+          "fastrand feature \"alloc\"",
+          "fastrand v2.4.1"
+        ],
+        [
+          "fastrand feature \"default\"",
+          "fastrand feature \"std\""
+        ],
+        [
+          "fastrand feature \"default\"",
+          "fastrand v2.4.1"
+        ],
+        [
+          "fastrand feature \"std\"",
+          "fastrand feature \"alloc\""
+        ],
+        [
+          "fastrand feature \"std\"",
+          "fastrand v2.4.1"
+        ],
+        [
+          "generic-array feature \"default\"",
+          "generic-array v0.14.7"
+        ],
+        [
+          "generic-array feature \"more_lengths\"",
+          "generic-array v0.14.7"
+        ],
+        [
+          "generic-array v0.14.7",
+          "typenum feature \"default\""
+        ],
+        [
+          "generic-array v0.14.7",
+          "version_check feature \"default\""
+        ],
+        [
+          "hkdf feature \"default\"",
+          "hkdf v0.12.4"
+        ],
+        [
+          "hkdf v0.12.4",
+          "hmac feature \"default\""
+        ],
+        [
+          "hmac feature \"default\"",
+          "hmac v0.12.1"
+        ],
+        [
+          "hmac v0.12.1",
+          "digest feature \"default\""
+        ],
+        [
+          "hmac v0.12.1",
+          "digest feature \"mac\""
+        ],
+        [
+          "inout feature \"block-padding\"",
+          "inout v0.1.4"
+        ],
+        [
+          "inout feature \"default\"",
+          "inout v0.1.4"
+        ],
+        [
+          "inout v0.1.4",
+          "block-padding feature \"default\""
+        ],
+        [
+          "inout v0.1.4",
+          "generic-array feature \"default\""
+        ],
+        [
+          "keyring v3.6.3",
+          "dbus-secret-service feature \"default\""
+        ],
+        [
+          "keyring v3.6.3",
+          "linux-keyutils feature \"default\""
+        ],
+        [
+          "keyring v3.6.3",
+          "linux-keyutils feature \"std\""
+        ],
+        [
+          "keyring v3.6.3",
+          "log feature \"default\""
+        ],
+        [
+          "libc feature \"default\"",
+          "libc feature \"std\""
+        ],
+        [
+          "libc feature \"default\"",
+          "libc v0.2.184"
+        ],
+        [
+          "libc feature \"std\"",
+          "libc v0.2.184"
+        ],
+        [
+          "libdbus-sys feature \"default\"",
+          "libdbus-sys feature \"pkg-config\""
+        ],
+        [
+          "libdbus-sys feature \"default\"",
+          "libdbus-sys v0.2.7"
+        ],
+        [
+          "libdbus-sys feature \"pkg-config\"",
+          "libdbus-sys v0.2.7"
+        ],
+        [
+          "libdbus-sys v0.2.7",
+          "pkg-config feature \"default\""
+        ],
+        [
+          "linux-keyutils feature \"default\"",
+          "linux-keyutils v0.2.5"
+        ],
+        [
+          "linux-keyutils feature \"std\"",
+          "bitflags feature \"std\""
+        ],
+        [
+          "linux-keyutils feature \"std\"",
+          "linux-keyutils v0.2.5"
+        ],
+        [
+          "linux-keyutils v0.2.5",
+          "bitflags v2.11.0"
+        ],
+        [
+          "linux-keyutils v0.2.5",
+          "libc v0.2.184"
+        ],
+        [
+          "log feature \"default\"",
+          "log v0.4.29"
+        ],
+        [
+          "num feature \"default\"",
+          "num feature \"std\""
+        ],
+        [
+          "num feature \"default\"",
+          "num v0.4.3"
+        ],
+        [
+          "num feature \"num-bigint\"",
+          "num v0.4.3"
+        ],
+        [
+          "num feature \"std\"",
+          "num feature \"num-bigint\""
+        ],
+        [
+          "num feature \"std\"",
+          "num v0.4.3"
+        ],
+        [
+          "num feature \"std\"",
+          "num-bigint feature \"std\""
+        ],
+        [
+          "num feature \"std\"",
+          "num-complex feature \"std\""
+        ],
+        [
+          "num feature \"std\"",
+          "num-integer feature \"std\""
+        ],
+        [
+          "num feature \"std\"",
+          "num-iter feature \"std\""
+        ],
+        [
+          "num feature \"std\"",
+          "num-rational feature \"num-bigint-std\""
+        ],
+        [
+          "num feature \"std\"",
+          "num-rational feature \"std\""
+        ],
+        [
+          "num feature \"std\"",
+          "num-traits feature \"std\""
+        ],
+        [
+          "num v0.4.3",
+          "num-bigint v0.4.6"
+        ],
+        [
+          "num v0.4.3",
+          "num-complex v0.4.6"
+        ],
+        [
+          "num v0.4.3",
+          "num-integer feature \"i128\""
+        ],
+        [
+          "num v0.4.3",
+          "num-iter feature \"i128\""
+        ],
+        [
+          "num v0.4.3",
+          "num-rational v0.4.2"
+        ],
+        [
+          "num v0.4.3",
+          "num-traits feature \"i128\""
+        ],
+        [
+          "num-bigint feature \"std\"",
+          "num-bigint v0.4.6"
+        ],
+        [
+          "num-bigint feature \"std\"",
+          "num-integer feature \"std\""
+        ],
+        [
+          "num-bigint feature \"std\"",
+          "num-traits feature \"std\""
+        ],
+        [
+          "num-bigint v0.4.6",
+          "num-integer feature \"i128\""
+        ],
+        [
+          "num-bigint v0.4.6",
+          "num-traits feature \"i128\""
+        ],
+        [
+          "num-complex feature \"std\"",
+          "num-complex v0.4.6"
+        ],
+        [
+          "num-complex feature \"std\"",
+          "num-traits feature \"std\""
+        ],
+        [
+          "num-complex v0.4.6",
+          "num-traits feature \"i128\""
+        ],
+        [
+          "num-integer feature \"i128\"",
+          "num-integer v0.1.46"
+        ],
+        [
+          "num-integer feature \"std\"",
+          "num-integer v0.1.46"
+        ],
+        [
+          "num-integer feature \"std\"",
+          "num-traits feature \"std\""
+        ],
+        [
+          "num-integer v0.1.46",
+          "num-traits feature \"i128\""
+        ],
+        [
+          "num-iter feature \"i128\"",
+          "num-iter v0.1.45"
+        ],
+        [
+          "num-iter feature \"std\"",
+          "num-integer feature \"std\""
+        ],
+        [
+          "num-iter feature \"std\"",
+          "num-iter v0.1.45"
+        ],
+        [
+          "num-iter feature \"std\"",
+          "num-traits feature \"std\""
+        ],
+        [
+          "num-iter v0.1.45",
+          "autocfg feature \"default\""
+        ],
+        [
+          "num-iter v0.1.45",
+          "num-integer feature \"i128\""
+        ],
+        [
+          "num-iter v0.1.45",
+          "num-traits feature \"i128\""
+        ],
+        [
+          "num-rational feature \"num-bigint\"",
+          "num-rational v0.4.2"
+        ],
+        [
+          "num-rational feature \"num-bigint-std\"",
+          "num-bigint feature \"std\""
+        ],
+        [
+          "num-rational feature \"num-bigint-std\"",
+          "num-rational feature \"num-bigint\""
+        ],
+        [
+          "num-rational feature \"num-bigint-std\"",
+          "num-rational v0.4.2"
+        ],
+        [
+          "num-rational feature \"std\"",
+          "num-bigint feature \"std\""
+        ],
+        [
+          "num-rational feature \"std\"",
+          "num-integer feature \"std\""
+        ],
+        [
+          "num-rational feature \"std\"",
+          "num-rational v0.4.2"
+        ],
+        [
+          "num-rational feature \"std\"",
+          "num-traits feature \"std\""
+        ],
+        [
+          "num-rational v0.4.2",
+          "num-bigint v0.4.6"
+        ],
+        [
+          "num-rational v0.4.2",
+          "num-integer feature \"i128\""
+        ],
+        [
+          "num-rational v0.4.2",
+          "num-traits feature \"i128\""
+        ],
+        [
+          "num-traits feature \"i128\"",
+          "num-traits v0.2.19"
+        ],
+        [
+          "num-traits feature \"std\"",
+          "num-traits v0.2.19"
+        ],
+        [
+          "num-traits v0.2.19",
+          "autocfg feature \"default\""
+        ],
+        [
+          "once_cell feature \"alloc\"",
+          "once_cell feature \"race\""
+        ],
+        [
+          "once_cell feature \"alloc\"",
+          "once_cell v1.21.4"
+        ],
+        [
+          "once_cell feature \"default\"",
+          "once_cell feature \"std\""
+        ],
+        [
+          "once_cell feature \"default\"",
+          "once_cell v1.21.4"
+        ],
+        [
+          "once_cell feature \"race\"",
+          "once_cell v1.21.4"
+        ],
+        [
+          "once_cell feature \"std\"",
+          "once_cell feature \"alloc\""
+        ],
+        [
+          "once_cell feature \"std\"",
+          "once_cell v1.21.4"
+        ],
+        [
+          "pkg-config feature \"default\"",
+          "pkg-config v0.3.32"
+        ],
+        [
+          "proc-macro2 feature \"default\"",
+          "proc-macro2 feature \"proc-macro\""
+        ],
+        [
+          "proc-macro2 feature \"default\"",
+          "proc-macro2 v1.0.106"
+        ],
+        [
+          "proc-macro2 feature \"proc-macro\"",
+          "proc-macro2 v1.0.106"
+        ],
+        [
+          "proc-macro2 v1.0.106",
+          "unicode-ident feature \"default\""
+        ],
+        [
+          "quote feature \"default\"",
+          "quote feature \"proc-macro\""
+        ],
+        [
+          "quote feature \"default\"",
+          "quote v1.0.45"
+        ],
+        [
+          "quote feature \"proc-macro\"",
+          "proc-macro2 feature \"proc-macro\""
+        ],
+        [
+          "quote feature \"proc-macro\"",
+          "quote v1.0.45"
+        ],
+        [
+          "quote v1.0.45",
+          "proc-macro2 v1.0.106"
+        ],
+        [
+          "sha2 feature \"default\"",
+          "sha2 feature \"std\""
+        ],
+        [
+          "sha2 feature \"default\"",
+          "sha2 v0.10.9"
+        ],
+        [
+          "sha2 feature \"std\"",
+          "digest feature \"std\""
+        ],
+        [
+          "sha2 feature \"std\"",
+          "sha2 v0.10.9"
+        ],
+        [
+          "sha2 v0.10.9",
+          "cfg-if feature \"default\""
+        ],
+        [
+          "sha2 v0.10.9",
+          "cpufeatures feature \"default\""
+        ],
+        [
+          "sha2 v0.10.9",
+          "digest feature \"default\""
+        ],
+        [
+          "syn feature \"clone-impls\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"default\"",
+          "syn feature \"clone-impls\""
+        ],
+        [
+          "syn feature \"default\"",
+          "syn feature \"derive\""
+        ],
+        [
+          "syn feature \"default\"",
+          "syn feature \"parsing\""
+        ],
+        [
+          "syn feature \"default\"",
+          "syn feature \"printing\""
+        ],
+        [
+          "syn feature \"default\"",
+          "syn feature \"proc-macro\""
+        ],
+        [
+          "syn feature \"default\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"derive\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"extra-traits\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"full\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"parsing\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"printing\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"proc-macro\"",
+          "proc-macro2 feature \"proc-macro\""
+        ],
+        [
+          "syn feature \"proc-macro\"",
+          "quote feature \"proc-macro\""
+        ],
+        [
+          "syn feature \"proc-macro\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"visit\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn v2.0.117",
+          "proc-macro2 v1.0.106"
+        ],
+        [
+          "syn v2.0.117",
+          "quote v1.0.45"
+        ],
+        [
+          "syn v2.0.117",
+          "unicode-ident feature \"default\""
+        ],
+        [
+          "typenum feature \"default\"",
+          "typenum v1.20.0"
+        ],
+        [
+          "unicode-ident feature \"default\"",
+          "unicode-ident v1.0.24"
+        ],
+        [
+          "version_check feature \"default\"",
+          "version_check v0.9.5"
+        ],
+        [
+          "zeroize feature \"alloc\"",
+          "zeroize v1.8.2"
+        ],
+        [
+          "zeroize feature \"default\"",
+          "zeroize feature \"alloc\""
+        ],
+        [
+          "zeroize feature \"default\"",
+          "zeroize v1.8.2"
+        ],
+        [
+          "zeroize feature \"derive\"",
+          "zeroize feature \"zeroize_derive\""
+        ],
+        [
+          "zeroize feature \"derive\"",
+          "zeroize v1.8.2"
+        ],
+        [
+          "zeroize feature \"zeroize_derive\"",
+          "zeroize v1.8.2"
+        ],
+        [
+          "zeroize v1.8.2",
+          "zeroize_derive feature \"default\""
+        ],
+        [
+          "zeroize_derive feature \"default\"",
+          "zeroize_derive v1.4.3 (proc-macro)"
+        ],
+        [
+          "zeroize_derive v1.4.3 (proc-macro)",
+          "proc-macro2 feature \"default\""
+        ],
+        [
+          "zeroize_derive v1.4.3 (proc-macro)",
+          "quote feature \"default\""
+        ],
+        [
+          "zeroize_derive v1.4.3 (proc-macro)",
+          "syn feature \"default\""
+        ],
+        [
+          "zeroize_derive v1.4.3 (proc-macro)",
+          "syn feature \"extra-traits\""
+        ],
+        [
+          "zeroize_derive v1.4.3 (proc-macro)",
+          "syn feature \"full\""
+        ],
+        [
+          "zeroize_derive v1.4.3 (proc-macro)",
+          "syn feature \"visit\""
+        ]
+      ]
+    }
+  },
+  "new": {
+    "source_commit": "f5e710a76d98ca868126010c08e9455d52bd40d5",
+    "source_manifest_sha256": "3b52fe37349b8464308ebc68e0fe22bc9c917ad8f2d41ade4c2932af2c28ae3e",
+    "source_lock_sha256": "fc66ca8ce3e902983d4a87488fe0a821c201203adc8b203da9c52d2bcbe3a980",
+    "fixture_lock_sha256": "01a8889a725b57263141ac712e6285e6c0f0d55a838231435697c99f1ae44bd1",
+    "full_fixture_registry_records": 48,
+    "graph": {
+      "packages": [
+        {
+          "name": "aes",
+          "version": "0.8.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "b169f7a6d4742236a0a00c541b845991d0ac43e546831af1249753ab4c3aa3a0",
+          "metadata_features": [],
+          "selected_metadata_edges": [
+            [
+              "cfg_if",
+              "cfg-if",
+              "1.0.4",
+              "normal",
+              ""
+            ],
+            [
+              "cipher",
+              "cipher",
+              "0.4.4",
+              "normal",
+              ""
+            ],
+            [
+              "cpufeatures",
+              "cpufeatures",
+              "0.2.17",
+              "normal",
+              "cfg(any(target_arch = \"aarch64\", target_arch = \"x86_64\", target_arch = \"x86\"))"
+            ]
+          ]
+        },
+        {
+          "name": "autocfg",
+          "version": "1.5.0",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "c08606f8c3cbf4ce6ec8e28fb0014a2c086708fe954eaa885384a6165172e7e8",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "block-buffer",
+          "version": "0.10.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71",
+          "metadata_features": [],
+          "selected_metadata_edges": [
+            [
+              "generic_array",
+              "generic-array",
+              "0.14.7",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "block-padding",
+          "version": "0.3.3",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "a8894febbff9f758034a5b8e12d87918f56dfc64a8e1fe757d65e29041538d93",
+          "metadata_features": [
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "generic_array",
+              "generic-array",
+              "0.14.7",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "cbc",
+          "version": "0.1.2",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "26b52a9543ae338f279b96b0b9fed9c8093744685043739079ce85cd58f289a6",
+          "metadata_features": [
+            "alloc",
+            "block-padding",
+            "default"
+          ],
+          "selected_metadata_edges": [
+            [
+              "cipher",
+              "cipher",
+              "0.4.4",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "cfg-if",
+          "version": "1.0.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "cipher",
+          "version": "0.4.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad",
+          "metadata_features": [
+            "alloc",
+            "block-padding"
+          ],
+          "selected_metadata_edges": [
+            [
+              "crypto_common",
+              "crypto-common",
+              "0.1.7",
+              "normal",
+              ""
+            ],
+            [
+              "inout",
+              "inout",
+              "0.1.4",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "cpufeatures",
+          "version": "0.2.17",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "crypto-common",
+          "version": "0.1.7",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a",
+          "metadata_features": [
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "generic_array",
+              "generic-array",
+              "0.14.7",
+              "normal",
+              ""
+            ],
+            [
+              "typenum",
+              "typenum",
+              "1.20.0",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "dbus",
+          "version": "0.9.10",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "21b3aa68d7e7abee336255bd7248ea965cc393f3e70411135a6f6a4b651345d4",
+          "metadata_features": [],
+          "selected_metadata_edges": [
+            [
+              "libc",
+              "libc",
+              "0.2.192",
+              "normal",
+              ""
+            ],
+            [
+              "libdbus_sys",
+              "libdbus-sys",
+              "0.2.7",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "dbus-secret-service",
+          "version": "4.2.1",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "e4aff40ab21359b4fa3653707973f8c934e8a504233097ba733b08e878ed1de9",
+          "metadata_features": [
+            "crypto-rust"
+          ],
+          "selected_metadata_edges": [
+            [
+              "aes",
+              "aes",
+              "0.8.4",
+              "normal",
+              ""
+            ],
+            [
+              "block_padding",
+              "block-padding",
+              "0.3.3",
+              "normal",
+              ""
+            ],
+            [
+              "cbc",
+              "cbc",
+              "0.1.2",
+              "normal",
+              ""
+            ],
+            [
+              "dbus",
+              "dbus",
+              "0.9.10",
+              "normal",
+              ""
+            ],
+            [
+              "fastrand",
+              "fastrand",
+              "2.5.0",
+              "normal",
+              ""
+            ],
+            [
+              "hkdf",
+              "hkdf",
+              "0.12.4",
+              "normal",
+              ""
+            ],
+            [
+              "libc",
+              "libc",
+              "0.2.192",
+              "normal",
+              "cfg(unix)"
+            ],
+            [
+              "num",
+              "num",
+              "0.4.3",
+              "normal",
+              ""
+            ],
+            [
+              "once_cell",
+              "once_cell",
+              "1.21.4",
+              "normal",
+              ""
+            ],
+            [
+              "sha2",
+              "sha2",
+              "0.10.9",
+              "normal",
+              ""
+            ],
+            [
+              "zeroize",
+              "zeroize",
+              "1.9.2",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "digest",
+          "version": "0.10.7",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292",
+          "metadata_features": [
+            "alloc",
+            "block-buffer",
+            "core-api",
+            "default",
+            "mac",
+            "std",
+            "subtle"
+          ],
+          "selected_metadata_edges": [
+            [
+              "block_buffer",
+              "block-buffer",
+              "0.10.4",
+              "normal",
+              ""
+            ],
+            [
+              "crypto_common",
+              "crypto-common",
+              "0.1.7",
+              "normal",
+              ""
+            ],
+            [
+              "subtle",
+              "subtle",
+              "2.6.1",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "fastrand",
+          "version": "2.5.0",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223",
+          "metadata_features": [
+            "alloc",
+            "default",
+            "std"
+          ],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "generic-array",
+          "version": "0.14.7",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a",
+          "metadata_features": [
+            "more_lengths"
+          ],
+          "selected_metadata_edges": [
+            [
+              "typenum",
+              "typenum",
+              "1.20.0",
+              "normal",
+              ""
+            ],
+            [
+              "version_check",
+              "version_check",
+              "0.9.5",
+              "build",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "hkdf",
+          "version": "0.12.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "7b5f8eb2ad728638ea2c7d47a21db23b7b58a72ed6a38256b8a1849f15fbbdf7",
+          "metadata_features": [],
+          "selected_metadata_edges": [
+            [
+              "hmac",
+              "hmac",
+              "0.12.1",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "hmac",
+          "version": "0.12.1",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e",
+          "metadata_features": [],
+          "selected_metadata_edges": [
+            [
+              "digest",
+              "digest",
+              "0.10.7",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "inout",
+          "version": "0.1.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01",
+          "metadata_features": [
+            "block-padding"
+          ],
+          "selected_metadata_edges": [
+            [
+              "block_padding",
+              "block-padding",
+              "0.3.3",
+              "normal",
+              ""
+            ],
+            [
+              "generic_array",
+              "generic-array",
+              "0.14.7",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "libc",
+          "version": "0.2.192",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308",
+          "metadata_features": [
+            "default",
+            "std"
+          ],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "libdbus-sys",
+          "version": "0.2.7",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "328c4789d42200f1eeec05bd86c9c13c7f091d2ba9a6ea35acdf51f31bc0f043",
+          "metadata_features": [
+            "default",
+            "pkg-config"
+          ],
+          "selected_metadata_edges": [
+            [
+              "pkg_config",
+              "pkg-config",
+              "0.3.32",
+              "build",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "num",
+          "version": "0.4.3",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "35bd024e8b2ff75562e5f34e7f4905839deb4b22955ef5e73d2fea1b9813cb23",
+          "metadata_features": [
+            "default",
+            "num-bigint",
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "num_bigint",
+              "num-bigint",
+              "0.4.6",
+              "normal",
+              ""
+            ],
+            [
+              "num_complex",
+              "num-complex",
+              "0.4.6",
+              "normal",
+              ""
+            ],
+            [
+              "num_integer",
+              "num-integer",
+              "0.1.46",
+              "normal",
+              ""
+            ],
+            [
+              "num_iter",
+              "num-iter",
+              "0.1.45",
+              "normal",
+              ""
+            ],
+            [
+              "num_rational",
+              "num-rational",
+              "0.4.2",
+              "normal",
+              ""
+            ],
+            [
+              "num_traits",
+              "num-traits",
+              "0.2.19",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "num-bigint",
+          "version": "0.4.6",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "a5e44f723f1133c9deac646763579fdb3ac745e418f2a7af9cd0c431da1f20b9",
+          "metadata_features": [
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "num_integer",
+              "num-integer",
+              "0.1.46",
+              "normal",
+              ""
+            ],
+            [
+              "num_traits",
+              "num-traits",
+              "0.2.19",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "num-complex",
+          "version": "0.4.6",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "73f88a1307638156682bada9d7604135552957b7818057dcef22705b4d509495",
+          "metadata_features": [
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "num_traits",
+              "num-traits",
+              "0.2.19",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "num-integer",
+          "version": "0.1.46",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "7969661fd2958a5cb096e56c8e1ad0444ac2bbcd0061bd28660485a44879858f",
+          "metadata_features": [
+            "i128",
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "num_traits",
+              "num-traits",
+              "0.2.19",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "num-iter",
+          "version": "0.1.45",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "1429034a0490724d0075ebb2bc9e875d6503c3cf69e235a8941aa757d83ef5bf",
+          "metadata_features": [
+            "i128",
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "autocfg",
+              "autocfg",
+              "1.5.0",
+              "build",
+              ""
+            ],
+            [
+              "num_integer",
+              "num-integer",
+              "0.1.46",
+              "normal",
+              ""
+            ],
+            [
+              "num_traits",
+              "num-traits",
+              "0.2.19",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "num-rational",
+          "version": "0.4.2",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "f83d14da390562dca69fc84082e73e548e1ad308d24accdedd2720017cb37824",
+          "metadata_features": [
+            "num-bigint",
+            "num-bigint-std",
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "num_bigint",
+              "num-bigint",
+              "0.4.6",
+              "normal",
+              ""
+            ],
+            [
+              "num_integer",
+              "num-integer",
+              "0.1.46",
+              "normal",
+              ""
+            ],
+            [
+              "num_traits",
+              "num-traits",
+              "0.2.19",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "num-traits",
+          "version": "0.2.19",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841",
+          "metadata_features": [
+            "default",
+            "i128",
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "autocfg",
+              "autocfg",
+              "1.5.0",
+              "build",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "once_cell",
+          "version": "1.21.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50",
+          "metadata_features": [
+            "alloc",
+            "default",
+            "race",
+            "std"
+          ],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "pkg-config",
+          "version": "0.3.32",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "7edddbd0b52d732b21ad9a5fab5c704c14cd949e5e9a1ec5929a24fded1b904c",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "proc-macro2",
+          "version": "1.0.106",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "8fd00f0bb2e90d81d1044c2b32617f68fcb9fa3bb7640c23e9c748e53fb30934",
+          "metadata_features": [
+            "default",
+            "proc-macro",
+            "span-locations"
+          ],
+          "selected_metadata_edges": [
+            [
+              "unicode_ident",
+              "unicode-ident",
+              "1.0.24",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "quote",
+          "version": "1.0.45",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "41f2619966050689382d2b44f664f4bc593e129785a36d6ee376ddf37259b924",
+          "metadata_features": [
+            "default",
+            "proc-macro"
+          ],
+          "selected_metadata_edges": [
+            [
+              "proc_macro2",
+              "proc-macro2",
+              "1.0.106",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "sha2",
+          "version": "0.10.9",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283",
+          "metadata_features": [
+            "default",
+            "std"
+          ],
+          "selected_metadata_edges": [
+            [
+              "cfg_if",
+              "cfg-if",
+              "1.0.4",
+              "normal",
+              ""
+            ],
+            [
+              "cpufeatures",
+              "cpufeatures",
+              "0.2.17",
+              "normal",
+              "cfg(any(target_arch = \"aarch64\", target_arch = \"x86_64\", target_arch = \"x86\"))"
+            ],
+            [
+              "digest",
+              "digest",
+              "0.10.7",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "subtle",
+          "version": "2.6.1",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "syn",
+          "version": "2.0.117",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "e665b8803e7b1d2a727f4023456bbbbe74da67099c585258af0ad9c5013b9b99",
+          "metadata_features": [
+            "clone-impls",
+            "default",
+            "derive",
+            "extra-traits",
+            "fold",
+            "full",
+            "parsing",
+            "printing",
+            "proc-macro",
+            "visit",
+            "visit-mut"
+          ],
+          "selected_metadata_edges": [
+            [
+              "proc_macro2",
+              "proc-macro2",
+              "1.0.106",
+              "normal",
+              ""
+            ],
+            [
+              "quote",
+              "quote",
+              "1.0.45",
+              "normal",
+              ""
+            ],
+            [
+              "unicode_ident",
+              "unicode-ident",
+              "1.0.24",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "typenum",
+          "version": "1.20.0",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "40ce102ab67701b8526c123c1bab5cbe42d7040ccfd0f64af1a385808d2f43de",
+          "metadata_features": [
+            "const-generics"
+          ],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "unicode-ident",
+          "version": "1.0.24",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "version_check",
+          "version": "0.9.5",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a",
+          "metadata_features": [],
+          "selected_metadata_edges": []
+        },
+        {
+          "name": "zeroize",
+          "version": "1.9.2",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa",
+          "metadata_features": [
+            "alloc",
+            "default",
+            "derive",
+            "zeroize_derive"
+          ],
+          "selected_metadata_edges": [
+            [
+              "zeroize_derive",
+              "zeroize_derive",
+              "1.5.0",
+              "normal",
+              ""
+            ]
+          ]
+        },
+        {
+          "name": "zeroize_derive",
+          "version": "1.5.0",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "3c50655cbb0fe3fc43170059e702f1ce5e19b84cec58dc87b037a09935c2f328",
+          "metadata_features": [],
+          "selected_metadata_edges": [
+            [
+              "proc_macro2",
+              "proc-macro2",
+              "1.0.106",
+              "normal",
+              ""
+            ],
+            [
+              "quote",
+              "quote",
+              "1.0.45",
+              "normal",
+              ""
+            ],
+            [
+              "syn",
+              "syn",
+              "2.0.117",
+              "normal",
+              ""
+            ]
+          ]
+        }
+      ],
+      "active_units": [
+        "aes v0.8.4 []",
+        "autocfg v1.5.0 []",
+        "block-buffer v0.10.4 []",
+        "block-padding v0.3.3 [std]",
+        "cbc v0.1.2 [alloc,block-padding,default]",
+        "cfg-if v1.0.4 []",
+        "cipher v0.4.4 [alloc,block-padding]",
+        "cpufeatures v0.2.17 []",
+        "crypto-common v0.1.7 [std]",
+        "dbus v0.9.10 []",
+        "dbus-secret-service v4.2.1 [crypto-rust]",
+        "digest v0.10.7 [alloc,block-buffer,core-api,default,mac,std,subtle]",
+        "fastrand v2.5.0 [alloc,default,std]",
+        "generic-array v0.14.7 [more_lengths]",
+        "hkdf v0.12.4 []",
+        "hmac v0.12.1 []",
+        "inout v0.1.4 [block-padding]",
+        "libc v0.2.192 [default,std]",
+        "libdbus-sys v0.2.7 [default,pkg-config]",
+        "num v0.4.3 [default,num-bigint,std]",
+        "num-bigint v0.4.6 [std]",
+        "num-complex v0.4.6 [std]",
+        "num-integer v0.1.46 [i128,std]",
+        "num-iter v0.1.45 [i128,std]",
+        "num-rational v0.4.2 [num-bigint,num-bigint-std,std]",
+        "num-traits v0.2.19 [default,i128,std]",
+        "once_cell v1.21.4 [alloc,default,race,std]",
+        "pkg-config v0.3.32 []",
+        "proc-macro2 v1.0.106 [default,proc-macro,span-locations]",
+        "quote v1.0.45 [default,proc-macro]",
+        "sha2 v0.10.9 [default,std]",
+        "subtle v2.6.1 []",
+        "syn v2.0.117 [clone-impls,default,derive,extra-traits,fold,full,parsing,printing,proc-macro,visit]",
+        "typenum v1.20.0 [const-generics]",
+        "unicode-ident v1.0.24 []",
+        "version_check v0.9.5 []",
+        "zeroize v1.9.2 [alloc,default,derive,zeroize_derive]",
+        "zeroize_derive v1.5.0 (proc-macro) []"
+      ],
+      "normal_build_edges": [
+        [
+          "aes v0.8.4 []",
+          "cfg-if v1.0.4 []"
+        ],
+        [
+          "aes v0.8.4 []",
+          "cipher v0.4.4 [alloc,block-padding]"
+        ],
+        [
+          "aes v0.8.4 []",
+          "cpufeatures v0.2.17 []"
+        ],
+        [
+          "block-buffer v0.10.4 []",
+          "generic-array v0.14.7 [more_lengths]"
+        ],
+        [
+          "block-padding v0.3.3 [std]",
+          "generic-array v0.14.7 [more_lengths]"
+        ],
+        [
+          "cbc v0.1.2 [alloc,block-padding,default]",
+          "cipher v0.4.4 [alloc,block-padding]"
+        ],
+        [
+          "cipher v0.4.4 [alloc,block-padding]",
+          "crypto-common v0.1.7 [std]"
+        ],
+        [
+          "cipher v0.4.4 [alloc,block-padding]",
+          "inout v0.1.4 [block-padding]"
+        ],
+        [
+          "crypto-common v0.1.7 [std]",
+          "generic-array v0.14.7 [more_lengths]"
+        ],
+        [
+          "crypto-common v0.1.7 [std]",
+          "typenum v1.20.0 [const-generics]"
+        ],
+        [
+          "dbus v0.9.10 []",
+          "libc v0.2.192 [default,std]"
+        ],
+        [
+          "dbus v0.9.10 []",
+          "libdbus-sys v0.2.7 [default,pkg-config]"
+        ],
+        [
+          "dbus-secret-service v4.2.1 [crypto-rust]",
+          "aes v0.8.4 []"
+        ],
+        [
+          "dbus-secret-service v4.2.1 [crypto-rust]",
+          "block-padding v0.3.3 [std]"
+        ],
+        [
+          "dbus-secret-service v4.2.1 [crypto-rust]",
+          "cbc v0.1.2 [alloc,block-padding,default]"
+        ],
+        [
+          "dbus-secret-service v4.2.1 [crypto-rust]",
+          "dbus v0.9.10 []"
+        ],
+        [
+          "dbus-secret-service v4.2.1 [crypto-rust]",
+          "fastrand v2.5.0 [alloc,default,std]"
+        ],
+        [
+          "dbus-secret-service v4.2.1 [crypto-rust]",
+          "hkdf v0.12.4 []"
+        ],
+        [
+          "dbus-secret-service v4.2.1 [crypto-rust]",
+          "libc v0.2.192 [default,std]"
+        ],
+        [
+          "dbus-secret-service v4.2.1 [crypto-rust]",
+          "num v0.4.3 [default,num-bigint,std]"
+        ],
+        [
+          "dbus-secret-service v4.2.1 [crypto-rust]",
+          "once_cell v1.21.4 [alloc,default,race,std]"
+        ],
+        [
+          "dbus-secret-service v4.2.1 [crypto-rust]",
+          "sha2 v0.10.9 [default,std]"
+        ],
+        [
+          "dbus-secret-service v4.2.1 [crypto-rust]",
+          "zeroize v1.9.2 [alloc,default,derive,zeroize_derive]"
+        ],
+        [
+          "digest v0.10.7 [alloc,block-buffer,core-api,default,mac,std,subtle]",
+          "block-buffer v0.10.4 []"
+        ],
+        [
+          "digest v0.10.7 [alloc,block-buffer,core-api,default,mac,std,subtle]",
+          "crypto-common v0.1.7 [std]"
+        ],
+        [
+          "digest v0.10.7 [alloc,block-buffer,core-api,default,mac,std,subtle]",
+          "subtle v2.6.1 []"
+        ],
+        [
+          "generic-array v0.14.7 [more_lengths]",
+          "typenum v1.20.0 [const-generics]"
+        ],
+        [
+          "generic-array v0.14.7 [more_lengths]",
+          "version_check v0.9.5 []"
+        ],
+        [
+          "hkdf v0.12.4 []",
+          "hmac v0.12.1 []"
+        ],
+        [
+          "hmac v0.12.1 []",
+          "digest v0.10.7 [alloc,block-buffer,core-api,default,mac,std,subtle]"
+        ],
+        [
+          "inout v0.1.4 [block-padding]",
+          "block-padding v0.3.3 [std]"
+        ],
+        [
+          "inout v0.1.4 [block-padding]",
+          "generic-array v0.14.7 [more_lengths]"
+        ],
+        [
+          "libdbus-sys v0.2.7 [default,pkg-config]",
+          "pkg-config v0.3.32 []"
+        ],
+        [
+          "num v0.4.3 [default,num-bigint,std]",
+          "num-bigint v0.4.6 [std]"
+        ],
+        [
+          "num v0.4.3 [default,num-bigint,std]",
+          "num-complex v0.4.6 [std]"
+        ],
+        [
+          "num v0.4.3 [default,num-bigint,std]",
+          "num-integer v0.1.46 [i128,std]"
+        ],
+        [
+          "num v0.4.3 [default,num-bigint,std]",
+          "num-iter v0.1.45 [i128,std]"
+        ],
+        [
+          "num v0.4.3 [default,num-bigint,std]",
+          "num-rational v0.4.2 [num-bigint,num-bigint-std,std]"
+        ],
+        [
+          "num v0.4.3 [default,num-bigint,std]",
+          "num-traits v0.2.19 [default,i128,std]"
+        ],
+        [
+          "num-bigint v0.4.6 [std]",
+          "num-integer v0.1.46 [i128,std]"
+        ],
+        [
+          "num-bigint v0.4.6 [std]",
+          "num-traits v0.2.19 [default,i128,std]"
+        ],
+        [
+          "num-complex v0.4.6 [std]",
+          "num-traits v0.2.19 [default,i128,std]"
+        ],
+        [
+          "num-integer v0.1.46 [i128,std]",
+          "num-traits v0.2.19 [default,i128,std]"
+        ],
+        [
+          "num-iter v0.1.45 [i128,std]",
+          "autocfg v1.5.0 []"
+        ],
+        [
+          "num-iter v0.1.45 [i128,std]",
+          "num-integer v0.1.46 [i128,std]"
+        ],
+        [
+          "num-iter v0.1.45 [i128,std]",
+          "num-traits v0.2.19 [default,i128,std]"
+        ],
+        [
+          "num-rational v0.4.2 [num-bigint,num-bigint-std,std]",
+          "num-bigint v0.4.6 [std]"
+        ],
+        [
+          "num-rational v0.4.2 [num-bigint,num-bigint-std,std]",
+          "num-integer v0.1.46 [i128,std]"
+        ],
+        [
+          "num-rational v0.4.2 [num-bigint,num-bigint-std,std]",
+          "num-traits v0.2.19 [default,i128,std]"
+        ],
+        [
+          "num-traits v0.2.19 [default,i128,std]",
+          "autocfg v1.5.0 []"
+        ],
+        [
+          "proc-macro2 v1.0.106 [default,proc-macro,span-locations]",
+          "unicode-ident v1.0.24 []"
+        ],
+        [
+          "quote v1.0.45 [default,proc-macro]",
+          "proc-macro2 v1.0.106 [default,proc-macro,span-locations]"
+        ],
+        [
+          "sha2 v0.10.9 [default,std]",
+          "cfg-if v1.0.4 []"
+        ],
+        [
+          "sha2 v0.10.9 [default,std]",
+          "cpufeatures v0.2.17 []"
+        ],
+        [
+          "sha2 v0.10.9 [default,std]",
+          "digest v0.10.7 [alloc,block-buffer,core-api,default,mac,std,subtle]"
+        ],
+        [
+          "syn v2.0.117 [clone-impls,default,derive,extra-traits,fold,full,parsing,printing,proc-macro,visit]",
+          "proc-macro2 v1.0.106 [default,proc-macro,span-locations]"
+        ],
+        [
+          "syn v2.0.117 [clone-impls,default,derive,extra-traits,fold,full,parsing,printing,proc-macro,visit]",
+          "quote v1.0.45 [default,proc-macro]"
+        ],
+        [
+          "syn v2.0.117 [clone-impls,default,derive,extra-traits,fold,full,parsing,printing,proc-macro,visit]",
+          "unicode-ident v1.0.24 []"
+        ],
+        [
+          "zeroize v1.9.2 [alloc,default,derive,zeroize_derive]",
+          "zeroize_derive v1.5.0 (proc-macro) []"
+        ],
+        [
+          "zeroize_derive v1.5.0 (proc-macro) []",
+          "proc-macro2 v1.0.106 [default,proc-macro,span-locations]"
+        ],
+        [
+          "zeroize_derive v1.5.0 (proc-macro) []",
+          "quote v1.0.45 [default,proc-macro]"
+        ],
+        [
+          "zeroize_derive v1.5.0 (proc-macro) []",
+          "syn v2.0.117 [clone-impls,default,derive,extra-traits,fold,full,parsing,printing,proc-macro,visit]"
+        ]
+      ],
+      "feature_nodes": [
+        "aes feature \"default\"",
+        "aes v0.8.4",
+        "autocfg feature \"default\"",
+        "autocfg v1.5.0",
+        "block-buffer feature \"default\"",
+        "block-buffer v0.10.4",
+        "block-padding feature \"default\"",
+        "block-padding feature \"std\"",
+        "block-padding v0.3.3",
+        "cbc feature \"alloc\"",
+        "cbc feature \"block-padding\"",
+        "cbc feature \"default\"",
+        "cbc v0.1.2",
+        "cfg-if feature \"default\"",
+        "cfg-if v1.0.4",
+        "cipher feature \"alloc\"",
+        "cipher feature \"block-padding\"",
+        "cipher feature \"default\"",
+        "cipher v0.4.4",
+        "cpufeatures feature \"default\"",
+        "cpufeatures v0.2.17",
+        "crypto-common feature \"default\"",
+        "crypto-common feature \"std\"",
+        "crypto-common v0.1.7",
+        "dbus feature \"default\"",
+        "dbus v0.9.10",
+        "dbus-secret-service v4.2.1",
+        "digest feature \"alloc\"",
+        "digest feature \"block-buffer\"",
+        "digest feature \"core-api\"",
+        "digest feature \"default\"",
+        "digest feature \"mac\"",
+        "digest feature \"std\"",
+        "digest feature \"subtle\"",
+        "digest v0.10.7",
+        "fastrand feature \"alloc\"",
+        "fastrand feature \"default\"",
+        "fastrand feature \"std\"",
+        "fastrand v2.5.0",
+        "generic-array feature \"default\"",
+        "generic-array feature \"more_lengths\"",
+        "generic-array v0.14.7",
+        "hkdf feature \"default\"",
+        "hkdf v0.12.4",
+        "hmac feature \"default\"",
+        "hmac v0.12.1",
+        "inout feature \"block-padding\"",
+        "inout feature \"default\"",
+        "inout v0.1.4",
+        "libc feature \"default\"",
+        "libc feature \"std\"",
+        "libc v0.2.192",
+        "libdbus-sys feature \"default\"",
+        "libdbus-sys feature \"pkg-config\"",
+        "libdbus-sys v0.2.7",
+        "num feature \"default\"",
+        "num feature \"num-bigint\"",
+        "num feature \"std\"",
+        "num v0.4.3",
+        "num-bigint feature \"std\"",
+        "num-bigint v0.4.6",
+        "num-complex feature \"std\"",
+        "num-complex v0.4.6",
+        "num-integer feature \"i128\"",
+        "num-integer feature \"std\"",
+        "num-integer v0.1.46",
+        "num-iter feature \"i128\"",
+        "num-iter feature \"std\"",
+        "num-iter v0.1.45",
+        "num-rational feature \"num-bigint\"",
+        "num-rational feature \"num-bigint-std\"",
+        "num-rational feature \"std\"",
+        "num-rational v0.4.2",
+        "num-traits feature \"i128\"",
+        "num-traits feature \"std\"",
+        "num-traits v0.2.19",
+        "once_cell feature \"alloc\"",
+        "once_cell feature \"default\"",
+        "once_cell feature \"race\"",
+        "once_cell feature \"std\"",
+        "once_cell v1.21.4",
+        "pkg-config feature \"default\"",
+        "pkg-config v0.3.32",
+        "proc-macro2 feature \"default\"",
+        "proc-macro2 feature \"proc-macro\"",
+        "proc-macro2 v1.0.106",
+        "quote feature \"default\"",
+        "quote feature \"proc-macro\"",
+        "quote v1.0.45",
+        "sha2 feature \"default\"",
+        "sha2 feature \"std\"",
+        "sha2 v0.10.9",
+        "subtle v2.6.1",
+        "syn feature \"clone-impls\"",
+        "syn feature \"default\"",
+        "syn feature \"derive\"",
+        "syn feature \"extra-traits\"",
+        "syn feature \"full\"",
+        "syn feature \"parsing\"",
+        "syn feature \"printing\"",
+        "syn feature \"proc-macro\"",
+        "syn feature \"visit\"",
+        "syn v2.0.117",
+        "typenum feature \"default\"",
+        "typenum v1.20.0",
+        "unicode-ident feature \"default\"",
+        "unicode-ident v1.0.24",
+        "version_check feature \"default\"",
+        "version_check v0.9.5",
+        "zeroize feature \"alloc\"",
+        "zeroize feature \"default\"",
+        "zeroize feature \"derive\"",
+        "zeroize feature \"zeroize_derive\"",
+        "zeroize v1.9.2",
+        "zeroize_derive feature \"default\"",
+        "zeroize_derive v1.5.0 (proc-macro)"
+      ],
+      "feature_edges": [
+        [
+          "aes feature \"default\"",
+          "aes v0.8.4"
+        ],
+        [
+          "aes v0.8.4",
+          "cfg-if feature \"default\""
+        ],
+        [
+          "aes v0.8.4",
+          "cipher feature \"default\""
+        ],
+        [
+          "aes v0.8.4",
+          "cpufeatures feature \"default\""
+        ],
+        [
+          "autocfg feature \"default\"",
+          "autocfg v1.5.0"
+        ],
+        [
+          "block-buffer feature \"default\"",
+          "block-buffer v0.10.4"
+        ],
+        [
+          "block-buffer v0.10.4",
+          "generic-array feature \"default\""
+        ],
+        [
+          "block-padding feature \"default\"",
+          "block-padding v0.3.3"
+        ],
+        [
+          "block-padding feature \"std\"",
+          "block-padding v0.3.3"
+        ],
+        [
+          "block-padding v0.3.3",
+          "generic-array feature \"default\""
+        ],
+        [
+          "cbc feature \"alloc\"",
+          "cbc v0.1.2"
+        ],
+        [
+          "cbc feature \"alloc\"",
+          "cipher feature \"alloc\""
+        ],
+        [
+          "cbc feature \"block-padding\"",
+          "cbc v0.1.2"
+        ],
+        [
+          "cbc feature \"block-padding\"",
+          "cipher feature \"block-padding\""
+        ],
+        [
+          "cbc feature \"default\"",
+          "cbc feature \"block-padding\""
+        ],
+        [
+          "cbc feature \"default\"",
+          "cbc v0.1.2"
+        ],
+        [
+          "cbc v0.1.2",
+          "cipher feature \"default\""
+        ],
+        [
+          "cfg-if feature \"default\"",
+          "cfg-if v1.0.4"
+        ],
+        [
+          "cipher feature \"alloc\"",
+          "cipher v0.4.4"
+        ],
+        [
+          "cipher feature \"block-padding\"",
+          "cipher v0.4.4"
+        ],
+        [
+          "cipher feature \"block-padding\"",
+          "inout feature \"block-padding\""
+        ],
+        [
+          "cipher feature \"default\"",
+          "cipher v0.4.4"
+        ],
+        [
+          "cipher v0.4.4",
+          "crypto-common feature \"default\""
+        ],
+        [
+          "cipher v0.4.4",
+          "inout feature \"default\""
+        ],
+        [
+          "cpufeatures feature \"default\"",
+          "cpufeatures v0.2.17"
+        ],
+        [
+          "crypto-common feature \"default\"",
+          "crypto-common v0.1.7"
+        ],
+        [
+          "crypto-common feature \"std\"",
+          "crypto-common v0.1.7"
+        ],
+        [
+          "crypto-common v0.1.7",
+          "generic-array feature \"default\""
+        ],
+        [
+          "crypto-common v0.1.7",
+          "generic-array feature \"more_lengths\""
+        ],
+        [
+          "crypto-common v0.1.7",
+          "typenum feature \"default\""
+        ],
+        [
+          "dbus feature \"default\"",
+          "dbus v0.9.10"
+        ],
+        [
+          "dbus v0.9.10",
+          "libc feature \"default\""
+        ],
+        [
+          "dbus v0.9.10",
+          "libdbus-sys feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "aes feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "block-padding feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "block-padding feature \"std\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "cbc feature \"alloc\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "cbc feature \"block-padding\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "cbc feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "dbus feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "fastrand feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "hkdf feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "libc feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "num feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "once_cell feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "sha2 feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "zeroize feature \"default\""
+        ],
+        [
+          "dbus-secret-service v4.2.1",
+          "zeroize feature \"derive\""
+        ],
+        [
+          "digest feature \"alloc\"",
+          "digest v0.10.7"
+        ],
+        [
+          "digest feature \"block-buffer\"",
+          "digest v0.10.7"
+        ],
+        [
+          "digest feature \"core-api\"",
+          "digest feature \"block-buffer\""
+        ],
+        [
+          "digest feature \"core-api\"",
+          "digest v0.10.7"
+        ],
+        [
+          "digest feature \"default\"",
+          "digest feature \"core-api\""
+        ],
+        [
+          "digest feature \"default\"",
+          "digest v0.10.7"
+        ],
+        [
+          "digest feature \"mac\"",
+          "digest feature \"subtle\""
+        ],
+        [
+          "digest feature \"mac\"",
+          "digest v0.10.7"
+        ],
+        [
+          "digest feature \"std\"",
+          "crypto-common feature \"std\""
+        ],
+        [
+          "digest feature \"std\"",
+          "digest feature \"alloc\""
+        ],
+        [
+          "digest feature \"std\"",
+          "digest v0.10.7"
+        ],
+        [
+          "digest feature \"subtle\"",
+          "digest v0.10.7"
+        ],
+        [
+          "digest v0.10.7",
+          "block-buffer feature \"default\""
+        ],
+        [
+          "digest v0.10.7",
+          "crypto-common feature \"default\""
+        ],
+        [
+          "digest v0.10.7",
+          "subtle v2.6.1"
+        ],
+        [
+          "fastrand feature \"alloc\"",
+          "fastrand v2.5.0"
+        ],
+        [
+          "fastrand feature \"default\"",
+          "fastrand feature \"std\""
+        ],
+        [
+          "fastrand feature \"default\"",
+          "fastrand v2.5.0"
+        ],
+        [
+          "fastrand feature \"std\"",
+          "fastrand feature \"alloc\""
+        ],
+        [
+          "fastrand feature \"std\"",
+          "fastrand v2.5.0"
+        ],
+        [
+          "generic-array feature \"default\"",
+          "generic-array v0.14.7"
+        ],
+        [
+          "generic-array feature \"more_lengths\"",
+          "generic-array v0.14.7"
+        ],
+        [
+          "generic-array v0.14.7",
+          "typenum feature \"default\""
+        ],
+        [
+          "generic-array v0.14.7",
+          "version_check feature \"default\""
+        ],
+        [
+          "hkdf feature \"default\"",
+          "hkdf v0.12.4"
+        ],
+        [
+          "hkdf v0.12.4",
+          "hmac feature \"default\""
+        ],
+        [
+          "hmac feature \"default\"",
+          "hmac v0.12.1"
+        ],
+        [
+          "hmac v0.12.1",
+          "digest feature \"default\""
+        ],
+        [
+          "hmac v0.12.1",
+          "digest feature \"mac\""
+        ],
+        [
+          "inout feature \"block-padding\"",
+          "inout v0.1.4"
+        ],
+        [
+          "inout feature \"default\"",
+          "inout v0.1.4"
+        ],
+        [
+          "inout v0.1.4",
+          "block-padding feature \"default\""
+        ],
+        [
+          "inout v0.1.4",
+          "generic-array feature \"default\""
+        ],
+        [
+          "libc feature \"default\"",
+          "libc feature \"std\""
+        ],
+        [
+          "libc feature \"default\"",
+          "libc v0.2.192"
+        ],
+        [
+          "libc feature \"std\"",
+          "libc v0.2.192"
+        ],
+        [
+          "libdbus-sys feature \"default\"",
+          "libdbus-sys feature \"pkg-config\""
+        ],
+        [
+          "libdbus-sys feature \"default\"",
+          "libdbus-sys v0.2.7"
+        ],
+        [
+          "libdbus-sys feature \"pkg-config\"",
+          "libdbus-sys v0.2.7"
+        ],
+        [
+          "libdbus-sys v0.2.7",
+          "pkg-config feature \"default\""
+        ],
+        [
+          "num feature \"default\"",
+          "num feature \"std\""
+        ],
+        [
+          "num feature \"default\"",
+          "num v0.4.3"
+        ],
+        [
+          "num feature \"num-bigint\"",
+          "num v0.4.3"
+        ],
+        [
+          "num feature \"std\"",
+          "num feature \"num-bigint\""
+        ],
+        [
+          "num feature \"std\"",
+          "num v0.4.3"
+        ],
+        [
+          "num feature \"std\"",
+          "num-bigint feature \"std\""
+        ],
+        [
+          "num feature \"std\"",
+          "num-complex feature \"std\""
+        ],
+        [
+          "num feature \"std\"",
+          "num-integer feature \"std\""
+        ],
+        [
+          "num feature \"std\"",
+          "num-iter feature \"std\""
+        ],
+        [
+          "num feature \"std\"",
+          "num-rational feature \"num-bigint-std\""
+        ],
+        [
+          "num feature \"std\"",
+          "num-rational feature \"std\""
+        ],
+        [
+          "num feature \"std\"",
+          "num-traits feature \"std\""
+        ],
+        [
+          "num v0.4.3",
+          "num-bigint v0.4.6"
+        ],
+        [
+          "num v0.4.3",
+          "num-complex v0.4.6"
+        ],
+        [
+          "num v0.4.3",
+          "num-integer feature \"i128\""
+        ],
+        [
+          "num v0.4.3",
+          "num-iter feature \"i128\""
+        ],
+        [
+          "num v0.4.3",
+          "num-rational v0.4.2"
+        ],
+        [
+          "num v0.4.3",
+          "num-traits feature \"i128\""
+        ],
+        [
+          "num-bigint feature \"std\"",
+          "num-bigint v0.4.6"
+        ],
+        [
+          "num-bigint feature \"std\"",
+          "num-integer feature \"std\""
+        ],
+        [
+          "num-bigint feature \"std\"",
+          "num-traits feature \"std\""
+        ],
+        [
+          "num-bigint v0.4.6",
+          "num-integer feature \"i128\""
+        ],
+        [
+          "num-bigint v0.4.6",
+          "num-traits feature \"i128\""
+        ],
+        [
+          "num-complex feature \"std\"",
+          "num-complex v0.4.6"
+        ],
+        [
+          "num-complex feature \"std\"",
+          "num-traits feature \"std\""
+        ],
+        [
+          "num-complex v0.4.6",
+          "num-traits feature \"i128\""
+        ],
+        [
+          "num-integer feature \"i128\"",
+          "num-integer v0.1.46"
+        ],
+        [
+          "num-integer feature \"std\"",
+          "num-integer v0.1.46"
+        ],
+        [
+          "num-integer feature \"std\"",
+          "num-traits feature \"std\""
+        ],
+        [
+          "num-integer v0.1.46",
+          "num-traits feature \"i128\""
+        ],
+        [
+          "num-iter feature \"i128\"",
+          "num-iter v0.1.45"
+        ],
+        [
+          "num-iter feature \"std\"",
+          "num-integer feature \"std\""
+        ],
+        [
+          "num-iter feature \"std\"",
+          "num-iter v0.1.45"
+        ],
+        [
+          "num-iter feature \"std\"",
+          "num-traits feature \"std\""
+        ],
+        [
+          "num-iter v0.1.45",
+          "autocfg feature \"default\""
+        ],
+        [
+          "num-iter v0.1.45",
+          "num-integer feature \"i128\""
+        ],
+        [
+          "num-iter v0.1.45",
+          "num-traits feature \"i128\""
+        ],
+        [
+          "num-rational feature \"num-bigint\"",
+          "num-rational v0.4.2"
+        ],
+        [
+          "num-rational feature \"num-bigint-std\"",
+          "num-bigint feature \"std\""
+        ],
+        [
+          "num-rational feature \"num-bigint-std\"",
+          "num-rational feature \"num-bigint\""
+        ],
+        [
+          "num-rational feature \"num-bigint-std\"",
+          "num-rational v0.4.2"
+        ],
+        [
+          "num-rational feature \"std\"",
+          "num-bigint feature \"std\""
+        ],
+        [
+          "num-rational feature \"std\"",
+          "num-integer feature \"std\""
+        ],
+        [
+          "num-rational feature \"std\"",
+          "num-rational v0.4.2"
+        ],
+        [
+          "num-rational feature \"std\"",
+          "num-traits feature \"std\""
+        ],
+        [
+          "num-rational v0.4.2",
+          "num-bigint v0.4.6"
+        ],
+        [
+          "num-rational v0.4.2",
+          "num-integer feature \"i128\""
+        ],
+        [
+          "num-rational v0.4.2",
+          "num-traits feature \"i128\""
+        ],
+        [
+          "num-traits feature \"i128\"",
+          "num-traits v0.2.19"
+        ],
+        [
+          "num-traits feature \"std\"",
+          "num-traits v0.2.19"
+        ],
+        [
+          "num-traits v0.2.19",
+          "autocfg feature \"default\""
+        ],
+        [
+          "once_cell feature \"alloc\"",
+          "once_cell feature \"race\""
+        ],
+        [
+          "once_cell feature \"alloc\"",
+          "once_cell v1.21.4"
+        ],
+        [
+          "once_cell feature \"default\"",
+          "once_cell feature \"std\""
+        ],
+        [
+          "once_cell feature \"default\"",
+          "once_cell v1.21.4"
+        ],
+        [
+          "once_cell feature \"race\"",
+          "once_cell v1.21.4"
+        ],
+        [
+          "once_cell feature \"std\"",
+          "once_cell feature \"alloc\""
+        ],
+        [
+          "once_cell feature \"std\"",
+          "once_cell v1.21.4"
+        ],
+        [
+          "pkg-config feature \"default\"",
+          "pkg-config v0.3.32"
+        ],
+        [
+          "proc-macro2 feature \"default\"",
+          "proc-macro2 feature \"proc-macro\""
+        ],
+        [
+          "proc-macro2 feature \"default\"",
+          "proc-macro2 v1.0.106"
+        ],
+        [
+          "proc-macro2 feature \"proc-macro\"",
+          "proc-macro2 v1.0.106"
+        ],
+        [
+          "proc-macro2 v1.0.106",
+          "unicode-ident feature \"default\""
+        ],
+        [
+          "quote feature \"default\"",
+          "quote feature \"proc-macro\""
+        ],
+        [
+          "quote feature \"default\"",
+          "quote v1.0.45"
+        ],
+        [
+          "quote feature \"proc-macro\"",
+          "proc-macro2 feature \"proc-macro\""
+        ],
+        [
+          "quote feature \"proc-macro\"",
+          "quote v1.0.45"
+        ],
+        [
+          "quote v1.0.45",
+          "proc-macro2 v1.0.106"
+        ],
+        [
+          "sha2 feature \"default\"",
+          "sha2 feature \"std\""
+        ],
+        [
+          "sha2 feature \"default\"",
+          "sha2 v0.10.9"
+        ],
+        [
+          "sha2 feature \"std\"",
+          "digest feature \"std\""
+        ],
+        [
+          "sha2 feature \"std\"",
+          "sha2 v0.10.9"
+        ],
+        [
+          "sha2 v0.10.9",
+          "cfg-if feature \"default\""
+        ],
+        [
+          "sha2 v0.10.9",
+          "cpufeatures feature \"default\""
+        ],
+        [
+          "sha2 v0.10.9",
+          "digest feature \"default\""
+        ],
+        [
+          "syn feature \"clone-impls\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"default\"",
+          "syn feature \"clone-impls\""
+        ],
+        [
+          "syn feature \"default\"",
+          "syn feature \"derive\""
+        ],
+        [
+          "syn feature \"default\"",
+          "syn feature \"parsing\""
+        ],
+        [
+          "syn feature \"default\"",
+          "syn feature \"printing\""
+        ],
+        [
+          "syn feature \"default\"",
+          "syn feature \"proc-macro\""
+        ],
+        [
+          "syn feature \"default\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"derive\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"extra-traits\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"full\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"parsing\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"printing\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"proc-macro\"",
+          "proc-macro2 feature \"proc-macro\""
+        ],
+        [
+          "syn feature \"proc-macro\"",
+          "quote feature \"proc-macro\""
+        ],
+        [
+          "syn feature \"proc-macro\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn feature \"visit\"",
+          "syn v2.0.117"
+        ],
+        [
+          "syn v2.0.117",
+          "proc-macro2 v1.0.106"
+        ],
+        [
+          "syn v2.0.117",
+          "quote v1.0.45"
+        ],
+        [
+          "syn v2.0.117",
+          "unicode-ident feature \"default\""
+        ],
+        [
+          "typenum feature \"default\"",
+          "typenum v1.20.0"
+        ],
+        [
+          "unicode-ident feature \"default\"",
+          "unicode-ident v1.0.24"
+        ],
+        [
+          "version_check feature \"default\"",
+          "version_check v0.9.5"
+        ],
+        [
+          "zeroize feature \"alloc\"",
+          "zeroize v1.9.2"
+        ],
+        [
+          "zeroize feature \"default\"",
+          "zeroize feature \"alloc\""
+        ],
+        [
+          "zeroize feature \"default\"",
+          "zeroize v1.9.2"
+        ],
+        [
+          "zeroize feature \"derive\"",
+          "zeroize feature \"zeroize_derive\""
+        ],
+        [
+          "zeroize feature \"derive\"",
+          "zeroize v1.9.2"
+        ],
+        [
+          "zeroize feature \"zeroize_derive\"",
+          "zeroize v1.9.2"
+        ],
+        [
+          "zeroize v1.9.2",
+          "zeroize_derive feature \"default\""
+        ],
+        [
+          "zeroize_derive feature \"default\"",
+          "zeroize_derive v1.5.0 (proc-macro)"
+        ],
+        [
+          "zeroize_derive v1.5.0 (proc-macro)",
+          "proc-macro2 feature \"default\""
+        ],
+        [
+          "zeroize_derive v1.5.0 (proc-macro)",
+          "quote feature \"default\""
+        ],
+        [
+          "zeroize_derive v1.5.0 (proc-macro)",
+          "syn feature \"default\""
+        ],
+        [
+          "zeroize_derive v1.5.0 (proc-macro)",
+          "syn feature \"extra-traits\""
+        ],
+        [
+          "zeroize_derive v1.5.0 (proc-macro)",
+          "syn feature \"full\""
+        ],
+        [
+          "zeroize_derive v1.5.0 (proc-macro)",
+          "syn feature \"visit\""
+        ]
+      ]
+    }
+  }
+}

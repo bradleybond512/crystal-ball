@@ -26,8 +26,14 @@ after(() => happyWindow.close());
 const { analysisWorker, activityTracker } = await import('@/services');
 const { mlWorker } = await import('@/services/ml-worker.ts');
 
-function article(title: string): NewsItem {
-  return { title, source: 'Fixture', link: 'https://example.org/' + title, pubDate: new Date(), isAlert: false };
+function article(title: string, pubDate = new Date()): NewsItem {
+  return { title, source: 'Fixture', link: 'https://example.org/' + title, pubDate, isAlert: false };
+}
+
+function summaryArticles(headlines: string[]): NewsItem[] {
+  // News renders newest first; give the intended headline order distinct timestamps.
+  const newest = Date.now();
+  return headlines.map((title, index) => article(title, new Date(newest - index)));
 }
 
 function delayedNews(t: TestContext, stage: 'clustering' | 'sentiment') {
@@ -344,7 +350,7 @@ async function summaryFixture(t: TestContext, headlines = ['Current']) {
   t.mock.method(generator, 'run', (titles: string[], _options: unknown, id: string) => {
     return new Promise<Result>((resolve, reject) => requests.push({ titles, id, resolve, reject }));
   });
-  panel.renderNews(headlines.map(article));
+  panel.renderNews(summaryArticles(headlines));
   await flush();
   const button = root.querySelector<HTMLButtonElement>('.panel-summarize-btn')!;
   const summary = root.querySelector<HTMLElement>('.panel-summary')!;
@@ -566,7 +572,7 @@ for (const replacement of ['none', 'same', 'different'] as const) {
       document.body.append(root);
       t.after(() => root.remove());
       const updated = replacement === 'same' ? headlines : ['Alpha', 'Charlie'];
-      current.renderNews(updated.map(article));
+      current.renderNews(summaryArticles(updated));
       await flush();
       root.querySelector<HTMLButtonElement>('.panel-summarize-btn')!.click();
       assert.equal(requests.length, 2);
@@ -601,7 +607,7 @@ for (const replacement of ['none', 'same', 'different'] as const) {
 test('a live panel ignores a late summary after its headlines change', async t => {
   const { panel, start, button, summary, key, flush } = await summaryFixture(t, ['Alpha', 'Bravo']);
   const pending = start();
-  panel.renderNews(['Alpha', 'Charlie'].map(article));
+  panel.renderNews(summaryArticles(['Alpha', 'Charlie']));
   await flush();
   pending.resolve({ summary: 'Retired result' });
   await settleWorkers();

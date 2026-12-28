@@ -1321,3 +1321,212 @@ test.describe('Alert Timeline keyboard', () => {
     });
   }
 });
+
+test.describe('Correlation details', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  async function openDetails(page: import('@playwright/test').Page, baseURL: string, empty = false) {
+    await page.clock.install();
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      return url.origin === baseURL && !url.pathname.startsWith('/api/') ? route.continue() : route.abort();
+    });
+    await page.routeWebSocket('**/*', socket => socket.close());
+    await page.goto('/tests/runtime-harness.html');
+    await page.addStyleTag({ url: '/src/styles/main.css' });
+    const probe = await page.evaluateHandle(async empty => {
+      const load = (path: string) => import(/* @vite-ignore */ path);
+      const { unifiedAlertStore } = await load('/src/services/unified-alerts.ts');
+      const { TriageBar } = await load('/src/components/TriageBar.ts');
+      document.body.innerHTML = '<main></main><button id="after" data-panel="situation-awareness">After</button>';
+      const common = { body: 'Offline', timestamp: Date.now(), acknowledged: false, pinned: false, relevanceScore: 79 };
+      unifiedAlertStore.ingest([
+        { ...common, id: 'pair', source: 'correlation', severity: 'critical', title: 'Synthetic pair',
+          correlationMembers: empty ? ['expired'] : ['origin', 'second'], correlationPair: ['hazard', 'fire'] },
+        { ...common, id: 'origin', source: 'hazard', severity: 'medium', title: 'Origin', location: { lat: 0, lon: 0 }, acknowledged: true },
+        { ...common, id: 'second', source: 'fire', severity: 'medium', title: 'Second', acknowledged: true },
+      ], { live: false });
+      const routes: unknown[] = [];
+      document.addEventListener('cb:focus-map', event => routes.push((event as CustomEvent).detail));
+      const bar = new TriageBar();
+      bar.mount(document.querySelector('main'));
+      const keys = new Map<EventListenerOrEventListenerObject, Set<string>>();
+      const capture = (options?: boolean | EventListenerOptions) => typeof options === 'boolean' ? options : !!options?.capture;
+      for (const target of [document, window] as EventTarget[]) {
+        const identity = (options?: boolean | EventListenerOptions) => (target === window ? 'window' : 'document') + capture(options);
+        const add = target.addEventListener.bind(target);
+        const remove = target.removeEventListener.bind(target);
+        target.addEventListener = (type, fn, options) => {
+          if (type === 'keydown' && fn) {
+            const registrations = keys.get(fn) ?? new Set<string>();
+            registrations.add(identity(options));
+            keys.set(fn, registrations);
+          }
+          add(type, fn, options);
+        };
+        target.removeEventListener = (type, fn, options) => {
+          if (type === 'keydown' && fn) {
+            keys.get(fn)?.delete(identity(options));
+            if (!keys.get(fn)?.size) keys.delete(fn);
+          }
+          remove(type, fn, options);
+        };
+      }
+      return {
+        routes, keys, destroy: () => bar.destroy(),
+        acknowledged: () => unifiedAlertStore.getAll().filter((a: {id: string; acknowledged: boolean}) => a.id === 'pair' && a.acknowledged).length,
+      };
+    }, empty);
+    const title = page.locator('[data-alert-id="pair"] .triage-title');
+    await title.click({ timeout: 2500 });
+    const close = page.locator('.corr-close');
+    const rows = page.locator('.corr-row');
+    const overlay = page.locator('.corr-overlay');
+    expect(await overlay.count(), 'dialog opened').toBe(1);
+    return { probe, title, close, rows, overlay };
+  }
+
+  test('Tab Enter never acknowledges the covered alert', async ({ page, baseURL }) => {
+    const { probe } = await openDetails(page, baseURL!);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    expect(await probe.evaluate(f => f.acknowledged()), 'covered acknowledgments').toBe(0);
+    expect(await probe.evaluate(f => f.routes)).toEqual([{ lat: 0, lon: 0, zoom: 5 }]);
+  });
+
+  test('names the dialog and focuses Close', async ({ page, baseURL }) => {
+    const { close, rows } = await openDetails(page, baseURL!);
+    expect(await close.evaluate(el => el === document.activeElement), 'Close focus').toBe(true);
+    const dialog = page.getByRole('dialog', { name: 'Synthetic pair' });
+    expect(await dialog.count(), 'named dialog').toBe(1);
+    expect(await dialog.getAttribute('aria-modal'), 'modal semantics').toBe('true');
+    await expect(close).toHaveAccessibleName(/Close/i);
+    expect(await rows.first().evaluate(el => el.matches('button[type=button]')), 'native member').toBe(true);
+    await expect(rows.first()).toHaveAccessibleName(/hazard.*Origin/i);
+  });
+
+  for (const empty of [false, true]) test(empty ? 'wraps Tab without members' : 'wraps Tab', async ({ page, baseURL }) => {
+    const { rows, close } = await openDetails(page, baseURL!, empty);
+    expect(await rows.count()).toBe(empty ? 0 : 2);
+    await page.keyboard.press('Shift+Tab');
+    expect(await (empty ? close : rows.last()).evaluate(el => el === document.activeElement),
+      empty ? 'empty wrap' : 'reverse wrap').toBe(true);
+    if (!empty) expect(await rows.last().evaluate(el => getComputedStyle(el).outlineOffset), 'member ring').toBe('-2px');
+    await page.keyboard.press('Tab');
+    expect(await close.evaluate(el => el === document.activeElement), 'forward wrap').toBe(true);
+  });
+
+  for (const via of ['Escape', 'Close', 'scrim', 'route', 'replace', 'destroy']) {
+    test(`releases listener on ${via}`, async ({ page, baseURL }) => {
+      const { probe, overlay, title, close, rows } = await openDetails(page, baseURL!);
+      const old = await probe.evaluateHandle(f => [...f.keys.keys()]);
+      expect(await old.evaluate(keys => keys.length), 'listener registered').toBe(1);
+      const stale = await rows.first().evaluateHandle(el => el as HTMLButtonElement);
+      if (via === 'Escape') await page.keyboard.press('Escape');
+      if (via === 'Close') await close.click();
+      if (via === 'scrim') await overlay.click({ position: { x: 8, y: 8 } });
+      if (via === 'route') await rows.last().click();
+      if (via === 'destroy') await probe.evaluate(f => f.destroy());
+      if (via === 'replace') {
+        const previous = await overlay.evaluateHandle(el => el as HTMLElement);
+        await title.evaluate(el => (el as HTMLElement).click());
+        expect(await overlay.count(), 'one replacement').toBe(1);
+        expect(await probe.evaluate((f, keys) => keys.some(key => f.keys.has(key)), old), 'old listener retained').toBe(false);
+        await previous.evaluate(el => {
+          document.body.append(el);
+          el.querySelector<HTMLButtonElement>('.corr-row')!.click();
+          el.querySelector<HTMLButtonElement>('.corr-close')!.click();
+          el.click();
+          el.remove();
+        });
+        expect(await probe.evaluate(f => f.routes.length), 'obsolete replacement routes').toBe(0);
+        expect(await overlay.count(), 'replacement retained').toBe(1);
+        await page.keyboard.press('Escape');
+      }
+      expect(await probe.evaluate(f => f.keys.size), 'key listeners').toBe(0);
+      expect(await overlay.count(), 'dialogs remaining').toBe(0);
+      await stale.evaluate(el => el.click());
+      expect(await probe.evaluate(f => f.routes.length), 'obsolete routes').toBe(0);
+    });
+  }
+
+  test('retains destination focus', async ({ page, baseURL }) => {
+    const { rows, probe } = await openDetails(page, baseURL!);
+    await page.evaluate(() => document.addEventListener('cb:focus-map', () => document.getElementById('after')!.focus()));
+    await rows.first().press('Space');
+    expect(await probe.evaluate(f => f.routes.length), 'single route').toBe(1);
+    expect(await page.locator('#after').evaluate(el => el === document.activeElement), 'destination focus').toBe(true);
+  });
+
+  test('refresh returns to current facet', async ({ page, baseURL }) => {
+    const { close } = await openDetails(page, baseURL!);
+    const facet = page.locator('.triage-bar-facet-select');
+    const old = await facet.evaluateHandle(el => el);
+    await page.clock.fastForward(30_000);
+    expect(await old.evaluate(el => el.isConnected)).toBe(false);
+    expect(await close.evaluate(el => el === document.activeElement)).toBe(true);
+    await page.keyboard.press('Escape');
+    expect(await facet.evaluate(el => el === document.activeElement), 'facet focus').toBe(true);
+  });
+
+  test('protects a covered dismiss button', async ({ page, baseURL }) => {
+    const { probe, close } = await openDetails(page, baseURL!);
+    const dismiss = page.locator('[data-alert-id="pair"] .triage-dismiss-btn');
+    await dismiss.focus();
+    expect(await dismiss.evaluate(el => el === document.activeElement)).toBe(true);
+    await page.keyboard.press('Enter');
+    expect(await probe.evaluate(f => f.acknowledged()), 'covered Enter').toBe(0);
+    await page.keyboard.press('Tab');
+    expect(await close.evaluate(el => el === document.activeElement), 'outside recovery').toBe(true);
+  });
+
+  test('returns to Country when active', async ({ page, baseURL }) => {
+    await openDetails(page, baseURL!);
+    await page.evaluate(() => {
+      const brief = document.createElement('div');
+      brief.className = 'country-brief-overlay active';
+      brief.innerHTML = '<button class="cb-close">Close Country</button>';
+      document.body.prepend(brief);
+    });
+    await page.keyboard.press('Escape');
+    expect(await page.locator('.cb-close').evaluate(el => el === document.activeElement), 'country focus').toBe(true);
+  });
+
+  test('rejects detached member', async ({ page, baseURL }) => {
+    const { probe, rows, overlay } = await openDetails(page, baseURL!);
+    await rows.first().evaluate((row: HTMLButtonElement) => { document.body.append(row); row.click(); });
+    expect(await probe.evaluate(f => f.routes.length), 'detached routes').toBe(0);
+    expect(await overlay.count()).toBe(1);
+  });
+
+  for (const key of ['Enter', 'Escape']) test(`ignores repeated ${key}`, async ({ page, baseURL }) => {
+    const { overlay, rows, probe } = await openDetails(page, baseURL!);
+    const canceled = await rows.first().evaluate((row: HTMLButtonElement, key) => {
+      row.focus();
+      return !row.dispatchEvent(new KeyboardEvent('keydown', { key, repeat: true, bubbles: true, cancelable: true }));
+    }, key);
+    expect(await overlay.count(), 'held dialog').toBe(1);
+    expect(canceled, 'held key blocked').toBe(true);
+    expect(await probe.evaluate(f => f.routes.length)).toBe(0);
+  });
+
+  test('yields to palette', async ({ page, baseURL }) => {
+    const { overlay, probe, rows } = await openDetails(page, baseURL!);
+    const tab = await page.evaluate(() => {
+      const palette = document.createElement('div');
+      palette.className = 'cmdk-v2-overlay';
+      document.body.append(palette);
+      return document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Tab', shiftKey: true, bubbles: true, cancelable: true,
+      }));
+    });
+    await page.keyboard.press('Escape');
+    expect(await overlay.count(), 'covered dialog').toBe(1);
+    expect(tab, 'palette owns Tab').toBe(true);
+    await rows.first().evaluate((el: HTMLButtonElement) => el.click());
+    expect(await probe.evaluate(f => f.routes.length), 'covered routes').toBe(0);
+    await page.locator('.cmdk-v2-overlay').evaluate(el => { (el as HTMLElement).hidden = true; });
+    await page.keyboard.press('Escape');
+    expect(await overlay.count()).toBe(0);
+  });
+});

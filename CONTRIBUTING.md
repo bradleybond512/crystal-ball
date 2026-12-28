@@ -10,6 +10,7 @@ The project is easiest to work in if you preserve three traits:
 
 ## Before You Start
 
+- Read [AGENTS.md](AGENTS.md) for task claims, scope, risk classification and agent review.
 - Read [README.md](README.md) for the current product and command overview.
 - Read [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) for the docs map.
 - If you are changing security-sensitive behavior, read [SECURITY.md](SECURITY.md).
@@ -17,7 +18,8 @@ The project is easiest to work in if you preserve three traits:
 
 ## Setup
 
-For most frontend and docs work:
+The root project requires Node.js 22.x (see the engines field in
+[package.json](package.json)). For most frontend and docs work:
 
 ```bash
 npm ci
@@ -117,6 +119,16 @@ When adding a new endpoint, follow [docs/ADDING_ENDPOINTS.md](docs/ADDING_ENDPOI
 
 ## Pull Requests
 
+Start from the current canonical main branch in a fresh feature branch. External
+contributors can work in a fork and open a PR targeting main without write
+access to the canonical remote. Follow the task-claim rules in
+[AGENTS.md](AGENTS.md): check the roadmap and claim an ACC or UX task in a draft
+PR before implementing the corresponding prediction or UI work. Keep claims
+and completion evidence in the relevant tracker as required. Discuss unclaimed
+or ambiguous work with a maintainer first. High-assurance changes require
+human design approval before implementation; scope those changes with the
+maintainer.
+
 Before opening a PR:
 
 1. Run the checks that cover your change.
@@ -128,8 +140,47 @@ In your PR description, include:
 
 - What changed
 - Why it changed
-- How you verified it
-- Any follow-up work or risks
+- The exact commit SHA tested, commands run, and results (including failures or
+  skips); distinguish local, hosted CI, and manual/native checks
+- Any follow-up work, risks, or checks you could not perform
+
+Use local or preview evidence from your change, not an existing production
+deployment as proof of an unmerged change. Redact credentials, private
+configuration, personal data, and sensitive logs or screenshots. Report
+vulnerabilities privately using [SECURITY.md](SECURITY.md).
+
+### Cross-agent review
+
+Disclose AI-assisted work and follow the branch and reviewer conventions in
+[AGENTS.md](AGENTS.md). The
+[cross-agent review workflow](.github/workflows/cross-agent-review.yml) requires
+independent review for agent branches: Codex Sol (medium reasoning) reviews
+Claude branches; Claude Sonnet (medium effort) reviews Codex branches; either
+allowed reviewer can review Copilot branches. A reviewer must examine the
+exact code commit, not just the PR description. The current accepted model
+rules are in [the verdict verifier](scripts/verify-review-verdict.mjs).
+
+For a genuine review with zero blocking findings, use the verifier's
+`--record` command documented in AGENTS.md to record the actual reviewer
+conclusion as a separate receipt commit pinned to the reviewed code SHA.
+Do not fabricate conclusions, use self-review, or rename an agent branch
+to evade the gate. Any subsequent code change requires fresh review.
+The optional CI-side Codex review path is available only to eligible
+same-repository branches with the maintainer's configured CI credentials;
+forks must not rely on those credentials.
+
+If you cannot run the required reviewer or record a valid receipt, open or
+leave the PR as a draft and state what is missing. A maintainer can arrange
+an authentic independent review and coordinate the reviewed receipt or
+a maintainer-owned delivery branch with a fresh review of its exact tip. Do not share private credentials,
+invent evidence, or bypass failing checks. Local receipt validation does not
+by itself authenticate the reviewer independently; the review must have
+actually happened.
+
+Maintainers handle protected closeout after the reviewed branch and required
+checks are ready. The stock [closeout script](scripts/pr-closeout.sh) requires
+the exact verified tip on the canonical remote plus authority to arm auto-merge;
+an external fork contributor should hand off rather than try to merge the PR.
 
 ## Coding Expectations
 

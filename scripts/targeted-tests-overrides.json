@@ -1320,8 +1320,11 @@
     "test:domain-retirement"
   ],
   "server/crystalball/news/v1/_shared.ts": [
-    "test:domain-retirement"
+    "test:domain-retirement",
+    "test:ollama-reasoning"
   ],
+  "server/crystalball/news/v1/summarize-article.ts": ["test:ollama-reasoning"],
+  "tests/ollama-reasoning-gate.test.mts": ["test:ollama-reasoning"],
   "src-tauri/sidecar/local-api-server.test.mjs": [
     "test:domain-retirement"
   ],

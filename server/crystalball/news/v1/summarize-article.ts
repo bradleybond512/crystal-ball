@@ -10,7 +10,7 @@ import {
   deduplicateHeadlines,
   buildArticlePrompts,
   getProviderCredentials,
-  isOllamaBackend,
+  ollamaAcceptsReasoningNone,
   getCacheKey,
 } from './_shared';
 import { CHROME_UA } from '../../../_shared/constants';
@@ -114,7 +114,7 @@ export async function summarizeArticle(
  temperature: 0.3,
  max_tokens: 100,
  top_p: 0.9,
- ...(provider === 'ollama' && await isOllamaBackend(apiUrl) ? { reasoning_effort: 'none' } : {}),
+ ...(provider === 'ollama' && await ollamaAcceptsReasoningNone(apiUrl, providerHeaders) ? { reasoning_effort: 'none' } : {}),
  ...extraBody,
  });
 

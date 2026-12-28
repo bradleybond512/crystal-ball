@@ -6341,7 +6341,7 @@ async function handleOllamaStream(requestUrl, req, res, context) {
  ],
  temperature: 0.3,
  max_tokens: 150,
- ...((await isOllamaBackend(ollamaBaseUrl)) ? { reasoning_effort: 'none' } : {}),
+ ...((await ollamaAcceptsReasoningNone(ollamaBaseUrl)) ? { reasoning_effort: 'none' } : {}),
  stream: true,
   });
 
@@ -6453,22 +6453,46 @@ let groqBudgetDay = '';
 // Generic non-streaming intel generation. Accepts { prompt, system?, maxTokens?,
 // temperature? } and returns { response, model } from OLLAMA_API_URL (any
 // OpenAI-compatible local endpoint, e.g. LM Studio at http://localhost:1234).
-// Ollama-only endpoint; LM Studio and other OpenAI-compatible servers 404 it.
-// Gates `reasoning_effort` so non-Ollama backends get an unchanged request body.
-const ollamaBackendCache = new Map();
-async function isOllamaBackend(baseUrl) {
+// Gates `reasoning_effort: 'none'` so only backends known to accept it get it.
+// /api/version is Ollama-only (LM Studio and other OpenAI-compatible servers
+// 404 it), and Ollama before 0.12.4 rejects "none" with HTTP 400. Only
+// definitive answers are cached, and only for a TTL: auth failures, 5xx,
+// timeouts and network errors are retried on the next request.
+const REASONING_NONE_MIN_OLLAMA = [0, 12, 4];
+const OLLAMA_PROBE_TTL_MS = 5 * 60_000;
+const ollamaProbeCache = new Map();
+
+export function ollamaVersionAcceptsReasoningNone(version) {
+  const m = String(version).trim().match(/^v?(\d+)\.(\d+)\.(\d+)/);
+  if (!m) return false;
+  const parts = [Number(m[1]), Number(m[2]), Number(m[3])];
+  for (let i = 0; i < 3; i++) {
+    if (parts[i] !== REASONING_NONE_MIN_OLLAMA[i]) return parts[i] > REASONING_NONE_MIN_OLLAMA[i];
+  }
+  return true;
+}
+
+async function ollamaAcceptsReasoningNone(baseUrl) {
   let key;
   try { key = new URL(baseUrl).origin; } catch { return false; }
-  if (ollamaBackendCache.has(key)) return ollamaBackendCache.get(key);
+  const cached = ollamaProbeCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.accepts;
+  let accepts;
   try {
     const r = await fetch(new URL('/api/version', key).toString(), { signal: AbortSignal.timeout(2000) });
-    const j = r.ok ? await r.json().catch(() => null) : null;
-    const isOllama = typeof j?.version === 'string';
-    ollamaBackendCache.set(key, isOllama);
-    return isOllama;
+    if (r.ok) {
+      const j = await r.json().catch(() => null);
+      accepts = typeof j?.version === 'string' && ollamaVersionAcceptsReasoningNone(j.version);
+    } else if (r.status === 404) {
+      accepts = false;
+    } else {
+      return false;
+    }
   } catch {
     return false;
   }
+  ollamaProbeCache.set(key, { accepts, expiresAt: Date.now() + OLLAMA_PROBE_TTL_MS });
+  return accepts;
 }
 
 async function callChatCompletion(apiUrl, model, messages, maxTokens, temperature, authHeader, timeoutMs, extraBody = {}) {
@@ -6558,7 +6582,7 @@ async function handleIntelGenerate(req, res, context) {
     try {
       const m = await resolveLocalModel(base);
       response = await callChatCompletion(localUrl, m, messages, maxTokens, temperature, null, 60_000,
-        (await isOllamaBackend(base)) ? { reasoning_effort: 'none' } : {});
+        (await ollamaAcceptsReasoningNone(base)) ? { reasoning_effort: 'none' } : {});
       model = m;
       break;
     } catch (localError) {

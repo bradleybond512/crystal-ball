@@ -85,6 +85,11 @@ export class SavedPlaceModal {
 
  this.escapeHandler = (e: KeyboardEvent) => {
  if (!this.overlay.classList.contains('active')) return;
+ if (e.key === 'Enter' && e.repeat && e.target instanceof HTMLElement
+   && this.overlay.contains(e.target) && e.target.matches('[data-action="pick-map"], [data-action="pick-cancel"]')) {
+ e.preventDefault();
+ return;
+ }
  if (e.key === 'Escape' && document.querySelector('.cmdk-v2-overlay:not([hidden])')) {
  e.preventDefault();
  return;
@@ -185,7 +190,7 @@ export class SavedPlaceModal {
 
   public close(): void {
  const closingCurrentLocationConversion = this.currentLocationConversion;
- if (this.pickModeActive) this.exitPickMode();
+ if (this.pickModeActive) this.exitPickMode(false);
  this.overlay.classList.remove('active');
  window.removeEventListener('keydown', this.escapeHandler, true);
  if (this.searchDebounce) clearTimeout(this.searchDebounce);
@@ -202,11 +207,15 @@ export class SavedPlaceModal {
  if (closingCurrentLocationConversion) this.render();
   }
 
+  private focusControl(control: HTMLElement | null): void {
+ if (!control?.isConnected || !this.overlay.contains(control) || !this.overlay.classList.contains('active')) return;
+ if (document.querySelector('.cmdk-v2-overlay:not([hidden])')) return;
+ control.focus();
+  }
+
   private focusNameField(): void {
- requestAnimationFrame(() => {
  const nameInput = this.overlay.querySelector<HTMLInputElement>('[data-field="name"]');
- nameInput?.focus();
- });
+ requestAnimationFrame(() => this.focusControl(nameInput));
   }
 
   private render(): void {
@@ -663,6 +672,7 @@ export class SavedPlaceModal {
  this.pickModeActive = true;
  this.render();
  this.overlay.classList.add('spm-pick-mode');
+ this.focusControl(this.overlay.querySelector('[data-action="pick-cancel"]'));
  this.options.onPickLocationMode(true, (lat, lon) => {
  this.formState.lat = lat.toFixed(6);
  this.formState.lon = lon.toFixed(6);
@@ -671,11 +681,12 @@ export class SavedPlaceModal {
  });
   }
 
-  private exitPickMode(): void {
+  private exitPickMode(restoreFocus = true): void {
  this.pickModeActive = false;
  this.overlay.classList.remove('spm-pick-mode');
  this.options.onPickLocationMode(false, null);
  this.render();
+ if (restoreFocus) this.focusControl(this.overlay.querySelector('[data-action="pick-map"]'));
   }
 
   private async tryAutoName(lat: number, lon: number): Promise<void> {

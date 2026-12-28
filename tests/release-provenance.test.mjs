@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile, symlink, link } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile, symlink, link, mkdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { verifyReleaseProvenance, createGithubReleaseReader } from '../scripts/release-provenance.mjs';
@@ -305,4 +305,145 @@ test('rejects noncanonical duplicate-key bytes even when independently supplied 
     Object.assign(assets[0], { size: f.localManifest.length, digest: 'sha256:' + sha(f.localManifest) });
   }
   await assert.rejects(verify(f), /noncanonical/);
+});
+
+test('actual GitHub command wrapper has fixed executable, GET-only bounded transport and complete verify argv', async t => {
+  // Red safely before the adapter has a spawn seam. Never call real gh here.
+  const source = await readFile(new URL('../scripts/release-provenance.mjs', import.meta.url), 'utf8');
+  assert.match(source, /dependencies\.spawn/);
+  const dir = await mkdtemp(path.join(tmpdir(), 'release-provenance-wrapper-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const f = fixture();
+  await writeFile(path.join(dir, manifestName), f.localManifest);
+  await writeFile(path.join(dir, f.expected.assets[0].name), 'synthetic mac fixture, not an executable');
+  await writeFile(path.join(dir, f.expected.assets[1].name), 'synthetic linux fixture, not an executable');
+  const commands = [];
+  const base = 'repos/' + repo;
+  const metadata = new Map([
+    [base, f.snapshot.repository],
+    [base + '/git/ref/tags/' + tag, f.snapshot.tagRef],
+    [base + '/git/tags/' + tagObject, f.snapshot.tag],
+    [base + '/actions/runs/202', f.snapshot.run],
+    [base + '/releases/303', f.snapshot.release],
+    [base + '/releases/303/assets?per_page=100', f.snapshot.assets],
+  ]);
+  const approved = [f.expected.manifest, ...f.expected.assets];
+  const reader = createGithubReleaseReader(f.expected, dir, {
+    platform: 'darwin',
+    fileExists: executable => executable === '/opt/homebrew/bin/gh',
+    spawn: (executable, args, options) => {
+      commands.push([...args]);
+      assert.equal(executable, '/opt/homebrew/bin/gh');
+      assert.equal(options.shell, false);
+      assert.deepEqual(options.stdio, ['ignore', 'pipe', 'pipe']);
+      assert.equal(options.timeout, 90_000);
+      assert.equal(Object.hasOwn(options, 'env'), false);
+      let stdout;
+      if (args[0] === 'api') {
+        assert.deepEqual(args.slice(0, 5), ['api', '--hostname', 'github.com', '--method', 'GET']);
+        const endpoint = args[5];
+        if (endpoint === base + '/releases/assets/10') {
+          assert.deepEqual(args.slice(6), ['--header', 'Accept: application/octet-stream']);
+          assert.equal(options.maxBuffer, 256 * 1024);
+          stdout = f.uploadedManifest;
+        } else {
+          assert.equal(args.length, 6);
+          assert.equal(options.maxBuffer, 2 * 1024 * 1024);
+          assert.ok(metadata.has(endpoint), 'unexpected metadata endpoint');
+          stdout = Buffer.from(JSON.stringify(metadata.get(endpoint)));
+        }
+      } else {
+        assert.deepEqual(args.slice(0, 2), ['attestation', 'verify']);
+        const asset = approved.find(candidate => path.basename(args[2]) === candidate.name);
+        assert.ok(asset);
+        assert.equal(options.maxBuffer, 8 * 1024 * 1024);
+        assert.deepEqual(args.slice(3), ['--hostname', 'github.com', '--repo', repo,
+          '--signer-workflow', repo + '/' + workflow, '--source-digest', commit, '--source-ref', ref,
+          '--predicate-type', 'https://slsa.dev/provenance/v1', '--cert-oidc-issuer',
+          'https://token.actions.githubusercontent.com', '--deny-self-hosted-runners', '--format', 'json']);
+        stdout = Buffer.from(JSON.stringify(f.attest(asset)));
+      }
+      return { status: 0, signal: null, stdout, stderr: Buffer.alloc(0) };
+    },
+  });
+  await verifyReleaseProvenance(f.expected, reader);
+  assert.equal(commands.filter(args => args[0] === 'api').length, 13);
+  assert.equal(commands.filter(args => args[0] === 'attestation').length, 3);
+  assert.deepEqual(commands.filter(args => args[0] === 'api' && args[5].includes('/releases/assets/')).map(args => args[5]),
+    [base + '/releases/assets/10']);
+});
+
+test('actual command wrapper fails closed on missing binary, command or JSON failure', async () => {
+  const source = await readFile(new URL('../scripts/release-provenance.mjs', import.meta.url), 'utf8');
+  assert.match(source, /dependencies\.spawn/);
+  const f = fixture();
+  const directory = '/fictional/approved-directory';
+  for (const bad of [
+    { status: 1, signal: null, stdout: Buffer.from('{}') },
+    { status: 0, signal: 'SIGTERM', stdout: Buffer.from('{}') },
+    { status: 0, signal: null, error: Error('synthetic timeout'), stdout: Buffer.from('{}') },
+    { status: 0, signal: null, stdout: 'not a buffer' },
+  ]) {
+    const reader = createGithubReleaseReader(f.expected, directory, {
+      platform: 'linux',
+      fileExists: binary => binary === '/usr/bin/gh',
+      spawn: binary => { assert.equal(binary, '/usr/bin/gh'); return bad; },
+    });
+    await assert.rejects(reader.observe(), /GitHub read-only command failed/);
+  }
+  const invalid = createGithubReleaseReader(f.expected, directory, {
+    platform: 'linux', fileExists: binary => binary === '/usr/bin/gh',
+    spawn: () => ({ status: 0, signal: null, stdout: Buffer.from('invalid JSON') }),
+  });
+  await assert.rejects(verifyReleaseProvenance(f.expected, invalid), /observation failed/);
+  const reader = createGithubReleaseReader(f.expected, directory, {
+    fileExists: () => false, spawn: () => { throw new Error('must not spawn'); },
+  });
+  await assert.rejects(verifyReleaseProvenance(f.expected, reader), /observation failed/);
+});
+
+test('bounded local candidate refuses zero length, oversized, missing, nonregular and redirected directory', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'release-provenance-bounds-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const f = fixture();
+  const asset = f.expected.assets[0];
+  const member = path.join(dir, asset.name);
+  const create = root => createGithubReleaseReader(f.expected, root, {
+    api: async () => { throw new Error('offline'); },
+    attestation: async () => { throw new Error('offline'); },
+  });
+  const reader = create(dir);
+  await assert.rejects(reader.readLocalAsset(asset)); // no file
+  await mkdir(member);
+  await assert.rejects(reader.readLocalAsset(asset), /regular/);
+  await rm(member, { recursive: true });
+  await writeFile(member, '');
+  await assert.rejects(reader.readLocalAsset(asset), /regular/);
+  await writeFile(member, Buffer.alloc(asset.size + 1));
+  await assert.rejects(reader.readLocalAsset(asset), /regular/);
+  await writeFile(member, Buffer.alloc(asset.size));
+  assert.notEqual((await reader.readLocalAsset(asset)).sha256, asset.sha256);
+  const linkRoot = path.join(dir, 'redirected-root');
+  await symlink(dir, linkRoot);
+  await assert.rejects(create(linkRoot).readLocalAsset(asset), /directory/);
+  assert.throws(() => create('relative/path'), /absolute/);
+});
+
+test('attestation evidence cannot combine certificate from one entry with subject from another', async () => {
+  const f = fixture(); const good = f.attest;
+  f.attest = asset => {
+    const wrongSubject = good(asset)[0];
+    wrongSubject.verificationResult.statement.subject[0].digest.sha256 = 'f'.repeat(64);
+    const wrongSigner = good(asset)[0];
+    wrongSigner.verificationResult.signature.certificate.sourceRepositoryDigest = 'c'.repeat(40);
+    return [wrongSubject, wrongSigner];
+  };
+  await assert.rejects(verify(f), /attestation/);
+});
+
+test('offered and withheld platform labels exhaust the current desktop workflow matrix', async () => {
+  const result = await verify(fixture());
+  const workflowSource = await readFile(new URL('../.github/workflows/build-desktop.yml', import.meta.url), 'utf8');
+  const labels = [...workflowSource.matchAll(/^\s+label: '([^']+)'$/gm)].map(match => match[1]).sort();
+  assert.deepEqual([...result.platforms, ...result.withheldPlatforms].sort(), labels);
 });

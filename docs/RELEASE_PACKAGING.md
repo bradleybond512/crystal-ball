@@ -427,9 +427,11 @@ state, rejecting missing, extra or canonically ambiguous entries. It queries
 the exact annotated tag object, peeled commit, workflow and release metadata
 twice to detect changes during verification.
 
-The existing authenticated GitHub CLI is used read-only from a standard fixed
-installation path; no token values are read or passed by the verifier. Its
-attestation command checks each already-present local candidate file, including
+The existing trusted, authenticated GitHub CLI is used read-only from a standard
+fixed installation path. Its child process inherits the normal local environment
+and GitHub CLI configuration; the verifier itself does not inspect token values
+or pass them as explicit arguments. Use a trusted CLI installation and environment.
+Its attestation command checks each already-present local candidate file, including
 the manifest, with the exact repository, workflow, source commit, ref and
 provenance predicate constraints. The verifier additionally requires the
 verified certificate source/repository ID, workflow and run-attempt identity,

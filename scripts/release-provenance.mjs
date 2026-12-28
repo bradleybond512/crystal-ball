@@ -265,18 +265,23 @@ export async function verifyReleaseProvenance(expected, readers) {
   };
 }
 
-function runGh(args, maxBuffer) {
-  const supportedPaths = process.platform === 'darwin'
+function createGhRunner(dependencies) {
+  const spawn = dependencies.spawn ?? spawnSync;
+  const fileExists = dependencies.fileExists ?? existsSync;
+  const platform = dependencies.platform ?? process.platform;
+  const supportedPaths = platform === 'darwin'
     ? ['/opt/homebrew/bin/gh', '/usr/local/bin/gh', '/usr/bin/gh']
     : ['/usr/bin/gh', '/usr/local/bin/gh'];
-  const executable = supportedPaths.find(candidate => existsSync(candidate));
-  requireEvidence(executable, 'trusted installed GitHub CLI unavailable');
-  const result = spawnSync(executable, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], timeout: 90_000, maxBuffer });
-  requireEvidence(!result.error && !result.signal && result.status === 0 && Buffer.isBuffer(result.stdout), 'GitHub read-only command failed');
-  return result.stdout;
+  return (args, maxBuffer) => {
+    const executable = supportedPaths.find(candidate => fileExists(candidate));
+    requireEvidence(executable, 'trusted installed GitHub CLI unavailable');
+    const result = spawn(executable, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], timeout: 90_000, maxBuffer });
+    requireEvidence(!result.error && !result.signal && result.status === 0 && Buffer.isBuffer(result.stdout), 'GitHub read-only command failed');
+    return result.stdout;
+  };
 }
 
-function api(endpoint, { binary = false } = {}) {
+function api(runGh, endpoint, { binary = false } = {}) {
   const args = ['api', '--hostname', 'github.com', '--method', 'GET', endpoint];
   if (binary) args.push('--header', 'Accept: application/octet-stream');
   const bytes = runGh(args, binary ? MAX_MANIFEST : 2 * 1024 * 1024);
@@ -327,7 +332,7 @@ async function localEvidence(root, asset, includeBytes = false) {
   return readRegularFile(await candidatePath(root, asset), asset.size, includeBytes);
 }
 
-async function attestation(root, asset, args) {
+async function attestation(runGh, root, asset, args) {
   const before = await localEvidence(root, asset);
   requireEvidence(before.size === asset.size && before.sha256 === asset.sha256, 'local asset changed before attestation');
   const file = await candidatePath(root, asset);
@@ -340,9 +345,10 @@ async function attestation(root, asset, args) {
 export function createGithubReleaseReader(expected, root, dependencies = {}) {
   const e = assertExpected(expected);
   requireEvidence(typeof root === 'string' && path.isAbsolute(root), 'explicit absolute candidate directory required');
-  const request = dependencies.api ?? api;
+  const runGh = createGhRunner(dependencies);
+  const request = dependencies.api ?? ((endpoint, options) => api(runGh, endpoint, options));
   const readLocal = dependencies.localEvidence ?? localEvidence;
-  const verify = dependencies.attestation ?? attestation;
+  const verify = dependencies.attestation ?? ((directory, asset, args) => attestation(runGh, directory, asset, args));
   const base = 'repos/' + e.repo;
   const args = ['--hostname', 'github.com', '--repo', e.repo, '--signer-workflow', e.repo + '/' + WORKFLOW,
     '--source-digest', e.commitSha, '--source-ref', e.run.sourceRef, '--predicate-type', PREDICATE,

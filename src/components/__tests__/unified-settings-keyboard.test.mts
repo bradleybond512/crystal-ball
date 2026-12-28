@@ -94,6 +94,22 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+test('Settings describes optional usage events and the installation ID without implying anonymity', () => {
+  const { settings, overlay } = mount();
+  settings.open();
+  overlay.querySelector<HTMLButtonElement>('[data-tab="general"]')!.click();
+  const toggle = overlay.querySelector<HTMLInputElement>('#us-analytics-consent')!;
+  const label = overlay.querySelector('#us-analytics-consent-label')!;
+  const description = overlay.querySelector('#us-analytics-consent-desc')!;
+  assert.equal(toggle.type, 'checkbox');
+  assert.equal(toggle.checked, false);
+  assert.equal(toggle.getAttribute('aria-labelledby'), label.id);
+  assert.equal(toggle.getAttribute('aria-describedby'), description.id);
+  assert.equal(label.textContent, 'Share optional usage analytics');
+  assert.equal(description.textContent, 'Configured analytics services may receive limited usage events. PostHog uses a random installation ID. Off by default.');
+  assert.doesNotMatch(`${label.textContent} ${description.textContent}`, /anonymous|aggregate counts|no personal data|no key names/i);
+});
+
 test('Help credits World Monitor and retains the Crystal Ball source and license links', () => {
   const { settings, overlay } = mount();
   settings.open();

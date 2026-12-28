@@ -77,20 +77,23 @@ export class AlertTimeline {
       const agoLabel = `${formatDurationMinutes(agoMin)} ago`;
       bar.title = b.count === 0 ? `${agoLabel}: quiet` : `${agoLabel}: ${b.count} alerts`;
       if (b.count > 0) {
-        bar.addEventListener('click', (ev) => { ev.stopPropagation(); this.showDropdown(bar, b.items); });
+        bar.addEventListener('click', (ev) => { ev.stopPropagation(); this.showDropdown(b.items); });
       }
       strip.append(bar);
     }
     this.element.append(strip);
   }
 
-  private showDropdown(anchor: HTMLElement, items: UnifiedAlert[]): void {
+  private showDropdown(items: UnifiedAlert[]): void {
     this.openDropdown?.remove();
     const dd = document.createElement('div');
     dd.className = 'at-dropdown';
-    const rect = anchor.getBoundingClientRect();
-    dd.style.left = `${Math.max(8, rect.left - 100)}px`;
-    dd.style.top = `${rect.bottom + 4}px`;
+    const bottom = window.innerHeight - this.element.getBoundingClientRect().top + 4;
+    dd.style.bottom = `${bottom}px`;
+    dd.style.right = '12px';
+    dd.style.maxWidth = 'min(360px, 100vw - 24px)';
+    dd.style.maxHeight = `min(300px, 100dvh - ${bottom + 8}px)`;
+    dd.style.overflowWrap = 'anywhere';
     for (const a of items) {
       const row = document.createElement('div');
       row.className = `at-row at-row-${a.severity}`;

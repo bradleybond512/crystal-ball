@@ -86,6 +86,7 @@ export class CountryBriefPage {
   constructor() {
  this.overlay = document.createElement('div');
  this.overlay.className = 'country-brief-overlay';
+ this.overlay.setAttribute('inert', '');
  document.body.append(this.overlay);
 
  this.overlay.addEventListener('click', (e) => {
@@ -275,6 +276,7 @@ export class CountryBriefPage {
  </div>`;
  this.overlay.querySelector('.cb-close')?.addEventListener('click', () => this.hide());
  this.overlay.classList.add('active');
+ this.overlay.removeAttribute('inert');
   }
 
   public get signal(): AbortSignal {
@@ -485,6 +487,7 @@ export class CountryBriefPage {
  this.overlay.addEventListener('click', this.boundCitationClick);
 
  this.overlay.classList.add('active');
+ this.overlay.removeAttribute('inert');
  this.refreshConsequences();
  void this.loadCountryEnrichment(code, country);
   }
@@ -845,6 +848,7 @@ export class CountryBriefPage {
   public hide(): void {
  this.abortController.abort();
  this.overlay.classList.remove('active');
+ this.overlay.setAttribute('inert', '');
  this.currentCode = null;
  this.currentName = null;
  this.onCloseCallback?.();

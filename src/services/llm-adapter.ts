@@ -288,6 +288,7 @@ async function tryLocalDirect(prompt: string, options: LlmOptions): Promise<LlmR
         model,
         prompt: options.system ? `${options.system}\n\n${prompt}` : prompt,
         stream: false,
+        think: false,
         options: { num_predict: options.maxTokens ?? 400 },
       }),
       signal,

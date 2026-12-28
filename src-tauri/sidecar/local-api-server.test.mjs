@@ -17,6 +17,7 @@ import {
   cmeSubfeedUsable,
   kpSubfeedUsable,
   normalizeKpPoints,
+  ollamaVersionAcceptsReasoningNone,
   openMeteoForecastTtlMs,
   parseGfzKp,
   readLittleSnitchSnapshot,
@@ -4774,4 +4775,121 @@ test('validation rejects machine-local bearer before any provider request',async
  const response=await fetch(`http://127.0.0.1:${port}/api/local-validate-secret`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer wrong-machine-token'},body:JSON.stringify({key:'GROQ_API_KEY',value:'synthetic-secret-canary'})});
  assert.equal(response.status,401);assert.deepEqual(await response.json(),{error:'Unauthorized'});assert.equal(count,0);
  });}finally{restoreHttps();}
+});
+
+// versionReplies: one entry per /api/version probe; the last repeats.
+// Each entry is { status, body }, 'drop' (close the socket), 'malformed'
+// (truncated JSON) or 'stall' (200 whose body never finishes).
+async function runOllamaStreamAgainstFakeBackend({ versionReplies, requests = 1 }) {
+  const chatBodies = [];
+  let probes = 0;
+  const backend = createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      if (req.url === '/api/version') {
+        const reply = versionReplies[Math.min(probes, versionReplies.length - 1)];
+        probes++;
+        if (reply === 'drop') { req.socket.destroy(); return; }
+        if (reply === 'malformed') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"version":'); return; }
+        if (reply === 'stall') { res.writeHead(200, { 'content-type': 'application/json' }); res.write('{"version":"0.4'); return; }
+        res.writeHead(reply.status, { 'content-type': 'application/json' });
+        res.end(reply.body === undefined ? '' : JSON.stringify(reply.body));
+        return;
+      }
+      if (req.url === '/v1/chat/completions' && req.method === 'POST') {
+        chatBodies.push(JSON.parse(Buffer.concat(chunks).toString()));
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.end('data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n');
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+  });
+  const backendPort = await listen(backend);
+  const saved = { url: process.env.OLLAMA_API_URL, model: process.env.OLLAMA_MODEL };
+  process.env.OLLAMA_API_URL = `http://127.0.0.1:${backendPort}`;
+  process.env.OLLAMA_MODEL = 'gemma4:12b';
+  const app = await createLocalApiServer({ port: 0, logger: { log() {}, warn() {}, error() {} } });
+  const { port } = await app.start();
+  try {
+    for (let i = 0; i < requests; i++) {
+      const response = await authFetch(`http://127.0.0.1:${port}/api/ollama-stream`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ headlines: ['Test headline'] }),
+      });
+      assert.match(await response.text(), /"token":"ok"/);
+    }
+    return { chatBodies, probes };
+  } finally {
+    await app.close();
+    await new Promise((resolve) => { backend.close(resolve); backend.closeAllConnections(); });
+    for (const [k, v] of [['OLLAMA_API_URL', saved.url], ['OLLAMA_MODEL', saved.model]]) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  }
+}
+
+const ollamaVersion = (version) => ({ status: 200, body: { version } });
+
+test('ollamaVersionAcceptsReasoningNone requires Ollama 0.12.4 or newer', () => {
+  for (const v of ['0.12.4', '0.12.10', '0.13.0', '1.0.0', 'v0.40.25', '0.13.0-rc1']) {
+    assert.equal(ollamaVersionAcceptsReasoningNone(v), true, v);
+  }
+  for (const v of ['0.12.3', '0.12.0', '0.11.99', '0.0.0', '0.12.4-rc1']) {
+    assert.equal(ollamaVersionAcceptsReasoningNone(v), false, v);
+  }
+  for (const v of ['0.12.4junk', '0.12', 'dev', '', 'abc']) {
+    assert.equal(ollamaVersionAcceptsReasoningNone(v), null, v);
+  }
+});
+
+test('ollama-stream disables thinking on Ollama versions that accept reasoning_effort none', async () => {
+  const { chatBodies } = await runOllamaStreamAgainstFakeBackend({ versionReplies: [ollamaVersion('0.12.4')] });
+  assert.equal(chatBodies[0].reasoning_effort, 'none');
+  assert.equal(chatBodies[0].model, 'gemma4:12b');
+  assert.equal(chatBodies[0].stream, true);
+  assert.equal('think' in chatBodies[0], false);
+});
+
+for (const version of ['0.12.0', '0.12.4-rc1']) {
+  test(`ollama-stream omits reasoning_effort on Ollama ${version}`, async () => {
+    const { chatBodies } = await runOllamaStreamAgainstFakeBackend({ versionReplies: [ollamaVersion(version)] });
+    assert.equal('reasoning_effort' in chatBodies[0], false);
+  });
+}
+
+test('ollama-stream sends an unchanged body to non-Ollama backends', async () => {
+  const { chatBodies, probes } = await runOllamaStreamAgainstFakeBackend({ versionReplies: [{ status: 404 }], requests: 2 });
+  for (const body of chatBodies) {
+    assert.deepEqual(Object.keys(body).sort(), ['max_tokens', 'messages', 'model', 'stream', 'temperature']);
+  }
+  assert.equal(probes, 1, 'a definitive 404 is cached');
+});
+
+for (const [label, failure] of [
+  ['503', { status: 503 }],
+  ['401', { status: 401 }],
+  ['a dropped connection', 'drop'],
+  ['a malformed 200 body', 'malformed'],
+  ['a malformed version string', { status: 200, body: { version: '0.12.4junk' } }],
+  ['a body that stalls past the timeout', 'stall'],
+]) {
+  test(`ollama-stream retries the probe after ${label} instead of caching it`, async () => {
+    const { chatBodies, probes } = await runOllamaStreamAgainstFakeBackend({
+      versionReplies: [failure, ollamaVersion('0.40.25')],
+      requests: 2,
+    });
+    assert.equal('reasoning_effort' in chatBodies[0], false);
+    assert.equal(chatBodies[1].reasoning_effort, 'none');
+    assert.equal(probes, 2);
+  });
+}
+
+test('ollama-stream caches a successful probe', async () => {
+  const { chatBodies, probes } = await runOllamaStreamAgainstFakeBackend({ versionReplies: [ollamaVersion('0.40.25')], requests: 3 });
+  assert.equal(chatBodies.every((b) => b.reasoning_effort === 'none'), true);
+  assert.equal(probes, 1);
 });

@@ -150,6 +150,58 @@ export interface ProviderCredentials {
   extraBody?: Record<string, unknown>;
 }
 
+// Gates `reasoning_effort: 'none'` so only backends known to accept it get it.
+// /api/version is Ollama-only (LM Studio and other OpenAI-compatible servers
+// 404 it), and Ollama before 0.12.4 rejects "none" with HTTP 400. Only
+// definitive answers (a well-formed version, or 404) are cached, and only for
+// a TTL: auth failures, 5xx, timeouts, network errors and malformed or
+// truncated bodies are retried on the next request.
+const REASONING_NONE_MIN_OLLAMA: readonly [number, number, number] = [0, 12, 4];
+const OLLAMA_PROBE_TTL_MS = 5 * 60_000;
+const ollamaProbeCache = new Map<string, { accepts: boolean; expiresAt: number }>();
+
+// null = not a well-formed Ollama version, so the probe is inconclusive.
+// Prereleases of the minimum (e.g. 0.12.4-rc1) predate "none" support.
+export function ollamaVersionAcceptsReasoningNone(version: string): boolean | null {
+  const m = version.trim().match(/^v?(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$/);
+  if (!m) return null;
+  const parts = [Number(m[1]), Number(m[2]), Number(m[3])];
+  for (let i = 0; i < 3; i++) {
+    if (parts[i] !== REASONING_NONE_MIN_OLLAMA[i]) return parts[i]! > REASONING_NONE_MIN_OLLAMA[i]!;
+  }
+  return m[4] === undefined;
+}
+
+export function resetOllamaProbeCache(): void {
+  ollamaProbeCache.clear();
+}
+
+export async function ollamaAcceptsReasoningNone(apiUrl: string, headers: Record<string, string> = {}): Promise<boolean> {
+  let key: string;
+  try { key = new URL(apiUrl).origin; } catch { return false; }
+  const cached = ollamaProbeCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.accepts;
+  let accepts: boolean;
+  try {
+    const authHeaders: Record<string, string> = headers.Authorization ? { Authorization: headers.Authorization } : {};
+    const r = await fetch(new URL('/api/version', key).toString(), { headers: authHeaders, signal: AbortSignal.timeout(2000) });
+    if (r.ok) {
+      const j = await r.json() as { version?: unknown } | null;
+      const verdict = typeof j?.version === 'string' ? ollamaVersionAcceptsReasoningNone(j.version) : null;
+      if (verdict === null) return false;
+      accepts = verdict;
+    } else if (r.status === 404) {
+      accepts = false;
+    } else {
+      return false;
+    }
+  } catch {
+    return false;
+  }
+  ollamaProbeCache.set(key, { accepts, expiresAt: Date.now() + OLLAMA_PROBE_TTL_MS });
+  return accepts;
+}
+
 export function getProviderCredentials(provider: string): ProviderCredentials | null {
   if (provider === 'ollama') {
  const baseUrl = process.env.OLLAMA_API_URL;
@@ -165,7 +217,7 @@ export function getProviderCredentials(provider: string): ProviderCredentials | 
  apiUrl: new URL('/v1/chat/completions', baseUrl).toString(),
  model: process.env.OLLAMA_MODEL || 'llama3.1:8b',
  headers,
- extraBody: { think: false, max_tokens: ollamaMaxTokens },
+ extraBody: { max_tokens: ollamaMaxTokens },
  };
   }
 

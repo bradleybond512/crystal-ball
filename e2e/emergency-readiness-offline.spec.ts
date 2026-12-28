@@ -1690,3 +1690,141 @@ test('Sanctions deadline preserves replacement during abort', async ({ page, bas
   await expect(input).toHaveValue('Bravo');
   await expect(page.locator('tbody strong')).toHaveText('Bravo result');
 });
+
+async function unavailableSanctionsSearch(page: Page, baseURL: string, timeout = false) {
+  const controls = await sanctionsFixture(page, baseURL);
+  const { input, requests, fixture } = controls;
+  const retry = page.getByRole('button', { name: 'Retry search', exact: true });
+  const query = ' A & B ';
+  const path = '/api/sanctions/search?q=' + encodeURIComponent(query) + '&limit=50';
+  const globalRetries = await page.evaluateHandle(() => {
+    let count = 0;
+    document.addEventListener('cb:panel-retry', () => count++);
+    return () => count;
+  });
+  expect(await retry.count()).toBe(0);
+  await input.fill(query);
+  await input.evaluate((el: HTMLInputElement) => el.setSelectionRange(1, 4, 'backward'));
+  await page.clock.runFor(200);
+  expect(await requests()).toEqual([path]);
+  expect(await retry.count()).toBe(0);
+  if (timeout) await page.clock.fastForward(15_000);
+  else await fixture.evaluate(f => f.respond(new Response(null, { status: 503 })));
+  await page.clock.runFor(200);
+  expect(await retry.count(), 'retry offered').toBe(1);
+  expect(await retry.evaluate(el => el.matches('button[type=button]') && !el.closest('[role=status]'))).toBe(true);
+  return { ...controls, retry, path, query, globalRetries };
+}
+
+for (const method of ['Enter', 'Space', 'pointer']) {
+  test(`Sanctions retry via ${method}`, async ({ page, baseURL }) => {
+    const { input, retry, path, query, respond, requests, selection, globalRetries } = await unavailableSanctionsSearch(page, baseURL!);
+    await page.clock.fastForward(30_000);
+    expect(await requests()).toEqual([path]);
+    await expect(input).toBeFocused();
+    await input.press('Tab');
+    await expect(retry).toBeFocused();
+    if (method === 'pointer') await retry.click();
+    else await page.keyboard.press(method);
+    expect(await retry.count(), 'retry consumed').toBe(0);
+    expect(await input.evaluate(el => document.activeElement === el), 'retry returns focus').toBe(true);
+    expect(await selection()).toEqual([1, 4, 'backward']);
+    await expect(input).toHaveValue(query);
+    await page.clock.runFor(199);
+    expect(await requests()).toEqual([path]);
+    await page.clock.runFor(1);
+    expect((await requests())[1] === path, 'retry exact query').toBe(true);
+    await respond('Retried hit');
+    await page.clock.runFor(200);
+    expect(await page.locator('tbody strong').allTextContents()).toEqual(['Retried hit']);
+    expect(await retry.count()).toBe(0);
+    expect(await requests()).toEqual([path, path]);
+    expect(await globalRetries.evaluate(read => read())).toBe(0);
+  });
+}
+
+test('Sanctions retry gets a new deadline after timeout', async ({ page, baseURL }) => {
+  const { fixture, input, retry, requests, path, respond, release } = await unavailableSanctionsSearch(page, baseURL!, true);
+  await input.press('Enter');
+  await page.clock.runFor(200);
+  expect(await requests()).toEqual([path]);
+  await retry.press('Enter');
+  await page.clock.runFor(200);
+  expect(await requests()).toEqual([path, path]);
+  await respond('Expired hit');
+  await page.clock.fastForward(14_999);
+  expect(await fixture.evaluate(f => f.signal()!.aborted)).toBe(false);
+  expect(await retry.count()).toBe(0);
+  await page.clock.runFor(1);
+  expect(await fixture.evaluate(f => f.signal()!.aborted)).toBe(true);
+  await page.clock.runFor(200);
+  expect(await retry.count()).toBe(1);
+  await retry.press('Space');
+  await page.clock.runFor(200);
+  await fixture.evaluate(f => f.finishLate());
+  await release();
+  await page.clock.runFor(200);
+  expect(await retry.count()).toBe(0);
+  expect(await page.locator('.panel-empty').textContent()).toContain('No matches');
+  expect(await requests()).toEqual([path, path, path]);
+});
+
+for (const key of ['Enter', 'Space']) {
+  test(`Sanctions retry suppresses held ${key}`, async ({ page, baseURL }) => {
+    const { retry, requests } = await unavailableSanctionsSearch(page, baseURL!);
+    const suppressed = await retry.evaluate((el, key) => !el.dispatchEvent(new KeyboardEvent('keydown', {
+      bubbles: true, cancelable: true, repeat: true, key: key === 'Space' ? ' ' : key,
+    })), key);
+    expect(suppressed, 'repeat suppressed').toBe(true);
+    await page.clock.runFor(200);
+    expect(await requests()).toHaveLength(1);
+  });
+}
+
+test('Sanctions retry leaves unrelated focus alone', async ({ page, baseURL }) => {
+  const { retry, download, requests, path } = await unavailableSanctionsSearch(page, baseURL!);
+  await download.focus();
+  await retry.evaluate((el: HTMLButtonElement) => el.click());
+  expect(await download.evaluate(el => document.activeElement === el), 'external focus retained').toBe(true);
+  await page.clock.runFor(200);
+  expect(await requests()).toEqual([path, path]);
+});
+
+for (const reason of ['canceled', 'inactive', 'stale', 'destroyed', 'detached', 'changed draft']) {
+  test(`Sanctions retry ignores ${reason}`, async ({ page, baseURL }) => {
+    const { input, retry, fixture, tab, requests } = await unavailableSanctionsSearch(page, baseURL!);
+    const button = (await retry.elementHandle())!;
+    if (reason === 'inactive') await tab('Vessels').press('Enter');
+    if (reason === 'stale') {
+      await input.fill('New query');
+      await page.clock.runFor(200);
+      await fixture.evaluate(f => f.respond(new Response(null, { status: 502 })));
+      await page.clock.runFor(200);
+      await retry.evaluate((el, obsolete) => el.after(obsolete), button);
+    }
+    if (reason === 'destroyed') {
+      await fixture.evaluate(f => f.panel.destroy());
+      const canceled = await button.evaluate(el => !el.dispatchEvent(new KeyboardEvent('keydown', {
+        bubbles: true, cancelable: true, repeat: true, key: 'Enter',
+      })));
+      expect(canceled, 'destroyed button released').toBe(false);
+    }
+    if (reason === 'detached') await fixture.evaluate(f => f.panel.getElement().remove());
+    if (reason === 'changed draft') await input.evaluate((el: HTMLInputElement) => { el.value = 'Uncommitted'; });
+    if (reason === 'canceled') await button.evaluate(el => el.addEventListener('click', event => event.preventDefault()));
+    const before = (await requests()).length;
+    await button.evaluate((el: HTMLButtonElement) => el.click());
+    await page.clock.runFor(200);
+    expect((await requests()).length, 'retry requests').toBe(before);
+    if (reason === 'changed draft') await expect(input).toHaveValue('Uncommitted');
+  });
+}
+
+test('Sanctions retry leaves body focus alone', async ({ page, baseURL }) => {
+  const { input, retry, requests, path } = await unavailableSanctionsSearch(page, baseURL!);
+  await input.blur();
+  await retry.evaluate((el: HTMLButtonElement) => el.click());
+  expect(await page.evaluate(() => document.activeElement === document.body), 'external focus retained').toBe(true);
+  await page.clock.runFor(200);
+  expect(await requests()).toEqual([path, path]);
+});

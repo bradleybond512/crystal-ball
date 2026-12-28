@@ -1381,3 +1381,176 @@ for (const kind of ['vessels', 'aircraft'] as const) {
     expect(await requests()).toEqual(expected);
   });
 }
+
+async function restoredSanctions(page: Page, baseURL: string, kind: 'vessels' | 'aircraft', mode: 'native' | 'controlled' | 'absent') {
+  await blockOfflineRequests(page, baseURL);
+  await page.goto('/tests/runtime-harness.html');
+  const fixture = await page.evaluateHandle(async ({ kind, mode }) => {
+    const load = (path: string) => import(/* @vite-ignore */ path);
+    await load('/src/styles/base-layer.css');
+    const { SanctionsPanel } = await load('/src/components/SanctionsPanel.ts');
+    const grid = document.createElement('main');
+    grid.className = 'panels-grid';
+    document.body.replaceChildren(grid);
+    localStorage.setItem('cb:sanctions-tab', kind);
+    const requests: string[] = [];
+    window.fetch = async url => {
+      const { pathname, search } = new URL(String(url), location.href);
+      requests.push(pathname + search);
+      return Response.json({
+        [kind]: [{ name: 'Restored ' + kind, countries: [], programs: [] }],
+        meta: { entryCount: 41 },
+      });
+    };
+
+    // Hold observer deliveries across lifecycle changes, including callbacks queued before disconnect.
+    const observers = new Map<Element, Set<IntersectionObserverCallback>>();
+    class ControlledObserver {
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe(element: Element) {
+        if (!observers.has(element)) observers.set(element, new Set());
+        observers.get(element)!.add(this.callback);
+      }
+      disconnect() {
+        for (const callbacks of observers.values()) callbacks.delete(this.callback);
+      }
+    }
+    if (mode !== 'native') Object.defineProperty(window, 'IntersectionObserver', {
+      value: mode === 'controlled' ? ControlledObserver : undefined,
+    });
+    const panel = new SanctionsPanel();
+    const root: HTMLElement = panel.getElement();
+    if (mode === 'native') panel.hide();
+    grid.append(root);
+    const callbacks = () => Array.from(observers.get(root) ?? []);
+    const queued = callbacks();
+    const observe = (ratios: number[], stale = false) => {
+      const bounds = root.getBoundingClientRect();
+      const entries = ratios.map(ratio => ({
+        target: root, isIntersecting: ratio >= 0, intersectionRatio: Math.max(0, ratio),
+        time: performance.now(), boundingClientRect: bounds, rootBounds: null,
+        intersectionRect: ratio > 0 ? bounds : new DOMRect(),
+      }));
+      for (const callback of stale ? queued : callbacks()) callback(entries, {} as IntersectionObserver);
+    };
+    const background = (hidden: boolean) => {
+      Object.defineProperties(document, {
+        visibilityState: { configurable: true, value: hidden ? 'hidden' : 'visible' },
+        hidden: { configurable: true, value: hidden },
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    return { panel, root, grid, requests, observe, background, watching: () => callbacks().length };
+  }, { kind, mode });
+  return {
+    fixture,
+    requests: () => fixture.evaluate(f => f.requests),
+    selected: page.getByRole('tab', { name: kind === 'vessels' ? 'Vessels' : 'Aircraft' }),
+  };
+}
+
+for (const kind of ['vessels', 'aircraft'] as const) {
+  const expected = ['/api/sanctions/' + kind];
+  test(`Sanctions restore ${kind} when shown`, async ({ page, baseURL }) => {
+    const { fixture, requests, selected } = await restoredSanctions(page, baseURL!, kind, 'native');
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(await requests()).toEqual([]);
+    await expect(page.locator('.panel')).toBeHidden();
+    await fixture.evaluate(f => f.panel.show());
+    await expect.poll(async () => (await requests()).length, { message: 'shown list request count', timeout: 1800 }).toBe(1);
+    await expect(selected).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('tbody strong')).toHaveText('Restored ' + kind);
+    await expect(page.locator('.fires-footer')).toContainText('41 entries');
+    await expect(page.locator('.panel-count')).toHaveText(kind === 'vessels' ? '1' : '0');
+    await selected.press('Enter');
+    await page.getByRole('tab', { name: 'Search' }).press('Enter');
+    await expect(page.getByRole('searchbox')).toBeVisible();
+    await selected.press('Enter');
+    await expect(page.locator('tbody strong')).toHaveText('Restored ' + kind);
+    expect(await requests()).toEqual(expected);
+  });
+
+  test(`Sanctions restore ${kind} checks latest intersection`, async ({ page, baseURL }) => {
+    const { fixture, requests } = await restoredSanctions(page, baseURL!, kind, 'controlled');
+    await fixture.evaluate(f => f.observe([0]));
+    expect((await requests()).length, 'zero area request count').toBe(0);
+    await fixture.evaluate(f => f.observe([1, -1]));
+    expect((await requests()).length, 'latest negative request count').toBe(0);
+    await fixture.evaluate(f => f.observe([-1, 1]));
+    expect(await requests()).toEqual(expected);
+    await fixture.evaluate(f => { f.background(true); f.background(false); f.observe([1], true); });
+    expect(await fixture.evaluate(f => f.watching()), 'loaded list retained observers').toBe(1);
+    expect(await requests()).toEqual(expected);
+  });
+
+  test(`Sanctions restore ${kind} waits for foreground`, async ({ page, baseURL }) => {
+    const { fixture, requests } = await restoredSanctions(page, baseURL!, kind, 'controlled');
+    await fixture.evaluate(f => { f.background(true); f.observe([1], true); });
+    expect((await requests()).length, 'background request count').toBe(0);
+    await fixture.evaluate(f => { f.background(false); f.observe([1], true); });
+    expect((await requests()).length, 'stale foreground request count').toBe(0);
+    await fixture.evaluate(f => f.observe([1]));
+    expect((await requests()).length, 'foreground request count').toBe(1);
+    expect(await requests()).toEqual(expected);
+  });
+
+  test(`Sanctions restore ${kind} rejects stale visibility`, async ({ page, baseURL }) => {
+    const { fixture, requests } = await restoredSanctions(page, baseURL!, kind, 'controlled');
+    await fixture.evaluate(f => { f.root.remove(); f.observe([1]); });
+    expect((await requests()).length, 'detached request count').toBe(0);
+    await fixture.evaluate(f => { f.grid.append(f.root); f.panel.hide(); f.observe([1]); });
+    expect((await requests()).length, 'hidden request count').toBe(0);
+    await fixture.evaluate(f => { f.panel.show(); f.grid.style.visibility = 'hidden'; f.observe([1]); });
+    expect((await requests()).length, 'concealed request count').toBe(0);
+    await fixture.evaluate(f => { f.grid.style.visibility = ''; f.observe([1]); });
+    expect(await requests()).toEqual(expected);
+  });
+
+  test(`Sanctions restore ${kind} rejects hidden or detached lists without the visibility API`, async ({ page, baseURL }) => {
+    const { fixture, requests } = await restoredSanctions(page, baseURL!, kind, 'controlled');
+    await fixture.evaluate(f => {
+      Object.defineProperty(f.root, 'checkVisibility', { value: undefined });
+      f.root.remove();
+      f.observe([1]);
+    });
+    expect((await requests()).length, 'detached list without visibility API').toBe(0);
+    await fixture.evaluate(f => { f.grid.append(f.root); f.grid.hidden = true; f.observe([1]); });
+    expect((await requests()).length, 'hidden ancestor without visibility API').toBe(0);
+    await fixture.evaluate(f => { f.grid.hidden = false; f.observe([1]); });
+    expect(await requests()).toEqual(expected);
+  });
+
+  test(`Sanctions restore ${kind} releases the observer while backgrounded`, async ({ page, baseURL }) => {
+    const { fixture, requests } = await restoredSanctions(page, baseURL!, kind, 'controlled');
+    const watchers = await fixture.evaluate(f => f.watching());
+    await fixture.evaluate(f => f.background(true));
+    expect(await fixture.evaluate(f => f.watching()), 'background observers').toBe(watchers - 1);
+    expect(await requests()).toEqual([]);
+    await fixture.evaluate(f => f.background(false));
+    expect(await fixture.evaluate(f => f.watching()), 'foreground observers').toBe(watchers);
+    await fixture.evaluate(f => f.observe([1]));
+    expect(await requests()).toEqual(expected);
+  });
+
+  for (const stop of ['switch', 'destroy']) {
+    test(`Sanctions restore ${kind} cancels on ${stop}`, async ({ page, baseURL }) => {
+      const { fixture, requests } = await restoredSanctions(page, baseURL!, kind, 'controlled');
+      if (stop === 'switch') await page.getByRole('tab', { name: 'Search' }).press('Enter');
+      else await fixture.evaluate(f => f.panel.destroy());
+      await fixture.evaluate(f => { f.background(true); f.background(false); f.observe([1], true); });
+      expect(await fixture.evaluate(f => f.watching()), stop + ' retained observers').toBe(stop === 'switch' ? 1 : 0);
+      expect(await requests()).toEqual([]);
+    });
+  }
+
+  test(`Sanctions restore ${kind} permits explicit activation without observer`, async ({ page, baseURL }) => {
+    const { selected, requests } = await restoredSanctions(page, baseURL!, kind, 'absent');
+    await expect(selected).toHaveAttribute('aria-selected', 'true');
+    expect(await requests()).toEqual([]);
+    await selected.press('Enter');
+    expect((await requests()).length, 'same-tab request count').toBe(1);
+    await expect(page.locator('tbody strong')).toHaveText('Restored ' + kind);
+    await selected.press('Enter');
+    expect(await requests()).toEqual(expected);
+  });
+}

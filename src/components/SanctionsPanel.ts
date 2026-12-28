@@ -38,6 +38,7 @@ export class SanctionsPanel extends Panel {
   private searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   private vesselsLoaded = false;
   private aircraftLoaded = false;
+  private restoredListObserver: IntersectionObserver | null = null;
 
   constructor() {
     super({
@@ -52,6 +53,10 @@ export class SanctionsPanel extends Panel {
     this.content.append(...this.scroller.childNodes);
     this.scroller.append(this.content);
     this.render();
+    if (this.activeTab !== 'search' && typeof IntersectionObserver !== 'undefined') {
+      document.addEventListener('visibilitychange', this.observeRestoredList);
+      this.observeRestoredList();
+    }
   }
 
   public override getContentElement(): HTMLElement {
@@ -63,11 +68,40 @@ export class SanctionsPanel extends Panel {
   }
 
   public override destroy(): void {
+    this.stopRestoredList();
     if (this.searchDebounceTimer !== null) clearTimeout(this.searchDebounceTimer);
     this.searchDebounceTimer = null;
     this.searchAbort?.abort();
     this.searchAbort = null;
     super.destroy();
+  }
+
+  private canLoadRestoredList(): boolean {
+    return !this.signal.aborted && document.visibilityState !== 'hidden'
+      && this.element.isConnected && !this.element.closest('[hidden], .hidden')
+      && this.element.checkVisibility?.({ checkVisibilityCSS: true }) !== false;
+  }
+
+  private readonly observeRestoredList = (): void => {
+    this.restoredListObserver?.disconnect();
+    this.restoredListObserver = null;
+    if (document.visibilityState === 'hidden') return;
+    const observer = new IntersectionObserver(entries => {
+      if (this.restoredListObserver !== observer) return;
+      const latest = entries[entries.length - 1];
+      if (latest?.isIntersecting && latest.intersectionRatio > 0 && this.canLoadRestoredList()) {
+        this.stopRestoredList();
+        void this.ensureTabData(this.activeTab);
+      }
+    }, { threshold: Number.EPSILON });
+    this.restoredListObserver = observer;
+    observer.observe(this.element);
+  };
+
+  private stopRestoredList(): void {
+    document.removeEventListener('visibilitychange', this.observeRestoredList);
+    this.restoredListObserver?.disconnect();
+    this.restoredListObserver = null;
   }
 
   private async ensureTabData(tab: Tab): Promise<void> {
@@ -303,7 +337,12 @@ export class SanctionsPanel extends Panel {
       btn.addEventListener('click', (event) => {
         if (this.signal.aborted || !this.scroller.contains(btn)) return;
         const tab = btn.dataset.tab as Tab | undefined;
-        if (!tab || tab === this.activeTab) return;
+        if (!tab) return;
+        if (tab === this.activeTab) {
+          if (typeof IntersectionObserver === 'undefined' && this.canLoadRestoredList()) void this.ensureTabData(tab);
+          return;
+        }
+        this.stopRestoredList();
         if (tab === 'search' && event.isTrusted && document.activeElement === document.body) btn.focus({ preventScroll: true });
         this.activeTab = tab;
         this.invalidateContentCache();

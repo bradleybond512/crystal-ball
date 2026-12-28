@@ -12,6 +12,7 @@ test.describe('home shell default boot', () => {
   test('browser harness only: empty client storage keeps Welcome auth groups honest and Deck reports bounded', async ({ page }) => {
     test.slow();
     // This specific fresh-profile acceptance runs without external providers.
+    await page.routeWebSocket('**/*', socket => socket.close());
     await page.route('**/*', (route) => {
       const url = new URL(route.request().url());
       if (url.hostname !== '127.0.0.1' || url.pathname.startsWith('/api/')) {

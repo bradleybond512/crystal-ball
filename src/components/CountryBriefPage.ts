@@ -21,6 +21,15 @@ import { isCountryWatched, toggleCountryWatchlist } from '@/services/watchlist-p
 
 type BriefAssetType = AssetType | 'port';
 
+function isVisible(element: HTMLElement): boolean {
+ if (!element.isConnected || element.closest('[hidden], [inert], [aria-hidden="true"], .hidden, .closing')) return false;
+ for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+ const style = window.getComputedStyle(node);
+ if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+ }
+ return true;
+}
+
 interface CountryIntelData {
   brief: string;
   country: string;
@@ -87,6 +96,8 @@ export class CountryBriefPage {
  this.overlay = document.createElement('div');
  this.overlay.className = 'country-brief-overlay';
  this.overlay.setAttribute('inert', '');
+ this.overlay.setAttribute('role', 'dialog');
+ this.overlay.setAttribute('aria-modal', 'true');
  document.body.append(this.overlay);
 
  this.overlay.addEventListener('click', (e) => {
@@ -94,7 +105,42 @@ export class CountryBriefPage {
  });
  document.addEventListener('keydown', (e) => {
  if (e.key === 'Escape' && this.overlay.classList.contains('active')) this.hide();
+ else if (this.isVisible() && !e.defaultPrevented && !e.isComposing) this.handleFocusKey(e);
  });
+  }
+
+  private ownsKeyboard(): boolean {
+ if (!isVisible(this.overlay)) return false;
+ const owners = document.querySelectorAll<HTMLElement>(
+ '.cmdk-v2-overlay, .help-overlay, .corr-overlay, .setup-wizard-overlay, '
+ + '[role="dialog"][aria-labelledby="cb-welcome-title"], .country-brief-overlay ~ .digest-overlay',
+ );
+ return ![...owners].some(owner => isVisible(owner));
+  }
+
+  private shouldFocusClose(): boolean {
+ return !this.isVisible() || document.activeElement === document.body || this.overlay.contains(document.activeElement);
+  }
+
+  private focusClose(): void {
+ if (!this.ownsKeyboard()) return;
+ this.overlay.querySelector<HTMLButtonElement>('.cb-close')?.focus();
+  }
+
+  private handleFocusKey(e: KeyboardEvent): void {
+ const active = document.activeElement;
+ if (!(active instanceof HTMLElement) || e.target !== active) return;
+ const recover = active === document.body || (e.key === 'Tab' && active.matches('.cmdk-v2-overlay[hidden] input'));
+ if (!recover && !this.overlay.contains(active)) return;
+ if (e.key === 'Enter' && e.repeat && active === this.overlay.querySelector('.cb-close') && this.ownsKeyboard()) e.preventDefault();
+ if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey || !this.ownsKeyboard()) return;
+ const controls = [...this.overlay.querySelectorAll<HTMLElement>('button, a[href]')]
+ .filter(control => control.tabIndex >= 0 && !control.matches(':disabled') && isVisible(control));
+ const first = controls[0];
+ const last = controls[controls.length - 1];
+ if (!recover && active !== (e.shiftKey ? first : last)) return;
+ e.preventDefault();
+ (e.shiftKey ? last : first)?.focus();
   }
 
   private countryFlag(code: string): string {
@@ -254,6 +300,7 @@ export class CountryBriefPage {
   }
 
   public showLoading(): void {
+ const focusClose = this.shouldFocusClose();
  this.currentCode = '__loading__';
  this.overlay.innerHTML = `
  <div class="country-brief-page">
@@ -277,6 +324,8 @@ export class CountryBriefPage {
  this.overlay.querySelector('.cb-close')?.addEventListener('click', () => this.hide());
  this.overlay.classList.add('active');
  this.overlay.removeAttribute('inert');
+ this.overlay.setAttribute('aria-label', this.overlay.querySelector('.cb-country-name')!.textContent);
+ if (focusClose) this.focusClose();
   }
 
   public get signal(): AbortSignal {
@@ -323,6 +372,7 @@ export class CountryBriefPage {
  ? ''
  : `<span class="cb-tier-badge">${t('modals.countryBrief.limitedCoverage')}</span>`;
 
+ const focusClose = this.shouldFocusClose();
  this.overlay.innerHTML = `
  <div class="country-brief-page">
  <div class="cb-header">
@@ -488,6 +538,8 @@ export class CountryBriefPage {
 
  this.overlay.classList.add('active');
  this.overlay.removeAttribute('inert');
+ this.overlay.setAttribute('aria-label', this.overlay.querySelector('.cb-country-name')!.textContent);
+ if (focusClose) this.focusClose();
  this.refreshConsequences();
  void this.loadCountryEnrichment(code, country);
   }

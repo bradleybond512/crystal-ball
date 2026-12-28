@@ -2916,6 +2916,15 @@ Evidence: [#2219](https://github.com/bradleybond512/crystal-ball/pull/2219) chec
 Exit condition: In a signed Mac build, open Country Brief above Home. Verify the first Escape dismisses the brief and the next closes Home. Repeat with VoiceOver.
 Review after: 2026-12-31
 
+### UX-263 — Keep keyboard focus inside the active Country Brief
+
+Country Brief can leave keyboard focus on covered controls. Move focus into the active brief and keep Tab navigation within it.
+
+Status: MONITOR
+Evidence: [#2220](https://github.com/bradleybond512/crystal-ball/pull/2220) checks focus entry and Tab navigation in loading and rendered Country Brief views.
+Exit condition: In a signed Mac build, open Country Brief and verify Close receives focus. Check Tab and Shift Tab across loading and rendered content, including a higher dialog. Repeat with VoiceOver.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3393,6 +3402,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-260 | Make Just In alerts keyboard accessible | MONITOR | [#2260](https://github.com/bradleybond512/crystal-ball/pull/2260) covers Just In keyboard activation. Signed Mac verification remains open. |
 | UX-261 | Keep dismissed Country Brief controls out of keyboard navigation | MONITOR | [#2261](https://github.com/bradleybond512/crystal-ball/pull/2261) covers inactive Country Brief controls. Signed Mac verification remains open. |
 | UX-262 | Keep Home open when Escape dismisses Country Brief | MONITOR | [#2219](https://github.com/bradleybond512/crystal-ball/pull/2219) covers Country Brief Escape ownership. Signed Mac verification remains open. |
+| UX-263 | Keep keyboard focus inside the active Country Brief | MONITOR | [#2220](https://github.com/bradleybond512/crystal-ball/pull/2220) covers Country Brief focus containment. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

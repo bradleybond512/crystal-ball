@@ -38,12 +38,36 @@ Desktop builds persist secrets through Tauri command bindings backed by OS crede
 - Storage backend: consolidated `secrets-vault` entry in the OS keychain
 - Frontend behavior: secrets are not written to plaintext config files
 
-The renderer receives presence for supported secrets plus values for an explicit
-17-entry allowlist (`RENDERER_READABLE_KEYS` in Rust and TypeScript), including map
-tokens, connection settings and the cloud client key. Variants using service
+The renderer receives presence for supported keys plus non-empty values for an
+explicit 18-entry allowlist (`RENDERER_READABLE_KEYS` in Rust and TypeScript):
+12 editable settings and six client credential slots. Variants using service
 `crystal-ball` share that credential namespace. macOS also uses an encrypted,
 machine-bound shadow vault for Keychain-timeout recovery; other local application
 data is not covered by that credential encryption. See [Privacy](../PRIVACY.md).
+
+### Renderer-readable inventory
+
+The native and TypeScript allowlists are identical and contain the 12 entries
+classified as `PLAINTEXT_KEYS` in `src/services/settings-constants.ts` plus the six
+client credential slots. This is a names-only source inventory as of
+December 28, 2026 (main `13f8717c39aea5f57aae760c8862ab02294cc4b7`), not an
+inventory of configured values. No value is returned for empty or unset entries.
+
+| Category | Allowlisted names |
+| --- | --- |
+| Editable local AI settings (3) | `OLLAMA_API_URL`, `OLLAMA_MODEL`, `CLAUDE_MODEL` |
+| Editable relay settings (3) | `WS_RELAY_URL`, `VITE_WS_RELAY_URL`, `VITE_OPENSKY_RELAY_URL` |
+| Editable account and connection settings (6) | `ACLED_EMAIL`, `S2U_XMPP_JID`, `S2U_TAK_URL`, `S2U_TAK_USERNAME`, `S2U_TLS_INSECURE_OPT_IN`, `PATREON_AUDIO_RSS_URL` |
+| Client credential slots (6) | `CESIUM_ION_TOKEN`, `GOOGLE_MAPS_API_KEY`, `MAPBOX_API_KEY`, `MAPTILER_API_KEY`, `OWM_API_KEY`, `CRYSTALBALL_API_KEY` |
+
+The editable category describes Settings behavior, not sensitivity: account
+identifiers and connection URLs can identify a user or endpoint, and a URL can
+carry credential material. Do not publish values or include them in diagnostics.
+The inventory is based on the current allowlist and its existing parity test, not
+proof that each value is necessary or can safely be removed. A compromised trusted
+renderer or same-user process is outside the protection this boundary can provide.
+See [Security](../SECURITY.md), [Privacy](../PRIVACY.md) and the
+[CSP audit](CSP_AUDIT.md). The held CSP work remains separate.
 
 ## Expected Degradation
 

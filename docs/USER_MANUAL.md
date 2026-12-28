@@ -243,9 +243,10 @@ teletype clicks during market activity, sonar pings for map events, geiger ticks
 radiation layer. Every layer is independently toggleable, with a master mute and a
 spatial volume slider (0–100%).
 
-> **Note:** God's Vision relies on Cesium, which compiles GLSL shaders at runtime — this
-> is why the app's CSP includes `'unsafe-eval'`. If the globe ever shows a blank canvas,
-> see [Troubleshooting](#13-troubleshooting).
+> **Note:** God's Vision uses Cesium. The app's current CSP includes
+> `'unsafe-eval'` and `'wasm-unsafe-eval'` for historically documented compatibility
+> reasons; necessity on the current locked version has not been revalidated. See the
+> [CSP audit](CSP_AUDIT.md) and [Troubleshooting](#13-troubleshooting).
 
 ---
 
@@ -433,8 +434,11 @@ API Keys · Thresholds · Places · Status · Help** (plus a Debug tab).
 
 - **Desktop:** the consolidated native vault uses Keychain service `crystal-ball`,
   shared by variants using that service. The sidecar receives provider credentials;
-  an explicit 17-entry allowlist also exposes renderer-required values, including
-  map tokens and connection settings. macOS has an AES-GCM encrypted machine-bound
+  an explicit 18-entry allowlist admits 12 editable settings and six client
+  credential slots, including map tokens and connection settings. Editable account
+  identifiers and URLs may still be sensitive. See the
+  [renderer-readable inventory](DESKTOP_CONFIGURATION.md#renderer-readable-inventory).
+  macOS has an AES-GCM encrypted machine-bound
   shadow copy for Keychain-timeout recovery; it does not protect against code running
   as the same user. Rebuilds can cause Keychain prompts depending on signing identity.
 - **Web:** there is no keychain, so keys go into a passphrase-encrypted IndexedDB vault
@@ -587,7 +591,7 @@ Built on top of the MCP tools:
 |---|---|
 | **Panels are blank after a desktop rebuild** | The Keychain re-prompted and access was denied. Reopen the app and grant **Always Allow**, or re-add keys in Settings → API Keys. |
 | **A feed shows no data** | That feed needs an API key. Check Settings → API Keys (and the live verification result), and Settings → Status for feed health. Most panels degrade gracefully without keys. |
-| **God's Vision is a blank canvas** | Cesium failed to initialize (it needs `'unsafe-eval'` for shader compilation, which the app's CSP allows by default). Confirm WebGL is available and check the console for a Cesium/GLSL error. |
+| **God's Vision is a blank canvas** | Cesium may have failed to initialize. Confirm WebGL is available and check the console for a Cesium/GLSL error. See the [CSP audit](CSP_AUDIT.md); do not relax the policy to troubleshoot. |
 | **The web vault keeps locking** | On return after at least 15 minutes hidden, the visibility handler locks it. This is not a guaranteed wipe while hidden. Re-enter your passphrase; a lost passphrase requires destroying and recreating the vault. |
 | **MCP tools aren't available in Claude Code** | The desktop app must be running (the MCP server reads the sidecar port/token from disk). The web build has no MCP server. Verify with `check_feed_health`. |
 | **A basemap won't load** | A stale `wm-basemap` value, or blocked tile fetches. The map validates and falls back automatically; check the console for the MapLibre `error` log (it includes the failing `sourceId`). |

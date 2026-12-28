@@ -42,6 +42,7 @@ export const WELCOME_SOURCE_GROUPS = [
 ] as const;
 
 export interface WelcomeFlowOptions {
+  curatedWorkspace?: 'persisted' | 'ephemeral';
   onLocationSet?: (lat: number, lng: number) => void;
   onInterestsSet?: (interests: string[]) => void;
   onComplete?: () => void;
@@ -478,7 +479,14 @@ export class WelcomeFlow {
     });
 
     btnRow.append(skipBtn, settingsBtn);
-    this.stepEl.append(title, desc, groups, btnRow);
+    this.stepEl.append(title, desc);
+    if (this.options.curatedWorkspace) {
+      const workspace = document.createElement('p');
+      workspace.textContent = 'Daily overview — start with a curated workspace. Customize it in Settings → Panels or browse the Library; API keys are optional.';
+      if (this.options.curatedWorkspace === 'ephemeral') workspace.textContent += ' Your workspace could not be saved; this session uses temporary defaults.';
+      this.stepEl.append(workspace);
+    }
+    this.stepEl.append(groups, btnRow);
   }
 
   private advance(): void {

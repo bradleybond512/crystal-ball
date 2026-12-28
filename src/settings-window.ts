@@ -3,7 +3,8 @@
  * Loaded when the app is opened with ?settings=1 (e.g. from the main window's Settings button).
  */
 import type { PanelConfig } from '@/types';
-import { DEFAULT_PANELS, STORAGE_KEYS } from '@/config';
+import { DEFAULT_PANELS, SITE_VARIANT, STORAGE_KEYS } from '@/config';
+import { readFullWorkspaceSettings } from '@/app/curated-workspace';
 import { loadFromStorage, saveToStorage } from '@/utils';
 import { t } from '@/services/i18n';
 import { escapeHtml } from '@/utils/sanitize';
@@ -26,7 +27,9 @@ export function initSettingsWindow(): void {
   // This window shows only "which panels to display" (panel display settings).
   document.title = `${t('header.settings')} - Crystal Ball`;
 
-  const panelSettings = loadFromStorage<Record<string, PanelConfig>>(
+  const panelSettings = SITE_VARIANT === 'full'
+ ? readFullWorkspaceSettings(localStorage, DEFAULT_PANELS)
+ : loadFromStorage<Record<string, PanelConfig>>(
  STORAGE_KEYS.panels,
  DEFAULT_PANELS
   );

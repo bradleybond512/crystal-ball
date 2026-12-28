@@ -1,3 +1,4 @@
+import { readFullWorkspaceSettings } from '@/app/curated-workspace';
 import type { AppContext, AppModule } from '@/app/app-context';
 import type { PanelConfig } from '@/types';
 import type { MapView } from '@/components';
@@ -376,7 +377,9 @@ export class EventHandlerManager implements AppModule {
  // here would corrupt panelSettings and crash applyPanelSettings().
  const parsed = JSON.parse(e.newValue) as unknown;
  if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
- this.ctx.panelSettings = parsed as Record<string, PanelConfig>;
+ this.ctx.panelSettings = SITE_VARIANT === 'full'
+ ? readFullWorkspaceSettings(localStorage, DEFAULT_PANELS, e.newValue)
+ : parsed as Record<string, PanelConfig>;
  this.applyPanelSettings();
  this.ctx.unifiedSettings?.refreshPanelToggles();
  }

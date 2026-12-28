@@ -156,7 +156,7 @@ export function renderMetricsBlock(metrics) {
     '| Metric | Value | Source |',
     '|--------|-------|--------|',
     `| Panel catalog inventory | ${catalogs} | Unique entries, including disabled, in \`src/config/panels.ts\` |`,
-    `| Default-enabled full panels | ${metrics.panels.full.defaultEnabled} | Explicit default configuration, not concurrently active panels |`,
+    `| Full catalog enabled flags | ${metrics.panels.full.defaultEnabled} | Registry flags, not the curated first-run workspace or active panels |`,
     `| God's Vision map layers | ${metrics.fullMapLayers} | Full map-layer catalog flags, not every Cesium-specific layer |`,
     `| Panel catalog variants | ${metrics.variants} | Configured panel catalogs |`,
     `| MCP tools | ${metrics.mcp.total} | \`tools/mcp-server/tool-catalog.mjs\` (${metrics.mcp.categories} categories) |`,

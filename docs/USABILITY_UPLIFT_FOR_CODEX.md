@@ -3086,7 +3086,8 @@ Review after: 2026-12-31
 - Validate injected synthetic storage before product code, with baseline failure and mutation proof for fresh/reload, legacy/customized/empty/corrupt data, interrupted writes or quotas, variant transitions, disabled mount/explicit enable, and keyless onboarding. Exercise offline browser/DOM paths with intercepted external/native requests and existing visibility, pin, keyboard and library regressions; count actual constructors separately from enabled IDs. Keep targeted mapping and required gates. No live profile, API keys, providers, new panels, tactical functionality, security policy, data collection, release, install or performance-threshold changes. No unmeasured performance or feed-quality claims. Rollback uses normal revert and never clears stored preferences; if safe downgrade compatibility cannot be verified, document the limitation rather than promise reversibility.
 
 Priority: S
-Status: IN PROGRESS — HIGH ASSURANCE
+Status: MONITOR — HIGH ASSURANCE
+Evidence: [#2274](https://github.com/bradleybond512/crystal-ball/pull/2274) implements the source-only fresh Full seed, absent-only interrupted storage recovery, existing Full read-only preference projection, explicit empty pins and optional onboarding guidance. Source and isolated browser evidence do not prove per-variant layout isolation, constructor savings, polling reduction, signed Mac acceptance or live source usefulness.
 Exit condition: Source and offline UI regressions prove a curated fresh Full workspace, preserved existing preferences, keyless onboarding and explicit catalog enablement; separately verify the signed macOS app using an approved disposable synthetic profile. Native acceptance remains open until actually demonstrated.
 Review after: 2027-01-04
 
@@ -3584,7 +3585,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-279 | Restore keyboard focus after routing a timeline alert | MONITOR | [#2236](https://github.com/bradleybond512/crystal-ball/pull/2236) covers timeline route focus. Signed Mac verification remains open. |
 | UX-280 | Prevent held Enter from reopening Related | MONITOR | [#2237](https://github.com/bradleybond512/crystal-ball/pull/2237) covers Entity Heat activation. Signed Mac verification remains open. |
 | UX-281 | Keep keyboard actions inside correlation details | MONITOR | [#2238](https://github.com/bradleybond512/crystal-ball/pull/2238) covers correlation dialog keyboard access. Signed Mac verification remains open. |
-| UX-282 | Seed a curated workspace for fresh Full profiles | IN PROGRESS — HIGH ASSURANCE | Draft claim; source implementation and native acceptance pending. |
+| UX-282 | Seed a curated workspace for fresh Full profiles | MONITOR — HIGH ASSURANCE | [#2274](https://github.com/bradleybond512/crystal-ball/pull/2274) source-only fresh Full seed and keyless onboarding; native acceptance, independent variant snapshots and actual polling/constructor measurement remain open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

@@ -101,7 +101,7 @@ export function runtimeMutations(graph) {
   const mutations = {
     scripts: [
       { id: 'ws-response', before: "require('ws'), 'scripts-fixture-response'", after: "require('ws'), 'wrong-fixture-response'" },
-      { id: 'telegram-port', before: "session.setDC(2, '127.0.0.1', 443)", after: "session.setDC(2, '127.0.0.1', 444)" },
+      { id: 'retired-telegram-graph', before: "const retiredPackages = ['telegram', 'htmlparser2', 'domutils']", after: "const retiredPackages = ['ws', 'htmlparser2', 'domutils']" },
     ],
     'cb-control': [
       { id: 'sqlite-event', before: "storage.appendEvent('runtime-fixture', 'output', { text: 'dependency constellation marker' })", after: "storage.appendEvent('runtime-fixture', 'output', { text: 'wrong fixture text' })" },

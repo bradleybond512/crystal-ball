@@ -79,8 +79,9 @@ checks=0
 marker() {
   local previous current
   previous=$(grep -c 'member=GetId' "$base/handshakes" || true)
+  # Exactly one marker in flight, not a loop that can leave pending markers.
+  "${isolated[@]}" gdbus call --address "unix:path=$base/bus.sock" --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetId >/dev/null
   for _ in {1..30}; do
-    "${isolated[@]}" gdbus call --address "unix:path=$base/bus.sock" --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetId >/dev/null
     current=$(grep -c 'member=GetId' "$base/handshakes" || true)
     [[ $current -gt $previous ]] && return 0
     sleep .1
@@ -108,7 +109,14 @@ start_daemon
 # Monitor only OpenSession method arguments, no secret value traffic; each
 # operation must negotiate DH (the public DH value is discarded, never logged).
 "${isolated[@]}" stdbuf -oL dbus-monitor --address "unix:path=$base/bus.sock" "type='method_call',interface='org.freedesktop.Secret.Service',member='OpenSession'" "type='method_call',interface='org.freedesktop.DBus',member='GetId'" >"$base/handshakes" 2>/dev/null & monitor_pid=$!
-kill -0 "$monitor_pid"; marker
+# dbus-monitor announces its connection as a signal before receiving calls.
+# Do not start test traffic until that visible readiness signal arrives.
+for _ in {1..30}; do
+  grep -q 'member=NameAcquired' "$base/handshakes" && break
+  kill -0 "$monitor_pid"; sleep .1
+done
+# A one-shot barrier is the definitive readiness check; fail closed here.
+marker
 expect old-missing 3 "$old" get fixture-absent unused
 expect new-missing 3 "$new" get fixture-absent unused
 expect old-create 0 "$old" set fixture-normal first

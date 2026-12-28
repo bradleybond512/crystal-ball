@@ -3033,6 +3033,15 @@ Evidence: [#2234](https://github.com/bradleybond512/crystal-ball/pull/2234) chec
 Exit condition: In a signed Mac build, confirm desktop geometry remains unchanged. On web, check that a visible or collapsed summary clears Just In and hiding it releases that space.
 Review after: 2026-12-31
 
+### UX-278 — Keep focus through saved place map picking
+
+Focus Cancel when picking starts and return to the map picker button when picking ends without stealing focus from other overlays.
+
+Status: MONITOR
+Evidence: [#2235](https://github.com/bradleybond512/crystal-ball/pull/2235) checks focus when entering and leaving saved place map picking.
+Exit condition: In a signed Mac build, check Enter, Cancel, map selection and Escape with VoiceOver and verify the draft survives.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3523,6 +3532,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-275 | Remove stale Alert Timeline controls when the layout closes | MONITOR | [#2232](https://github.com/bradleybond512/crystal-ball/pull/2232) covers Alert Timeline cleanup. Signed Mac verification remains open. |
 | UX-276 | Make Alert Timeline buckets and rows keyboard accessible | MONITOR | [#2233](https://github.com/bradleybond512/crystal-ball/pull/2233) covers Alert Timeline keyboard access. Signed Mac verification remains open. |
 | UX-277 | Keep Just In clear of the web summary controls | MONITOR | [#2234](https://github.com/bradleybond512/crystal-ball/pull/2234) covers web summary clearance. Signed Mac verification remains open. |
+| UX-278 | Keep focus through saved place map picking | MONITOR | [#2235](https://github.com/bradleybond512/crystal-ball/pull/2235) covers saved place picker focus. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

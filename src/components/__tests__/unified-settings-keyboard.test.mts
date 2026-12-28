@@ -1582,3 +1582,121 @@ test('source preferences: filtered None on an already disabled pending row does 
   assert.deepEqual(snapshots, [['Alpha News']]);
   assert.equal(row('Alpha').getAttribute('aria-pressed'), 'false');
 });
+
+function placePicker(t: import('node:test').TestContext) {
+  const modes: boolean[] = [];
+  let select: ((lat: number, lon: number) => void) | null = null;
+  const editor = new SavedPlaceModal({
+    onPickLocationMode: (active, callback) => { modes.push(active); select = callback; },
+  });
+  t.after(() => editor.close());
+  editor.openCreate();
+  const overlay = document.getElementById('savedPlaceModal')!;
+  const field = (key: string) => overlay.querySelector<HTMLInputElement>(`[data-field="${key}"]`)!;
+  const pin = () => overlay.querySelector<HTMLButtonElement>('[data-action="pick-map"]')!;
+  const cancel = () => overlay.querySelector<HTMLButtonElement>('[data-action="pick-cancel"]')!;
+  field('name').value = 'Named draft';
+  browser.document.querySelector('#spm-name')!.dispatchEvent(new browser.Event('input', { bubbles: true }));
+  const focus = t.mock.fn();
+  overlay.addEventListener('focusin', focus);
+  return { editor, field, pin, cancel, modes, focus, pick: () => select!(0, 0) };
+}
+
+test('Saved Place picker focuses Cancel', t => {
+  const { pin, cancel, modes } = placePicker(t);
+  pin().focus();
+  pin().click();
+  assert.equal(document.activeElement === cancel(), true, 'Cancel focused');
+  assert.deepEqual(modes, [true]);
+});
+
+for (const via of ['Escape', 'Cancel', 'map']) {
+  test(`Saved Place picker returns to Pin after ${via}`, t => {
+    const { pin, cancel, modes, pick, field } = placePicker(t);
+    const original = pin();
+    original.click();
+    cancel().focus();
+    if (via === 'Escape') assert.equal(key('Escape').defaultPrevented, true);
+    if (via === 'Cancel') cancel().click();
+    if (via === 'map') {
+      const map = document.createElement('button');
+      document.body.append(map);
+      map.focus();
+      pick();
+    }
+    assert.equal(original.isConnected, false);
+    assert.equal(document.activeElement === pin(), true, 'Pin focused');
+    assert.deepEqual(modes, [true, false]);
+    assert.equal(field('name').value, 'Named draft');
+    for (const coord of ['lat', 'lon']) assert.equal(field(coord).value, via === 'map' ? '0.000000' : '');
+  });
+}
+
+test('Saved Place picker closes without transient focus', t => {
+  const { editor, pin, cancel, focus, modes } = placePicker(t);
+  pin().click();
+  cancel().focus();
+  focus.mock.resetCalls();
+  editor.close();
+  assert.equal(focus.mock.callCount(), 0, 'close transfers');
+  assert.deepEqual(modes, [true, false]);
+});
+
+test('Saved Place picker yields to the palette', t => {
+  const { pin, pick, focus, modes, field } = placePicker(t);
+  const palette = mountPalette(createCommandRegistry());
+  t.after(() => palette.destroy());
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  pin().click();
+  palette.open();
+  t.mock.timers.tick(1);
+  const input = palette.panel.element().querySelector('.cmdk-v2-input')!;
+  assert.equal(document.activeElement === input, true);
+  focus.mock.resetCalls();
+  pick();
+  assert.equal(focus.mock.callCount(), 0, 'palette transfers');
+  assert.equal(document.activeElement === input, true);
+  assert.deepEqual(modes, [true, false]);
+  assert.equal(field('name').value, 'Named draft');
+});
+
+for (const state of ['returned', 'closed', 'palette']) {
+  test(`Saved Place picker ignores a stale name frame when ${state}`, t => {
+    const frames: FrameRequestCallback[] = [];
+    t.mock.method(globalThis, 'requestAnimationFrame', (fn: FrameRequestCallback) => frames.push(fn));
+    const { editor, pin, cancel, focus } = placePicker(t);
+    if (state === 'returned') {
+      pin().click();
+      cancel().click();
+    } else if (state === 'closed') editor.close();
+    else {
+      const palette = mountPalette(createCommandRegistry());
+      t.after(() => palette.destroy());
+      palette.open();
+    }
+    focus.mock.resetCalls();
+    assert.ok(frames.length > 0);
+    for (const frame of frames) frame(0);
+    assert.equal(focus.mock.callCount(), 0, 'stale frame transfers');
+  });
+}
+
+for (const target of ['Pin', 'Cancel']) {
+  test(`Saved Place picker blocks held Enter on ${target}`, t => {
+    const { pin, cancel, field } = placePicker(t);
+    const dispatch = (key = 'Enter', repeat = true) => {
+      const event = new browser.KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+      browser.document.activeElement!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    field('name').focus();
+    assert.equal(dispatch(), false);
+    if (target === 'Cancel') pin().click();
+    const button = target === 'Pin' ? pin() : cancel();
+    button.focus();
+    assert.equal(dispatch(), true, 'held Enter blocked');
+    assert.equal(dispatch('Enter', false), false);
+    assert.equal(dispatch(' '), false);
+    assert.equal(document.activeElement === button, true);
+  });
+}

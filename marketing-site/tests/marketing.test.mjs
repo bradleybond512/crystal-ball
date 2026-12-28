@@ -153,8 +153,9 @@ test('keeps feature depth without duplicate disclosures or platform caveats', as
  }
  const numbers=html.match(/<aside class="numbers-band"[\s\S]*?<\/aside>/)[0];
  const text=numbers.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
- for(const label of [`${data.counts.panels.full} panels`,`${data.counts.mcp.total} tools for your AI assistant`,`${data.counts.editions} editions`,'Mac, Windows, Linux','Free']) assert.ok(text.includes(label),label);
+ for(const label of [`${data.counts.panels.full} Full catalog panels`,`${data.counts.mcp.total} MCP tool definitions`,`${data.counts.editions} configured editions`,'Mac, Windows, Linux','Free']) assert.ok(text.includes(label),label);
  assert.match(numbers,/source at build time/);
+ assert.match(numbers,/do not guarantee active feeds, installed tools, or published editions/);
  assert.doesNotMatch(numbers,/experimental|primary/);
  assert.doesNotMatch(html.match(/<footer[\s\S]*?<\/footer>/)[0],/experimental|primary/);
 });

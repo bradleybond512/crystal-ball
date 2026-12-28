@@ -3076,6 +3076,17 @@ Evidence: [#2238](https://github.com/bradleybond512/crystal-ball/pull/2238) chec
 Exit condition: In a signed Mac build, use VoiceOver to navigate correlation details and verify underlying alerts remain unchanged.
 Review after: 2026-12-31
 
+### UX-283 — Make API Keys actions identifiable to assistive technology
+
+In Settings → API Keys, the provider name is visible in each card but the native Test, Save and Clear buttons repeat the same accessible names. A screen-reader button list cannot distinguish the action's card from its name. Keep each visible verb and add the existing public key label (or static key identifier fallback) to that button's accessible name. Do not change inputs, handlers, credential data, verification, storage, permissions, settings layout or signup links.
+
+Priority: B
+Status: MONITOR
+Evidence: Source-only inspection of [KeyDashboard button construction](https://github.com/bradleybond512/crystal-ball/blob/cd9bcceb767c695092809e2d7e690b4bbfb5f99a/src/components/KeyDashboard.ts#L149-L203) and [Settings dashboard mounting](https://github.com/bradleybond512/crystal-ball/blob/cd9bcceb767c695092809e2d7e690b4bbfb5f99a/src/components/RuntimeConfigPanel.ts#L247-L255). No browser, native or VoiceOver behavior is claimed yet.
+Verification: [#2283](https://github.com/bradleybond512/crystal-ball/pull/2283) adds three accessible-name attributes and a mocked DOM fixture for two public display labels and one fallback. Nine exact action names, unchanged visible verbs, native buttons, stable nodes after refresh, no value in names and no verification or write calls are checked. Before implementation the fixture was 14/15; it is now 15/15, and removing each of the three attributes independently reproduces one failure (14/15) with exact restoration. test:ux055 passed 230/230 and test:secret-boundary passed 23/23 + 38/38. No browser accessibility tree or VoiceOver behavior was verified.
+Exit condition: Verify these three action names on multiple synthetic cards in a signed Mac build with VoiceOver; native acceptance remains open.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3570,6 +3581,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-279 | Restore keyboard focus after routing a timeline alert | MONITOR | [#2236](https://github.com/bradleybond512/crystal-ball/pull/2236) covers timeline route focus. Signed Mac verification remains open. |
 | UX-280 | Prevent held Enter from reopening Related | MONITOR | [#2237](https://github.com/bradleybond512/crystal-ball/pull/2237) covers Entity Heat activation. Signed Mac verification remains open. |
 | UX-281 | Keep keyboard actions inside correlation details | MONITOR | [#2238](https://github.com/bradleybond512/crystal-ball/pull/2238) covers correlation dialog keyboard access. Signed Mac verification remains open. |
+| UX-283 | Make API Keys actions identifiable to assistive technology | MONITOR | [#2283](https://github.com/bradleybond512/crystal-ball/pull/2283) checks nine public action names, native button identity and no verification or write calls; signed Mac and VoiceOver acceptance remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

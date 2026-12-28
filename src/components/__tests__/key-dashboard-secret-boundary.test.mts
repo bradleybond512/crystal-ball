@@ -22,7 +22,9 @@ const deps: Record<string, any> = {
   },
   '../services/settings-constants': {
     KEY_CATEGORIES: [{ id: 'llm', label: 'Core LLMs', tier: 1, keys: ['GROQ_API_KEY', 'OLLAMA_API_URL', 'ANTHROPIC_API_KEY'] }],
-    essentialKeysOf: (c: { keys: string[] }) => c.keys, HUMAN_LABELS: {}, KEY_DESCRIPTIONS: {}, SIGNUP_URLS: {}, KEY_SETUP_STEPS: {},
+    essentialKeysOf: (c: { keys: string[] }) => c.keys,
+    HUMAN_LABELS: { GROQ_API_KEY: 'Groq API Key', ANTHROPIC_API_KEY: 'Anthropic API Key' },
+    KEY_DESCRIPTIONS: {}, SIGNUP_URLS: {}, KEY_SETUP_STEPS: {},
     PLAINTEXT_KEYS: new Set(['OLLAMA_API_URL']),
   },
   '../services/wizard-state': { getKeyStatus: () => undefined, setKeyStatus: () => {} },
@@ -70,6 +72,56 @@ test('a saved secret shows a mask only; a plaintext setting shows its value', ()
   assert.equal(input(root, 'GROQ_API_KEY').placeholder, '••••••');
   assert.equal(input(root, 'OLLAMA_API_URL').placeholder, 'http://127.0.0.1:11434');
   assert.equal(input(root, 'ANTHROPIC_API_KEY').placeholder, 'Paste key here');
+});
+
+test('card actions have distinct public names and retain native button identity across refresh', () => {
+  const keys = [
+    ['GROQ_API_KEY', 'Groq API Key'],
+    ['ANTHROPIC_API_KEY', 'Anthropic API Key'],
+    ['OLLAMA_API_URL', 'OLLAMA_API_URL'],
+  ];
+  const actions = ['Test', 'Save', 'Clear'];
+  const root = document.createElement('div');
+  document.body.replaceChildren(root);
+  const dashboard = new mod.KeyDashboard(root, {
+    isSet: (key: string) => keys.some(([id]) => id === key),
+    plaintextValue: () => 'synthetic-plaintext-canary',
+    onRunWizard: () => { assert.fail('unexpected wizard invocation'); },
+  });
+  const runtime = deps['../services/runtime-config'];
+  const original = runtime.setSecretValue;
+  const writes: unknown[][] = [];
+  runtime.setSecretValue = async (...args: unknown[]) => { writes.push(args); };
+  verified.length = 0;
+  try {
+    dashboard.render();
+    input(root, 'GROQ_API_KEY').value = 'synthetic-draft-canary';
+    const buttons = keys.flatMap(([key, label]) => actions.map(action => {
+      const selector = `[data-key="${key}"] .key-card-${action.toLowerCase()}`;
+      const button = root.querySelector<HTMLButtonElement>(selector)!;
+      const name = `${action} ${label}`;
+      assert.equal(button.tagName, 'BUTTON', selector);
+      assert.equal(button.type, 'button', selector);
+      assert.equal(button.getAttribute('role'), null, selector);
+      assert.equal(button.textContent, action, selector);
+      assert.equal(button.hidden, false, selector);
+      assert.equal(button.getAttribute('aria-label'), name, selector);
+      assert.doesNotMatch(button.getAttribute('aria-label') ?? '', /synthetic-(plaintext|draft)-canary/);
+      return { selector, button, name, action };
+    }));
+    assert.equal(new Set(buttons.map(({ name }) => name)).size, 9);
+    dashboard.refresh();
+    for (const { selector, button, name, action } of buttons) {
+      assert.strictEqual(root.querySelector(selector), button, selector);
+      assert.equal(button.getAttribute('aria-label'), name, selector);
+      assert.equal(button.textContent, action, selector);
+    }
+    assert.deepEqual(verified, []);
+    assert.deepEqual(writes, []);
+  } finally {
+    runtime.setSecretValue = original;
+    dashboard.destroy();
+  }
 });
 
 test('Test on a saved key verifies the stored copy; a typed value is sent as typed', async () => {

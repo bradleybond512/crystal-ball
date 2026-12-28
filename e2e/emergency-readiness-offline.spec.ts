@@ -922,10 +922,10 @@ test.describe('Home reverse keyboard navigation', () => {
   });
 });
 
-async function sanctionsFixture(page: Page, baseURL: string) {
+async function sanctionsFixture(page: Page, baseURL: string, deferLists = false) {
   await blockOfflineRequests(page, baseURL);
   await page.goto('/tests/runtime-harness.html');
-  const fixture = await page.evaluateHandle(async () => {
+  const fixture = await page.evaluateHandle(async deferLists => {
     const load = (path: string) => import(/* @vite-ignore */ path);
     await load('/src/styles/base-layer.css');
     const { SanctionsPanel } = await load('/src/components/SanctionsPanel.ts');
@@ -937,7 +937,7 @@ async function sanctionsFixture(page: Page, baseURL: string) {
     window.fetch = async (url, init) => {
       const { pathname, search } = new URL(String(url), location.href);
       requests.push(pathname + search);
-      if (pathname === '/api/sanctions/vessels') return Response.json({ vessels: [] });
+      if (!deferLists && pathname === '/api/sanctions/vessels') return Response.json({ vessels: [] });
       searchSignal = init?.signal ?? null;
       return new Promise<Response>(resolve => pending.push((response = Response.json({ hits: [] })) => resolve(response)));
     };
@@ -960,7 +960,7 @@ async function sanctionsFixture(page: Page, baseURL: string) {
         pending.shift()!();
       }),
     };
-  });
+  }, deferLists);
   const input = page.getByRole('searchbox');
   const download = page.getByRole('button', { name: 'Download', exact: true });
   const tab = (name: string) => page.getByRole('tab', { name, exact: true });
@@ -1277,3 +1277,107 @@ test('Sanctions search finishing while Vessels is active waits for Search to sho
   await expect(page.locator('tbody strong')).toHaveText('Alpha result');
   expect(await requests()).toEqual(['/api/sanctions/search?q=Alpha&limit=50', '/api/sanctions/vessels']);
 });
+
+
+for (const kind of ['vessels', 'aircraft'] as const) {
+  const label = kind === 'vessels' ? 'Vessels' : 'Aircraft';
+  const expected = ['/api/sanctions/' + kind];
+
+  async function pendingList(page: Page, baseURL: string) {
+    const { fixture, tab, requests, input } = await sanctionsFixture(page, baseURL, true);
+    await tab(label).press('Enter');
+    await page.clock.runFor(200);
+    await expect(tab(label)).toHaveAttribute('aria-selected', 'true');
+    expect(await requests()).toEqual(expected);
+    const list = await fixture.evaluateHandle(({ panel, respond }, kind) => {
+      const response = Response.json({
+        [kind]: [{ name: 'Fixture ' + kind, programs: [], countries: [] }],
+        meta: { entryCount: 37 },
+      });
+      let finish!: () => void;
+      const ready = new Promise<void>(resolve => { finish = resolve; });
+      const decode = response.json.bind(response);
+      let decodes = 0;
+      response.json = async () => {
+        decodes++;
+        await ready;
+        return decode();
+      };
+      let renders = 0;
+      const enqueue = panel.setContent.bind(panel);
+      panel.setContent = (...args: unknown[]) => {
+        renders++;
+        return enqueue(...args);
+      };
+      return {
+        headers: () => respond(response),
+        finish,
+        state: () => ({
+          decodes, renders, rows: panel[kind], meta: panel.meta,
+          count: panel.getElement().querySelector('.panel-count').textContent,
+        }),
+      };
+    }, kind);
+    return { fixture, tab, requests, input, list };
+  }
+
+  for (const stage of ['headers', 'decode']) {
+    test(`Sanctions list ${kind} ignores late ${stage}`, async ({ page, baseURL }) => {
+      const { fixture, list, requests } = await pendingList(page, baseURL!);
+      if (stage === 'decode') await list.evaluate(f => f.headers());
+      const decodes = stage === 'decode' ? 1 : 0;
+      expect(await list.evaluate(f => f.state().decodes)).toBe(decodes);
+      await fixture.evaluate(({ panel }) => {
+        panel.destroy();
+        panel.getElement().remove();
+      });
+      if (stage === 'headers') await list.evaluate(f => f.headers());
+      await list.evaluate(f => f.finish());
+      await page.clock.runFor(400);
+      const state = await list.evaluate(f => f.state());
+      expect(state.decodes, 'late headers must skip decoding').toBe(decodes);
+      expect(state.renders, 'late decode must skip rendering').toBe(0);
+      expect(state).toEqual({ decodes, renders: 0, rows: [], meta: {}, count: '0' });
+      expect(await requests()).toEqual(expected);
+    });
+  }
+
+  for (const stale of ['detached', 'replaced']) {
+    test(`Sanctions list ${kind} ignores ${stale} tab`, async ({ page, baseURL }) => {
+      const { fixture, requests } = await sanctionsFixture(page, baseURL!, true);
+      await fixture.evaluate(({ panel }, { kind, stale }) => {
+        const button = panel.getElement().querySelector('.sanc-tab[data-tab="' + kind + '"]');
+        if (stale === 'detached') {
+          panel.destroy();
+          panel.getElement().remove();
+        } else {
+          button.replaceWith(button.cloneNode(true));
+        }
+        if (button.isConnected) throw new Error('Expected a detached tab');
+        button.click();
+      }, { kind, stale });
+      await page.clock.runFor(400);
+      expect((await requests()).length, 'detached tab must not request a list').toBe(0);
+      expect(await page.evaluate(() => localStorage.getItem('cb:sanctions-tab'))).toBeNull();
+      expect(await fixture.evaluate(f => f.panel.activeTab)).toBe('search');
+    });
+  }
+
+  test(`Sanctions list ${kind} survives a live tab switch`, async ({ page, baseURL }) => {
+    const { tab, input, requests, list } = await pendingList(page, baseURL!);
+    await list.evaluate(f => f.headers());
+    await tab('Search').press('Enter');
+    await page.clock.runFor(200);
+    await list.evaluate(f => f.finish());
+    await page.clock.runFor(200);
+    await expect(input).toBeVisible();
+    await expect(page.locator('tbody strong')).toHaveCount(0);
+    await tab(label).press('Enter');
+    await page.clock.runFor(200);
+    await expect(page.locator('tbody strong')).toHaveText('Fixture ' + kind);
+    await expect(page.locator('.fires-footer')).toContainText('37 entries');
+    await expect(page.locator('.panel-count')).toHaveText(kind === 'vessels' ? '1' : '0');
+    expect(await page.evaluate(() => localStorage.getItem('cb:sanctions-tab'))).toBe(kind);
+    expect(await requests()).toEqual(expected);
+  });
+}

@@ -11,6 +11,13 @@ Claude must read it before changing forecast, calibration, correlation, or
 self-tuning behavior. Detailed historical designs remain useful references,
 but task ownership and completion evidence live here.
 
+Read the [December 27 Codex Address List](plans/2026-12-27-public-trust-and-release.md)
+for Bradley's shared P0/P1/P2 release, trust and focus phase, including the
+public calibration and reliability scorecard. The P0 freeze prohibits new
+panels or data providers while P0 objectives remain open unless Bradley
+explicitly overrides it. Reconcile overlapping evidence with the tasks here;
+do not bypass the existing High Assurance, evaluation or promotion gates.
+
 ## Goal
 
 Make Crystal Ball demonstrably better at forecasting future events from API

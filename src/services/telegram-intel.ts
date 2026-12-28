@@ -1,12 +1,3 @@
-import { proxyUrl } from '@/utils';
-import { isDesktopRuntime } from '@/services/runtime';
-import { dataFreshness } from '@/services/data-freshness';
-
-const DISABLED_RESPONSE: TelegramFeedResponse = {
-  source: 'telegram', earlySignal: false, enabled: false,
-  count: 0, updatedAt: null, items: [],
-};
-
 export interface TelegramItem {
   id: string;
   source: 'telegram';
@@ -27,6 +18,7 @@ export interface TelegramFeedResponse {
   count: number;
   updatedAt: string | null;
   items: TelegramItem[];
+  unavailableReason?: string;
 }
 
 export const TELEGRAM_TOPICS = [
@@ -39,34 +31,14 @@ export const TELEGRAM_TOPICS = [
   { id: 'middleeast', labelKey: 'components.telegramIntel.filterMiddleeast' },
 ] as const;
 
-let cachedResponse: TelegramFeedResponse | null = null;
-let cachedAt = 0;
-const CACHE_TTL = 30_000;
-
-function telegramFeedUrl(limit: number): string {
-  const path = `/api/telegram-feed?limit=${limit}`;
-  return isDesktopRuntime() ? proxyUrl(path) : path;
-}
-
-export async function fetchTelegramFeed(limit = 50): Promise<TelegramFeedResponse> {
-  // No sidecar route for telegram-feed on desktop — skip to avoid 60s error spam
-  if (isDesktopRuntime()) return DISABLED_RESPONSE;
-
-  if (cachedResponse && Date.now() - cachedAt < CACHE_TTL) return cachedResponse;
-
-  try {
-    const res = await fetch(telegramFeedUrl(limit));
-    if (!res.ok) throw new Error(`Telegram feed ${res.status}`);
-
-    const json = (await res.json()) as TelegramFeedResponse;
-    cachedResponse = json;
-    cachedAt = Date.now();
-    dataFreshness.recordUpdate('telegram-intel', json.items?.length ?? 0);
-    return json;
-  } catch (error) {
-    dataFreshness.recordError('telegram-intel', String(error));
-    throw error;
-  }
+// Retired: return a new disabled response without network or cache access.
+export function fetchTelegramFeed(limit?: number): Promise<TelegramFeedResponse>;
+export function fetchTelegramFeed(): Promise<TelegramFeedResponse> {
+  return Promise.resolve({
+    source: 'telegram', earlySignal: false, enabled: false,
+    count: 0, updatedAt: null, items: [],
+    unavailableReason: 'Telegram integration temporarily unavailable (dependency security).',
+  });
 }
 
 export function formatTelegramTime(ts: string): string {

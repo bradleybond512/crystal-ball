@@ -1328,6 +1328,9 @@
     "test:dependency-runtime-contracts"
   ],
   "scripts/telegram/session-auth.mjs": ["test:dependency-runtime-contracts"],
+  "api/telegram-feed.js": ["test:dependency-runtime-contracts"],
+  "src/services/telegram-intel.ts": ["test:dependency-runtime-contracts"],
+  "src/components/TelegramIntelPanel.ts": ["test:dependency-runtime-contracts"],
   "server/cors.ts": [
     "test:domain-retirement"
   ],

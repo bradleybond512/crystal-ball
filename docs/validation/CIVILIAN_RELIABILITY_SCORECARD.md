@@ -34,7 +34,7 @@ and never feed the generated report. Their numbers demonstrate code behavior
 only. Their five-observation test floor is not a sample adequacy standard,
 privacy policy, statistical confidence threshold or production acceptance
 criterion. Fixture values are deliberately seeded illustrations, not recomputed statistics; any future approved real aggregate contract must define the exact statistic, including latency summary type, and verify arithmetic against qualifying evidence. No runtime score, model, forecast, warning policy, alert delivery,
-or source collection is changed by this report. The [synthetic mutation certificate](ACC705-MUTATIONS.json) captures 17 guard reversals, each with an observed failing assertion and restored source checksum; these are test results only.
+or source collection is changed by this report. The [synthetic mutation certificate](ACC705-MUTATIONS.json) captures 19 guard reversals, each with an observed failing assertion and restored source checksum; these are test results only.
 
 ## Metric coverage and interpretation
 

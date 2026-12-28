@@ -2394,7 +2394,7 @@ weekly monitoring path active.
 
 ### ACC-705 — Civilian retrospective reliability scorecard
 
-Status: `IN REVIEW`
+Status: `MONITOR`
 
 Priority: S
 
@@ -2404,17 +2404,25 @@ Branch: `codex/p0-5-acc705-dec28`
 
 Dependencies: ACC-102, ACC-104, ACC-105, ACC-203, ACC-702
 
+Evidence: PR #2276 — [offline civilian scorecard](validation/CIVILIAN_RELIABILITY_SCORECARD.md). Empirical evidence remains unavailable.
+
 Scope: [December 27 Codex Address List, P0 #5](plans/2026-12-27-public-trust-and-release.md#5-publish-a-calibration-and-reliability-scorecard). Owner-approved reporting design, December 28, 2026. Provide a reproducible, conservative public scorecard for retrospective civilian weather/environment and public, non-tactical infrastructure feed reliability. Keep this claim PR in draft until the completed implementation and its review are present. This claim is not implementation or empirical evidence; it does not replace the scheduled reporting work in ACC-702, satisfy ACC-703 or authorize actual data collection.
 
 Acceptance for the first, offline reporting slice:
 
-- Produce a versioned, deterministic machine-readable scorecard plus methodology in `docs/validation/`; link the report from README and the operator manual. Initial repository scorecard real-metric rows explicitly unavailable; fixture scores remain solely in a separate synthetic validation artifact, never as empirical app performance. Do not publish or deploy a website as part of this slice.
+- Produce a versioned, deterministic machine-readable scorecard plus methodology in `docs/validation/`; link the report from README and the operator manual. The initial repository scorecard marks real-metric rows explicitly unavailable; fixture scores remain solely in a separate synthetic validation artifact, never as empirical app performance. Do not publish or deploy a website as part of this slice.
 - Cover weather Brier and reliability by probability band, independent alert precision/false-alert evidence, observed source issue-to-app receipt and separately app-to-OS acknowledgement, feed health/staleness/cadence coverage, clustering merge/split and truth-score evidence. Without qualifying evidence, say unavailable with a reason; zero samples do not produce a zero metric. Do not reinterpret absolute average probability bias as calibration across bands, a dismissed warning or proxy absence as a verified negative, an OS acknowledgement as user receipt, or last-seen feed state as uptime.
-- Use a strict allowlist of weather/environment and public non-tactical infrastructure feed-health metric identifiers and source categories, bounded validated counts and values, UTC date windows, coverage/provenance, and reason codes. Reject mixed or unknown domains and unknown fields before generating output, with bounded generic errors that do not echo input or write a partial report. The initial generator has no real-input mode; only repository-owned synthetic fixtures and the unavailable template are supported. Probability-band evidence requires explicit band limits and counts; unsupported or too-small bands remain unavailable. Distinguish missing observations from verified empty results. Do not read profile stores, user/device/event identifiers, saved places, precise locations, raw records, free text, URLs, secrets, or private logs. No live provider calls, new collection or user-data export. Any later actual aggregate input requires separate approval, demonstrably de-identified provenance and an agreed privacy floor; it is not authorized by this claim.
+- Use a strict allowlist of weather/environment and public non-tactical infrastructure feed-health metric identifiers and source categories, bounded validated counts and values, UTC date windows, coverage/provenance, and reason codes. Reject mixed cohorts, unknown domains and unknown fields before generating output, with bounded generic errors that do not echo input or write a partial report. The initial generator has no real-input mode; only repository-owned synthetic fixtures and the unavailable template are supported. Probability-band evidence requires explicit band limits and counts; unsupported or too-small bands remain unavailable. Distinguish missing observations from verified empty results. Do not read profile stores, user/device/event identifiers, saved places, precise locations, raw records, free text, URLs, secrets, or private logs. No live provider calls, new collection or user-data export. Any later actual aggregate input requires separate approval, demonstrably de-identified provenance and an agreed privacy floor; it is not authorized by this claim.
 - Document methodology, denominators and exclusions, selection/missingness biases, and at least three historical engineering regressions with corrective evidence; do not convert regression fixtures into estimated incident rates. Existing reporting and prediction/alert semantics remain unchanged; no new panels or providers, no operational or tactical work, no model or score changes.
 - Test the actual offline generator/check entry point with fixed synthetic fixtures: empty/small samples, missing scope/provenance/coverage, mixed domains, invalid count/date/duration values, proxy/manual/LLM evidence, missing cadence, valid empty versus cached/stale/degraded/unconfigured results, privacy injection, deterministic serialization and explicit unavailable results. Record mutation proofs, focused tests, exact SHA-pinned independent review, and regular repository validation (`npm run docs:check -- --changelog-advisory`, `npm run typecheck:all`, `npm run secrets:scan`, and `scripts/agentic-validate.sh` with the focused tests). The report must not depend on a user's installed app.
 
-Exit condition for the first slice: the reviewed, tested offline report and methodology are merged, with all real metrics marked unavailable until qualifying, separately authorized aggregate evidence exists. Keep `MONITOR` after that delivery and P0 #5 empirically incomplete. Exit requires Bradley’s separate aggregate-data approval, an explicit reviewed cohort/privacy and coverage specification with numeric thresholds and date windows, and all scorecard acceptance metrics supported by qualifying civilian-only aggregate evidence, or honestly documented exclusions agreed by Bradley. Do not substitute synthetic counts or invent any thresholds to declare closure. Review after: 2027-01-28 (aggregate evidence eligibility, not an automatic closure date). Never mark the original thirty-day production proof complete from this report.
+Verification: the offline report and synthetic-only contract tests are linked above. No real aggregate evidence is claimed. P0 #5 remains empirically incomplete.
+
+Exit condition: Bradley separately approves aggregate-data use, an explicit reviewed cohort/privacy and coverage specification with numeric thresholds and date windows is established, and all scorecard acceptance metrics have independently reviewed qualifying civilian-only aggregate evidence or documented exclusions agreed by Bradley. Never substitute synthetic counts or invent thresholds to declare closure.
+
+Review after: 2027-01-28
+
+The review date is for aggregate evidence eligibility, not automatic closure. Never mark the original thirty-day production proof complete from this report.
 
 ## Global verification matrix
 

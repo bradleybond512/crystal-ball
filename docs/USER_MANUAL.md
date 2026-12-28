@@ -87,7 +87,7 @@ Crystal Ball ships four product variants from one codebase. The variant is chose
 
 The [generated source inventory](../README.md#by-the-numbers) lists the panel catalogs and default-enabled
 entries by variant. These are catalog sizes, not
-counts of working feeds. `SITE_VARIANT` is the internal constant; the environment
+counts of working feeds. The [civilian retrospective reliability scorecard](validation/CIVILIAN_RELIABILITY_SCORECARD.md) identifies what empirical evidence is unavailable and why regression tests do not establish actual accuracy, warning receipt or uptime. `SITE_VARIANT` is the internal constant; the environment
 variable is `VITE_VARIANT`. See the [release guide](RELEASE_PACKAGING.md) for the
 Draft #1811 integration dependency, native identity safeguards and packaged
 acceptance requirements before distributing tech/finance builds.

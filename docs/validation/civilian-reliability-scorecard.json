@@ -1,0 +1,211 @@
+{
+  "schemaVersion": 1,
+  "reportType": "civilian_reliability_scorecard",
+  "scope": [
+    "civilian_weather",
+    "environment",
+    "public_infrastructure_feed_health"
+  ],
+  "evidenceMode": "unavailable",
+  "updatedAt": "2026-12-28T00:00:00Z",
+  "window": {
+    "start": null,
+    "end": null
+  },
+  "sourceCommit": "7c4ba59e8edc16218432ed1a149f50ba10a8d4d8",
+  "methodologyVersion": 1,
+  "limitations": [
+    "no_authorized_aggregate",
+    "no_empirical_sample",
+    "not_operational_assurance"
+  ],
+  "metrics": [
+    {
+      "metricId": "weather_brier",
+      "domain": "civilian_weather",
+      "status": "unavailable",
+      "numerator": null,
+      "denominator": null,
+      "n": null,
+      "value": null,
+      "unit": "ratio",
+      "evidenceOrigin": "none",
+      "coverage": null,
+      "reasonCode": "no_authorized_direct_outcomes",
+      "period": {
+        "start": null,
+        "end": null
+      }
+    },
+    {
+      "metricId": "weather_calibration_by_band",
+      "domain": "civilian_weather",
+      "status": "unavailable",
+      "numerator": null,
+      "denominator": null,
+      "n": null,
+      "value": null,
+      "unit": "ratio",
+      "evidenceOrigin": "none",
+      "coverage": null,
+      "reasonCode": "no_authorized_band_evidence",
+      "period": {
+        "start": null,
+        "end": null
+      }
+    },
+    {
+      "metricId": "weather_alert_precision",
+      "domain": "civilian_weather",
+      "status": "unavailable",
+      "numerator": null,
+      "denominator": null,
+      "n": null,
+      "value": null,
+      "unit": "ratio",
+      "evidenceOrigin": "none",
+      "coverage": null,
+      "reasonCode": "no_independent_warning_cohort",
+      "period": {
+        "start": null,
+        "end": null
+      }
+    },
+    {
+      "metricId": "weather_alert_false_alert_rate",
+      "domain": "civilian_weather",
+      "status": "unavailable",
+      "numerator": null,
+      "denominator": null,
+      "n": null,
+      "value": null,
+      "unit": "ratio",
+      "evidenceOrigin": "none",
+      "coverage": null,
+      "reasonCode": "no_independent_warning_cohort",
+      "period": {
+        "start": null,
+        "end": null
+      }
+    },
+    {
+      "metricId": "weather_source_to_app_latency",
+      "domain": "civilian_weather",
+      "status": "unavailable",
+      "numerator": null,
+      "denominator": null,
+      "n": null,
+      "value": null,
+      "unit": "milliseconds",
+      "evidenceOrigin": "none",
+      "coverage": null,
+      "reasonCode": "no_observed_timestamp_pairs",
+      "period": {
+        "start": null,
+        "end": null
+      }
+    },
+    {
+      "metricId": "weather_app_to_os_ack_latency",
+      "domain": "civilian_weather",
+      "status": "unavailable",
+      "numerator": null,
+      "denominator": null,
+      "n": null,
+      "value": null,
+      "unit": "milliseconds",
+      "evidenceOrigin": "none",
+      "coverage": null,
+      "reasonCode": "no_observed_timestamp_pairs",
+      "period": {
+        "start": null,
+        "end": null
+      }
+    },
+    {
+      "metricId": "weather_feed_health",
+      "domain": "civilian_weather",
+      "status": "unavailable",
+      "numerator": null,
+      "denominator": null,
+      "n": null,
+      "value": null,
+      "unit": "state_counts",
+      "evidenceOrigin": "none",
+      "coverage": null,
+      "reasonCode": "no_scheduled_attempt_census",
+      "period": {
+        "start": null,
+        "end": null
+      }
+    },
+    {
+      "metricId": "environment_feed_health",
+      "domain": "environment",
+      "status": "unavailable",
+      "numerator": null,
+      "denominator": null,
+      "n": null,
+      "value": null,
+      "unit": "state_counts",
+      "evidenceOrigin": "none",
+      "coverage": null,
+      "reasonCode": "no_scheduled_attempt_census",
+      "period": {
+        "start": null,
+        "end": null
+      }
+    },
+    {
+      "metricId": "infrastructure_feed_health",
+      "domain": "public_infrastructure_feed_health",
+      "status": "unavailable",
+      "numerator": null,
+      "denominator": null,
+      "n": null,
+      "value": null,
+      "unit": "state_counts",
+      "evidenceOrigin": "none",
+      "coverage": null,
+      "reasonCode": "no_scheduled_attempt_census",
+      "period": {
+        "start": null,
+        "end": null
+      }
+    },
+    {
+      "metricId": "civilian_cluster_merge_split",
+      "domain": "civilian_weather",
+      "status": "unavailable",
+      "numerator": null,
+      "denominator": null,
+      "n": null,
+      "value": null,
+      "unit": "state_counts",
+      "evidenceOrigin": "none",
+      "coverage": null,
+      "reasonCode": "no_independent_cluster_labels",
+      "period": {
+        "start": null,
+        "end": null
+      }
+    },
+    {
+      "metricId": "civilian_truth_score",
+      "domain": "civilian_weather",
+      "status": "unavailable",
+      "numerator": null,
+      "denominator": null,
+      "n": null,
+      "value": null,
+      "unit": "ratio",
+      "evidenceOrigin": "none",
+      "coverage": null,
+      "reasonCode": "no_independent_truth_labels",
+      "period": {
+        "start": null,
+        "end": null
+      }
+    }
+  ]
+}

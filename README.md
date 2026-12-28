@@ -369,6 +369,8 @@ All sounds are synthesized with Web Audio API -- no audio files in the repo:
 These are source inventories, not proof of live feeds, installed-app availability, or release parity.
 Regenerate with `npm run metrics:generate`; check with `npm run metrics:check`.
 
+See the [civilian retrospective reliability scorecard](docs/validation/CIVILIAN_RELIABILITY_SCORECARD.md) for measurement methodology and current unavailable empirical evidence. Source inventories and regression tests are not measured app accuracy or feed uptime.
+
 <!-- BEGIN GENERATED PUBLIC METRICS -->
 | Metric | Value | Source |
 |--------|-------|--------|

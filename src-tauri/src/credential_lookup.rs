@@ -40,6 +40,19 @@ pub(crate) fn exact_then_legacy<T, E>(
     }
 }
 
+/// First-write parity: unlock an existing default collection only when the
+/// provider confirms it is locked. A failed state check or denied unlock
+/// propagates immediately, with no retry or broader collection creation.
+pub(crate) fn unlock_before_create<E>(
+    locked: Result<bool, E>,
+    unlock: impl FnOnce() -> Result<(), E>,
+) -> Result<(), E> {
+    if locked? {
+        unlock()?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -103,6 +116,35 @@ mod tests {
         }
         let result = exact_then_legacy::<u8, _>(|| Ok(None), || Err("legacy unavailable"));
         assert_eq!(result, Err("legacy unavailable"));
+    }
+
+    #[test]
+    fn first_write_unlocks_only_locked_collection_and_propagates_error() {
+        let calls = Cell::new(0);
+        assert_eq!(
+            unlock_before_create(Ok::<_, &str>(true), || {
+                calls.set(calls.get() + 1);
+                Ok(())
+            }),
+            Ok(())
+        );
+        assert_eq!(calls.get(), 1);
+        assert_eq!(
+            unlock_before_create(Ok::<_, &str>(false), || panic!(
+                "unlocked collection must not prompt"
+            )),
+            Ok(())
+        );
+        assert_eq!(
+            unlock_before_create(Err("state unavailable"), || panic!(
+                "unknown state must not prompt"
+            )),
+            Err("state unavailable")
+        );
+        assert_eq!(
+            unlock_before_create(Ok(true), || Err("unlock denied")),
+            Err("unlock denied")
+        );
     }
 
     #[test]

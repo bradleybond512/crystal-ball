@@ -2,7 +2,7 @@
 //! macOS and Windows continue to import the original keyring crate directly.
 #[cfg(target_os = "linux")]
 mod linux {
-    use crate::credential_lookup::{attributes, exact_then_legacy, unique};
+    use crate::credential_lookup::{attributes, exact_then_legacy, unique, unlock_before_create};
     use dbus_secret_service::{EncryptionType, Error as DbusError, Item, SecretService};
     use std::fmt;
 
@@ -136,6 +136,12 @@ mod linux {
                     // existing default collection. Preserve the old keyring item
                     // identity and metadata and do not recreate missing stores.
                     let default = service.get_default_collection().map_err(decode_error)?;
+                    // Keyring 3.6.3's get_collection unlocks a locked collection
+                    // before first creation. Preserve the successful authorized
+                    // path, but do not retry a denied/failed unlock.
+                    unlock_before_create(default.is_locked().map_err(decode_error), || {
+                        default.unlock().map_err(decode_error)
+                    })?;
                     let mut attrs = attributes(&self.service, &self.user, true);
                     attrs.insert("application", "rust-keyring");
                     let label = format!("{}@{}:default (keyring v3.6.3)", self.user, self.service);

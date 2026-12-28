@@ -110,6 +110,7 @@ function assertLinuxStoreBoundary(source) {
   assert.equal(occurrences(source, '.search_items('), 2);
   assert.match(source, /DbusError::Locked \| DbusError::NoResult \| DbusError::Prompt => \{\s*Error::NoStorageAccess/);
   assert.match(source, /\.ok_or\(Error::NoEntry\)/);
+  assert.match(source, /unlock_before_create\(default\.is_locked\(\)\.map_err\(decode_error\), \|\| \{\s*default\.unlock\(\)\.map_err\(decode_error\)\s*\}\)\?;/);
   assert.match(source, /attrs.insert\("application", "rust-keyring"\)/);
   assert.match(source, /create_item\(&label, attrs, password\.as_bytes\(\), true, "text\/plain"\)/);
   const constructor = source.slice(source.indexOf('pub(crate) fn new('), source.indexOf('fn connect()'));
@@ -123,6 +124,7 @@ test('Linux credential adapter preserves DH, strict default-collection fallback 
   assert.throws(() => assertLinuxStoreBoundary(source.replace('EncryptionType::Dh', 'EncryptionType::Plain')));
   assert.throws(() => assertLinuxStoreBoundary(source.replace(/let found = default\s*\.search_items/, 'let found = service.search_items')));
   assert.throws(() => assertLinuxStoreBoundary(source.replace('Error::NoStorageAccess(Box::new(error))', 'Error::NoEntry')));
+  assert.throws(() => assertLinuxStoreBoundary(source.replace('default.unlock().map_err(decode_error)', 'Ok(())')));
 });
 
 test('native keyring imports stay unchanged and only Linux selects the direct encrypted adapter', () => {

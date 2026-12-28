@@ -103,7 +103,7 @@ function deriveOpenApiPairs(files) {
 }
 
 function deriveDesktopFamilies(workflow) {
-  const targets = [...workflow.matchAll(/node_target:\s*['"]([^'"]+)['"]/g)].map(match => match[1]);
+  const targets = [...workflow.matchAll(/^[ \t]*node_target:[ \t]*['"]([^'"]+)['"][ \t]*(?:#.*)?$/gm)].map(match => match[1]);
   assert.ok(targets.length, 'Desktop targets must not be empty');
   const suffixes = ['-apple-darwin', '-pc-windows-msvc', '-unknown-linux-gnu'];
   const families = targets.map(target => {
@@ -158,10 +158,10 @@ export function renderMetricsBlock(metrics) {
     `| Panel catalog inventory | ${catalogs} | Unique entries, including disabled, in \`src/config/panels.ts\` |`,
     `| Default-enabled full panels | ${metrics.panels.full.defaultEnabled} | Explicit default configuration, not concurrently active panels |`,
     `| God's Vision map layers | ${metrics.fullMapLayers} | Full map-layer catalog flags, not every Cesium-specific layer |`,
-    `| Product variants | ${metrics.variants} | Configured panel catalogs |`,
+    `| Panel catalog variants | ${metrics.variants} | Configured panel catalogs |`,
     `| MCP tools | ${metrics.mcp.total} | \`tools/mcp-server/tool-catalog.mjs\` (${metrics.mcp.categories} categories) |`,
     `| MCP read-only tools | ${metrics.mcp.read} | Canonical read-only tool annotations |`,
-    `| Additional analyst tools | ${metrics.mcp.analystAdditional} | Canonical non-read-only tool annotations |`,
+    `| MCP non-read-only tools | ${metrics.mcp.analystAdditional} | Canonical non-read-only tool annotations |`,
     `| Supported secret keys | ${metrics.keySlots} | Declared slots in \`src-tauri/src/main.rs\` |`,
     `| Supported interface languages | ${metrics.locales.supportedCount} | Registered languages in \`src/services/i18n.ts\` |`,
     `| Locales | ${metrics.locales.fileCount} | JSON files in \`src/locales/\`; not all are registered |`,

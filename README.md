@@ -304,7 +304,7 @@ Works in air-gapped environments with just Ollama. Each hop is an explicit bound
 | `Cmd+Shift+W` | Toggle Watchlist editor |
 | `Cmd+S` | Copy shareable URL to clipboard |
 | `Cmd+,` | Open Settings (or Analyst HUD settings if HUD is open) |
-| `Cmd+` | Toggle sidebar |
+| `Cmd+\` | Toggle sidebar |
 | `F` | Enter Fly Mode (in God's Vision) |
 | `N` | Toggle Navigation (in God's Vision) |
 | `Space` | Play/pause Time Machine (in God's Vision) |
@@ -375,10 +375,10 @@ Regenerate with `npm run metrics:generate`; check with `npm run metrics:check`.
 | Panel catalog inventory | 409 full / 35 tech / 31 finance / 10 happy | Unique entries, including disabled, in `src/config/panels.ts` |
 | Default-enabled full panels | 408 | Explicit default configuration, not concurrently active panels |
 | God's Vision map layers | 78 | Full map-layer catalog flags, not every Cesium-specific layer |
-| Product variants | 4 | Configured panel catalogs |
+| Panel catalog variants | 4 | Configured panel catalogs |
 | MCP tools | 64 | `tools/mcp-server/tool-catalog.mjs` (10 categories) |
 | MCP read-only tools | 54 | Canonical read-only tool annotations |
-| Additional analyst tools | 10 | Canonical non-read-only tool annotations |
+| MCP non-read-only tools | 10 | Canonical non-read-only tool annotations |
 | Supported secret keys | 78 | Declared slots in `src-tauri/src/main.rs` |
 | Supported interface languages | 18 | Registered languages in `src/services/i18n.ts` |
 | Locales | 19 | JSON files in `src/locales/`; not all are registered |

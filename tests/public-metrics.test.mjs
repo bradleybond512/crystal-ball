@@ -56,6 +56,13 @@ test('rejects duplicate, spread, computed, missing or ambiguous catalogs and inv
   assert.throws(() => derivePublicMetrics({ ...fixture, panelsSource: fixture.panelsSource + '\nconst FULL_PANELS = {};' }));
 });
 
+test('commented-out desktop targets do not inflate build families', () => {
+  const metrics = derivePublicMetrics({
+    ...fixture, buildWorkflowSource: fixture.buildWorkflowSource + "\n# node_target: 'x86_64-pc-windows-msvc'",
+  });
+  assert.equal(metrics.desktopBuildFamilies, 2);
+});
+
 test('validates declared key count, supported locale registration, MCP annotations and spec pairing', () => {
   for (const input of [
     { rustSource: fixture.rustSource.replace('2]', '3]') },
@@ -110,4 +117,5 @@ test('real checkout snapshot and README match canonical source inventory', () =>
   const snapshot = readFileSync(new URL('../config/public-metrics.json', import.meta.url), 'utf8');
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   assert.deepEqual(checkMetricsFiles({ metrics, snapshot, readme }), []);
+  assert.ok(readme.includes('| `Cmd+' + String.fromCodePoint(92) + '` | Toggle sidebar |'));
 });

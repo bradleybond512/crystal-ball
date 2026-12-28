@@ -1026,3 +1026,76 @@ for (const segment of ['freshness', 'regime']) {
     await expect(page.locator('body')).toHaveAttribute('data-actions', segment);
   });
 }
+
+test.describe('Alert Timeline dropdown', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  for (const desktop of [false, true]) for (const dir of ['ltr', 'rtl']) {
+    test(`keeps a full bucket reachable after resize (${desktop ? 'desktop' : 'web'} ${dir})`, async ({ page, baseURL }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.route('**/*', route => {
+        const url = new URL(route.request().url());
+        return url.origin === baseURL && !url.pathname.startsWith('/api/') ? route.continue() : route.abort();
+      });
+      await page.routeWebSocket('**/*', socket => socket.close());
+      await page.goto('/tests/runtime-harness.html');
+      await page.addStyleTag({ url: '/src/styles/main.css' });
+      await page.evaluate(async ({ desktop, dir }) => {
+        const load = (path: string) => import(/* @vite-ignore */ path);
+        const { unifiedAlertStore } = await load('/src/services/unified-alerts.ts');
+        const { AlertTimeline } = await load('/src/components/AlertTimeline.ts');
+        document.documentElement.dir = dir;
+        document.body.className = desktop ? 'is-desktop-macos' : '';
+        document.body.replaceChildren();
+        const now = Date.now();
+        unifiedAlertStore.ingest(Array.from({ length: 20 }, (_, i) => ({
+          id: `timeline-${i}`, source: 'hazard', severity: 'high', timestamp: now - 60000 - i * 1000,
+          title: i === 1 ? 'X'.repeat(90) : `Synthetic event ${i}`, body: 'Offline fixture',
+          location: { lat: i, lon: 0 }, relevanceScore: 0, acknowledged: false, pinned: false,
+          explanation: i === 0 ? {
+            why: 'Synthetic reason', confidence: 'high', relatedEvents: [], sources: ['Offline'],
+          } : undefined,
+        })), { live: false });
+        document.addEventListener('cb:focus-map', event => {
+          document.body.dataset.latitude = String((event as CustomEvent).detail.lat);
+        });
+        new AlertTimeline().mount(document.body);
+      }, { desktop, dir });
+
+      await page.locator('.at-bar.at-sev-3').click();
+      const popup = page.locator('.at-dropdown');
+      const rows = popup.locator('.at-row');
+      await expect(rows).toHaveCount(20);
+      const checkPlacement = async () => {
+        const bounds = await popup.evaluate(node => {
+          const box = node.getBoundingClientRect();
+          const strip = document.querySelector('.alert-timeline')!.getBoundingClientRect();
+          return {
+            above: box.bottom <= strip.top,
+            aligned: Math.abs(box.right - strip.right) <= 1,
+            inside: box.left >= 8 && box.right <= innerWidth - 8 && box.top >= 8,
+            scrollable: node.clientHeight > 0 && node.scrollHeight > node.clientHeight,
+            fits: node.scrollWidth <= node.clientWidth,
+          };
+        });
+        expect(bounds.above, 'popup above timeline').toBe(true);
+        expect(bounds.aligned, 'popup follows timeline edge').toBe(true);
+        expect(bounds.inside, 'popup inside viewport').toBe(true);
+        expect(bounds.scrollable, 'full bucket scrolls').toBe(true);
+        expect(bounds.fits, 'long alert wraps').toBe(true);
+      };
+      await checkPlacement();
+      await page.setViewportSize({ width: 320, height: 240 });
+      await checkPlacement();
+      await rows.first().click();
+      await expect(rows.first().locator('.at-row-explain')).toBeVisible();
+      await checkPlacement();
+      await popup.hover();
+      await page.mouse.wheel(0, 2000);
+      await expect(rows.last()).toBeInViewport({ ratio: 1 });
+      await rows.last().click();
+      await expect(page.locator('body')).toHaveAttribute('data-latitude', '19');
+      await expect(popup).toHaveCount(0);
+    });
+  }
+});

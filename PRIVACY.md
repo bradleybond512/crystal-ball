@@ -16,9 +16,11 @@ deadline or guarantee that clearing one feature removes all copies.
 
 Desktop credentials use the consolidated `secrets-vault` item under native service
 `crystal-ball`. Variants using that service share its namespace. Native code supplies
-sidecar-only credentials to the local process; an explicit 17-entry allowlist also
-returns values needed by the renderer, including map tokens, connection settings and
-the cloud client key. The renderer therefore does see some credential values.
+sidecar-only credentials to the local process; an explicit 18-entry allowlist admits
+12 editable settings and six client credential slots, including map tokens and the
+cloud client key. The renderer therefore does see some credential values. Editable
+account identifiers and connection URLs may still be sensitive. See the
+[renderer-readable inventory](docs/DESKTOP_CONFIGURATION.md#renderer-readable-inventory).
 
 On macOS, an AES-256-GCM encrypted `secrets-vault-shadow.json` copy supports recovery
 when Keychain reads time out. Its key is derived from the machine identifier rather

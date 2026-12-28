@@ -45,7 +45,7 @@ Crystal Ball is a client-side intelligence dashboard that aggregates publicly av
 ### API Keys & Secrets
 
 - **Web deployment**: hosted handlers use server-side credentials; user-entered web keys can also use a passphrase-encrypted IndexedDB vault and are available in memory while unlocked.
-- **Desktop runtime**: native credential storage uses consolidated service `crystal-ball`. An explicit 17-entry allowlist exposes renderer-required values; other supported secrets expose presence to the renderer and are supplied natively to the sidecar.
+- **Desktop runtime**: native credential storage uses consolidated service `crystal-ball`. An explicit 18-entry allowlist admits 12 editable settings and six client credential slots; other supported keys expose presence only to the renderer and are supplied natively to the sidecar. Editable account identifiers and connection URLs may still be sensitive. See the [renderer-readable inventory](docs/DESKTOP_CONFIGURATION.md#renderer-readable-inventory).
 - **macOS recovery copy**: an encrypted machine-bound shadow vault supports Keychain-timeout recovery. Its derivable key is not protection against code execution on the same host. See [Privacy](PRIVACY.md).
 - No API keys should ever be committed to the repository
 - Environment variables (`.env.local`) are gitignored
@@ -63,7 +63,7 @@ Crystal Ball is a client-side intelligence dashboard that aggregates publicly av
 - Saved-place names, coordinates and notes, preferences and other state use localStorage. The credential vault does not encrypt all application storage.
 - External content (RSS feeds, news) is sanitized before rendering
 - Provider data remains external input and must be validated at its boundary; a known source is not proof that every payload is safe or accurate.
-- The desktop CSP includes `'self'`, `'unsafe-eval'` and `'wasm-unsafe-eval'` in script-src for runtime requirements; it is not a self-only/no-eval policy. See `src-tauri/tauri.conf.json` for the actual directives.
+- The desktop CSP includes `'self'`, `'unsafe-eval'` and `'wasm-unsafe-eval'` in script-src; it is not a self-only/no-eval policy. See `src-tauri/tauri.conf.json` for the source directives and the [CSP audit](docs/CSP_AUDIT.md) for historical compatibility rationale and open runtime qualification.
 
 ### Desktop Runtime Security (Tauri)
 

@@ -125,6 +125,57 @@ Source preparation only; no 2.25.148 tag, signed artifacts or public release are
 - **Sidecar-only secrets stay write-only to webviews**, with bounded vault writes and stale-generation fencing. (commits `6b035932`, `73472512`, `6c20ee66`)
 - **Supply-chain repairs** include DOMPurify 3.4.17, ctutils 0.4.4, the October 26 vulnerability batch and the happy-dom fix above; install scripts remain disabled and dependency approval/cooldown checks remain enforced. (PRs #1812, #1820; commits `70fef4c5`, `a7b05516`, `57ba81f2`)
 
+### Subsequent source changes (still unreleased, through December 28, 2026)
+
+The following supplement records selected general application improvements merged
+since the earlier notes above. It describes source changes, not acceptance of a
+packaged build.
+
+- **Settings from the command line:** The separately installed companion adds
+  configuration list, get, set and unset commands for supported settings,
+  alongside the desktop Settings window. (PR #2136)
+- **Keyboard accessibility:** Settings switches and individual panel/source
+  choices gain accessible keyboard controls; the Library, shortcut reference
+  and command search preserve or restore focus more consistently during
+  navigation. Signed macOS and VoiceOver acceptance remains open for these
+  changes. (PRs #2073, #2110, #2130, #2067, #2166)
+- **Offline diagnosis when the app is unavailable:** The companion adds
+  [offline incident export](docs/DIAGNOSTICS_WORKBENCH.md#offline-incident-export)
+  with bounded, private output and explicit missing/unsafe evidence. The feature
+  self-test adds deterministic checks and validates response classification
+  instead of treating every nominal response as healthy. (PRs #2143, #2144,
+  #2146)
+- **Safer diagnostic logs:** Sidecar logging uses bounded, private sinks,
+  credential redaction and loss counters. On experimental Windows, consult the
+  documented local API log fallback rather than assuming structured log parity.
+  (PR #2145; commits `34e665b145`, `6a337a3b7f`)
+- **Local developer-service reliability:** The optional `cb-control` service now
+  requires Node 22 or later, checks the selected runtime before installation,
+  repairs its macOS PTY helper permissions, limits launchd restart frequency and
+  checks log size at startup and hourly. It binds to loopback by default and
+  verifies the replacement listener or attempts to restore the previous agent.
+  These changes do not install or update the service automatically. (PRs #2137,
+  #2140, #2141, #2142)
+- **Consistent public inventory:** The README, manuals and marketing-site source
+  reference the [generated source metrics](config/public-metrics.json). Release
+  integrity checks now enforce inventory consistency. Catalog counts describe
+  configured source entries, not live provider availability or verified runtime
+  behavior. (PRs #2264, #2266, #2275, #2277)
+- **Clearer documentation:** World Monitor attribution and the modification
+  inventory are updated; the manual explains feed health and empty results;
+  platform and contributor guides distinguish source checks from packaged
+  acceptance and document the protected review workflow. (PRs #2265, #2268,
+  #2271, #2272, #2273)
+
+**Release limitations:** macOS is the primary desktop platform; Windows and
+Linux are experimental. A current signed/notarized macOS artifact, verified
+checksums and manifest, clean-machine upgrade/runtime checks, and platform
+acceptance are not established by these merges. The public release remains
+[v2.25.147](https://github.com/bradleybond512/crystal-ball/releases/tag/v2.25.147)
+until a separately accepted release is published. See the
+[release readiness gates](docs/releases/2.25.148-readiness.md). Crystal Ball is
+early access and not for emergency, financial, or safety-critical decisions.
+
 ## [2.25.147] - 2026-07-20
 
 The entries below were already present in the published 2.25.147 tag, where they were accumulated under Unreleased. They are retained here as historical source notes, not new 2.25.148 changes.

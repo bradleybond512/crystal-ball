@@ -479,6 +479,26 @@ deliberate user operation; this guide does not authorize running it.
 - **Status** — feed health and service status.
 - **Help** — in-app pointers.
 
+### Reading feed health
+
+Check Sources for disabled feeds and Status for service health. Where available,
+open the **Feed Health** panel for per-feed diagnostics. Its badges report
+polling health: **fresh** means a recent successful fetch without a newer
+error, **stale** means the last success has aged, **error** means the latest
+fetch failed or the last success is too old, and **never** means no fetch
+outcome has been recorded in the current snapshot. **Last Poll** is the latest
+recorded attempt (including a failure), not necessarily the last success or
+the time of the underlying observation.
+
+A recent fetch does not alone establish useful, current data. A valid empty
+response, a disabled or unconfigured source, a cached observation, partial
+coverage, and an unavailable or failed fetch are different conditions. Consult
+the individual panel's available status, source/observation time and retrieval
+time before interpreting a result. Not every surface exposes all these
+distinctions. If the Feed Health footer says **authenticated diagnostics
+pending**, the sidecar is reachable but its authenticated feed inventory has
+not yet been refreshed. Missing data is not evidence that nothing happened.
+
 ---
 
 ## 11. Claude Code & the MCP Server
@@ -590,7 +610,7 @@ Built on top of the MCP tools:
 | Symptom | Likely cause & fix |
 |---|---|
 | **Panels are blank after a desktop rebuild** | The Keychain re-prompted and access was denied. Reopen the app and grant **Always Allow**, or re-add keys in Settings → API Keys. |
-| **A feed shows no data** | That feed needs an API key. Check Settings → API Keys (and the live verification result), and Settings → Status for feed health. Most panels degrade gracefully without keys. |
+| **A feed shows no data** | Check whether the source is enabled in Settings → Sources and review the available status in Settings → Status and Feed Health. An empty, stale, cached or failed response does not by itself indicate a missing key. Check Settings → API Keys and its verification result only if that source requires a key. |
 | **God's Vision is a blank canvas** | Cesium may have failed to initialize. Confirm WebGL is available and check the console for a Cesium/GLSL error. See the [CSP audit](CSP_AUDIT.md); do not relax the policy to troubleshoot. |
 | **The web vault keeps locking** | On return after at least 15 minutes hidden, the visibility handler locks it. This is not a guaranteed wipe while hidden. Re-enter your passphrase; a lost passphrase requires destroying and recreating the vault. |
 | **MCP tools aren't available in Claude Code** | The desktop app must be running (the MCP server reads the sidecar port/token from disk). The web build has no MCP server. Verify with `check_feed_health`. |

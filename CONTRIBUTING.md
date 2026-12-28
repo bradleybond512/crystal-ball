@@ -122,9 +122,9 @@ When adding a new endpoint, follow [docs/ADDING_ENDPOINTS.md](docs/ADDING_ENDPOI
 Start from the current canonical main branch in a fresh feature branch. External
 contributors can work in a fork and open a PR targeting main without write
 access to the canonical remote. Follow the task-claim rules in
-[AGENTS.md](AGENTS.md): check the roadmap and claim an ACC or UX task in a draft
-PR before implementing the corresponding prediction or UI work. Keep claims
-and completion evidence in the relevant tracker as required. Discuss unclaimed
+[AGENTS.md](AGENTS.md): check the roadmap first. Claim an ACC task in a draft PR
+before prediction-related implementation; for UI work, claim one UX task per
+PR. Keep claims and completion evidence in the relevant tracker as required. Discuss unclaimed
 or ambiguous work with a maintainer first. High-assurance changes require
 human design approval before implementation; scope those changes with the
 maintainer.
@@ -154,9 +154,11 @@ vulnerabilities privately using [SECURITY.md](SECURITY.md).
 Disclose AI-assisted work and follow the branch and reviewer conventions in
 [AGENTS.md](AGENTS.md). The
 [cross-agent review workflow](.github/workflows/cross-agent-review.yml) requires
-independent review for agent branches: Codex Sol (medium reasoning) reviews
-Claude branches; Claude Sonnet (medium effort) reviews Codex branches; either
-allowed reviewer can review Copilot branches. A reviewer must examine the
+independent review for agent branches: Codex Sol reviews Claude branches;
+Claude Sonnet reviews Codex branches; either allowed reviewer can review
+Copilot branches. AGENTS.md expects medium reasoning or effort for these
+reviews. Ordinary non-agent branches do not require a cross-agent receipt,
+but all applicable PR checks still apply. A reviewer must examine the
 exact code commit, not just the PR description. The current accepted model
 rules are in [the verdict verifier](scripts/verify-review-verdict.mjs).
 
@@ -172,7 +174,8 @@ forks must not rely on those credentials.
 If you cannot run the required reviewer or record a valid receipt, open or
 leave the PR as a draft and state what is missing. A maintainer can arrange
 an authentic independent review and coordinate the reviewed receipt or
-a maintainer-owned delivery branch with a fresh review of its exact tip. Do not share private credentials,
+a maintainer-owned delivery branch with a fresh review of its exact tip.
+Do not share private credentials,
 invent evidence, or bypass failing checks. Local receipt validation does not
 by itself authenticate the reviewer independently; the review must have
 actually happened.

@@ -20,7 +20,8 @@ export class AlertTimeline {
   private element: HTMLElement;
   private timer: number | null = null;
   private unsub: (() => void) | null = null;
-  private openDropdown: HTMLElement | null = null;
+  private destroyed = false;
+  private openDropdown: { element: HTMLElement; dismiss: (ev: MouseEvent) => void } | null = null;
 
   constructor() {
     this.element = document.createElement('div');
@@ -29,6 +30,7 @@ export class AlertTimeline {
   }
 
   mount(parent: HTMLElement): void {
+    if (this.destroyed || this.timer !== null) return;
     parent.append(this.element);
     this.render();
     this.timer = window.setInterval(() => this.render(), REFRESH_MS);
@@ -36,14 +38,20 @@ export class AlertTimeline {
   }
 
   destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.closeDropdown();
     if (this.timer != null) window.clearInterval(this.timer);
+    this.timer = null;
     this.unsub?.();
+    this.unsub = null;
     this.element.remove();
   }
 
   getElement(): HTMLElement { return this.element; }
 
   private render(): void {
+    if (this.destroyed) return;
     const now = Date.now();
     const cutoff = now - WINDOW_MS;
     const alerts = unifiedAlertStore.getAll().filter(a => a.timestamp >= cutoff);
@@ -77,15 +85,27 @@ export class AlertTimeline {
       const agoLabel = `${formatDurationMinutes(agoMin)} ago`;
       bar.title = b.count === 0 ? `${agoLabel}: quiet` : `${agoLabel}: ${b.count} alerts`;
       if (b.count > 0) {
-        bar.addEventListener('click', (ev) => { ev.stopPropagation(); this.showDropdown(b.items); });
+        bar.addEventListener('click', (ev) => {
+          if (this.destroyed || !bar.isConnected || !this.element.contains(bar)) return;
+          ev.stopPropagation();
+          this.showDropdown(b.items);
+        });
       }
       strip.append(bar);
     }
     this.element.append(strip);
   }
 
+  private closeDropdown(): void {
+    const dropdown = this.openDropdown;
+    if (!dropdown) return;
+    this.openDropdown = null;
+    document.removeEventListener('mousedown', dropdown.dismiss);
+    dropdown.element.remove();
+  }
+
   private showDropdown(items: UnifiedAlert[]): void {
-    this.openDropdown?.remove();
+    this.closeDropdown();
     const dd = document.createElement('div');
     dd.className = 'at-dropdown';
     const bottom = window.innerHeight - this.element.getBoundingClientRect().top + 4;
@@ -94,6 +114,7 @@ export class AlertTimeline {
     dd.style.maxWidth = 'min(360px, 100vw - 24px)';
     dd.style.maxHeight = `min(300px, 100dvh - ${bottom + 8}px)`;
     dd.style.overflowWrap = 'anywhere';
+    const isCurrentRow = (row: HTMLElement) => this.openDropdown?.element === dd && dd.isConnected && dd.contains(row);
     for (const a of items) {
       const row = document.createElement('div');
       row.className = `at-row at-row-${a.severity}`;
@@ -156,6 +177,7 @@ export class AlertTimeline {
         t.append(expandToggle);
 
         row.addEventListener('click', (ev) => {
+          if (!isCurrentRow(row)) return;
           ev.stopPropagation();
           expanded = !expanded;
           expandEl.style.display = expanded ? 'block' : 'none';
@@ -163,6 +185,8 @@ export class AlertTimeline {
         });
       } else {
         row.addEventListener('click', () => {
+          if (!isCurrentRow(row)) return;
+          this.closeDropdown();
           const pid = panelForAlert(a);
           jumpToPanel(pid); flashPanel(pid);
           if (a.location) {
@@ -171,22 +195,16 @@ export class AlertTimeline {
             }));
             pulseAlertOnMap(a);
           }
-          dd.remove();
-          this.openDropdown = null;
         });
       }
 
       dd.append(row);
     }
     document.body.append(dd);
-    this.openDropdown = dd;
     const dismiss = (ev: MouseEvent): void => {
-      if (!dd.contains(ev.target as Node)) {
-        dd.remove();
-        this.openDropdown = null;
-        document.removeEventListener('mousedown', dismiss);
-      }
+      if (this.openDropdown?.element === dd && !dd.contains(ev.target as Node)) this.closeDropdown();
     };
-    setTimeout(() => document.addEventListener('mousedown', dismiss), 0);
+    this.openDropdown = { element: dd, dismiss };
+    document.addEventListener('mousedown', dismiss);
   }
 }

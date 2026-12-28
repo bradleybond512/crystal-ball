@@ -12,6 +12,10 @@ import { getAnomalies } from '@/services/anomaly-baselines';
 const MAX_CHIPS = 8;
 const REFRESH_MS = 30_000;
 
+function isComposing(ev: { isComposing: boolean; keyCode: number }): boolean {
+  return ev.isComposing || ev.keyCode === 229;
+}
+
 export class EntityHeatRail {
   private element: HTMLElement;
   private entities: EntityMention[] = [];
@@ -26,6 +30,7 @@ export class EntityHeatRail {
 
   mount(parent: HTMLElement): void {
     parent.append(this.element);
+    this.element.addEventListener('keydown', this.onKeydown);
     this.render();
     this.timer = window.setInterval(() => this.render(), REFRESH_MS);
     this.unsub = unifiedAlertStore.subscribe(() => this.render());
@@ -34,10 +39,19 @@ export class EntityHeatRail {
   destroy(): void {
     if (this.timer != null) window.clearInterval(this.timer);
     this.unsub?.();
+    this.element.removeEventListener('keydown', this.onKeydown);
     this.element.remove();
   }
 
   getElement(): HTMLElement { return this.element; }
+
+  private readonly onKeydown = (ev: KeyboardEvent): void => {
+    if (ev.key !== 'Enter' || ev.defaultPrevented || isComposing(ev)) return;
+    const chip = ev.target;
+    if (!(chip instanceof HTMLButtonElement) || chip.parentElement !== this.element || !chip.classList.contains('ehr-chip')) return;
+    ev.stopPropagation();
+    if (ev.repeat) ev.preventDefault();
+  };
 
   private render(): void {
     const active = document.activeElement;

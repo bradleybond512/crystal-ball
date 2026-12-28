@@ -44,6 +44,7 @@ for a technical operator who is comfortable with a terminal, API keys, and Claud
   loopback port; some features also use direct or cloud provider paths. A separately
   configured **MCP server** connects compatible agents to that sidecar. macOS is the
   primary platform; Windows and Linux builds are experimental, without a parity claim.
+  See the [platform support matrix](RELEASE_PACKAGING.md#platform-support-source-inventory).
 - **Web** has no keychain and no sidecar, so it cannot host the MCP server. Keys you
   enter live in a passphrase-encrypted in-browser vault (see [§10](#10-settings--api-keys)).
   Feature availability depends on source configuration, network access and proxy

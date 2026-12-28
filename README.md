@@ -13,7 +13,7 @@ telemetry, exports and connected agents can carry data outside the device. See
 Crystal Ball is in early access. Information may be incomplete or delayed. Not for emergency, financial, or safety-critical decisions.
 
 macOS is the primary desktop platform. Windows and Linux builds are experimental. Local Ollama inference can run on your Mac; optional cloud AI sends submitted content to its provider.
-CI build targets do not establish feature parity or packaged runtime acceptance.
+CI build targets do not establish feature parity or packaged runtime acceptance. See [platform support and evidence limits](docs/RELEASE_PACKAGING.md#platform-support-source-inventory).
 
 [![Version](https://img.shields.io/github/v/release/bradleybond512/crystal-ball?label=version)](https://github.com/bradleybond512/crystal-ball/releases/latest)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)

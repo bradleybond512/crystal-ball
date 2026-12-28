@@ -1,3 +1,4 @@
+import { parseStoredPanelOrder } from '@/app/curated-workspace';
 import type { AppContext, AppModule } from '@/app/app-context';
 import type { RelatedAsset } from '@/types';
 import type { TheaterPostureSummary } from '@/services/military-surge';
@@ -3035,6 +3036,7 @@ export class PanelLayoutManager implements AppModule {
  void import('@/components/WelcomeFlow').then(({ WelcomeFlow }) => {
  if (this.destroyed || !this.ctx.unifiedSettings || !WelcomeFlow.shouldShow()) return;
  const flow = new WelcomeFlow({
+ curatedWorkspace: this.ctx.fullWorkspaceSeed?.seedStatus === 'persisted' ? 'persisted' : this.ctx.fullWorkspaceSeed?.seedStatus === 'ephemeral' ? 'ephemeral' : undefined,
  onLocationSet: (lat, lng) => {
  void import('@/services/saved-places').then(({ addSavedPlace }) => {
  addSavedPlace({ name: 'My Location', lat, lon: lng, tags: ['home'], source: 'gps' });
@@ -3105,6 +3107,7 @@ export class PanelLayoutManager implements AppModule {
   private ensureHomeShell(): HomeShellOverlay {
  if (!this.homeShell) {
  this.homeShell = new HomeShellOverlay({
+ initialPins: this.ctx.fullWorkspaceSeed?.initialPins,
  getPanel: (id) => this.ctx.panels[id],
  ensurePanel: (id) => this.ensurePanelMounted(id),
  });
@@ -3583,7 +3586,7 @@ export class PanelLayoutManager implements AppModule {
   private getSavedPanelOrder(): string[] {
  try {
  const saved = localStorage.getItem(this.ctx.PANEL_ORDER_KEY);
- return saved ? JSON.parse(saved) : [];
+ return parseStoredPanelOrder(saved);
  } catch {
  return [];
  }

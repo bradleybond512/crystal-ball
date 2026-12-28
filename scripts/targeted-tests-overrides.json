@@ -1,4 +1,13 @@
 {
+  "src/settings-window.ts": ["test:ux282"],
+  "src/components/__tests__/welcome-flow-sources.test.mts": ["test:ux282"],
+  "src/services/home-shell/__tests__/deck-view.test.mts": ["test:ux282"],
+  "tests/panel-visibility-regression.test.mjs": ["test:ux282"],
+  "src/services/home-shell/deck-view.ts": ["test:ux282"],
+  "src/components/WelcomeFlow.ts": ["test:ux282"],
+  "src/app/app-context.ts": ["test:ux282"],
+  "src/app/__tests__/curated-workspace.test.mts": ["test:ux282"],
+  "src/app/curated-workspace.ts": ["test:ux282"],
   "NOTICE.md": ["test:notice-attribution"],
   "tests/notice-attribution.test.mjs": ["test:notice-attribution"],
   "scripts/public-metrics.mjs": ["test:public-metrics"],
@@ -146,7 +155,8 @@
     "test:home-posture",
     "test:home-reassurance",
     "test:homeshell",
-    "test:repair12"
+    "test:repair12",
+    "test:ux282"
   ],
   "src/components/StormPosturePanel.ts": [
     "test:home-posture"
@@ -442,7 +452,8 @@
     "test:ux018",
     "test:ux049",
     "test:ux044",
-    "test:repair12"
+    "test:repair12",
+    "test:ux282"
   ],
   "src/styles/alerts.css": [
     "test:ux050"
@@ -1034,7 +1045,8 @@
     "test:pwa-deployment",
     "test:ux047",
     "test:ux053",
-    "test:ux018"
+    "test:ux018",
+    "test:ux282"
   ],
   "src/services/country-geometry.ts": [
     "test:pwa-deployment",
@@ -1412,7 +1424,8 @@
   ],
   "src/components/Panel.ts": [
     "test:panel-presentation",
-    "test:ux058"
+    "test:ux058",
+    "test:ux282"
   ],
   "src/components/AlertFatigueDashboardPanel.ts": [
     "test:panel-presentation"
@@ -1648,7 +1661,8 @@
     "test:repair12"
   ],
   "src/app/event-handlers.ts": [
-    "test:repair12"
+    "test:repair12",
+    "test:ux282"
   ],
   "src/components/HelpOverlay.ts": [
     "test:repair12"

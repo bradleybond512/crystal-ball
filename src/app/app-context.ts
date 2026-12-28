@@ -137,6 +137,8 @@ export interface AppContext {
   resolvedLocation: 'global' | 'america' | 'mena' | 'eu' | 'asia' | 'latam' | 'africa' | 'oceania';
 
   initialUrlState: ParsedMapUrlState | null;
+  /** First Full workspace state; absent for the other variants. */
+  readonly fullWorkspaceSeed?: import('./curated-workspace').FullWorkspace;
   readonly PANEL_ORDER_KEY: string;
   readonly PANEL_SPANS_KEY: string;
   updateState: UpdateState;

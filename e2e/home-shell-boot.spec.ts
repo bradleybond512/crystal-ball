@@ -11,6 +11,15 @@ async function skipFirstRunDialogs(page: import('@playwright/test').Page): Promi
 test.describe('home shell default boot', () => {
   test('browser harness only: empty client storage keeps Welcome auth groups honest and Deck reports bounded', async ({ page }) => {
     test.slow();
+    // This specific fresh-profile acceptance runs without external providers.
+    await page.routeWebSocket('**/*', socket => socket.close());
+    await page.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (url.hostname !== '127.0.0.1' || url.pathname.startsWith('/api/')) {
+        return route.fulfill({ status: 503, json: { error: 'Offline workspace fixture' } });
+      }
+      return route.continue();
+    });
     await page.addInitScript(() => {
       localStorage.clear();
       sessionStorage.clear();
@@ -60,7 +69,17 @@ test.describe('home shell default boot', () => {
     await expect(shell).toBeVisible();
 
     const cards = shell.locator('.hs-deck-grid .hs-card');
-    await expect(cards).toHaveCount(12);
+    const starterIds = ['saved-places', 'live-news', 'markets', 'economic', 'tech', 'earthquakes', 'climate', 'space-weather', 'air-quality', 'nws-alerts', 'global-weather', 'water-quality', 'feed-health', 'pollen'];
+    await expect(cards).toHaveCount(starterIds.length);
+    expect(await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-panel-key')))).toEqual(starterIds);
+    const stored = await page.evaluate(() => ({
+      seed: localStorage.getItem('cb:workspace-seed-v1'),
+      settings: JSON.parse(localStorage.getItem('crystalball-panels') ?? '{}') as Record<string, { enabled: boolean }>,
+      pins: JSON.parse(localStorage.getItem('crystalball-deck-pins') ?? '[]') as string[],
+    }));
+    expect(stored.seed).toBe('1');
+    expect(stored.pins).toEqual(starterIds);
+    expect(Object.entries(stored.settings).filter(([id, setting]) => id !== 'map' && setting.enabled).map(([id]) => id).sort()).toEqual([...starterIds].sort());
     const sources = shell.locator('.hs-readiness-source');
     await expect(sources).toHaveCount(4);
     expect(await sources.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-source-id'))))
@@ -72,7 +91,7 @@ test.describe('home shell default boot', () => {
       const cards = Array.from(document.querySelectorAll('.home-shell .hs-deck-grid .hs-card'));
       const sources = Array.from(document.querySelectorAll('.home-shell .hs-readiness-source'));
       const sourceIds = ['usgs', 'gdacs', 'open-meteo', 'gdelt-news'];
-      return cards.length === 12
+      return cards.length === 14
         && cards.every((node) => (
           !node.classList.contains('hs-card-readiness-loading')
             && (node.classList.contains('hs-card-readiness-useful')
@@ -90,7 +109,7 @@ test.describe('home shell default boot', () => {
     })), { timeout: 15_000 }).toBe(true);
 
     const statusText = await cards.locator('.hs-card-status').allTextContents();
-    expect(statusText).toHaveLength(12);
+    expect(statusText).toHaveLength(starterIds.length);
     for (const [index, status] of statusText.entries()) {
       expect(status).not.toMatch(/starting|not loaded|waiting for first panel render/i);
       const card = cards.nth(index);

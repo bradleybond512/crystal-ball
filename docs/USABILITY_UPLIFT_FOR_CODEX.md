@@ -10,6 +10,13 @@
 
 ## How to use this document
 
+Read the [December 27 Codex Address List](plans/2026-12-27-public-trust-and-release.md)
+for Bradley's current cross-cutting P0/P1/P2 release, trust and focus phase.
+Do not add new panels or data providers while P0 objectives remain open
+unless Bradley explicitly overrides the freeze. Reconcile overlapping claims
+against this board and follow the plan's acceptance criteria, while preserving
+controller task claims and required review/approval gates.
+
 1. Read the **Verified findings** section. It is evidence, not opinion — every
    finding includes either a command you can re-run or the exact code paths and
    method used. Do not re-derive it from scratch; if the evidence now returns

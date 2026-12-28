@@ -2392,6 +2392,30 @@ Update this document to `COMPLETE`, move superseded implementation details to
 the archive, update `ROADMAP.md`, `AGENTS.md`, and `CLAUDE.md`, and leave the
 weekly monitoring path active.
 
+### ACC-705 — Civilian retrospective reliability scorecard
+
+Status: `IN REVIEW`
+
+Priority: S
+
+Owner: Codex
+
+Branch: `codex/p0-5-acc705-dec28`
+
+Dependencies: ACC-102, ACC-104, ACC-105, ACC-203, ACC-702
+
+Scope: [December 27 Codex Address List, P0 #5](plans/2026-12-27-public-trust-and-release.md#5-publish-a-calibration-and-reliability-scorecard). Owner-approved reporting design, December 28, 2026. Provide a reproducible, conservative public scorecard for retrospective civilian weather/environment and public, non-tactical infrastructure feed reliability. This claim is not implementation or empirical evidence; it does not satisfy ACC-703 or authorize actual data collection.
+
+Acceptance for the first, offline reporting slice:
+
+- Produce a versioned, deterministic machine-readable scorecard plus methodology in `docs/validation/`; link the report from README and the operator manual. Initial real metrics explicitly unavailable; synthetic fixtures and any fixture scores are displayed separately as test evidence, never as empirical app performance. Do not publish or deploy a website as part of this slice.
+- Cover weather Brier and reliability by probability band, independent alert precision/false-alert evidence, observed source issue-to-app receipt and separately app-to-OS acknowledgement, feed health/staleness/cadence coverage, clustering merge/split and truth-score evidence. Without qualifying evidence, say unavailable with a reason; zero samples do not produce a zero metric. Do not reinterpret absolute average probability bias as calibration across bands, a dismissed warning or proxy absence as a verified negative, an OS acknowledgement as user receipt, or last-seen feed state as uptime.
+- Use a strict allowlist of civilian metric identifiers, fixed source categories, bounded validated counts and values, UTC date windows, coverage/provenance, and reason codes. Distinguish missing observations from verified empty results. Do not read profile stores, user/device/event identifiers, saved places, precise locations, raw records, free text, URLs, secrets, or private logs. No live provider calls, new collection or user-data export. Any later actual aggregate input requires separate approval, demonstrably de-identified provenance and an agreed privacy floor; it is not authorized by this claim.
+- Document methodology, denominators and exclusions, selection/missingness biases, and at least three historical engineering regressions with corrective evidence; do not convert regression fixtures into estimated incident rates. Existing reporting and prediction/alert semantics remain unchanged; no new panels or providers, no operational or tactical work, no model or score changes.
+- Test the actual offline generator/check entry point with fixed synthetic fixtures: empty/small samples, missing scope/provenance/coverage, mixed domains, invalid count/date/duration values, proxy/manual/LLM evidence, missing cadence, valid empty versus cached/stale/degraded/unconfigured results, privacy injection, deterministic serialization and explicit unavailable results. Record mutation proofs, focused tests, exact SHA-pinned independent review, and regular repository validation. The report must not depend on a user's installed app.
+
+Exit condition for the first slice: the reviewed, tested offline report and methodology are merged, with all real metrics marked unavailable until qualifying, separately authorized aggregate evidence exists. Keep `MONITOR` after that delivery until real civilian-only aggregate sample counts, dates, coverage, provenance and a reviewed public methodology support each empirical claim. Never mark the original thirty-day production proof complete from this report.
+
 ## Global verification matrix
 
 Every task runs focused tests first, then the smallest relevant rows:

@@ -35,6 +35,7 @@ export class SanctionsPanel extends Panel {
   private aircraft: SdnEntry[] = [];
   private meta: CacheMeta = {};
   private searchAbort: AbortController | null = null;
+  private searchDeadlineTimer: ReturnType<typeof setTimeout> | null = null;
   private searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   private vesselsLoaded = false;
   private aircraftLoaded = false;
@@ -71,9 +72,9 @@ export class SanctionsPanel extends Panel {
     this.stopRestoredList();
     if (this.searchDebounceTimer !== null) clearTimeout(this.searchDebounceTimer);
     this.searchDebounceTimer = null;
-    this.searchAbort?.abort();
-    this.searchAbort = null;
+    const previousSearch = this.releaseSearch();
     super.destroy();
+    previousSearch?.abort();
   }
 
   private canLoadRestoredList(): boolean {
@@ -130,11 +131,18 @@ export class SanctionsPanel extends Panel {
     if (this.activeTab === kind) this.render();
   }
 
+  private releaseSearch(): AbortController | null {
+    const controller = this.searchAbort;
+    this.searchAbort = null;
+    if (this.searchDeadlineTimer !== null) clearTimeout(this.searchDeadlineTimer);
+    this.searchDeadlineTimer = null;
+    return controller;
+  }
+
   private queueSearch(query: string): void {
     if (this.searchDebounceTimer !== null) clearTimeout(this.searchDebounceTimer);
     this.searchDebounceTimer = null;
-    this.searchAbort?.abort();
-    this.searchAbort = null;
+    const previousSearch = this.releaseSearch();
     this.query = query;
     this.hits = [];
     const previous = this.searchState;
@@ -145,11 +153,13 @@ export class SanctionsPanel extends Panel {
       this.content.innerHTML = this.renderSearchTab();
       this.invalidateContentCache();
     }
-    if (this.searchState === 'idle') return;
-    this.searchDebounceTimer = setTimeout(() => {
-      this.searchDebounceTimer = null;
-      void this.runSearch(query);
-    }, 200);
+    if (this.searchState !== 'idle') {
+      this.searchDebounceTimer = setTimeout(() => {
+        this.searchDebounceTimer = null;
+        void this.runSearch(query);
+      }, 200);
+    }
+    previousSearch?.abort();
   }
 
   private async runSearch(query: string): Promise<void> {
@@ -159,6 +169,13 @@ export class SanctionsPanel extends Panel {
     let data: { hits?: SearchHit[]; meta?: CacheMeta } | null = null;
     try {
       const url = `${getApiBaseUrl()}/api/sanctions/search?q=${encodeURIComponent(query)}&limit=50`;
+      this.searchDeadlineTimer = setTimeout(() => {
+        if (this.searchAbort !== controller) return;
+        this.releaseSearch();
+        this.searchState = 'unavailable';
+        if (this.activeTab === 'search') this.render();
+        controller.abort();
+      }, 15_000);
       const r = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
       if (this.searchAbort !== controller) return;
       if (r.ok) data = await r.json() as { hits?: SearchHit[]; meta?: CacheMeta };
@@ -166,7 +183,7 @@ export class SanctionsPanel extends Panel {
       // Only the current request may report a network or decoding failure.
     }
     if (this.searchAbort !== controller) return;
-    this.searchAbort = null;
+    this.releaseSearch();
     if (data && Array.isArray(data.hits)) {
       this.hits = data.hits;
       this.meta = data.meta ?? this.meta;

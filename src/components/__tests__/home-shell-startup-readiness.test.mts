@@ -2076,6 +2076,65 @@ for (const state of ['ordinary', 'hidden']) {
 }
 
 for (const order of ['Home first', 'brief first']) {
+  test(`Escape dismisses the palette before Country Brief and Home (${order})`, async t => {
+    const { shell, map, classic, destroy } = await homeMapFixture();
+    t.after(destroy);
+    const { CountryBriefPage } = await import('../CountryBriefPage.ts');
+    const { CommandPalettePanel } = await import('../CommandPalettePanel.ts');
+    const { createCommandRegistry } = await import('../../services/command-palette/command-registry.ts');
+    if (order === 'Home first') shell.show();
+    const brief = new CountryBriefPage();
+    if (order === 'brief first') shell.show();
+    const closed = t.mock.fn();
+    brief.onClose(closed);
+    brief.showLoading();
+    const signal = brief.signal;
+    const palette = new CommandPalettePanel({ registry: createCommandRegistry() });
+    palette.mount(document.body);
+    t.after(() => palette.unmount());
+    const input = palette.element().querySelector('input')!;
+    const assertBriefOpen = (reason: string) => {
+      assert.equal(brief.isVisible(), true, reason);
+      assert.equal(closed.mock.callCount(), 0);
+      assert.equal(signal.aborted, false);
+      assert.ok(shell.isVisible() && map.closest('.home-shell-map'));
+    };
+
+    palette.show();
+    await flushAsync();
+    assert.ok(document.activeElement === input);
+    assert.equal(pressEscape(), true);
+    assert.equal(palette.isVisible(), false);
+    assertBriefOpen('palette consumed Escape');
+    assert.equal(pressEscape(true), false);
+    assertBriefOpen('held Escape');
+    for (const [field, value] of [['isComposing', true], ['keyCode', 229], ['canceled', true]] as const) {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      if (field === 'canceled') event.preventDefault();
+      else Object.defineProperty(event, field, { value });
+      document.body.dispatchEvent(event);
+      assertBriefOpen(field);
+    }
+
+    document.querySelector<HTMLButtonElement>('.country-brief-overlay.active .cb-close')!.focus();
+    palette.show();
+    assert.equal(pressEscape(), false);
+    assertBriefOpen('palette visible before its input takes focus');
+    await flushAsync();
+    assert.equal(pressEscape(), true);
+    assertBriefOpen('second palette dismissal');
+    assert.ok(document.activeElement === input && palette.element().hidden);
+    assert.equal(pressEscape(), false);
+    assert.equal(closed.mock.callCount(), 1);
+    assert.equal(signal.aborted, true);
+    assert.equal(brief.isVisible(), false);
+    assert.ok(shell.isVisible() && map.closest('.home-shell-map'));
+    assert.equal(pressEscape(), false);
+    assert.equal(shell.isVisible(), false);
+    assert.ok(map.parentElement === classic);
+    assert.equal(closed.mock.callCount(), 1);
+  });
+
   for (const target of ['Close', 'BODY']) {
     test(`Escape dismisses Country Brief before Home (${order}, ${target})`, async t => {
       const { shell, map, classic, destroy } = await homeMapFixture();

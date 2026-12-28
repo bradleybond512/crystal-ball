@@ -57,17 +57,12 @@ describe('full variant panel visibility regressions', () => {
  );
   });
 
-  it('migrates existing installs to the full visible panel inventory', () => {
- assert.match(
- appSrc,
- /crystalball-full-panels-visible-v2\.7\.6/,
- 'startup should define a migration that lifts older installs to the fully visible panel inventory',
- );
- assert.match(
- appSrc,
- /panelSettings\[key\]\.enabled = true|panelSettings\[key\] = \{ \.\.\.config, enabled: true \}/,
- 'migration should explicitly force legacy panel settings back to enabled',
- );
+  it('does not force-enable the catalog over previously stored Full choices', () => {
+ const startup = appSrc.slice(appSrc.indexOf('const fullWorkspace ='), appSrc.indexOf('} else if (storedVariant === currentVariant)'));
+ assert.match(startup, /initializeFullWorkspace\(localStorage, DEFAULT_PANELS\)/);
+ assert.match(startup, /panelSettings = fullWorkspace\.settings/);
+ assert.doesNotMatch(startup, /removeItem|saveToStorage/);
+ assert.doesNotMatch(appSrc, /panelSettings\[key\]\.enabled = true/);
   });
 
   it('shows panel visibility counts and bulk enable controls in settings', () => {

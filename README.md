@@ -368,12 +368,15 @@ All sounds are synthesized with Web Audio API -- no audio files in the repo:
 
 These are source inventories, not proof of live feeds, installed-app availability, or release parity.
 Regenerate with `npm run metrics:generate`; check with `npm run metrics:check`.
+New Full profiles in this source tree start with the curated Daily overview;
+the full catalog remains available in Settings and the on-demand Library. This source behavior
+is not yet packaged Mac or live-feed acceptance.
 
 <!-- BEGIN GENERATED PUBLIC METRICS -->
 | Metric | Value | Source |
 |--------|-------|--------|
 | Panel catalog inventory | 409 full / 35 tech / 31 finance / 10 happy | Unique entries, including disabled, in `src/config/panels.ts` |
-| Default-enabled full panels | 408 | Explicit default configuration, not concurrently active panels |
+| Full catalog enabled flags | 408 | Registry flags, not the curated first-run workspace or active panels |
 | God's Vision map layers | 78 | Full map-layer catalog flags, not every Cesium-specific layer |
 | Panel catalog variants | 4 | Configured panel catalogs |
 | MCP tools | 64 | `tools/mcp-server/tool-catalog.mjs` (10 categories) |

@@ -220,7 +220,8 @@ test('Home startup waits for every reported card and source within the existing 
   const condition = ts.transpileModule(`(${wait.arguments[0].getText(parsed)})();`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
   }).outputText;
-  const cards = Array.from({ length: 12 }, (_, index) => [index === 0 ? 'useful' : 'attention']);
+  // Fresh Full profiles have the fourteen-card Daily overview contract.
+  const cards = Array.from({ length: 14 }, (_, index) => [index === 0 ? 'useful' : 'attention']);
   const sources = [
     { id: 'usgs', state: 'working' },
     { id: 'gdacs', state: 'degraded' },

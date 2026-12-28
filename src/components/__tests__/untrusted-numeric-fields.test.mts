@@ -135,6 +135,37 @@ const activePage = () => document.querySelector<HTMLElement>('.country-brief-ove
 const scoreFixture = (trend = 'stable', value = 0, level = 'normal') => ({ code: 'ZZ', name: 'Fixture', score: 25, level, trend, components: { unrest: value, conflict: 0, security: 0, information: 0 } }) as CountryScore;
 const settleEnrichment = async () => { for (let index = 0; index < 10; index++) await Promise.resolve(); };
 
+test('Country Brief starts inert before its first activation', t => {
+  const page = countryPage(t);
+  const overlay = document.querySelector('.country-brief-overlay')!;
+  assert.equal(page.isVisible(), false);
+  assert.equal(overlay.hasAttribute('inert'), true, 'inactive overlay starts inert');
+});
+
+for (const phase of ['loading', 'rendered']) {
+  test(`Country Brief ${phase} controls leave inert state only while open`, async t => {
+    const page = countryPage(t);
+    const overlay = document.querySelector('.country-brief-overlay')!;
+    const closed: boolean[] = [];
+    page.onClose(() => closed.push(!page.isVisible() && overlay.hasAttribute('inert')));
+    const open = () => {
+      if (phase === 'loading') page.showLoading();
+      else page.show('Fixture', 'ZZ', null, emptySignals);
+      assert.ok(activePage() === overlay);
+      assert.equal(overlay.hasAttribute('inert'), false, 'active controls are available');
+      return overlay.querySelector<HTMLButtonElement>('.cb-close')!;
+    };
+    open().click();
+    assert.equal(closed.length, 1);
+    assert.equal(closed[0], true, 'already inert when close callback runs');
+    assert.equal(overlay.hasAttribute('inert'), true);
+    open().click();
+    assert.deepEqual(closed, [true, true]);
+    await settleEnrichment();
+    assert.equal(overlay.hasAttribute('inert'), true);
+  });
+}
+
 // Independent legacy algorithm deliberately operates on UTF-16 units.
 function legacyFlag(code: string): string {
   try { return code.toUpperCase().split('').map(unit => String.fromCodePoint(0x1F1E6 + unit.charCodeAt(0) - 65)).join(''); }

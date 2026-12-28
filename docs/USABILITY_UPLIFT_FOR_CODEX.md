@@ -2988,6 +2988,15 @@ Evidence: [#2229](https://github.com/bradleybond512/crystal-ball/pull/2229) chec
 Exit condition: In a signed Mac build, use VoiceOver to confirm each visible result count or empty outcome is announced once without reading names or moving focus.
 Review after: 2026-12-31
 
+### UX-273 — Keep header and summary controls clear of breaking alerts
+
+Reserve space for the visible breaking banner in Classic without moving the warning shelf or changing alert delivery.
+
+Status: MONITOR
+Evidence: [#2230](https://github.com/bradleybond512/crystal-ball/pull/2230) checks concurrent breaking alerts, the warning shelf, header and summary controls.
+Exit condition: In a signed Mac build, open Classic with one and three breaking alerts. Check Search, Region, summary status and dismissal with the keyboard and VoiceOver. Confirm the layout recovers when all alerts close.
+Review after: 2026-12-31
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3473,6 +3482,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-270 | Stop waiting indefinitely for a sanctions search | MONITOR | [#2227](https://github.com/bradleybond512/crystal-ball/pull/2227) covers the sanctions search deadline. Signed Mac verification remains open. |
 | UX-271 | Retry an unavailable sanctions search without editing the query | MONITOR | [#2228](https://github.com/bradleybond512/crystal-ball/pull/2228) covers manual sanctions search retry. Signed Mac verification remains open. |
 | UX-272 | Announce completed sanctions searches without reading the table | MONITOR | [#2229](https://github.com/bradleybond512/crystal-ball/pull/2229) covers sanctions outcome announcements. Signed Mac verification remains open. |
+| UX-273 | Keep header and summary controls clear of breaking alerts | MONITOR | [#2230](https://github.com/bradleybond512/crystal-ball/pull/2230) covers breaking alert clearance. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

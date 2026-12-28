@@ -327,6 +327,95 @@ test('visible Library preserves both Ghost shortcuts and the distinct desktop ca
   assert.ok(document.activeElement === close);
 });
 
+function countryBriefFixture() {
+  document.body.innerHTML = `
+    <aside class="mac-sidebar">
+      <button class="mac-sidebar-panel-item" data-panel-key="weather"></button>
+    </aside>
+    <div class="country-brief-overlay active" hidden></div>
+    <div class="country-brief-overlay active" role="dialog">
+      <button class="cb-close">Close</button>
+      <input value="Fixture">
+    </div>`;
+  const close = document.querySelector<HTMLButtonElement>('.cb-close')!;
+  const brief = close.parentElement!;
+  const input = brief.querySelector('input')!;
+  const outside = button();
+  close.focus();
+  return { brief, input, close, outside };
+}
+
+for (const modifier of ['metaKey', 'ctrlKey']) {
+  test(`active Country Brief defers globe and ${modifier} HUD and Home actions`, () => {
+    const { brief, input, close, outside } = countryBriefFixture();
+    const globe = count('cb:toggle-gods-vision');
+    const hud = count('cb:toggle-analyst-hud');
+    const home = count('cb:toggle-home-shell');
+    handles = installShortcuts({ isDesktopApp: true });
+    const press = () => [
+      key({ key: 'g' }).defaultPrevented,
+      key({ key: 'A', shiftKey: true, [modifier]: true }).defaultPrevented,
+      key({ key: 'O', shiftKey: true, [modifier]: true }).defaultPrevented,
+    ];
+    for (const target of [close, outside]) {
+      target.focus();
+      const consumed = press();
+      assert.equal(globe() + hud() + home(), 0, 'no workspace change behind Country Brief');
+      assert.deepEqual(consumed, [false, false, true]);
+      assert.ok(document.activeElement === target);
+    }
+    input.focus();
+    assert.deepEqual(press(), [false, false, false]);
+    assert.deepEqual([globe(), hud(), home()], [0, 0, 0]);
+    outside.focus();
+    brief.hidden = true;
+    assert.deepEqual(press(), [true, true, true]);
+    assert.deepEqual([globe(), hud(), home()], [1, 1, 1]);
+    brief.hidden = false;
+    brief.classList.remove('active');
+    assert.deepEqual(press(), [true, true, true]);
+    assert.deepEqual([globe(), hud(), home()], [2, 2, 2]);
+  });
+
+  test(`active Country Brief consumes ${modifier} panel numbers until dismissal`, () => {
+    const { brief, input, close, outside } = countryBriefFixture();
+    const navigate = count('cb:navigate-panel');
+    handles = installShortcuts({ isDesktopApp: true });
+    const press = () => key({ key: '1', [modifier]: true }).defaultPrevented;
+    for (const target of [close, outside]) {
+      target.focus();
+      assert.equal(press(), true);
+      assert.equal(navigate(), 0, 'no panel navigation behind Country Brief');
+      assert.ok(document.activeElement === target);
+    }
+    input.focus();
+    assert.equal(press(), false);
+    assert.equal(navigate(), 0);
+    outside.focus();
+    brief.hidden = true;
+    assert.equal(press(), true);
+    assert.equal(navigate(), 1);
+    brief.hidden = false;
+    brief.classList.remove('active');
+    assert.equal(press(), true);
+    assert.equal(navigate(), 2);
+  });
+}
+
+test('active Country Brief preserves Ghost shortcuts and the desktop alias', () => {
+  const { close } = countryBriefFixture();
+  const ghost = count('wm:toggle-ghost-mode');
+  let legacy = 0;
+  handles = installShortcuts({ isDesktopApp: true, toggleLegacyGhost: () => legacy++ });
+  assert.equal(key({ key: 'G', shiftKey: true, metaKey: true }).defaultPrevented, true);
+  assert.equal(key({ key: 'G', shiftKey: true, ctrlKey: true }).defaultPrevented, true);
+  assert.deepEqual([ghost(), legacy], [2, 0]);
+  assert.equal(key({ key: 'm', metaKey: true }).defaultPrevented, true);
+  assert.equal(key({ key: 'm', ctrlKey: true }).defaultPrevented, false);
+  assert.deepEqual([ghost(), legacy], [2, 1]);
+  assert.ok(document.activeElement === close);
+});
+
 function helpFixture() {
   handles = installShortcuts({ isDesktopApp: true });
   const help = new HelpOverlay(handles.registry);

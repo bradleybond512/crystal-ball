@@ -143,3 +143,68 @@ test('hosted mutations change each dependency observation exactly once', () => {
   }
   assert.throws(() => runtimeMutations('../scripts'), /Unknown runtime mutation graph/);
 });
+
+test('retired Telegram chain is absent from both audited dependency graphs', () => {
+  for (const root of ['..', '../scripts']) {
+    const manifest = JSON.parse(readFileSync(new URL(root + '/package.json', import.meta.url)));
+    const lock = JSON.parse(readFileSync(new URL(root + '/package-lock.json', import.meta.url)));
+    for (const name of ['telegram', 'htmlparser2', 'domutils']) {
+      for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+        assert.equal(Object.hasOwn(manifest[field] ?? {}, name), false, root + ': ' + name);
+        assert.equal(Object.hasOwn(lock.packages[''][field] ?? {}, name), false, root + ': ' + name);
+      }
+      assert.equal(Object.keys(lock.packages).some(key => key.split('/').at(-1) === name), false, root + ': ' + name);
+    }
+  }
+});
+
+test('retired Telegram authentication entrypoint refuses before imports or credential access', () => {
+  const source = readFileSync(new URL('../scripts/telegram/session-auth.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /\b(?:import|require)\s*[(\s{]/);
+  const errors = [];
+  const process = {
+    get env() { throw Error('unexpected credential read'); },
+    exitCode: null,
+  };
+  runInNewContext(source, { console: { error: message => errors.push(message) }, process }, {
+    timeout: 1000, contextCodeGeneration: { strings: false, wasm: false },
+  });
+  assert.equal(process.exitCode, 1);
+  assert.deepEqual(errors, ['Telegram integration temporarily unavailable (dependency security).']);
+});
+
+test('retired Telegram relay only offers truthful disabled responses without any provider loading', () => {
+  const source = readFileSync(new URL('../scripts/ais-relay.cjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /\b(?:import|require)\s*\(\s*['"]telegram(?:\/[^'"]*)?['"]\s*\)/);
+  assert.doesNotMatch(source, /process\.env\.TELEGRAM_|TELEGRAM_API_ID|TELEGRAM_API_HASH|TELEGRAM_SESSION|StringSession|TelegramClient|loadTelegramChannels|pollTelegramOnce|startTelegramPollLoop/);
+  const reason = source.match(/^const TELEGRAM_UNAVAILABLE_REASON = '([^']+)';$/m)?.[1];
+  assert.equal(reason, 'Telegram integration temporarily unavailable (dependency security).');
+  const diagnostic = source.match(/^ telegram: \{\n([\s\S]*?)^ \},$/m)?.[1];
+  assert.ok(diagnostic);
+  const diagnosticJson = runInNewContext('JSON.stringify({' + diagnostic + '})', {
+    TELEGRAM_UNAVAILABLE_REASON: reason,
+  }, { timeout: 1000, contextCodeGeneration: { strings: false, wasm: false } });
+  assert.deepEqual(JSON.parse(diagnosticJson), {
+    enabled: false, channels: 0, items: 0, lastPollAt: null,
+    hasError: true, lastError: reason, pollInFlight: false, pollInFlightSince: null,
+  });
+  const marker = "  } else if (pathname === '/telegram' || pathname.startsWith('/telegram/')) {";
+  const followingMarker = "  } else if (pathname.startsWith('/rss')) {";
+  const start = source.indexOf(marker);
+  const end = source.indexOf(followingMarker, start + marker.length);
+  assert.ok(start >= 0 && end > start);
+  const responses = [];
+  const req = { url: '/telegram/feed?limit=200' };
+  runInNewContext(source.slice(start + marker.length, end), {
+    req, res: {}, TELEGRAM_UNAVAILABLE_REASON: reason,
+    sendCompressed: (_req, _res, status, headers, body) => {
+      responses.push({ status, cache: headers['Cache-Control'], cdnCache: headers['CDN-Cache-Control'], body: JSON.parse(body) });
+    },
+  }, { timeout: 1000, contextCodeGeneration: { strings: false, wasm: false } });
+  assert.deepEqual(responses, [{
+    status: 200, cache: 'no-store', cdnCache: 'no-store', body: {
+      source: 'telegram', earlySignal: true, enabled: false, count: 0,
+      updatedAt: null, items: [], unavailableReason: reason,
+    },
+  }]);
+});

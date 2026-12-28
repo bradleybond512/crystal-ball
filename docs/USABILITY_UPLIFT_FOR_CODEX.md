@@ -3076,6 +3076,16 @@ Evidence: [#2238](https://github.com/bradleybond512/crystal-ball/pull/2238) chec
 Exit condition: In a signed Mac build, use VoiceOver to navigate correlation details and verify underlying alerts remain unchanged.
 Review after: 2026-12-31
 
+### UX-283 — Make API Keys actions identifiable to assistive technology
+
+In Settings → API Keys, the provider name is visible in each card but the native Test, Save and Clear buttons repeat the same accessible names. A screen-reader button list cannot distinguish the action's card from its name. Keep each visible verb and add the existing public key label (or static key identifier fallback) to that button's accessible name. Do not change inputs, handlers, credential data, verification, storage, permissions, settings layout or signup links.
+
+Priority: B
+Status: IN PROGRESS
+Evidence: Source-only inspection of [KeyDashboard button construction](https://github.com/bradleybond512/crystal-ball/blob/cd9bcceb767c695092809e2d7e690b4bbfb5f99a/src/components/KeyDashboard.ts#L149-L203) and [Settings dashboard mounting](https://github.com/bradleybond512/crystal-ball/blob/cd9bcceb767c695092809e2d7e690b4bbfb5f99a/src/components/RuntimeConfigPanel.ts#L247-L255). No browser, native or VoiceOver behavior is claimed yet.
+Verification: Extend the existing mocked KeyDashboard fixture with two public display labels and one fallback. Assert distinct accessible names and unchanged visible labels, native buttons and node identities after refresh; assert no credential value enters a button name and no verification call occurs. Run test:ux055 and test:secret-boundary, with red-before-fix and mutation evidence; use isolated offline role/name acceptance where available.
+Exit condition: Verify these three action names on multiple synthetic cards in a signed Mac build with VoiceOver; native acceptance remains open.
+
 ### UX-206 — Keep the selected command visible during arrow navigation
 
 In offline Home on 5d3e3cbf, typing “a” and pressing ArrowDown seven times selected a command entirely below the visible list at 1200×720 and 600×360. Scroll the command list to reveal the selection without moving focus from the input. Keep pointer, Tab and command execution behavior unchanged.
@@ -3570,6 +3580,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-279 | Restore keyboard focus after routing a timeline alert | MONITOR | [#2236](https://github.com/bradleybond512/crystal-ball/pull/2236) covers timeline route focus. Signed Mac verification remains open. |
 | UX-280 | Prevent held Enter from reopening Related | MONITOR | [#2237](https://github.com/bradleybond512/crystal-ball/pull/2237) covers Entity Heat activation. Signed Mac verification remains open. |
 | UX-281 | Keep keyboard actions inside correlation details | MONITOR | [#2238](https://github.com/bradleybond512/crystal-ball/pull/2238) covers correlation dialog keyboard access. Signed Mac verification remains open. |
+| UX-283 | Make API Keys actions identifiable to assistive technology | IN PROGRESS | Dedicated accessibility-only draft claim; source evidence and synthetic tests specified above. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

@@ -50,6 +50,8 @@ for a technical operator who is comfortable with a terminal, API keys, and Claud
   Feature availability depends on source configuration, network access and proxy
   support; a keyless source is not proof of useful current data.
 
+Telegram integration is temporarily unavailable in this source version due to dependency security. Existing saved settings are preserved.
+
 ### Run from source
 
 ```bash

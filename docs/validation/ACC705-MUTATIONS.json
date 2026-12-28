@@ -1,0 +1,211 @@
+{
+  "codeSha": "f5522484a784a58c0fce37ec098120f2fe3ac210",
+  "baseline": [
+    9,
+    0
+  ],
+  "mutations": [
+    {
+      "mutation": "unavailable-count",
+      "file": "scripts/civilian-reliability-scorecard.mjs",
+      "originalSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518",
+      "appliedDiff": "diff --git a/scripts/civilian-reliability-scorecard.mjs b/scripts/civilian-reliability-scorecard.mjs\nindex a6e1ddbfab..5313538cdf 100644\n--- a/scripts/civilian-reliability-scorecard.mjs\n+++ b/scripts/civilian-reliability-scorecard.mjs\n@@ -29,7 +29,7 @@ export function createUnavailableScorecard() {\n     limitations: ['no_authorized_aggregate', 'no_empirical_sample', 'not_operational_assurance'],\n     metrics: METRICS.map(([metricId, domain, , unit, reasonCode]) => ({\n       metricId, domain, status: 'unavailable', numerator: null, denominator: null,\n-      n: null, value: null, unit, evidenceOrigin: 'none', coverage: null,\n+      n: 0, value: null, unit, evidenceOrigin: 'none', coverage: null,\n       reasonCode, period: { start: null, end: null },\n     })),\n   };\n",
+      "pass": 7,
+      "fail": 2,
+      "failedAssertions": [
+        "not ok 1 - public artifact is deterministic, unavailable-only and contains every required metric",
+        "not ok 2 - offline CLI checks generated report and rejects input arguments without echoing data"
+      ]
+    },
+    {
+      "mutation": "unknown-field",
+      "file": "scripts/civilian-reliability-scorecard.mjs",
+      "originalSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518",
+      "appliedDiff": "diff --git a/scripts/civilian-reliability-scorecard.mjs b/scripts/civilian-reliability-scorecard.mjs\nindex a6e1ddbfab..fbed3d92bf 100644\n--- a/scripts/civilian-reliability-scorecard.mjs\n+++ b/scripts/civilian-reliability-scorecard.mjs\n@@ -56,7 +56,7 @@ function requireFixture(condition) {\n function exact(value, keys) {\n   requireFixture(value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype);\n   const own = Reflect.ownKeys(value);\n-  requireFixture(own.length === keys.length && keys.every((key) => Object.hasOwn(value, key)));\n+  requireFixture(keys.every((key) => Object.hasOwn(value, key)));\n   requireFixture(keys.every((key) => Object.hasOwn(Object.getOwnPropertyDescriptor(value, key), 'value')));\n }\n function count(value) {\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 8 - strict synthetic schema rejects private or arbitrary input without echoing rejected values"
+      ]
+    },
+    {
+      "mutation": "synthetic-only",
+      "file": "scripts/civilian-reliability-scorecard.mjs",
+      "originalSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518",
+      "appliedDiff": "diff --git a/scripts/civilian-reliability-scorecard.mjs b/scripts/civilian-reliability-scorecard.mjs\nindex a6e1ddbfab..19dd4b5eac 100644\n--- a/scripts/civilian-reliability-scorecard.mjs\n+++ b/scripts/civilian-reliability-scorecard.mjs\n@@ -131,7 +131,7 @@ function feed(input) {\n \n export function validateSyntheticFixture(input) {\n   exact(input, ['synthetic', 'metricId', 'domain', 'source', 'window', 'n', 'coverage', 'details']);\n-  requireFixture(input.synthetic === true);\n+  requireFixture(true);\n   const metric = METRICS.find(([id]) => id === input.metricId);\n   requireFixture(metric && metric[2] !== null && input.domain === metric[1] && input.source === metric[2]);\n   exact(input.window, ['start', 'end']);\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 8 - strict synthetic schema rejects private or arbitrary input without echoing rejected values"
+      ]
+    },
+    {
+      "mutation": "domain",
+      "file": "scripts/civilian-reliability-scorecard.mjs",
+      "originalSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518",
+      "appliedDiff": "diff --git a/scripts/civilian-reliability-scorecard.mjs b/scripts/civilian-reliability-scorecard.mjs\nindex a6e1ddbfab..51d97f370e 100644\n--- a/scripts/civilian-reliability-scorecard.mjs\n+++ b/scripts/civilian-reliability-scorecard.mjs\n@@ -133,7 +133,7 @@ export function validateSyntheticFixture(input) {\n   exact(input, ['synthetic', 'metricId', 'domain', 'source', 'window', 'n', 'coverage', 'details']);\n   requireFixture(input.synthetic === true);\n   const metric = METRICS.find(([id]) => id === input.metricId);\n-  requireFixture(metric && metric[2] !== null && input.domain === metric[1] && input.source === metric[2]);\n+  requireFixture(metric && metric[2] !== null && input.source === metric[2]);\n   exact(input.window, ['start', 'end']);\n   requireFixture(day(input.window.start) && day(input.window.end) && input.window.start <= input.window.end);\n   exact(input.coverage, ['observed', 'expected']);\n",
+      "pass": 7,
+      "fail": 2,
+      "failedAssertions": [
+        "not ok 3 - synthetic independently resolved cohort excludes proxy, manual, LLM and unresolved outcomes",
+        "not ok 8 - strict synthetic schema rejects private or arbitrary input without echoing rejected values"
+      ]
+    },
+    {
+      "mutation": "direct-only-denominator",
+      "file": "scripts/civilian-reliability-scorecard.mjs",
+      "originalSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518",
+      "appliedDiff": "diff --git a/scripts/civilian-reliability-scorecard.mjs b/scripts/civilian-reliability-scorecard.mjs\nindex a6e1ddbfab..9190d7c280 100644\n--- a/scripts/civilian-reliability-scorecard.mjs\n+++ b/scripts/civilian-reliability-scorecard.mjs\n@@ -91,7 +91,7 @@ function quality(input) {\n   const band = metricId === 'weather_calibration_by_band';\n   exact(details, [...QUALITY_COUNTS, 'value', ...(band ? ['lower', 'upper', 'observedPositive'] : [])]);\n   checkCounts(details, QUALITY_COUNTS, coverage.observed);\n-  requireFixture(n === details.direct);\n+  requireFixture(true);\n   checkValue(details.value, n);\n   if (band) {\n     requireFixture(bounded(details.lower) && bounded(details.upper) && details.lower < details.upper);\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 3 - synthetic independently resolved cohort excludes proxy, manual, LLM and unresolved outcomes"
+      ]
+    },
+    {
+      "mutation": "zero-sample",
+      "file": "scripts/civilian-reliability-scorecard.mjs",
+      "originalSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518",
+      "appliedDiff": "diff --git a/scripts/civilian-reliability-scorecard.mjs b/scripts/civilian-reliability-scorecard.mjs\nindex a6e1ddbfab..90f156db0c 100644\n--- a/scripts/civilian-reliability-scorecard.mjs\n+++ b/scripts/civilian-reliability-scorecard.mjs\n@@ -75,7 +75,7 @@ function checkCounts(details, fields, observed) {\n   requireFixture(fields.reduce((sum, field) => sum + details[field], 0) === observed);\n }\n function checkValue(value, n, max = 1) {\n-  requireFixture(value === null || (n > 0 && bounded(value, max)));\n+  requireFixture(value === null || bounded(value, max));\n }\n function fixtureSummary(n, value, coverage, available = true) {\n   if (!available || n === 0 || coverage.expected === null) {\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 3 - synthetic independently resolved cohort excludes proxy, manual, LLM and unresolved outcomes"
+      ]
+    },
+    {
+      "mutation": "small-fixture",
+      "file": "scripts/civilian-reliability-scorecard.mjs",
+      "originalSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518",
+      "appliedDiff": "diff --git a/scripts/civilian-reliability-scorecard.mjs b/scripts/civilian-reliability-scorecard.mjs\nindex a6e1ddbfab..e8dbaf3cdc 100644\n--- a/scripts/civilian-reliability-scorecard.mjs\n+++ b/scripts/civilian-reliability-scorecard.mjs\n@@ -81,7 +81,7 @@ function fixtureSummary(n, value, coverage, available = true) {\n   if (!available || n === 0 || coverage.expected === null) {\n     return { synthetic: true, status: 'fixture_unavailable', n, value: null };\n   }\n-  if (n < FIXTURE_MIN_N || value === null) {\n+  if (value === null) {\n     return { synthetic: true, status: 'fixture_insufficient', n, value: null };\n   }\n   return { synthetic: true, status: 'fixture_eligible', n, value };\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 3 - synthetic independently resolved cohort excludes proxy, manual, LLM and unresolved outcomes"
+      ]
+    },
+    {
+      "mutation": "probability-band",
+      "file": "scripts/civilian-reliability-scorecard.mjs",
+      "originalSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518",
+      "appliedDiff": "diff --git a/scripts/civilian-reliability-scorecard.mjs b/scripts/civilian-reliability-scorecard.mjs\nindex a6e1ddbfab..f66136a255 100644\n--- a/scripts/civilian-reliability-scorecard.mjs\n+++ b/scripts/civilian-reliability-scorecard.mjs\n@@ -94,7 +94,7 @@ function quality(input) {\n   requireFixture(n === details.direct);\n   checkValue(details.value, n);\n   if (band) {\n-    requireFixture(bounded(details.lower) && bounded(details.upper) && details.lower < details.upper);\n+    requireFixture(bounded(details.lower) && bounded(details.upper) );\n     requireFixture(count(details.observedPositive) && details.observedPositive <= n);\n   }\n   return fixtureSummary(n, details.value, coverage);\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 4 - probability-band evidence has explicit bounds and n, not scalar aggregate bias"
+      ]
+    },
+    {
+      "mutation": "negative-coverage",
+      "file": "scripts/civilian-reliability-scorecard.mjs",
+      "originalSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518",
+      "appliedDiff": "diff --git a/scripts/civilian-reliability-scorecard.mjs b/scripts/civilian-reliability-scorecard.mjs\nindex a6e1ddbfab..99305d38a1 100644\n--- a/scripts/civilian-reliability-scorecard.mjs\n+++ b/scripts/civilian-reliability-scorecard.mjs\n@@ -105,7 +105,7 @@ function warning(input) {\n   checkCounts(details, ALERT_COUNTS, coverage.observed);\n   requireFixture(n === details.confirmed + details.verifiedNegative);\n   requireFixture(['complete', 'unknown'].includes(details.negativeCoverage));\n-  requireFixture(details.negativeCoverage === 'complete' || details.value === null);\n+  requireFixture(true);\n   checkValue(details.value, n);\n   return fixtureSummary(n, details.value, coverage, details.negativeCoverage === 'complete');\n }\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 5 - alert evidence requires independently verified negatives, not dismissals or proxy absence"
+      ]
+    },
+    {
+      "mutation": "negative-duration",
+      "file": "scripts/civilian-reliability-scorecard.mjs",
+      "originalSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518",
+      "appliedDiff": "diff --git a/scripts/civilian-reliability-scorecard.mjs b/scripts/civilian-reliability-scorecard.mjs\nindex a6e1ddbfab..3872e463f4 100644\n--- a/scripts/civilian-reliability-scorecard.mjs\n+++ b/scripts/civilian-reliability-scorecard.mjs\n@@ -63,7 +63,7 @@ function count(value) {\n   return Number.isSafeInteger(value) && value >= 0 && value <= MAX_COUNT;\n }\n function bounded(value, max = 1) {\n-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max;\n+  return typeof value === 'number' && Number.isFinite(value) && value <= max;\n }\n function day(value) {\n   return typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 6 - separate latency stages require matching provenance and nonnegative observed durations"
+      ]
+    },
+    {
+      "mutation": "cadence",
+      "file": "scripts/civilian-reliability-scorecard.mjs",
+      "originalSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518",
+      "appliedDiff": "diff --git a/scripts/civilian-reliability-scorecard.mjs b/scripts/civilian-reliability-scorecard.mjs\nindex a6e1ddbfab..52bc500e94 100644\n--- a/scripts/civilian-reliability-scorecard.mjs\n+++ b/scripts/civilian-reliability-scorecard.mjs\n@@ -122,7 +122,7 @@ function feed(input) {\n   exact(details, FEED_COUNTS);\n   checkCounts(details, FEED_COUNTS, coverage.observed);\n   requireFixture(n === coverage.observed);\n-  const complete = coverage.expected === n && details.unconfigured === 0 && details.unknown === 0;\n+  const complete = details.unconfigured === 0 && details.unknown === 0;\n   if (!complete || n === 0) return { synthetic: true, status: 'fixture_unavailable', n, value: null };\n   if (n < FIXTURE_MIN_N) return { synthetic: true, status: 'fixture_insufficient', n, value: null };\n   // Counts only. Even complete synthetic counts are not a measured uptime rate.\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 7 - feed observation states remain distinct and incomplete cadence is not uptime"
+      ]
+    },
+    {
+      "mutation": "cli-args",
+      "file": "scripts/generate-civilian-reliability-scorecard.mjs",
+      "originalSha256": "986ce78009e41e261bfe39747acf914dcb4b071dc776ec19e5464854f5bc5883",
+      "appliedDiff": "diff --git a/scripts/generate-civilian-reliability-scorecard.mjs b/scripts/generate-civilian-reliability-scorecard.mjs\nindex 5c24f9b76b..959cd3b086 100644\n--- a/scripts/generate-civilian-reliability-scorecard.mjs\n+++ b/scripts/generate-civilian-reliability-scorecard.mjs\n@@ -52,7 +52,7 @@ function writeReport(expected) {\n }\n function main() {\n   const [mode = '--check', ...extra] = process.argv.slice(2);\n-  if (extra.length || !['--check', '--write'].includes(mode)) throw new Error('Use --check or --write');\n+  if (false) throw new Error('Use --check or --write');\n   const expected = serializeScorecard();\n   checkParent();\n   const stat = checkRegularFile();\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 2 - offline CLI checks generated report and rejects input arguments without echoing data"
+      ]
+    },
+    {
+      "mutation": "hardlink",
+      "file": "scripts/generate-civilian-reliability-scorecard.mjs",
+      "originalSha256": "986ce78009e41e261bfe39747acf914dcb4b071dc776ec19e5464854f5bc5883",
+      "appliedDiff": "diff --git a/scripts/generate-civilian-reliability-scorecard.mjs b/scripts/generate-civilian-reliability-scorecard.mjs\nindex 5c24f9b76b..41b6f7f548 100644\n--- a/scripts/generate-civilian-reliability-scorecard.mjs\n+++ b/scripts/generate-civilian-reliability-scorecard.mjs\n@@ -14,7 +14,7 @@ function checkParent() {\n }\n function checkRegularFile() {\n   const stat = lstatSync(output, { throwIfNoEntry: false });\n-  if (stat && (!stat.isFile() || stat.nlink !== 1 || stat.size > MAX_REPORT_BYTES)) throw new Error('Unsafe scorecard path');\n+  if (stat && (!stat.isFile() || stat.size > MAX_REPORT_BYTES)) throw new Error('Unsafe scorecard path');\n   return stat;\n }\n function readReport(stat) {\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 9 - disposable CLI rejects drift and symlink paths, regenerates known file and never follows canary"
+      ]
+    },
+    {
+      "mutation": "parent-path",
+      "file": "scripts/generate-civilian-reliability-scorecard.mjs",
+      "originalSha256": "986ce78009e41e261bfe39747acf914dcb4b071dc776ec19e5464854f5bc5883",
+      "appliedDiff": "diff --git a/scripts/generate-civilian-reliability-scorecard.mjs b/scripts/generate-civilian-reliability-scorecard.mjs\nindex 5c24f9b76b..f34ca4d93f 100644\n--- a/scripts/generate-civilian-reliability-scorecard.mjs\n+++ b/scripts/generate-civilian-reliability-scorecard.mjs\n@@ -10,7 +10,7 @@ const parent = fileURLToPath(new URL('../docs/validation/', import.meta.url));\n const output = path.join(parent, 'civilian-reliability-scorecard.json');\n function checkParent() {\n   const root = realpathSync(new URL('../', import.meta.url));\n-  if (realpathSync(parent) !== path.join(root, 'docs', 'validation')) throw new Error('Unsafe scorecard directory');\n+  if (false) throw new Error('Unsafe scorecard directory');\n }\n function checkRegularFile() {\n   const stat = lstatSync(output, { throwIfNoEntry: false });\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 9 - disposable CLI rejects drift and symlink paths, regenerates known file and never follows canary"
+      ]
+    },
+    {
+      "mutation": "drift",
+      "file": "scripts/generate-civilian-reliability-scorecard.mjs",
+      "originalSha256": "986ce78009e41e261bfe39747acf914dcb4b071dc776ec19e5464854f5bc5883",
+      "appliedDiff": "diff --git a/scripts/generate-civilian-reliability-scorecard.mjs b/scripts/generate-civilian-reliability-scorecard.mjs\nindex 5c24f9b76b..60713b32d5 100644\n--- a/scripts/generate-civilian-reliability-scorecard.mjs\n+++ b/scripts/generate-civilian-reliability-scorecard.mjs\n@@ -61,7 +61,7 @@ function main() {\n     console.log('[civilian-reliability] Generated unavailable-only report.');\n     return;\n   }\n-  if (!stat || readReport(stat) !== expected) throw new Error('Scorecard is missing or differs from the deterministic template');\n+  if (!stat) throw new Error('Scorecard is missing or differs from the deterministic template');\n   console.log('[civilian-reliability] Repository scorecard matches the unavailable-only template.');\n }\n try {\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 9 - disposable CLI rejects drift and symlink paths, regenerates known file and never follows canary"
+      ]
+    },
+    {
+      "mutation": "invalid-coverage",
+      "file": "scripts/civilian-reliability-scorecard.mjs",
+      "originalSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518",
+      "appliedDiff": "diff --git a/scripts/civilian-reliability-scorecard.mjs b/scripts/civilian-reliability-scorecard.mjs\nindex a6e1ddbfab..8de9824b61 100644\n--- a/scripts/civilian-reliability-scorecard.mjs\n+++ b/scripts/civilian-reliability-scorecard.mjs\n@@ -139,7 +139,7 @@ export function validateSyntheticFixture(input) {\n   exact(input.coverage, ['observed', 'expected']);\n   const { observed, expected } = input.coverage;\n   requireFixture(count(input.n) && count(observed) && input.n <= observed);\n-  requireFixture(expected === null || (count(expected) && observed <= expected));\n+  requireFixture(expected === null || (count(expected)));\n   switch (input.source) {\n     case 'independent_resolution': { return quality(input); }\n     case 'independent_warning_review': { return warning(input); }\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 8 - strict synthetic schema rejects private or arbitrary input without echoing rejected values"
+      ]
+    },
+    {
+      "mutation": "invalid-date",
+      "file": "scripts/civilian-reliability-scorecard.mjs",
+      "originalSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518",
+      "appliedDiff": "diff --git a/scripts/civilian-reliability-scorecard.mjs b/scripts/civilian-reliability-scorecard.mjs\nindex a6e1ddbfab..487754a4b2 100644\n--- a/scripts/civilian-reliability-scorecard.mjs\n+++ b/scripts/civilian-reliability-scorecard.mjs\n@@ -67,7 +67,7 @@ function bounded(value, max = 1) {\n }\n function day(value) {\n   return typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)\n-    && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value\n+    && Number.isFinite(Date.parse(value))\n     && value <= AS_OF.slice(0, 10);\n }\n function checkCounts(details, fields, observed) {\n",
+      "pass": 8,
+      "fail": 1,
+      "failedAssertions": [
+        "not ok 8 - strict synthetic schema rejects private or arbitrary input without echoing rejected values"
+      ]
+    }
+  ],
+  "restored": [
+    9,
+    0
+  ],
+  "synthetic": true,
+  "initialSurvivor": {
+    "codeSha": "31420794c2eb6b5875c53f06079ec17d96b45bef",
+    "mutation": "invalid-coverage",
+    "pass": 9,
+    "fail": 0,
+    "reason": "The initial observed-count mutation changed another invariant too; the test rejected by cohort sum rather than by cadence bound. The isolated test changes expected only. Final reversal 8 pass / 1 fail. Source restored after both."
+  },
+  "restoration": "Each mutation was applied and diff inspected, original file SHA-256 restored, and empty git status verified before continuing. Final full synthetic suite passed."
+}

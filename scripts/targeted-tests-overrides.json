@@ -11,6 +11,7 @@
   "tests/civilian-reliability-scorecard.test.mjs": ["test:civilian-scorecard"],
   "docs/validation/civilian-reliability-scorecard.json": ["test:civilian-scorecard"],
   "docs/validation/CIVILIAN_RELIABILITY_SCORECARD.md": ["test:civilian-scorecard"],
+  "docs/validation/ACC705-MUTATIONS.json": ["test:civilian-scorecard"],
   "src/services/i18n.ts": ["test:public-metrics"],
   "tools/mcp-server/incident-bundle.mjs": ["test:mcp-companion", "test:mcp-install-smoke"],
   "tools/mcp-server/__tests__/incident-bundle.test.mjs": ["test:mcp-companion"],

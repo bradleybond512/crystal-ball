@@ -19,7 +19,8 @@ test('public artifact is deterministic, unavailable-only and contains every requ
   const a = createUnavailableScorecard();
   assert.equal(a.evidenceMode, 'unavailable');
   const generator = readFileSync(new URL('../scripts/civilian-reliability-scorecard.mjs', import.meta.url), 'utf8');
-  assert.doesNotMatch(generator, /(?:^|\n)import |\b(?:fetch|readFileSync|process\.env|require)\s*\(/);
+  // A static tripwire, not proof of network isolation.
+  assert.doesNotMatch(generator, /\b(?:import|require|fetch|process|XMLHttpRequest|WebSocket|globalThis)\b|node:/);
   assert.deepEqual(a.window, { start: null, end: null });
   assert.deepEqual(a.metrics.map((row) => row.metricId), ['weather_brier', 'weather_calibration_by_band', 'weather_alert_precision', 'weather_alert_false_alert_rate', 'weather_source_to_app_latency', 'weather_app_to_os_ack_latency', 'weather_feed_health', 'environment_feed_health', 'infrastructure_feed_health', 'civilian_cluster_merge_split', 'civilian_truth_score']);
   for (const row of a.metrics) {
@@ -56,6 +57,10 @@ test('synthetic independently resolved cohort excludes proxy, manual, LLM and un
   const result = validateSyntheticFixture(small);
   assert.equal(result.status, 'fixture_insufficient');
   assert.equal(result.value, null);
+  const edge = fixture(); edge.n = 5; edge.details.direct = 5; edge.coverage.observed = 13;
+  eligible(edge);
+  edge.n = 4; edge.details.direct = 4; edge.coverage.observed = 12;
+  assert.equal(validateSyntheticFixture(edge).status, 'fixture_insufficient');
 });
 
 test('probability-band evidence has explicit bounds and n, not scalar aggregate bias', () => {
@@ -86,6 +91,7 @@ test('separate latency stages require matching provenance and nonnegative observ
   eligible(input);
   rejected({ ...input, source: 'app_to_os_ack' });
   rejected({ ...input, details: { ...input.details, durationMs: -1 } });
+  rejected({ ...input, details: { ...input.details, durationMs: 86_400_001 } });
   eligible({ ...input, metricId: 'weather_app_to_os_ack_latency', source: 'app_to_os_ack' });
 });
 
@@ -109,8 +115,12 @@ test('strict synthetic schema rejects private or arbitrary input without echoing
     { ...original, details: { ...original.details, value: Infinity } }, { ...original, details: { ...original.details, value: 'https://secret-canary' } },
     { ...original, window: { start: '2026-02-30', end: '2026-03-04' } }, { ...original, window: { start: '2026-02-01', end: '2026-01-01' } },
     { ...original, window: { start: '2026-12-29', end: '2027-01-01' } }, { ...original, coverage: { observed: 18, expected: 17 } },
-    { ...original, source: 'https://secret-canary' }, { ...original, domain: 'civilian_weather,other' }, { ...original, coverage: undefined },
+    { ...original, source: 'https://secret-canary' }, { ...original, domain: 'civilian_weather,other' }, { ...original, domain: 'environment' }, { ...original, coverage: undefined },
+    { ...original, n: 19 }, { ...original, details: { ...original.details, value: 1.1 } },
   ]) rejected(candidate);
+  for (const key of ['domain', 'source', 'coverage']) {
+    const omitted = { ...original }; delete omitted[key]; rejected(omitted);
+  }
   rejected({ ...original, [Symbol('unexpected')]: true });
   rejected(Object.defineProperty({ ...original }, 'details', { get() { throw new Error('must not execute'); } }));
 });
@@ -157,5 +167,24 @@ test('disposable CLI rejects drift and symlink paths, regenerates known file and
     assert.equal(run('--check').status, 1);
   } finally {
     rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test('synthetic mutation certificate has real red counts, applied diffs and matching restoration hashes', () => {
+  const report = JSON.parse(readFileSync(new URL('../docs/validation/ACC705-MUTATIONS.json', import.meta.url), 'utf8'));
+  assert.equal(report.synthetic, true);
+  assert.match(report.codeSha, /^[0-9a-f]{40}$/);
+  assert.match(report.testSha256, /^[0-9a-f]{64}$/);
+  assert.deepEqual(report.baseline, report.restored);
+  assert.equal(report.baseline[1], 0);
+  assert.ok(report.mutations.length >= 17);
+  assert.equal(new Set(report.mutations.map((row) => row.mutation)).size, report.mutations.length);
+  for (const row of report.mutations) {
+    assert.ok(row.fail > 0);
+    assert.equal(row.pass + row.fail, report.baseline[0]);
+    assert.match(row.originalSha256, /^[0-9a-f]{64}$/);
+    assert.equal(row.originalSha256, row.restoredSha256);
+    assert.match(row.appliedDiff, /^diff --git /);
+    assert.ok(row.failedAssertions.some((line) => line.startsWith('not ok ')));
   }
 });

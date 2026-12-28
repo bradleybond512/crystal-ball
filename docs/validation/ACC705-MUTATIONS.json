@@ -15,7 +15,8 @@
       "failedAssertions": [
         "not ok 1 - public artifact is deterministic, unavailable-only and contains every required metric",
         "not ok 2 - offline CLI checks generated report and rejects input arguments without echoing data"
-      ]
+      ],
+      "restoredSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518"
     },
     {
       "mutation": "unknown-field",
@@ -26,7 +27,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 8 - strict synthetic schema rejects private or arbitrary input without echoing rejected values"
-      ]
+      ],
+      "restoredSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518"
     },
     {
       "mutation": "synthetic-only",
@@ -37,7 +39,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 8 - strict synthetic schema rejects private or arbitrary input without echoing rejected values"
-      ]
+      ],
+      "restoredSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518"
     },
     {
       "mutation": "domain",
@@ -49,7 +52,8 @@
       "failedAssertions": [
         "not ok 3 - synthetic independently resolved cohort excludes proxy, manual, LLM and unresolved outcomes",
         "not ok 8 - strict synthetic schema rejects private or arbitrary input without echoing rejected values"
-      ]
+      ],
+      "restoredSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518"
     },
     {
       "mutation": "direct-only-denominator",
@@ -60,7 +64,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 3 - synthetic independently resolved cohort excludes proxy, manual, LLM and unresolved outcomes"
-      ]
+      ],
+      "restoredSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518"
     },
     {
       "mutation": "zero-sample",
@@ -71,7 +76,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 3 - synthetic independently resolved cohort excludes proxy, manual, LLM and unresolved outcomes"
-      ]
+      ],
+      "restoredSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518"
     },
     {
       "mutation": "small-fixture",
@@ -82,7 +88,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 3 - synthetic independently resolved cohort excludes proxy, manual, LLM and unresolved outcomes"
-      ]
+      ],
+      "restoredSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518"
     },
     {
       "mutation": "probability-band",
@@ -93,7 +100,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 4 - probability-band evidence has explicit bounds and n, not scalar aggregate bias"
-      ]
+      ],
+      "restoredSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518"
     },
     {
       "mutation": "negative-coverage",
@@ -104,7 +112,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 5 - alert evidence requires independently verified negatives, not dismissals or proxy absence"
-      ]
+      ],
+      "restoredSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518"
     },
     {
       "mutation": "negative-duration",
@@ -115,7 +124,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 6 - separate latency stages require matching provenance and nonnegative observed durations"
-      ]
+      ],
+      "restoredSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518"
     },
     {
       "mutation": "cadence",
@@ -126,7 +136,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 7 - feed observation states remain distinct and incomplete cadence is not uptime"
-      ]
+      ],
+      "restoredSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518"
     },
     {
       "mutation": "cli-args",
@@ -137,7 +148,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 2 - offline CLI checks generated report and rejects input arguments without echoing data"
-      ]
+      ],
+      "restoredSha256": "986ce78009e41e261bfe39747acf914dcb4b071dc776ec19e5464854f5bc5883"
     },
     {
       "mutation": "hardlink",
@@ -148,7 +160,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 9 - disposable CLI rejects drift and symlink paths, regenerates known file and never follows canary"
-      ]
+      ],
+      "restoredSha256": "986ce78009e41e261bfe39747acf914dcb4b071dc776ec19e5464854f5bc5883"
     },
     {
       "mutation": "parent-path",
@@ -159,7 +172,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 9 - disposable CLI rejects drift and symlink paths, regenerates known file and never follows canary"
-      ]
+      ],
+      "restoredSha256": "986ce78009e41e261bfe39747acf914dcb4b071dc776ec19e5464854f5bc5883"
     },
     {
       "mutation": "drift",
@@ -170,7 +184,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 9 - disposable CLI rejects drift and symlink paths, regenerates known file and never follows canary"
-      ]
+      ],
+      "restoredSha256": "986ce78009e41e261bfe39747acf914dcb4b071dc776ec19e5464854f5bc5883"
     },
     {
       "mutation": "invalid-coverage",
@@ -181,7 +196,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 8 - strict synthetic schema rejects private or arbitrary input without echoing rejected values"
-      ]
+      ],
+      "restoredSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518"
     },
     {
       "mutation": "invalid-date",
@@ -192,7 +208,8 @@
       "fail": 1,
       "failedAssertions": [
         "not ok 8 - strict synthetic schema rejects private or arbitrary input without echoing rejected values"
-      ]
+      ],
+      "restoredSha256": "2cb45a4f52e0db6cb9998f58c0da7773bf287afb472ffda1203c56a24d466518"
     }
   ],
   "restored": [
@@ -207,5 +224,6 @@
     "fail": 0,
     "reason": "The initial observed-count mutation changed another invariant too; the test rejected by cohort sum rather than by cadence bound. The isolated test changes expected only. Final reversal 8 pass / 1 fail. Source restored after both."
   },
-  "restoration": "Each mutation was applied and diff inspected, original file SHA-256 restored, and empty git status verified before continuing. Final full synthetic suite passed."
+  "restoration": "Each mutation was applied and diff inspected, original file SHA-256 restored, and empty git status verified before continuing. Final full synthetic suite passed.",
+  "testSha256": "f8edf5397a20ba72711ff048f9cc6b41b0e82143267f648c90460bbe8b6d399b"
 }

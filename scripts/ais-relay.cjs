@@ -2613,7 +2613,7 @@ const server = http.createServer(async (req, res) => {
  'CDN-Cache-Control': 'no-store',
  }, JSON.stringify({
  source: 'telegram',
- earlySignal: true,
+ earlySignal: false,
  enabled: false,
  count: 0,
  updatedAt: null,

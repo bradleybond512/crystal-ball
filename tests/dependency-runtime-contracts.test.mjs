@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
 import { assertHostedLinux, graphRequire, ownedRuntimeFixture, runtimeMutations, tapCounts, websocketExchange } from './helpers/dependency-runtime-fixture.mjs';
 
 test('native contracts refuse local and self-hosted execution before dependency imports', () => {
@@ -176,7 +177,7 @@ test('retired Telegram authentication entrypoint refuses before imports or crede
 test('retired Telegram relay only offers truthful disabled responses without any provider loading', () => {
   const source = readFileSync(new URL('../scripts/ais-relay.cjs', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /\b(?:import|require)\s*\(\s*['"]telegram(?:\/[^'"]*)?['"]\s*\)/);
-  assert.doesNotMatch(source, /process\.env\.TELEGRAM_|TELEGRAM_API_ID|TELEGRAM_API_HASH|TELEGRAM_SESSION|StringSession|TelegramClient|loadTelegramChannels|pollTelegramOnce|startTelegramPollLoop/);
+  assert.doesNotMatch(source, /\bTELEGRAM_(?!UNAVAILABLE_REASON\b)|telegramState|telegramPollInFlight|telegramPollStartedAt|telegramPermanentlyDisabled|StringSession|TelegramClient|loadTelegramChannels|pollTelegramOnce|startTelegramPollLoop|initTelegramClientIfNeeded|guardedTelegramPoll|normalizeTelegramMessage/);
   const reason = source.match(/^const TELEGRAM_UNAVAILABLE_REASON = '([^']+)';$/m)?.[1];
   assert.equal(reason, 'Telegram integration temporarily unavailable (dependency security).');
   const diagnostic = source.match(/^ telegram: \{\n([\s\S]*?)^ \},$/m)?.[1];
@@ -203,8 +204,93 @@ test('retired Telegram relay only offers truthful disabled responses without any
   }, { timeout: 1000, contextCodeGeneration: { strings: false, wasm: false } });
   assert.deepEqual(responses, [{
     status: 200, cache: 'no-store', cdnCache: 'no-store', body: {
-      source: 'telegram', earlySignal: true, enabled: false, count: 0,
+      source: 'telegram', earlySignal: false, enabled: false, count: 0,
       updatedAt: null, items: [], unavailableReason: reason,
     },
   }]);
+});
+
+// Execute only the selected module in a capability-free synthetic context, never
+// the relay server, browser, external providers, or real credential storage.
+function retiredModule(file, injected = {}) {
+  const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const exports = {};
+  runInNewContext(outputText, {
+    exports,
+    require: request => { throw new Error('unexpected module access: ' + request); },
+    fetch: () => { throw new Error('unexpected network access'); },
+    process: { get env() { throw new Error('unexpected configuration access'); } },
+    ...injected,
+  }, { timeout: 1000, contextCodeGeneration: { strings: false, wasm: false } });
+  return exports;
+}
+
+test('retired Telegram web API never reads relay configuration or contacts an older relay', async () => {
+  const cors = { 'Access-Control-Allow-Methods': 'GET, OPTIONS' };
+  const { default: handler } = retiredModule('../api/telegram-feed.js', {
+    require: request => {
+      assert.equal(request, './_cors.js');
+      return { getCorsHeaders: () => cors, isDisallowedOrigin: req => req.disallowed };
+    },
+    Response,
+  });
+  const request = { method: 'GET', url: 'https://example.invalid/api/telegram-feed?limit=200' };
+  const res = await handler(request);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('Cache-Control'), 'no-store');
+  assert.equal(res.headers.get('CDN-Cache-Control'), 'no-store');
+  assert.equal(res.headers.get('Access-Control-Allow-Methods'), 'GET, OPTIONS');
+  assert.deepEqual(await res.json(), {
+    source: 'telegram', earlySignal: false, enabled: false, count: 0,
+    updatedAt: null, items: [], unavailableReason: 'Telegram integration temporarily unavailable (dependency security).',
+  });
+  assert.equal((await handler({ ...request, method: 'OPTIONS' })).status, 204);
+  assert.equal((await handler({ ...request, disallowed: true })).status, 403);
+});
+
+test('retired Telegram direct client never loads provider or aliases cached response data', async () => {
+  const { fetchTelegramFeed } = retiredModule('../src/services/telegram-intel.ts');
+  const initial = await fetchTelegramFeed();
+  assert.equal(initial.enabled, false);
+  assert.equal(initial.earlySignal, false);
+  assert.equal(initial.unavailableReason, 'Telegram integration temporarily unavailable (dependency security).');
+  assert.equal(initial.count, 0);
+  initial.items.push({ id: 'synthetic stale response' });
+  initial.enabled = true;
+  const subsequent = JSON.parse(JSON.stringify(await fetchTelegramFeed(200)));
+  assert.deepEqual(subsequent, {
+    source: 'telegram', earlySignal: false, enabled: false, count: 0,
+    updatedAt: null, items: [], unavailableReason: 'Telegram integration temporarily unavailable (dependency security).',
+  });
+});
+
+test('retired Telegram panel never displays stale enabled data or creates filter actions', () => {
+  class Panel {
+    constructor(options) { this.options = options; this.content = {}; }
+    setCount(count) { this.count = count; }
+  }
+  const { TelegramIntelPanel } = retiredModule('../src/components/TelegramIntelPanel.ts', {
+    require: request => {
+      if (request === './Panel') return { Panel };
+      if (request === '@/services/i18n') return { t: key => key };
+      if (request === '@/utils/dom-utils') return {
+        h: (tag, props, text) => ({ tag, props, text }),
+        replaceChildren: (target, child) => { target.child = child; },
+      };
+      throw new Error('unexpected module access: ' + request);
+    },
+  });
+  const panel = new TelegramIntelPanel();
+  assert.equal(panel.options.id, 'telegram-intel');
+  assert.equal(panel.options.infoTooltip, 'components.telegramIntel.disabled');
+  assert.equal(panel.options.trackActivity, false);
+  assert.equal(panel.count, 0);
+  const disabled = 'components.telegramIntel.disabled';
+  assert.equal(panel.content.child.text, disabled);
+  panel.setData({ enabled: true, count: 1, items: [{ text: 'synthetic stale item' }] });
+  assert.equal(panel.count, 0);
+  assert.equal(panel.content.child.text, disabled);
 });

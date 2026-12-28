@@ -2903,7 +2903,7 @@ Review after: 2026-12-31
 Country Brief uses opacity to dismiss its overlay. Make inactive controls inert so they cannot retain focus or receive Tab after dismissal.
 
 Status: MONITOR
-Evidence: [#2218](https://github.com/bradleybond512/crystal-ball/pull/2218) checks the inert-state lifecycle before opening, during loading and rendering, and after dismissal; temporary offline Chromium checks also verified Tab exclusion and Close in four layouts.
+Evidence: [#2261](https://github.com/bradleybond512/crystal-ball/pull/2261) checks the inert-state lifecycle before opening, during loading and rendering, and after dismissal; temporary offline Chromium checks also verified Tab exclusion and Close in four layouts.
 Exit condition: In a signed Mac build, open Country Brief, dismiss it and verify Tab skips its controls. Reopen it and confirm Close works. Repeat with VoiceOver.
 Review after: 2026-12-31
 
@@ -3382,7 +3382,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-269 | Keep late updates out of a reopened Country Brief | MONITOR | [#2258](https://github.com/bradleybond512/crystal-ball/pull/2258) covers stale Country Brief updates. Signed Mac verification remains open. |
 | UX-259 | Fit Just In alerts within compact windows | MONITOR | [#2259](https://github.com/bradleybond512/crystal-ball/pull/2259) covers compact alert width. Signed Mac verification remains open. |
 | UX-260 | Make Just In alerts keyboard accessible | MONITOR | [#2260](https://github.com/bradleybond512/crystal-ball/pull/2260) covers Just In keyboard activation. Signed Mac verification remains open. |
-| UX-261 | Keep dismissed Country Brief controls out of keyboard navigation | MONITOR | [#2218](https://github.com/bradleybond512/crystal-ball/pull/2218) covers inactive Country Brief controls. Signed Mac verification remains open. |
+| UX-261 | Keep dismissed Country Brief controls out of keyboard navigation | MONITOR | [#2261](https://github.com/bradleybond512/crystal-ball/pull/2261) covers inactive Country Brief controls. Signed Mac verification remains open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |
 | UX-208 | Keep keyboard focus on Home when Commit disappears | MONITOR | [#2155](https://github.com/bradleybond512/crystal-ball/pull/2155) checks keyboard recovery. Signed Mac and VoiceOver checks remain open. |

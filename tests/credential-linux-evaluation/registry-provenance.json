@@ -1,0 +1,1702 @@
+[
+  {
+    "name": "aes",
+    "version": "0.8.4",
+    "created_at": "2024-02-13T15:55:26.335296Z",
+    "checksum": "b169f7a6d4742236a0a00c541b845991d0ac43e546831af1249753ab4c3aa3a0",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "async-broadcast",
+    "version": "0.7.2",
+    "created_at": "2024-12-23T21:10:23.927278Z",
+    "checksum": "435a87a52755b8f27fcf321ac4f04b2802e337c8c4872923137471ec39c37532",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "async-channel",
+    "version": "2.5.0",
+    "created_at": "2025-07-06T07:06:07.101546Z",
+    "checksum": "924ed96dd52d1b75e9c1a3e6275715fd320f5f9439fb5a4a11fa51f4221158d2",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "async-io",
+    "version": "2.6.0",
+    "created_at": "2025-09-14T14:03:50.20151Z",
+    "checksum": "456b8a8feb6f42d237746d4b3e9a178494627745c3c56c6ea55d92ba50d026fc",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "async-lock",
+    "version": "3.4.2",
+    "created_at": "2025-12-21T16:24:46.954239Z",
+    "checksum": "290f7f2596bd5b78a9fec8088ccd89180d7f9f55b94b0576823bbbdc72ee8311",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "async-process",
+    "version": "2.5.0",
+    "created_at": "2025-09-14T14:11:17.759362Z",
+    "checksum": "fc50921ec0055cdd8a16de48773bfeec5c972598674347252c0399676be7da75",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "async-recursion",
+    "version": "1.1.1",
+    "created_at": "2024-04-25T16:06:43.164603Z",
+    "checksum": "3b43422f69d8ff38f95f1b2bb76517c91589a924d1559a0e935d7c8ce0274c11",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "async-signal",
+    "version": "0.2.14",
+    "created_at": "2026-04-07T11:50:26.817406Z",
+    "checksum": "52b5aaafa020cf5053a01f2a60e8ff5dccf550f0f77ec54a4e47285ac2bab485",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "async-task",
+    "version": "4.7.1",
+    "created_at": "2024-04-27T23:06:20.560257Z",
+    "checksum": "8b75356056920673b02621b35afd0f7dda9306d03c79a30f5c56c44cf256e3de",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "async-trait",
+    "version": "0.1.89",
+    "created_at": "2025-08-14T17:34:24.542203Z",
+    "checksum": "9035ad2d096bed7955a320ee7e2230574d28fd3c3a0f186cbea1ff3c7eed5dbb",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "atomic-waker",
+    "version": "1.1.2",
+    "created_at": "2023-09-25T17:45:09.388277Z",
+    "checksum": "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "autocfg",
+    "version": "1.5.0",
+    "created_at": "2025-06-17T22:16:28.597704Z",
+    "checksum": "c08606f8c3cbf4ce6ec8e28fb0014a2c086708fe954eaa885384a6165172e7e8",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "autocfg",
+    "version": "1.5.2",
+    "created_at": "2026-12-14T01:49:50.167448Z",
+    "checksum": "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "bitflags",
+    "version": "2.11.0",
+    "created_at": "2026-02-14T00:39:21.717451Z",
+    "checksum": "843867be96c8daad0d758b57df9392b6d8d271134fce549de6ce169ff98a92af",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "block-buffer",
+    "version": "0.10.4",
+    "created_at": "2023-03-09T02:08:25.969182Z",
+    "checksum": "3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "block-padding",
+    "version": "0.3.3",
+    "created_at": "2023-04-02T00:37:44.797774Z",
+    "checksum": "a8894febbff9f758034a5b8e12d87918f56dfc64a8e1fe757d65e29041538d93",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "blocking",
+    "version": "1.6.2",
+    "created_at": "2025-07-06T05:56:38.164932Z",
+    "checksum": "e83f8d02be6967315521be875afa792a316e28d57b5a2d401897e2a7921b7f21",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "byteorder",
+    "version": "1.5.0",
+    "created_at": "2023-10-06T00:45:57.877036Z",
+    "checksum": "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Unlicense OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "cbc",
+    "version": "0.1.2",
+    "created_at": "2022-03-24T13:46:59.874582Z",
+    "checksum": "26b52a9543ae338f279b96b0b9fed9c8093744685043739079ce85cd58f289a6",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "cfg-if",
+    "version": "1.0.4",
+    "created_at": "2025-10-15T08:12:46.455816Z",
+    "checksum": "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "cfg-if",
+    "version": "1.0.5",
+    "created_at": "2026-09-16T17:36:11.27842Z",
+    "checksum": "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "cfg_aliases",
+    "version": "0.2.1",
+    "created_at": "2024-05-10T16:29:14.741823Z",
+    "checksum": "613afe47fcd5fac7ccf1db93babcb082c5994d996f20b8b159f2ad1658eb5724",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "cipher",
+    "version": "0.4.4",
+    "created_at": "2023-03-09T00:11:40.44946Z",
+    "checksum": "773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "concurrent-queue",
+    "version": "2.5.0",
+    "created_at": "2024-04-26T14:26:18.816602Z",
+    "checksum": "4ca0197aee26d1ae37445ee532fefce43251d24cc7c166799f4d46817f1d3973",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "core-foundation",
+    "version": "0.10.1",
+    "created_at": "2025-05-26T12:40:41.787847Z",
+    "checksum": "b2a6cd9ae233e7f62ba4e9353e81a88df7fc8a5987b8d445b4d90c879bd156f6",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "core-foundation",
+    "version": "0.9.4",
+    "created_at": "2023-11-30T16:04:49.362965Z",
+    "checksum": "91e195e091a93c46f7102ec7818a2aa394e1e1771c3ab4825963fa03e45afb8f",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "core-foundation-sys",
+    "version": "0.8.7",
+    "created_at": "2024-08-11T00:48:27.87088Z",
+    "checksum": "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "cpufeatures",
+    "version": "0.2.17",
+    "created_at": "2025-01-25T01:35:46.131569Z",
+    "checksum": "59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "crossbeam-utils",
+    "version": "0.8.21",
+    "created_at": "2024-12-15T15:26:01.019842Z",
+    "checksum": "d0a5c400df2834b80a4c3327b3aad3a4c4cd4de0629063962b03235697506a28",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "crypto-common",
+    "version": "0.1.7",
+    "created_at": "2025-11-12T14:20:00.210277Z",
+    "checksum": "78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "dbus",
+    "version": "0.9.10",
+    "created_at": "2025-12-11T07:27:31.008767Z",
+    "checksum": "21b3aa68d7e7abee336255bd7248ea965cc393f3e70411135a6f6a4b651345d4",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0/MIT",
+    "age_ok": true
+  },
+  {
+    "name": "dbus",
+    "version": "0.9.12",
+    "created_at": "2026-07-03T14:50:11.202558Z",
+    "checksum": "3ab69f03cc8c4340c9c8e315114e1658e6775a9b16a04357973aa21cec22b32e",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0/MIT",
+    "age_ok": true
+  },
+  {
+    "name": "dbus-secret-service",
+    "version": "4.1.0",
+    "created_at": "2025-08-26T02:01:48.814159Z",
+    "checksum": "708b509edf7889e53d7efb0ffadd994cc6c2345ccb62f55cfd6b0682165e4fa6",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "dbus-secret-service",
+    "version": "4.2.1",
+    "created_at": "2026-12-12T06:57:35.612215Z",
+    "checksum": "e4aff40ab21359b4fa3653707973f8c934e8a504233097ba733b08e878ed1de9",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "dbus-secret-service-keyring-store",
+    "version": "1.1.0",
+    "created_at": "2026-12-01T01:53:32.392648Z",
+    "checksum": "aa7667d79bd6803128b5221d2981df2a2abb6de0ea1a2899564df0df7e726cd7",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "digest",
+    "version": "0.10.7",
+    "created_at": "2023-05-19T17:11:30.893794Z",
+    "checksum": "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "endi",
+    "version": "1.1.1",
+    "created_at": "2025-11-26T17:18:58.382799Z",
+    "checksum": "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "enumflags2",
+    "version": "0.7.12",
+    "created_at": "2025-06-09T22:16:25.147642Z",
+    "checksum": "1027f7680c853e056ebcec683615fb6fbbc07dbaa13b4d5d9442b146ded4ecef",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "enumflags2_derive",
+    "version": "0.7.12",
+    "created_at": "2025-06-09T22:15:13.358677Z",
+    "checksum": "67c78a4d8fdf9953a5c9d458f9efe940fd97a0cab0941c075a813ac594733827",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "equivalent",
+    "version": "1.0.2",
+    "created_at": "2025-02-14T22:14:18.212755Z",
+    "checksum": "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "errno",
+    "version": "0.3.14",
+    "created_at": "2025-09-09T04:35:15.362504Z",
+    "checksum": "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "event-listener",
+    "version": "5.4.2",
+    "created_at": "2026-07-27T11:31:20.582548Z",
+    "checksum": "5a23add41df1562121a9393cb065eab5146a1242410f23a644851e90cfd669d2",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "event-listener-strategy",
+    "version": "0.5.4",
+    "created_at": "2025-03-27T17:31:33.741698Z",
+    "checksum": "8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "fastrand",
+    "version": "2.4.1",
+    "created_at": "2026-04-07T00:22:06.835758Z",
+    "checksum": "9f1f227452a390804cdb637b74a86990f2a7d7ba4b7d5693aac9b4dd6defd8d6",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "fastrand",
+    "version": "2.5.0",
+    "created_at": "2026-07-19T12:40:53.68302Z",
+    "checksum": "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "futures-core",
+    "version": "0.3.32",
+    "created_at": "2026-02-15T13:34:00.949238Z",
+    "checksum": "7e3450815272ef58cec6d564423f6e755e25379b217b0bc688e295ba24df6b1d",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "futures-io",
+    "version": "0.3.32",
+    "created_at": "2026-02-15T13:34:03.262345Z",
+    "checksum": "cecba35d7ad927e23624b22ad55235f2239cfa44fd10428eecbeba6d6a717718",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "futures-lite",
+    "version": "2.6.1",
+    "created_at": "2025-08-04T00:29:25.67215Z",
+    "checksum": "f78e10609fe0e0b3f4157ffab1876319b5b0db102a2c60dc4626306dc46b44ad",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "futures-macro",
+    "version": "0.3.32",
+    "created_at": "2026-02-15T13:34:15.968827Z",
+    "checksum": "e835b70203e41293343137df5c0664546da5745f82ec9b84d40be8336958447b",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "futures-sink",
+    "version": "0.3.32",
+    "created_at": "2026-02-15T13:34:05.738731Z",
+    "checksum": "c39754e157331b013978ec91992bde1ac089843443c49cbc7f46150b0fad0893",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "futures-task",
+    "version": "0.3.32",
+    "created_at": "2026-02-15T13:34:08.069888Z",
+    "checksum": "037711b3d59c33004d3856fbdc83b99d4ff37a24768fa1be9ce3538a1cde4393",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "futures-util",
+    "version": "0.3.32",
+    "created_at": "2026-02-15T13:34:23.225488Z",
+    "checksum": "389ca41296e6190b48053de0321d02a77f32f8a5d2461dd38762c0593805c6d6",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "generic-array",
+    "version": "0.14.7",
+    "created_at": "2023-03-28T00:01:29.542246Z",
+    "checksum": "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "getrandom",
+    "version": "0.2.17",
+    "created_at": "2026-01-11T21:09:53.669788Z",
+    "checksum": "ff2abc00be7fca6ebc474524697ae276ad847ad0a6b3faa4bcb027e9a4614ad0",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "getrandom",
+    "version": "0.4.3",
+    "created_at": "2026-06-17T18:01:59.979552Z",
+    "checksum": "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "hashbrown",
+    "version": "0.16.1",
+    "created_at": "2025-11-20T16:47:18.741054Z",
+    "checksum": "841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "hermit-abi",
+    "version": "0.5.2",
+    "created_at": "2025-06-11T15:37:43.898056Z",
+    "checksum": "fc0fef456e4baa96da950455cd02c081ca953b141298e41db3fc7e36b1da849c",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "hex",
+    "version": "0.4.3",
+    "created_at": "2021-03-03T10:48:58.682837Z",
+    "checksum": "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "hkdf",
+    "version": "0.12.4",
+    "created_at": "2023-12-13T13:35:31.185347Z",
+    "checksum": "7b5f8eb2ad728638ea2c7d47a21db23b7b58a72ed6a38256b8a1849f15fbbdf7",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "hmac",
+    "version": "0.12.1",
+    "created_at": "2022-02-17T10:50:37.938406Z",
+    "checksum": "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "indexmap",
+    "version": "2.13.1",
+    "created_at": "2026-04-02T23:14:31.96209Z",
+    "checksum": "45a8a2b9cb3e0b0c1803dbb0758ffac5de2f425b23c28f518faabd9d805342ff",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "inout",
+    "version": "0.1.4",
+    "created_at": "2025-02-21T09:30:09.032605Z",
+    "checksum": "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "keyring",
+    "version": "3.6.3",
+    "created_at": "2025-07-27T04:50:05.479097Z",
+    "checksum": "eebcc3aff044e5944a8fbaf69eb277d11986064cba30c468730e8b9909fb551c",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "keyring-core",
+    "version": "1.1.0",
+    "created_at": "2026-11-20T20:02:04.927035Z",
+    "checksum": "281c851dbae0de36d405299dd463126df4826dc32665c1314e931696b8cdee77",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "libc",
+    "version": "0.2.184",
+    "created_at": "2026-04-01T11:56:44.800973Z",
+    "checksum": "48f5d2a454e16a5ea0f4ced81bd44e4cfc7bd3a507b61887c99fd3538b28e4af",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "libc",
+    "version": "0.2.192",
+    "created_at": "2026-12-20T00:52:09.202164Z",
+    "checksum": "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "libdbus-sys",
+    "version": "0.2.7",
+    "created_at": "2025-12-11T07:27:13.286122Z",
+    "checksum": "328c4789d42200f1eeec05bd86c9c13c7f091d2ba9a6ea35acdf51f31bc0f043",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0/MIT",
+    "age_ok": true
+  },
+  {
+    "name": "linux-keyutils",
+    "version": "0.2.5",
+    "created_at": "2026-03-21T16:16:03.517366Z",
+    "checksum": "83270a18e9f90d0707c41e9f35efada77b64c0e6f3f1810e71c8368a864d5590",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "linux-raw-sys",
+    "version": "0.12.1",
+    "created_at": "2025-12-23T00:00:07.059646Z",
+    "checksum": "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "log",
+    "version": "0.4.29",
+    "created_at": "2025-12-02T22:06:36.654332Z",
+    "checksum": "5e5032e24019045c762d3c0f28f5b6b8bbf38563a65908389bf7978758920897",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "log",
+    "version": "0.4.35",
+    "created_at": "2026-10-30T21:36:19.74836Z",
+    "checksum": "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "memchr",
+    "version": "2.8.0",
+    "created_at": "2026-02-06T19:39:00.135701Z",
+    "checksum": "f8ca58f447f06ed17d5fc4043ce1b10dd205e060fb3ce5b979b8ed8e59ff3f79",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Unlicense OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "memoffset",
+    "version": "0.9.1",
+    "created_at": "2024-03-26T19:58:31.849513Z",
+    "checksum": "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "nix",
+    "version": "0.29.0",
+    "created_at": "2024-05-24T12:23:09.842537Z",
+    "checksum": "71e2746dc3a24dd78b3cfcb7be93368c6de9963d30f43a6a73998a9cf4b17b46",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "num",
+    "version": "0.4.3",
+    "created_at": "2024-05-08T16:40:50.854279Z",
+    "checksum": "35bd024e8b2ff75562e5f34e7f4905839deb4b22955ef5e73d2fea1b9813cb23",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "num-bigint",
+    "version": "0.4.6",
+    "created_at": "2024-06-27T18:49:53.706863Z",
+    "checksum": "a5e44f723f1133c9deac646763579fdb3ac745e418f2a7af9cd0c431da1f20b9",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "num-bigint",
+    "version": "0.4.8",
+    "created_at": "2026-07-05T01:20:47.603095Z",
+    "checksum": "c89e69e7e0f03bea5ef08013795c25018e101932225a656383bd384495ecc367",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "num-complex",
+    "version": "0.4.6",
+    "created_at": "2024-05-07T23:51:24.02283Z",
+    "checksum": "73f88a1307638156682bada9d7604135552957b7818057dcef22705b4d509495",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "num-integer",
+    "version": "0.1.46",
+    "created_at": "2024-02-08T01:42:29.084925Z",
+    "checksum": "7969661fd2958a5cb096e56c8e1ad0444ac2bbcd0061bd28660485a44879858f",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "num-integer",
+    "version": "0.1.47",
+    "created_at": "2026-08-12T00:11:57.840357Z",
+    "checksum": "7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "num-iter",
+    "version": "0.1.45",
+    "created_at": "2024-05-04T00:23:07.912201Z",
+    "checksum": "1429034a0490724d0075ebb2bc9e875d6503c3cf69e235a8941aa757d83ef5bf",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "num-iter",
+    "version": "0.1.46",
+    "created_at": "2026-07-07T19:51:46.163752Z",
+    "checksum": "c92800bd69a1eac91786bcfe9da64a897eb72911b8dc3095decbd07429e8048b",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "num-rational",
+    "version": "0.4.2",
+    "created_at": "2024-05-08T02:55:34.629412Z",
+    "checksum": "f83d14da390562dca69fc84082e73e548e1ad308d24accdedd2720017cb37824",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "num-traits",
+    "version": "0.2.19",
+    "created_at": "2024-05-03T21:27:39.856244Z",
+    "checksum": "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "once_cell",
+    "version": "1.21.4",
+    "created_at": "2026-03-12T10:59:52.512992Z",
+    "checksum": "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "ordered-stream",
+    "version": "0.2.0",
+    "created_at": "2023-02-11T15:42:09.415977Z",
+    "checksum": "9aa2b01e1d916879f73a53d01d1d6cee68adbb31d6d9177a8cfce093cced1d50",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "parking",
+    "version": "2.2.1",
+    "created_at": "2024-09-07T17:39:03.956479Z",
+    "checksum": "f38d5652c16fde515bb1ecef450ab0f6a219d619a7274976324d5e377f7dceba",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "pin-project-lite",
+    "version": "0.2.19",
+    "created_at": "2026-12-02T16:29:14.589489Z",
+    "checksum": "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "piper",
+    "version": "0.2.5",
+    "created_at": "2026-02-28T06:00:20.764458Z",
+    "checksum": "c835479a4443ded371d6c535cbfd8d31ad92c5d23ae9770a61bc155e4992a3c1",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "pkg-config",
+    "version": "0.3.32",
+    "created_at": "2025-03-03T10:04:55.062213Z",
+    "checksum": "7edddbd0b52d732b21ad9a5fab5c704c14cd949e5e9a1ec5929a24fded1b904c",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "pkg-config",
+    "version": "0.3.34",
+    "created_at": "2026-08-14T08:27:51.724149Z",
+    "checksum": "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "polling",
+    "version": "3.11.0",
+    "created_at": "2025-09-14T14:00:51.946852Z",
+    "checksum": "5d0e4f59085d47d8241c88ead0f274e8a0cb551f3625263c05eb8dd897c34218",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "ppv-lite86",
+    "version": "0.2.21",
+    "created_at": "2025-03-09T20:01:40.419162Z",
+    "checksum": "85eae3c4ed2f50dcfe72643da4befc30deadb458a9b590d720cde2f2b1e97da9",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "proc-macro-crate",
+    "version": "3.5.0",
+    "created_at": "2026-03-04T11:12:33.029865Z",
+    "checksum": "e67ba7e9b2b56446f1d419b1d807906278ffa1a658a8a5d8a39dcb1f5a78614f",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "proc-macro2",
+    "version": "1.0.106",
+    "created_at": "2026-01-21T22:08:20.164561Z",
+    "checksum": "8fd00f0bb2e90d81d1044c2b32617f68fcb9fa3bb7640c23e9c748e53fb30934",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "quote",
+    "version": "1.0.45",
+    "created_at": "2026-03-03T20:54:15.732446Z",
+    "checksum": "41f2619966050689382d2b44f664f4bc593e129785a36d6ee376ddf37259b924",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "quote",
+    "version": "1.0.47",
+    "created_at": "2026-07-19T00:16:57.083778Z",
+    "checksum": "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "r-efi",
+    "version": "6.0.0",
+    "created_at": "2026-02-03T09:53:46.251122Z",
+    "checksum": "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0 OR LGPL-2.1-or-later",
+    "age_ok": true
+  },
+  {
+    "name": "rand",
+    "version": "0.8.6",
+    "created_at": "2026-04-17T06:42:26.145591Z",
+    "checksum": "5ca0ecfa931c29007047d1bc58e623ab12e5590e8c7cc53200d5202b69266d8a",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "rand_chacha",
+    "version": "0.3.1",
+    "created_at": "2021-06-09T19:46:38.636012Z",
+    "checksum": "e6c10a63a0fa32252be49d21e7709d4d4baf8d231c2dbce1eaa8141b9b127d88",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "rand_core",
+    "version": "0.6.4",
+    "created_at": "2022-09-15T13:23:44.54823Z",
+    "checksum": "ec0be4795e2f6a28069bec0b5ff3e2ac9bafc99e6a9a7dc3547996c5c816922c",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "rustix",
+    "version": "1.1.6",
+    "created_at": "2026-10-27T00:49:03.146056Z",
+    "checksum": "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "secret-service",
+    "version": "4.0.0",
+    "created_at": "2024-06-21T02:05:16.40301Z",
+    "checksum": "e4d35ad99a181be0a60ffcbe85d680d98f87bdc4d7644ade319b87076b9dbfd4",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "security-framework",
+    "version": "2.11.1",
+    "created_at": "2024-07-14T13:04:24.799065Z",
+    "checksum": "897b2245f0b511c87893af39b033e5ca9cce68824c4d7e7630b5a1d339658d02",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "security-framework",
+    "version": "3.7.0",
+    "created_at": "2026-02-20T00:28:54.024219Z",
+    "checksum": "b7f4bc775c73d9a02cde8bf7b2ec4c9d12743edf609006c7facc23998404cd1d",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "security-framework-sys",
+    "version": "2.17.0",
+    "created_at": "2026-02-20T00:27:26.362406Z",
+    "checksum": "6ce2691df843ecc5d231c0b14ece2acc3efb62c0a398c7e1d875f3983ce020e3",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "serde",
+    "version": "1.0.230",
+    "created_at": "2026-12-08T22:29:31.624491Z",
+    "checksum": "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "serde_core",
+    "version": "1.0.230",
+    "created_at": "2026-12-08T22:29:27.932164Z",
+    "checksum": "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "serde_derive",
+    "version": "1.0.230",
+    "created_at": "2026-12-08T22:29:05.724977Z",
+    "checksum": "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "serde_repr",
+    "version": "0.1.20",
+    "created_at": "2025-03-04T00:16:18.920627Z",
+    "checksum": "175ee3e80ae9982737ca543e96133087cbd9a485eecc3bc4de9c1a37b47ea59c",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "sha1",
+    "version": "0.10.6",
+    "created_at": "2023-09-21T13:11:20.625394Z",
+    "checksum": "e3bf829a2d51ab4a5ddf1352d8470c140cadc8301b2ae1789db023f01cedd6ba",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "sha2",
+    "version": "0.10.9",
+    "created_at": "2025-04-30T14:38:09.894118Z",
+    "checksum": "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "signal-hook-registry",
+    "version": "1.4.8",
+    "created_at": "2025-12-25T17:35:43.742246Z",
+    "checksum": "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "slab",
+    "version": "0.4.12",
+    "created_at": "2026-01-31T12:59:22.609198Z",
+    "checksum": "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "static_assertions",
+    "version": "1.1.0",
+    "created_at": "2019-11-03T17:02:11.618786Z",
+    "checksum": "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "subtle",
+    "version": "2.6.1",
+    "created_at": "2024-06-24T17:25:24.458503Z",
+    "checksum": "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "BSD-3-Clause",
+    "age_ok": true
+  },
+  {
+    "name": "syn",
+    "version": "2.0.117",
+    "created_at": "2026-02-20T02:40:03.575209Z",
+    "checksum": "e665b8803e7b1d2a727f4023456bbbbe74da67099c585258af0ad9c5013b9b99",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "syn",
+    "version": "2.0.119",
+    "created_at": "2026-07-15T00:23:48.828241Z",
+    "checksum": "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "syn",
+    "version": "3.0.3",
+    "created_at": "2026-07-22T00:35:52.887386Z",
+    "checksum": "53e9bae58849f64dfa4f5d5ae372c8341f7305f82a3868709269343628b659a3",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "tempfile",
+    "version": "3.27.0",
+    "created_at": "2026-03-11T00:20:04.81284Z",
+    "checksum": "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "toml_datetime",
+    "version": "1.1.1+spec-1.1.0",
+    "created_at": "2026-03-31T19:06:07.594537Z",
+    "checksum": "3165f65f62e28e0115a00b2ebdd37eb6f3b641855f9d636d3cd4103767159ad7",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "toml_edit",
+    "version": "0.25.11+spec-1.1.0",
+    "created_at": "2026-04-07T22:15:54.745944Z",
+    "checksum": "0b59c4d22ed448339746c59b905d24568fcbb3ab65a500494f7b8c3e97739f2b",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "toml_parser",
+    "version": "1.1.2+spec-1.1.0",
+    "created_at": "2026-04-01T21:24:07.453914Z",
+    "checksum": "a2abe9b86193656635d2411dc43050282ca48aa31c2451210f4202550afb7526",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "tracing",
+    "version": "0.1.44",
+    "created_at": "2025-12-18T14:26:12.360139Z",
+    "checksum": "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "tracing-attributes",
+    "version": "0.1.31",
+    "created_at": "2025-11-26T11:23:01.80994Z",
+    "checksum": "7490cfa5ec963746568740651ac6781f701c9c5ea257c58e057f3ba8cf69e8da",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "tracing-core",
+    "version": "0.1.36",
+    "created_at": "2025-12-18T14:13:04.171045Z",
+    "checksum": "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "typenum",
+    "version": "1.20.0",
+    "created_at": "2026-04-19T03:36:11.235088Z",
+    "checksum": "40ce102ab67701b8526c123c1bab5cbe42d7040ccfd0f64af1a385808d2f43de",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "typenum",
+    "version": "1.20.1",
+    "created_at": "2026-05-29T16:00:41.793255Z",
+    "checksum": "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "uds_windows",
+    "version": "1.2.1",
+    "created_at": "2026-03-14T15:31:37.094401Z",
+    "checksum": "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "unicode-ident",
+    "version": "1.0.24",
+    "created_at": "2026-02-16T02:46:44.304053Z",
+    "checksum": "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+    "age_ok": true
+  },
+  {
+    "name": "unicode-ident",
+    "version": "1.0.27",
+    "created_at": "2026-10-12T04:20:27.796258Z",
+    "checksum": "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+    "age_ok": true
+  },
+  {
+    "name": "version_check",
+    "version": "0.9.5",
+    "created_at": "2024-07-25T23:38:14.142737Z",
+    "checksum": "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT/Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "wasi",
+    "version": "0.11.1+wasi-snapshot-preview1",
+    "created_at": "2025-06-10T14:23:45.376914Z",
+    "checksum": "ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "windows-link",
+    "version": "0.2.1",
+    "created_at": "2025-10-06T17:35:08.351469Z",
+    "checksum": "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows-sys",
+    "version": "0.52.0",
+    "created_at": "2023-11-15T18:55:55.748059Z",
+    "checksum": "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows-sys",
+    "version": "0.59.0",
+    "created_at": "2024-07-30T15:26:17.224105Z",
+    "checksum": "1e38bc4d79ed67fd075bcc251a1c39b32a1776bbe92e5bef1f0bf1f8c531853b",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows-sys",
+    "version": "0.60.2",
+    "created_at": "2025-06-12T18:59:32.492403Z",
+    "checksum": "f2f500e4d28234f72040990ec9d39e3a6b950f9f22d3dba18416c35882612bcb",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows-sys",
+    "version": "0.61.2",
+    "created_at": "2025-10-06T19:18:30.163595Z",
+    "checksum": "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows-targets",
+    "version": "0.52.6",
+    "created_at": "2024-07-03T19:44:18.100049Z",
+    "checksum": "9b724f72796e036ab90c1021d4780d4d3d648aca59e491e6b98e725b84e99973",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows-targets",
+    "version": "0.53.5",
+    "created_at": "2025-10-06T19:18:45.726277Z",
+    "checksum": "4945f9f551b88e0d65f3db0bc25c33b8acea4d9e41163edf90dcd0b19f9069f3",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_aarch64_gnullvm",
+    "version": "0.52.6",
+    "created_at": "2024-07-03T19:43:36.557711Z",
+    "checksum": "32a4622180e7a0ec044bb555404c800bc9fd9ec262ec147edd5989ccd0c02cd3",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_aarch64_gnullvm",
+    "version": "0.53.1",
+    "created_at": "2025-10-06T17:33:29.033577Z",
+    "checksum": "a9d8416fa8b42f5c947f8482c43e7d89e73a173cead56d044f6a56104a6d1b53",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_aarch64_msvc",
+    "version": "0.52.6",
+    "created_at": "2024-07-03T19:43:40.566034Z",
+    "checksum": "09ec2a7bb152e2252b53fa7803150007879548bc709c039df7627cabbd05d469",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_aarch64_msvc",
+    "version": "0.53.1",
+    "created_at": "2025-10-06T17:33:33.380608Z",
+    "checksum": "b9d782e804c2f632e395708e99a94275910eb9100b2114651e04744e9b125006",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_i686_gnu",
+    "version": "0.52.6",
+    "created_at": "2024-07-03T19:43:46.43887Z",
+    "checksum": "8e9b5ad5ab802e97eb8e295ac6720e509ee4c243f69d781394014ebfe8bbfa0b",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_i686_gnu",
+    "version": "0.53.1",
+    "created_at": "2025-10-06T17:33:40.576678Z",
+    "checksum": "960e6da069d81e09becb0ca57a65220ddff016ff2d6af6a223cf372a506593a3",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_i686_gnullvm",
+    "version": "0.52.6",
+    "created_at": "2024-07-03T19:43:50.09256Z",
+    "checksum": "0eee52d38c090b3caa76c563b86c3a4bd71ef1a819287c19d586d7334ae8ed66",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_i686_gnullvm",
+    "version": "0.53.1",
+    "created_at": "2025-10-06T17:33:44.926477Z",
+    "checksum": "fa7359d10048f68ab8b09fa71c3daccfb0e9b559aed648a8f95469c27057180c",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_i686_msvc",
+    "version": "0.52.6",
+    "created_at": "2024-07-03T19:43:54.897517Z",
+    "checksum": "240948bc05c5e7c6dabba28bf89d89ffce3e303022809e73deaefe4f6ec56c66",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_i686_msvc",
+    "version": "0.53.1",
+    "created_at": "2025-10-06T17:33:49.033999Z",
+    "checksum": "1e7ac75179f18232fe9c285163565a57ef8d3c89254a30685b57d83a38d326c2",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_x86_64_gnu",
+    "version": "0.52.6",
+    "created_at": "2024-07-03T19:43:58.189149Z",
+    "checksum": "147a5c80aabfbf0c7d901cb5895d1de30ef2907eb21fbbab29ca94c5b08b1a78",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_x86_64_gnu",
+    "version": "0.53.1",
+    "created_at": "2025-10-06T17:33:55.996108Z",
+    "checksum": "9c3842cdd74a865a8066ab39c8a7a473c0778a3f29370b5fd6b4b9aa7df4a499",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_x86_64_gnullvm",
+    "version": "0.52.6",
+    "created_at": "2024-07-03T19:44:03.184321Z",
+    "checksum": "24d5b23dc417412679681396f2b49f3de8c1473deb516bd34410872eff51ed0d",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_x86_64_gnullvm",
+    "version": "0.53.1",
+    "created_at": "2025-10-06T17:34:01.241547Z",
+    "checksum": "0ffa179e2d07eee8ad8f57493436566c7cc30ac536a3379fdf008f47f6bb7ae1",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_x86_64_msvc",
+    "version": "0.52.6",
+    "created_at": "2024-07-03T19:44:07.225369Z",
+    "checksum": "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "windows_x86_64_msvc",
+    "version": "0.53.1",
+    "created_at": "2025-10-06T17:34:07.266605Z",
+    "checksum": "d6bbff5f0aada427a1e5a6da5f1f98158182f26556f345ac9e04d36d0ebed650",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT OR Apache-2.0",
+    "age_ok": true
+  },
+  {
+    "name": "winnow",
+    "version": "1.0.1",
+    "created_at": "2026-03-30T12:55:47.456886Z",
+    "checksum": "09dac053f1cd375980747450bfc7250c264eaae0583872e845c0c7cd578872b5",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "xdg-home",
+    "version": "1.3.0",
+    "created_at": "2024-08-09T16:07:03.131017Z",
+    "checksum": "ec1cdab258fb55c0da61328dc52c8764709b249011b2cad0454c72f0bf10a1f6",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "zbus",
+    "version": "4.4.0",
+    "created_at": "2024-07-22T16:21:15.25137Z",
+    "checksum": "bb97012beadd29e654708a0fdb4c84bc046f537aecfde2c3ee0a9e4b4d48c725",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "zbus_macros",
+    "version": "4.4.0",
+    "created_at": "2024-07-22T16:20:50.957887Z",
+    "checksum": "267db9407081e90bbfa46d841d3cbc60f59c0351838c4bc65199ecd79ab1983e",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "zbus_names",
+    "version": "3.0.0",
+    "created_at": "2024-02-12T12:42:01.811264Z",
+    "checksum": "4b9b1fef7d021261cc16cba64c351d291b715febe0fa10dc3a443ac5a5022e6c",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "zerocopy",
+    "version": "0.8.48",
+    "created_at": "2026-03-28T22:17:38.64724Z",
+    "checksum": "eed437bf9d6692032087e337407a86f04cd8d6a16a37199ed57949d415bd68e9",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "BSD-2-Clause OR Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "zerocopy-derive",
+    "version": "0.8.48",
+    "created_at": "2026-03-28T22:17:32.062593Z",
+    "checksum": "70e3cd084b1788766f53af483dd21f93881ff30d7320490ec3ef7526d203bad4",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "BSD-2-Clause OR Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "zeroize",
+    "version": "1.8.2",
+    "created_at": "2025-09-29T20:20:03.524506Z",
+    "checksum": "b97154e67e32c85465826e8bcc1c59429aaaf107c1e4a9e53c8d8ccd5eff88d0",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "zeroize",
+    "version": "1.9.2",
+    "created_at": "2026-11-17T14:47:39.506189Z",
+    "checksum": "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "zeroize_derive",
+    "version": "1.4.3",
+    "created_at": "2025-12-29T16:52:10.662209Z",
+    "checksum": "85a5b4158499876c763cb03bc4e49185d3cccbabb15b33c627f7884f43db852e",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "zeroize_derive",
+    "version": "1.5.0",
+    "created_at": "2026-06-12T18:21:55.086967Z",
+    "checksum": "3c50655cbb0fe3fc43170059e702f1ce5e19b84cec58dc87b037a09935c2f328",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "Apache-2.0 OR MIT",
+    "age_ok": true
+  },
+  {
+    "name": "zvariant",
+    "version": "4.2.0",
+    "created_at": "2024-07-19T18:15:54.25253Z",
+    "checksum": "2084290ab9a1c471c38fc524945837734fbf124487e105daec2bb57fd48c81fe",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "zvariant_derive",
+    "version": "4.2.0",
+    "created_at": "2024-07-19T18:15:34.640585Z",
+    "checksum": "73e2ba546bda683a90652bac4a279bc146adad1386f25379cf73200d2002c449",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  },
+  {
+    "name": "zvariant_utils",
+    "version": "2.1.0",
+    "created_at": "2024-07-19T18:09:35.067913Z",
+    "checksum": "c51bcff7cc3dbb5055396bcf774748c3dab426b4b8659046963523cee4808340",
+    "checksum_matches_lock": true,
+    "yanked": false,
+    "license": "MIT",
+    "age_ok": true
+  }
+]

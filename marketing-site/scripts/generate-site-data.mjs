@@ -2,40 +2,25 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TOOL_CATALOG } from '../../tools/mcp-server/tool-catalog.mjs';
+import { derivePublicMetrics, readPublicMetricsInputs, checkMetricsFiles } from '../../scripts/public-metrics.mjs';
 import featureCatalog from '../../config/release-features.json' with { type: 'json' };
 import { resolveAvailability } from '../lib/release-availability.mjs';
-import ts from 'typescript';
 
-export function derivePanels(source) {
-  const parsed = ts.createSourceFile('panels.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  assert.equal(parsed.parseDiagnostics.length, 0, 'Panel source must parse');
-  const counts = {};
-  for (const statement of parsed.statements) {
-    if (!ts.isVariableStatement(statement)) continue;
-    for (const declaration of statement.declarationList.declarations) {
-      if (!ts.isIdentifier(declaration.name) || !/^[A-Z]+_PANELS$/.test(declaration.name.text) || declaration.name.text === 'DEFAULT_PANELS') continue;
-      const catalog = declaration.initializer;
-      assert.ok(catalog && ts.isObjectLiteralExpression(catalog), 'Panel catalog must be an object literal');
-      const names = catalog.properties.map((property) => {
-        assert.ok(ts.isPropertyAssignment(property), 'Panel entries must be explicit properties');
-        assert.ok(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name), 'Panel names must be static');
-        return property.name.text;
-      });
-      assert.equal(new Set(names).size, names.length, 'Panel names must be unique');
-      counts[declaration.name.text.replace('_PANELS', '').toLowerCase()] = names.length;
-    }
-  }
-  assert.ok(Object.keys(counts).length, 'No panel catalogs found');
-  return counts;
-}
-
-export function deriveMcp(catalog = TOOL_CATALOG) {
-  const tools = Object.values(catalog);
-  assert.ok(tools.length, 'Registry must contain tools');
-  assert.ok(tools.every((tool) => typeof tool.annotations?.readOnlyHint === 'boolean' && typeof tool.category === 'string'));
-  const read = tools.filter((tool) => tool.annotations.readOnlyHint).length;
-  return { total: tools.length, read, analyst: tools.length - read, categories: new Set(tools.map((tool) => tool.category)).size };
+export function projectMetrics(metrics) {
+  const variants = ['full', 'tech', 'finance', 'happy'];
+  const nonnegative = count => Number.isSafeInteger(count) && count >= 0;
+  assert.equal(metrics?.schemaVersion, 1, 'Unsupported public metrics schema');
+  assert.equal(metrics.variants, variants.length, 'Unexpected variant count');
+  assert.deepEqual(Object.keys(metrics.panels).sort(), [...variants].sort(), 'Unexpected panel variants');
+  const panels = Object.fromEntries(variants.map(id => {
+    const { catalog, defaultEnabled } = metrics.panels[id];
+    assert.ok(nonnegative(catalog) && catalog > 0 && nonnegative(defaultEnabled) && defaultEnabled <= catalog, `Invalid ${id} panel inventory`);
+    return [id, catalog];
+  }));
+  const { total, read, analystAdditional, categories } = metrics.mcp;
+  assert.ok([total, read, analystAdditional, categories].every(nonnegative) && total > 0 && total === read + analystAdditional && categories > 0 && categories <= total, 'Invalid MCP inventory');
+  assert.ok(nonnegative(metrics.desktopBuildFamilies) && metrics.desktopBuildFamilies > 0, 'Invalid desktop build family count');
+  return { panels, mcp: { total, read, analyst: analystAdditional, categories }, editions: metrics.variants, platforms: metrics.desktopBuildFamilies };
 }
 
 export function deriveSpecs(config, workflow) {
@@ -113,12 +98,12 @@ export async function resolveRelease({ github, fetchImpl = fetch, timeoutMs = 12
   }
 }
 
-export async function generateSiteData({ base, panelsSource, toolCatalog = TOOL_CATALOG, tauriConfig, workflowSource, fetchImpl = fetch, timeoutMs }) {
-  const panels = derivePanels(panelsSource);
-  const editions = Object.entries(panels).map(([id, panelCount]) => ({ id, panelCount }));
+export async function generateSiteData({ base, metrics, tauriConfig, workflowSource, fetchImpl = fetch, timeoutMs }) {
+  const counts = projectMetrics(metrics);
+  const editions = Object.entries(counts.panels).map(([id, panelCount]) => ({ id, panelCount }));
   const specs = deriveSpecs(tauriConfig, workflowSource);
+  assert.equal(counts.platforms, specs.platforms.length, 'Desktop build families disagree with canonical metrics');
   const release = await resolveRelease({ github: base.urls.github, fetchImpl, timeoutMs });
-  const counts = { panels, mcp: deriveMcp(toolCatalog), editions: editions.length, platforms: specs.platforms.length };
   const availability = resolveAvailability({ release, manifest: release.manifest, catalog: featureCatalog, counts });
   const publicRelease = { ...release };
   delete publicRelease.manifest;
@@ -128,10 +113,13 @@ export async function generateSiteData({ base, panelsSource, toolCatalog = TOOL_
 export async function generateFromFiles(siteRoot = fileURLToPath(new URL('../', import.meta.url)), options = {}) {
   const repoRoot = path.resolve(siteRoot, '..');
   const read = (file) => readFile(path.join(repoRoot, file), 'utf8');
-  const [base, panelsSource, tauriConfig, workflowSource] = await Promise.all([
-    readFile(path.join(siteRoot, 'data/site.json'), 'utf8'), read('src/config/panels.ts'), read('src-tauri/tauri.conf.json'), read('.github/workflows/build-desktop.yml'),
+  const [base, snapshot, readme, tauriConfig, workflowSource] = await Promise.all([
+    readFile(path.join(siteRoot, 'data/site.json'), 'utf8'), read('config/public-metrics.json'), read('README.md'), read('src-tauri/tauri.conf.json'), read('.github/workflows/build-desktop.yml'),
   ]);
-  const generated = await generateSiteData({ base: JSON.parse(base), panelsSource, tauriConfig: JSON.parse(tauriConfig), workflowSource, ...options });
+  const metrics = derivePublicMetrics(readPublicMetricsInputs());
+  const issues = checkMetricsFiles({ metrics, snapshot, readme });
+  assert.equal(issues.length, 0, issues.join('; '));
+  const generated = await generateSiteData({ ...options, base: JSON.parse(base), metrics: JSON.parse(snapshot), tauriConfig: JSON.parse(tauriConfig), workflowSource });
   await writeFile(path.join(siteRoot, 'data/generated.json'), JSON.stringify(generated, null, 2) + '\n');
   return generated;
 }

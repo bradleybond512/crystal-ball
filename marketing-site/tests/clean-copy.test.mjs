@@ -57,7 +57,7 @@ test('legacy page keeps exact public copy and limits timing labels to planned fe
  assert.match(html,/<h3>Know source readiness\.<\/h3><span class="release-label" data-feature="home-shell-source-readiness">Next update<\/span>/);
  assert.match(html,/Run <code>crystalball doctor<\/code> to check your setup\./);
  assert.match(html,/Installs separately from the app\./);
- assert.match(visible(html),new RegExp(`${data.counts.mcp.total} tools for your AI assistant`));
+ assert.match(visible(html),new RegExp(`${data.counts.mcp.total} MCP tool definitions`));
  assert.match(visible(html),new RegExp(`v${data.releaseAudit.version.replaceAll('.','\\.')} includes ${data.releaseAudit.mcpTools}\\. Read-only and analyst profiles arrive in the next update\\.`));
  assert.match(html,/panels, places, and guide commands/);
  assert.doesNotMatch(html,/Disaster Lifelines/);

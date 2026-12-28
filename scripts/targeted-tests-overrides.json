@@ -1314,8 +1314,10 @@
     "test:domain-retirement"
   ],
   "scripts/ais-relay.cjs": [
-    "test:domain-retirement"
+    "test:domain-retirement",
+    "test:dependency-runtime-contracts"
   ],
+  "scripts/telegram/session-auth.mjs": ["test:dependency-runtime-contracts"],
   "server/cors.ts": [
     "test:domain-retirement"
   ],

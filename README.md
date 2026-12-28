@@ -129,7 +129,7 @@ See [`docs/reasoning-layer.md`](docs/reasoning-layer.md) for the full service gr
 
 ## Foundation Intelligence Layers
 
-Four pure-deterministic, fixture-tested service layers under `src/services/` give the rest of the app explainable, testable scoring primitives. **600+ unit tests, zero UI, zero fetch — all input-output pure.**
+Four pure-deterministic, fixture-tested service layers under `src/services/` give the rest of the app explainable, testable scoring primitives. Named deterministic test suites exercise fixture behavior.
 
 ### Algorithm Intelligence (`src/services/intelligence/`)
 
@@ -148,7 +148,7 @@ The full 7-PR algorithm stack from [`docs/ALGORITHM_INTELLIGENCE_ENHANCEMENT_PLA
 | `forecast-calibration.ts` | Prediction store with auto-resolution, Brier scoring, per-domain accuracy + per-source 0.5..1.5 trust multipliers anchored to fair-coin baseline |
 | `watchlist-relevance.ts` | "Should I care?" filter — relevance score + 5-level personal-impact label using saved places, watched countries, portfolio, travel plans; helpful/dismissed/muted feedback nudges per-domain thresholds |
 
-`npm run test:intelligence` runs ~158 tests.
+Run `npm run test:intelligence` for the relevant suite.
 
 ### Weather Warning Remediation (`src/services/weather/`)
 
@@ -163,7 +163,7 @@ The full 4-PR storm-miss remediation from [`docs/WEATHER_WARNING_REMEDIATION_PLA
 | `preparedness-actions.ts` | Per-hazard action library covering all 16 hazard kinds (tornado shelter / severe-TS prep / flash-flood / tropical / blizzard / heat / fire / power outage / …) with priority + estimatedMinutes |
 | `weather-warning-diagnostics.ts` | "Why didn't I get warned?" debug packet — 7-stage pipeline trace (NWS receipt → sidecar → normalize → polygon → router → quiet hours → relevance) with verdicts and targeted remediation hints |
 
-`npm run test:weather` runs ~114 tests.
+Run `npm run test:weather` for the relevant suite.
 
 ### Insights & Notifications (`src/services/insights/`)
 
@@ -177,7 +177,7 @@ Per [`docs/INSIGHTS_NOTIFICATIONS_PRESENTATION_PLAN.md`](docs/INSIGHTS_NOTIFICAT
 | `action-briefs.ts` + `reaction-playbooks.ts` | 10-category playbook library (severe weather, wildfire, oil/fuel shortage, food shortage, cyber campaign, banking outage, conflict escalation, travel disruption, grid outage, disease outbreak); 4-tier action briefs (monitor / prepare / act_now / shelter) with confidence-aware caps |
 | `presentation-export.ts` | Markdown / clipboard / share-sheet / Claude debug packet formatters for any `BriefingContent`; pure formatters, no DOM dependencies |
 
-`npm run test:insights` / `test:insights2` / `test:insights3` / `test:insights6` run ~125 tests.
+Run `npm run test:insights`, `test:insights2`, `test:insights3` and `test:insights6` for the relevant suites.
 
 ### Shortage & Commodity Forecasts (`src/services/shortage/`)
 
@@ -190,7 +190,7 @@ Per [`docs/SHORTAGE_AND_COMMODITY_FORECAST_PLAN.md`](docs/SHORTAGE_AND_COMMODITY
 | `commodity-playbooks.ts` | Static fact sheets per commodity — leading/confirming/invalidating indicators, seasonal exposure, chokepoints, affected countries/sectors |
 | `*-shortage-risk.ts` | 8 deterministic models: **wheat**, **corn**, **rice**, **soybeans** (food); **diesel**, **gasoline**, **natural gas**, **jet fuel** (energy). Each with seasonal multipliers (corn pollination heat, gasoline driving season, natgas winter heating, etc.) |
 
-`npm run test:shortage` runs ~80 tests.
+Run `npm run test:shortage` for the relevant suite.
 
 ---
 
@@ -213,7 +213,7 @@ For terminal triage, run `npm run doctor`. It discovers the live sidecar port, c
 
 ## MCP Server -- Agent Integration
 
-Crystal Ball ships an MCP server that gives MCP-compatible agents access to intelligence feeds and the in-app reasoning state. The canonical registry contains 64 tools across 10 categories. Call `help()` for generated tool documentation, or install the `crystalball` command for doctor, capabilities, monitor, safeguard-demo, and Evidence Packet workflows. See [Agent Access](docs/AGENT_ACCESS.md).
+Crystal Ball ships an MCP server that gives MCP-compatible agents access to intelligence feeds and the in-app reasoning state. The canonical registry inventory is listed in By The Numbers. Call `help()` for generated tool documentation, or install the `crystalball` command for doctor, capabilities, monitor, safeguard-demo, and Evidence Packet workflows. See [Agent Access](docs/AGENT_ACCESS.md).
 
 **Aggregate tools** (broad awareness):
 
@@ -304,7 +304,7 @@ Works in air-gapped environments with just Ollama. Each hop is an explicit bound
 | `Cmd+Shift+W` | Toggle Watchlist editor |
 | `Cmd+S` | Copy shareable URL to clipboard |
 | `Cmd+,` | Open Settings (or Analyst HUD settings if HUD is open) |
-| `Cmd+\` | Toggle sidebar |
+| `Cmd+` | Toggle sidebar |
 | `F` | Enter Fly Mode (in God's Vision) |
 | `N` | Toggle Navigation (in God's Vision) |
 | `Space` | Play/pause Time Machine (in God's Vision) |
@@ -355,7 +355,7 @@ All sounds are synthesized with Web Audio API -- no audio files in the repo:
 | Algorithm intelligence | Pure-deterministic scoring foundation — `intelligence/` (evidence graph, truth scoring, situation clustering, negative evidence, baseline deviation, compound risk, forecast calibration, watchlist relevance) |
 | Domain engines | `weather/` (NWS polygon matching, urgency ladder, Storm Mode, miss diagnostics), `shortage/` (8 commodity forecast models with seasonal multipliers), `insights/` (Big Event Detector, Confidence × Urgency Matrix, What Changed Digest, Action Briefs, Presentation Export) |
 | Reasoning  | Analyst HUD, hypothesis-threads / accuracy / dedupe / entities / skeptic / projection / ensemble, IDB reasoning_memory, local-first LLM adapter with daily budget |
-| MCP server | @modelcontextprotocol/sdk, 64 tools across 10 canonical categories, sidecar port/token discovery, permission and compatibility contracts |
+| MCP server | @modelcontextprotocol/sdk, canonical tool catalog, sidecar port/token discovery, permission and compatibility contracts |
 | Correlation | Unified event schema, directional rules, temporal chains, situation clustering |
 | Alerts | Unified inbox, composite relevance scoring, IndexedDB persistence, custom rules |
 | Audio | Procedural Web Audio synthesis, per-layer spatial mixing |
@@ -366,24 +366,35 @@ All sounds are synthesized with Web Audio API -- no audio files in the repo:
 
 ## By The Numbers
 
+These are source inventories, not proof of live feeds, installed-app availability, or release parity.
+Regenerate with `npm run metrics:generate`; check with `npm run metrics:check`.
+
+<!-- BEGIN GENERATED PUBLIC METRICS -->
 | Metric | Value | Source |
 |--------|-------|--------|
-| Panel catalog inventory | 409 full / 35 tech / 31 finance / 10 happy | Unique catalog entries in `src/config/panels.ts`, including disabled entries |
-| Default-enabled full panels | 408 | One retained full-catalog entry is disabled by default |
-| God's Vision map layers | 78 | `src/config/panels.ts` FULL_MAP_LAYERS; catalog flags, not every Cesium-specific layer |
-| Panel categories | Generated from the panel category map | `src/config/panels.ts` PANEL_CATEGORY_MAP |
-| Product variants | 4 | `src/config/variant.ts` |
-| MCP tools | 64 | `tools/mcp-server/tool-registry.mjs` (10 categories) |
-| Supported secret keys | 78 | `src-tauri/src/main.rs` |
-| Foundation intelligence modules | See source directories | `src/services/{intelligence,weather,insights,shortage}/` |
-| Foundation deterministic tests | Counts depend on the selected suites | `npm run test:intelligence` + `test:weather` + `test:insights*` + `test:shortage` |
-| Commodity shortage models | 8 (wheat, corn, rice, soybeans, diesel, gasoline, natural gas, jet fuel) | `src/services/shortage/*-shortage-risk.ts` |
-| Reaction playbook categories | 10 | `src/services/insights/reaction-playbooks.ts` |
-| Weather hazard kinds tracked | 16 | `src/services/weather/weather-threat-types.ts` |
-| Locales | 19 | `src/locales/` |
-| Generated OpenAPI specs | 21 | `docs/api/` (21 JSON/YAML pairs) |
-| Desktop build targets | 3 | `package.json` |
-| CI/CD workflows | 23 | `.github/workflows/` |
+| Panel catalog inventory | 409 full / 35 tech / 31 finance / 10 happy | Unique entries, including disabled, in `src/config/panels.ts` |
+| Default-enabled full panels | 408 | Explicit default configuration, not concurrently active panels |
+| God's Vision map layers | 78 | Full map-layer catalog flags, not every Cesium-specific layer |
+| Product variants | 4 | Configured panel catalogs |
+| MCP tools | 64 | `tools/mcp-server/tool-catalog.mjs` (10 categories) |
+| MCP read-only tools | 54 | Canonical read-only tool annotations |
+| Additional analyst tools | 10 | Canonical non-read-only tool annotations |
+| Supported secret keys | 78 | Declared slots in `src-tauri/src/main.rs` |
+| Supported interface languages | 18 | Registered languages in `src/services/i18n.ts` |
+| Locales | 19 | JSON files in `src/locales/`; not all are registered |
+| Generated OpenAPI specs | 21 | Matching JSON/YAML pairs in `docs/api/` |
+| Desktop build families | 3 | Configured OS target families; not release or feature-parity evidence |
+| CI/CD workflows | 25 | YAML workflow files in `.github/workflows/` |
+<!-- END GENERATED PUBLIC METRICS -->
+
+See the named deterministic foundation suites below. Test totals depend on the
+selected suites and exact revision; overlapping suites must not be summed.
+Other inventories are defined in their respective sources:
+panel category map (`src/config/panels.ts`), foundation modules
+(`src/services/{intelligence,weather,insights,shortage}/`), commodity shortage
+models (`src/services/shortage/*-shortage-risk.ts`), reaction playbook categories
+(`src/services/insights/reaction-playbooks.ts`) and weather hazard kinds
+(`src/services/weather/weather-threat-types.ts`).
 
 ---
 

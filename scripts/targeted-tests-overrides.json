@@ -1,4 +1,10 @@
 {
+  "scripts/public-metrics.mjs": ["test:public-metrics"],
+  "scripts/generate-public-metrics.mjs": ["test:public-metrics"],
+  "tests/public-metrics.test.mjs": ["test:public-metrics"],
+  "config/public-metrics.json": ["test:public-metrics"],
+  "README.md": ["test:public-metrics"],
+  "src/services/i18n.ts": ["test:public-metrics"],
   "tools/mcp-server/incident-bundle.mjs": ["test:mcp-companion", "test:mcp-install-smoke"],
   "tools/mcp-server/__tests__/incident-bundle.test.mjs": ["test:mcp-companion"],
   "tools/mcp-server/cli.mjs": ["test:mcp-install-smoke"],
@@ -258,6 +264,7 @@
     "test:gdacs-map"
   ],
   "src-tauri/src/main.rs": [
+    "test:public-metrics",
     "test:native-boundaries",
     "test:native-crypto-boundary",
     "test:desktop-updater",
@@ -616,6 +623,7 @@
     "test:mcp-untrusted"
   ],
   "tools/mcp-server/tool-catalog.mjs": [
+    "test:public-metrics",
     "test:mcp-untrusted",
     "test:mcp-companion",
     "test:release-capabilities"
@@ -884,6 +892,7 @@
     "test:workflow-security"
   ],
   ".github/workflows/build-desktop.yml": [
+    "test:public-metrics",
     "test:workflow-security",
     "test:desktop-identity"
   ],
@@ -1076,6 +1085,7 @@
     "test:release-capabilities"
   ],
   "src/config/panels.ts": [
+    "test:public-metrics",
     "test:release-capabilities"
   ],
   "tests/helpers/sidecar-ci-inventory.mjs": [

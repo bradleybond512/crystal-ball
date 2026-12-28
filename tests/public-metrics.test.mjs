@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import {
+  derivePublicMetrics, readPublicMetricsInputs, renderMetricsJson,
+  renderMetricsBlock, replaceMetricsBlock, START_MARKER, END_MARKER,
+  checkMetricsFiles,
+} from '../scripts/public-metrics.mjs';
+
+const fixture = {
+  panelsSource: `const FULL_PANELS = { a: { enabled: true }, 'b': { enabled: false } };
+const TECH_PANELS = { c: { enabled: true } };
+const FINANCE_PANELS = { d: { enabled: true } };
+const HAPPY_PANELS = { e: { enabled: true } };
+const FULL_MAP_LAYERS = { a: true, b: false /* comment: true */ };`,
+  i18nSource: "const SUPPORTED_LANGUAGES = ['en', 'de'] as const;",
+  localeFiles: ['cs.json', 'de.json', 'en.json'],
+  rustSource: 'const SUPPORTED_SECRET_KEYS: [&str; 2] = ["A_KEY", "B_KEY"];',
+  toolCatalog: {
+    one: { category: 'Read', annotations: { readOnlyHint: true } },
+    two: { category: 'Write', annotations: { readOnlyHint: false } },
+  },
+  workflowFiles: ['lint.yml', 'build.yaml', 'notes.txt'],
+  openApiFiles: ['One.openapi.json', 'One.openapi.yaml'],
+  buildWorkflowSource: "node_target: 'aarch64-apple-darwin'\nnode_target: 'x86_64-apple-darwin'\nnode_target: 'x86_64-unknown-linux-gnu'",
+};
+
+test('derives explicitly qualified inventory without counting comments or disabled entries as enabled', () => {
+  const result = derivePublicMetrics(fixture);
+  assert.deepEqual(result, {
+    schemaVersion: 1,
+    panels: { full: { catalog: 2, defaultEnabled: 1 }, tech: { catalog: 1, defaultEnabled: 1 }, finance: { catalog: 1, defaultEnabled: 1 }, happy: { catalog: 1, defaultEnabled: 1 } },
+    fullMapLayers: 2,
+    mcp: { total: 2, read: 1, analystAdditional: 1, categories: 2 },
+    locales: { supportedCount: 2, fileCount: 3 },
+    keySlots: 2, openApiPairs: 1, ciWorkflowFiles: 2, desktopBuildFamilies: 2, variants: 4,
+  });
+  assert.doesNotMatch(renderMetricsJson(result), /A_KEY|B_KEY/);
+  assert.match(renderMetricsBlock(result), /catalog/i);
+  assert.match(renderMetricsBlock(result), /supported interface languages/i);
+});
+
+test('rejects duplicate, spread, computed, missing or ambiguous catalogs and invalid enabled flags', () => {
+  for (const replacement of [
+    'a: { enabled: true }, a: { enabled: false }',
+    '...other',
+    '[dynamic]: { enabled: true }',
+    'a: { enabled: Boolean(value) }',
+    'a: {}',
+  ]) {
+    assert.throws(() => derivePublicMetrics({
+      ...fixture, panelsSource: fixture.panelsSource.replace("a: { enabled: true }, 'b': { enabled: false }", replacement),
+    }));
+  }
+  assert.throws(() => derivePublicMetrics({ ...fixture, panelsSource: fixture.panelsSource.replace('FULL_PANELS', 'UNKNOWN') }));
+  assert.throws(() => derivePublicMetrics({ ...fixture, panelsSource: fixture.panelsSource + '\nconst FULL_PANELS = {};' }));
+});
+
+test('validates declared key count, supported locale registration, MCP annotations and spec pairing', () => {
+  for (const input of [
+    { rustSource: fixture.rustSource.replace('2]', '3]') },
+    { rustSource: fixture.rustSource.replace('B_KEY', 'A_KEY') },
+    { localeFiles: ['en.json', 'cs.json'] },
+    { i18nSource: fixture.i18nSource.replace("'de'", "'en'") },
+    { toolCatalog: { one: { category: 'Read', annotations: { readOnlyHint: 'true' } } } },
+    { openApiFiles: ['One.openapi.json', 'Two.openapi.yaml'] },
+    { buildWorkflowSource: "node_target: 'unknown'" },
+  ]) assert.throws(() => derivePublicMetrics({ ...fixture, ...input }));
+});
+
+const wrap = block => `before\n${START_MARKER}\n${block}\n${END_MARKER}\nafter\n`;
+
+test('strict drift detects stale JSON, stale README and missing or duplicate markers', () => {
+  const metrics = derivePublicMetrics(fixture);
+  const block = renderMetricsBlock(metrics);
+  const json = renderMetricsJson(metrics);
+  const readme = wrap(block);
+  assert.deepEqual(checkMetricsFiles({ metrics, snapshot: json, readme }), []);
+  assert.notDeepEqual(checkMetricsFiles({ metrics, snapshot: '{}\n', readme }), []);
+  assert.notDeepEqual(checkMetricsFiles({ metrics, snapshot: json, readme: readme.replace('2 full', '99 full') }), []);
+  assert.notDeepEqual(checkMetricsFiles({ metrics, snapshot: json, readme: readme.replace(START_MARKER, '') }), []);
+  assert.throws(() => replaceMetricsBlock(readme + readme, block));
+  assert.throws(() => replaceMetricsBlock('no markers', block));
+  assert.equal(replaceMetricsBlock(readme, block), readme);
+  assert.equal(replaceMetricsBlock(wrap('old'), block), readme);
+});
+
+test('real source changes invalidate both generated surfaces, including profile and locale distinctions', () => {
+  const baseline = derivePublicMetrics(fixture);
+  const snapshot = renderMetricsJson(baseline);
+  const readme = wrap(renderMetricsBlock(baseline));
+  const changes = [
+    { panelsSource: fixture.panelsSource.replace("'b': { enabled: false }", "'b': { enabled: true }, c: { enabled: false }") },
+    { panelsSource: fixture.panelsSource.replace("'b': { enabled: false }", "'b': { enabled: true }") },
+    { toolCatalog: { ...fixture.toolCatalog, two: { category: 'Write', annotations: { readOnlyHint: true } } } },
+    { localeFiles: [...fixture.localeFiles, 'it.json'] },
+    { i18nSource: fixture.i18nSource.replace("'de'", "'de', 'cs'") },
+    { workflowFiles: [...fixture.workflowFiles, 'another.yml'] },
+  ];
+  for (const input of changes) {
+    const metrics = derivePublicMetrics({ ...fixture, ...input });
+    assert.notEqual(renderMetricsJson(metrics), snapshot);
+    assert.notEqual(renderMetricsBlock(metrics), renderMetricsBlock(baseline));
+    assert.equal(checkMetricsFiles({ metrics, snapshot, readme }).length, 2);
+  }
+});
+
+test('real checkout snapshot and README match canonical source inventory', () => {
+  const metrics = derivePublicMetrics(readPublicMetricsInputs());
+  const snapshot = readFileSync(new URL('../config/public-metrics.json', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.deepEqual(checkMetricsFiles({ metrics, snapshot, readme }), []);
+});

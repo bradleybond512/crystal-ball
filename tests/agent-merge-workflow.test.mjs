@@ -241,3 +241,114 @@ test('labeling failure cannot suppress sensitive protection but cancellation and
   assert.equal(safetyJobRuns({ prNumber: '' }), false);
   assert.equal(safetyJobRuns({ branch: 'dependabot/npm/example' }), false);
 });
+
+const updateWorkflow = parse(readFileSync(new URL('../.github/workflows/auto-update-pr-branches.yml', import.meta.url), 'utf8'));
+const updateStep = updateWorkflow.jobs['update-branches'].steps.find(step => step.with?.script);
+const updatePull = (number, ref, overrides = {}) => ({ number, draft: false, auto_merge: {}, head: { ref }, ...overrides });
+
+async function executeUpdater(prs, { errors = {}, summaryError } = {}) {
+  const updates = [], lookups = [], logs = [], fragments = [];
+  const response = clone(prs);
+  const unchanged = clone(response);
+  let writes = 0;
+  const summary = {
+    addRaw(text) { fragments.push(String(text)); return summary; },
+    async write() {
+      writes += 1;
+      if (summaryError) throw summaryError;
+      return summary;
+    },
+  };
+  const github = { rest: { pulls: {
+    list: async args => { lookups.push(clone(args)); return { data: response }; },
+    updateBranch: async args => {
+      updates.push(clone(args));
+      if (Object.hasOwn(errors, args.pull_number)) throw errors[args.pull_number];
+      return {};
+    },
+  } } };
+  const core = {
+    summary,
+    info: text => logs.push({ level: 'info', text: String(text) }),
+    warning: text => logs.push({ level: 'warning', text: String(text) }),
+  };
+  const sandbox = { github, core, context: { repo: { owner: 'example', repo: 'project' } } };
+  await new Script(`(async () => {\n${updateStep.with.script}\n})()`).runInNewContext(sandbox, { timeout: 1000 });
+  assert.deepEqual(response, unchanged);
+  return { updates, lookups, logs, summary: fragments.join(''), writes, injected: sandbox.injected };
+}
+
+test('auto-update preserves every agent prefix and updates only eligible non-agent PRs', async () => {
+  const result = await executeUpdater([
+    updatePull(41, 'claude/reviewed'), updatePull(42, 'codex/reviewed'),
+    updatePull(43, 'copilot/reviewed'), updatePull(44, 'fix/ordinary'),
+    updatePull(45, 'codexical/ordinary'), updatePull(46, 'fix/codex/ordinary'),
+    updatePull(47, 'codex/draft', { draft: true }), updatePull(48, 'claude/not-queued', { auto_merge: null }),
+    updatePull(49, 'fix/draft', { draft: true }), updatePull(50, 'fix/not-queued', { auto_merge: null }),
+  ]);
+  assert.deepEqual(result.lookups, [{ owner: 'example', repo: 'project', base: 'main', state: 'open', per_page: 100 }]);
+  assert.deepEqual(result.updates, [44, 45, 46].map(pull_number => ({ owner: 'example', repo: 'project', pull_number })));
+  assert.equal(result.writes, 1);
+  for (const number of [41, 42, 43]) assert.match(result.summary, new RegExp(`#${number}\\b`));
+  for (const number of [44, 45, 46, 47, 48, 49, 50]) assert.doesNotMatch(result.summary, new RegExp(`#${number}\\b`));
+  assert.match(result.summary, /preserv/i);
+  assert.match(result.summary, /if behind/i);
+  assert.match(result.summary, /reanchor/i);
+  assert.match(result.summary, /review/i);
+  assert.doesNotMatch(result.summary, /claude\/reviewed|codex\/reviewed|copilot\/reviewed/);
+});
+
+test('auto-update skips hostile or missing agent metadata without exposing it or calling updateBranch', async () => {
+  const hostile = "codex/x'\n::warning::DO_NOT_LOG";
+  const invalidNumber = '#99\n::error::DO_NOT_LOG';
+  const result = await executeUpdater([
+    updatePull(41, hostile), updatePull(invalidNumber, 'copilot/x'),
+    updatePull(42, undefined, { head: null }), updatePull(43, 'ordinary/x'),
+  ]);
+  assert.deepEqual(result.updates.map(call => call.pull_number), [43]);
+  assert.equal(result.injected, undefined);
+  assert.match(result.summary, /#41\b/);
+  const output = result.summary + result.logs.map(log => log.text).join('\n');
+  assert.doesNotMatch(output, /DO_NOT_LOG|::warning::|::error::|#99/);
+  assert.match(output, /invalid|malformed/i);
+});
+
+test('auto-update keeps existing ordinary error handling and continues to later targets', async () => {
+  const result = await executeUpdater([
+    updatePull(61, 'feat/already-current'), updatePull(62, 'fix/conflict'), updatePull(63, 'fix/later'),
+  ], { errors: { 61: { message: 'already up to date' }, 62: { message: 'merge conflict' } } });
+  assert.deepEqual(result.updates.map(call => call.pull_number), [61, 62, 63]);
+  assert.ok(result.logs.some(log => log.level === 'info' && /#61 already up to date/.test(log.text)));
+  assert.ok(result.logs.some(log => log.level === 'warning' && /Could not update #62/.test(log.text)));
+  assert.ok(result.logs.some(log => log.level === 'info' && /Updated #63/.test(log.text)));
+  assert.equal(result.writes, 0);
+});
+
+test('auto-update summary failure never causes agent updates or discloses a raw error', async () => {
+  const result = await executeUpdater([
+    updatePull(71, 'codex/pinned'), updatePull(72, 'fix/ordinary'),
+  ], { summaryError: new Error('PRIVATE_SUMMARY_ERROR') });
+  assert.deepEqual(result.updates.map(call => call.pull_number), [72]);
+  assert.match(result.summary, /#71\b/);
+  assert.equal(result.writes, 1);
+  assert.ok(result.logs.some(log => log.level === 'warning' && /summary/i.test(log.text)));
+  assert.doesNotMatch(result.logs.map(log => log.text).join('\n'), /PRIVATE_SUMMARY_ERROR/);
+});
+
+test('auto-update leaves drafts and nonqueued PRs alone without writing a summary', async () => {
+  const result = await executeUpdater([
+    updatePull(81, 'codex/draft', { draft: true }), updatePull(82, 'fix/unqueued', { auto_merge: null }),
+  ]);
+  assert.deepEqual(result.updates, []);
+  assert.equal(result.writes, 0);
+  assert.match(result.logs.map(log => log.text).join('\n'), /No auto-merge-enabled PRs/);
+});
+
+test('auto-update retains its existing main-push trigger, action pin and permissions only', () => {
+  assert.deepEqual(updateWorkflow.on, { push: { branches: ['main'] } });
+  assert.deepEqual(updateWorkflow.permissions, { contents: 'write', 'pull-requests': 'write' });
+  assert.equal(updateWorkflow.jobs['update-branches'].permissions, undefined);
+  assert.equal(updateWorkflow.jobs['update-branches'].steps.length, 1);
+  assert.equal(updateStep.uses, 'actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3');
+  assert.equal(updateStep.with['github-token'], '${{ secrets.AUTO_MERGE_PAT || secrets.GITHUB_TOKEN }}');
+});

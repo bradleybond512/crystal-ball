@@ -1,14 +1,10 @@
 name: Auto-update PR branches
 
-# Keeps the merge queue draining itself. GitHub's auto-merge only fires when a
-# PR is green AND up to date with main; with several PRs open, each merge pushes
-# the others "behind" and they stall. On every push to main this updates the
-# branch of every open auto-merge-enabled PR so it becomes current again, its
-# checks re-run, and auto-merge fires — cascading until the queue is empty.
-#
-# Pairs with auto-merge-agent-branches.yml (which enables auto-merge). For this
-# to do anything, those PRs must have auto-merge enabled, which needs the
-# AUTO_MERGE_PAT secret (see that workflow's notes).
+# With strict required checks, auto-merge PRs can become behind when main moves.
+# Update eligible non-agent PRs as before, but preserve SHA-pinned agent tips:
+# updateBranch creates a new commit that invalidates their reviewed verdict.
+# Agents must integrate current main, validate, obtain a fresh review receipt,
+# and use the protected closeout path instead. See docs/MERGE_QUEUE_SETUP.md.
 
 on:
   push:
@@ -45,7 +41,24 @@ jobs:
               core.info('No auto-merge-enabled PRs to update.');
               return;
             }
+            const preservedAgentPrs = [];
             for (const pr of targets) {
+              const headRef = pr.head?.ref;
+              if (typeof headRef !== 'string' || headRef.length === 0) {
+                core.warning('Skipped PR with invalid head branch metadata.');
+                continue;
+              }
+              // Match the SHA-pinned cross-agent gate's exact branch prefixes.
+              // Never call updateBranch for these heads, regardless of metadata.
+              if (/^(?:claude|codex|copilot)\//.test(headRef)) {
+                if (Number.isSafeInteger(pr.number) && pr.number > 0) {
+                  preservedAgentPrs.push(pr.number);
+                  core.info(`Preserved agent PR #${pr.number}; no branch update performed.`);
+                } else {
+                  core.warning('Skipped agent PR with invalid pull request number.');
+                }
+                continue;
+              }
               try {
                 await github.rest.pulls.updateBranch({
                   owner: context.repo.owner,
@@ -64,5 +77,21 @@ jobs:
                 } else {
                   core.warning(`Could not update #${pr.number}: ${msg}`);
                 }
+              }
+            }
+            if (preservedAgentPrs.length > 0) {
+              // Summaries contain only validated numbers and fixed text, never
+              // attacker-controlled branch names, errors or untrusted markup.
+              const lines = preservedAgentPrs.map(number => `- PR #${number}`);
+              try {
+                await core.summary.addRaw([
+                  '### Preserved SHA-pinned agent PRs',
+                  ...lines,
+                  '',
+                  'Heads left unchanged. If behind, reanchor on current main, validate and obtain a fresh cross-agent review receipt before protected closeout.',
+                  '',
+                ].join('\n')).write();
+              } catch {
+                core.warning('Could not write the preserved agent PR summary.');
               }
             }

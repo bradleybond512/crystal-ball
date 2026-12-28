@@ -418,6 +418,73 @@ try {
   for (const web of [false, true]) {
     const variant = web ? 'web' : 'native-style';
     for (const dir of ['ltr', 'rtl']) for (const shelf of ['empty', 'occupied']) {
+      if (web || (dir === 'ltr' && shelf === 'occupied')) {
+        await test(`${variant} ${dir} ${shelf} Just In clears the sticky summary`, async p => {
+          await p.evaluate(args => {
+            mountClassic(...args);
+            const rail = document.createElement('div');
+            rail.className = 'just-in-rail';
+            rail.innerHTML = '<button type="button" class="just-in-row just-in-sev-high"><span class="just-in-dot"></span><span class="just-in-src">Fixture</span><span class="just-in-title">Synthetic alert with a long headline</span><span class="just-in-ago">now</span></button>';
+            rail.firstElementChild.addEventListener('click', () => actions.push('alert'));
+            document.body.prepend(rail);
+            rail.getAnimations({subtree: true}).forEach(animation => animation.finish());
+          }, [web, dir, shelf === 'empty']);
+          const toggle = enabled => p.evaluate(enabled => {
+            document.dispatchEvent(new CustomEvent('cb:summary-strip-toggled', {detail: {enabled}}));
+          }, enabled);
+          const check = async (state, visible) => {
+            await settle(p);
+            const row = await rect(p, '.just-in-row');
+            const anchor = await rect(p, web ? '.header' : '.breaking-news-container');
+            assert.ok(row.height > 0 && row.right > row.left);
+            if (!visible) {
+              assert.equal(Math.abs(row.top - anchor.bottom - 8) < 1, true, state + ' offset');
+              return;
+            }
+            const summary = await rect(p, '.cb-summary-strip');
+            assert.ok(await p.locator('.main-content').evaluate(el => el.scrollTop > 500));
+            assert.ok(Math.abs(summary.top - anchor.bottom) < 1);
+            const blocked = await p.locator('.cb-summary-strip button:visible, .just-in-row').evaluateAll(nodes =>
+              nodes.filter(node => {
+                const r = node.getBoundingClientRect();
+                return !node.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+              }).map(node => node.dataset.seg || 'alert'));
+            assert.deepEqual(blocked, [], 'summary center hits');
+            assert.equal(Math.abs(row.top - summary.bottom - 8) < 1, true, state + ' offset');
+          };
+          await attached(p);
+          assert.equal((await rect(p, '#cb-notification-stack')).height > 0, shelf === 'occupied');
+          for (const breaking of [false, true]) {
+            if (breaking) {
+              await activate(p);
+              await attached(p);
+              assert.ok((await rect(p, '.breaking-news-container')).height > 0);
+            }
+            await check('visible', true);
+            await p.locator('[data-seg=chevron]').click({timeout: 1500});
+            assert.equal(await p.locator('.cb-summary-strip.is-collapsed').count(), 1);
+            await check('collapsed', true);
+            await p.locator('[data-seg=status]').click({timeout: 1500});
+            await p.locator('.just-in-row').click({timeout: 1500});
+            await p.locator('[data-seg=chevron]').click({timeout: 1500});
+            await toggle(false);
+            assert.equal(await p.locator('.cb-summary-strip[hidden]').count(), 1);
+            await check('hidden', false);
+            await toggle(true);
+            if (web) {
+              await p.evaluate(() => document.body.classList.add('home-shell-active'));
+              await check('Home', false);
+              await p.evaluate(() => document.body.classList.remove('home-shell-active'));
+              await check('restored', true);
+            }
+          }
+          assert.deepEqual(await p.evaluate(() => actions), ['status', 'alert', 'status', 'alert']);
+          await p.evaluate(() => document.documentElement.style.setProperty('--cb-summary-strip-h', '26px'));
+          await check('resized', true);
+          await p.locator('.cb-summary-strip').evaluate(el => el.remove());
+          await check('absent', false);
+        }, {web, width: 1440});
+      }
       await test(`${variant} ${dir} ${shelf} breaking alerts leave header and sticky summary reachable`, async p => {
         await p.evaluate(args => mountClassic(...args), [web, dir, shelf === 'empty']);
         await settle(p);

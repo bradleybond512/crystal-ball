@@ -277,6 +277,12 @@
       "kind": "bin",
       "source": "src-tauri/src/main.rs",
       "tests": [
+        "credential_lookup::tests::duplicate_items_are_rejected_even_if_one_is_locked",
+        "credential_lookup::tests::errors_are_not_absence_and_do_not_trigger_fallback",
+        "credential_lookup::tests::exact_match_does_not_search_legacy",
+        "credential_lookup::tests::first_write_unlocks_only_locked_collection_and_propagates_error",
+        "credential_lookup::tests::identifiers_match_existing_keyring_attributes",
+        "credential_lookup::tests::true_absence_searches_default_collection_once",
         "current_location::tests::app_exit_cleanup_wakes_the_request_and_remains_idempotent",
         "current_location::tests::concurrent_attempts_fail_busy_without_starting_a_second_session",
         "current_location::tests::lifecycle_cleans_up_exactly_once_on_success",

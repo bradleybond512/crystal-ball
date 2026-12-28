@@ -13,6 +13,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+#[cfg(target_os = "linux")]
+use credential_store as keyring;
 use keyring::Entry;
 use reqwest::Url;
 use sha2::{Digest, Sha256};
@@ -26,6 +28,12 @@ use tauri::TitleBarStyle;
 #[cfg(unix)]
 mod control_socket;
 mod corelocation;
+#[cfg(any(target_os = "linux", test))]
+mod credential_lookup;
+#[cfg(target_os = "linux")]
+mod credential_store;
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+compile_error!("No supported native credential store for this platform");
 mod current_location;
 mod current_location_native;
 mod imessage;

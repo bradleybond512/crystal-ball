@@ -254,8 +254,9 @@ export class AlertTimeline {
           expandToggle.textContent = expanded ? '▾' : '▸';
         });
       } else {
-        row.addEventListener('click', () => {
+        row.addEventListener('click', (ev) => {
           if (!isCurrentRow(row)) return;
+          const returnTarget = ev.detail === 0 && document.activeElement === row ? this.openDropdown?.launcher : null;
           this.closeDropdown();
           const pid = panelForAlert(a);
           jumpToPanel(pid); flashPanel(pid);
@@ -264,6 +265,9 @@ export class AlertTimeline {
               detail: { lat: a.location.lat, lon: a.location.lon, zoom: 5 },
             }));
             pulseAlertOnMap(a);
+          }
+          if (returnTarget && !this.openDropdown && document.activeElement === document.body && isVisible(returnTarget)) {
+            returnTarget.focus({ preventScroll: true });
           }
         });
       }

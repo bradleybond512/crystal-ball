@@ -1183,6 +1183,85 @@ test.describe('Alert Timeline keyboard', () => {
     expect(await page.locator('.at-sev-3').getAttribute('aria-expanded'), 'route resets bucket').toBe('false');
   });
 
+  async function monitorRoute(page: import('@playwright/test').Page) {
+    return page.locator('.at-sev-3').evaluateHandle((el: HTMLButtonElement) => {
+      const attempts: boolean[] = [];
+      const focus = el.focus.bind(el);
+      el.focus = options => {
+        attempts.push(options?.preventScroll === true);
+        focus(options);
+      };
+      return attempts;
+    });
+  }
+
+  for (const key of ['Enter', 'Space']) test(`returns to refreshed bucket with ${key}`, async ({ page }) => {
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    const original = await page.locator('.at-sev-3').evaluateHandle(node => node);
+    await page.clock.fastForward(300_000);
+    expect(await original.evaluate(node => node.isConnected)).toBe(false);
+    await expect(page.locator('.at-row').last()).toBeFocused();
+    const attempts = await monitorRoute(page);
+    await page.keyboard.press(key);
+    expect(await page.locator('body').getAttribute('data-routes')).toBe('1');
+    expect(await page.locator('.at-dropdown').count()).toBe(0);
+    const bucket = page.locator('.at-sev-3');
+    expect(await bucket.evaluate(node => node === document.activeElement), 'route focus').toBe(true);
+    expect(await attempts.evaluate(values => values.length === 1 && values[0]), 'route scroll prevented').toBe(true);
+    expect(await bucket.getAttribute('aria-expanded')).toBe('false');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#after')).toBeFocused();
+  });
+
+  test('routes without a location', async ({ page }) => {
+    await page.evaluate(async () => {
+      const load = (path: string) => import(/* @vite-ignore */ path);
+      const { unifiedAlertStore } = await load('/src/services/unified-alerts.ts');
+      unifiedAlertStore.ingest([{
+        id: 'no-location', source: 'hazard', severity: 'critical', timestamp: Date.now() - 600_000,
+        title: 'Panel only', body: 'Offline fixture', relevanceScore: 0, acknowledged: false, pinned: false,
+      }], { live: false });
+      document.getElementById('after')!.dataset.panel = 'situation-awareness';
+    });
+    const launcher = page.locator('.at-sev-4');
+    await launcher.press('Space');
+    await expect(page.locator('.at-row')).toHaveAccessibleName(/Panel only/);
+    await page.keyboard.press('Enter');
+    expect(await page.locator('#after').evaluate(el => el.classList.contains('panel-alert-flash'))).toBe(true);
+    expect(await page.locator('body').getAttribute('data-routes')).toBe('');
+    expect(await launcher.evaluate(node => node === document.activeElement), 'route focus').toBe(true);
+  });
+
+  for (const mode of ['pointer', 'unfocused', 'destination', 'covered', 'detached', 'replacement']) {
+    test(`respects ${mode}`, async ({ page }) => {
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Tab');
+      const row = page.locator('.at-row').last();
+      await expect(row).toBeFocused();
+      const attempts = await monitorRoute(page);
+      await page.evaluate(mode => {
+        document.addEventListener('cb:alert-pulses', () => {
+          const bucket = document.querySelector<HTMLButtonElement>('.at-sev-3')!;
+          if (mode === 'destination') document.getElementById('after')!.focus();
+          if (mode === 'covered') bucket.setAttribute('aria-hidden', 'true');
+          if (mode === 'detached') bucket.remove();
+          if (mode === 'replacement') bucket.click();
+        }, { once: true });
+      }, mode);
+      if (mode === 'pointer') await row.click();
+      else if (mode === 'unfocused') await row.evaluate((button: HTMLButtonElement) => {
+        button.blur();
+        button.click();
+      });
+      else await page.keyboard.press('Space');
+      expect(await page.locator('body').getAttribute('data-routes')).toBe('1');
+      expect(await attempts.evaluate(values => values.length), 'launcher focus attempts').toBe(0);
+      expect(await page.locator('.at-dropdown').count()).toBe(mode === 'replacement' ? 1 : 0);
+      if (mode === 'destination') await expect(page.locator('#after')).toBeFocused();
+    });
+  }
+
   test('preserves focus through refresh and scopes Escape', async ({ page }) => {
     const bucket = page.locator('.at-sev-3');
     await page.clock.fastForward(300_000);

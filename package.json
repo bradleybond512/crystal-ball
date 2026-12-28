@@ -30,6 +30,7 @@
     "metrics:generate": "node scripts/generate-public-metrics.mjs --write",
     "metrics:check": "node scripts/generate-public-metrics.mjs --check",
     "test:public-metrics": "node --test tests/public-metrics.test.mjs",
+    "test:notice-attribution": "node --test tests/notice-attribution.test.mjs",
     "cross-agent:check": "node scripts/cross-agent-check.mjs",
     "cross-check": "node scripts/cross-agent-check.mjs",
     "mcp:test": "npm test --prefix tools/mcp-server",

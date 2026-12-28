@@ -1,4 +1,6 @@
 {
+  "NOTICE.md": ["test:notice-attribution"],
+  "tests/notice-attribution.test.mjs": ["test:notice-attribution"],
   "scripts/public-metrics.mjs": ["test:public-metrics"],
   "scripts/generate-public-metrics.mjs": ["test:public-metrics"],
   "tests/public-metrics.test.mjs": ["test:public-metrics"],

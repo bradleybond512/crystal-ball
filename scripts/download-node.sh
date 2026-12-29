@@ -203,7 +203,38 @@ if [[ "${ARCHIVE_NAME}" == *.zip ]]; then
   if command -v unzip >/dev/null 2>&1; then
  unzip -q "${TMP_DIR}/${ARCHIVE_NAME}" -d "${TMP_DIR}/extract"
   else
- tar -xf "${TMP_DIR}/${ARCHIVE_NAME}" -C "${TMP_DIR}/extract"
+    case "${RUNNER_OS:-$(uname -s)}" in
+      Windows|MINGW*|MSYS*|CYGWIN*|Windows_NT)
+        # Git Bash's GNU tar cannot extract ZIPs. Use the runner's existing
+        # PowerShell ZIP implementation, never another download or install.
+        if command -v pwsh.exe >/dev/null 2>&1; then
+          POWERSHELL=pwsh.exe
+        elif command -v powershell.exe >/dev/null 2>&1; then
+          POWERSHELL=powershell.exe
+        else
+          echo "PowerShell is required to extract the Node ZIP when unzip is unavailable on Windows." >&2
+          exit 1
+        fi
+        if ! command -v cygpath >/dev/null 2>&1; then
+          echo "cygpath is required to convert Node ZIP paths on Windows." >&2
+          exit 1
+        fi
+        ARCHIVE_WIN="$(cygpath -aw "${TMP_DIR}/${ARCHIVE_NAME}")"
+        EXTRACT_WIN="$(cygpath -aw "${TMP_DIR}/extract")"
+        ENV_EXCLUSIONS="${MSYS2_ENV_CONV_EXCL:-}"
+        if [[ "${ENV_EXCLUSIONS}" != "*" ]]; then
+          ENV_EXCLUSIONS="${ENV_EXCLUSIONS:+${ENV_EXCLUSIONS};}CB_NODE_ZIP_SOURCE;CB_NODE_ZIP_DEST"
+        fi
+        # The paths are data, not PowerShell program text. Exclude converted
+        # native paths from MSYS rewriting and use a terminating error policy.
+        MSYS2_ENV_CONV_EXCL="${ENV_EXCLUSIONS}" \
+          CB_NODE_ZIP_SOURCE="${ARCHIVE_WIN}" CB_NODE_ZIP_DEST="${EXTRACT_WIN}" \
+          "${POWERSHELL}" -NoLogo -NoProfile -NonInteractive -Command '$ErrorActionPreference = "Stop"; Expand-Archive -LiteralPath $env:CB_NODE_ZIP_SOURCE -DestinationPath $env:CB_NODE_ZIP_DEST'
+        ;;
+      *)
+        tar -xf "${TMP_DIR}/${ARCHIVE_NAME}" -C "${TMP_DIR}/extract"
+        ;;
+    esac
   fi
 else
   tar -xzf "${TMP_DIR}/${ARCHIVE_NAME}" -C "${TMP_DIR}/extract"

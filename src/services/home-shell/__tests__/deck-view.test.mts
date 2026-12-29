@@ -50,10 +50,14 @@ test('default Deck contributor mapping is explicit and leaves unmapped cards unv
   }
 });
 
-test('parseDeckPins falls back to defaults on garbage, null, or empty', () => {
-  for (const raw of [null, '', 'not json', '{"a":1}', '[]', '[42]', '["unknown-panel"]']) {
+test('parseDeckPins falls back to defaults on garbage or null', () => {
+  for (const raw of [null, '', 'not json', '{"a":1}', '[42]', '["unknown-panel"]']) {
     assert.deepEqual(parseDeckPins(raw, VALID), DEFAULT_DECK_PINS.filter((id) => VALID.has(id)));
   }
+});
+
+test('parseDeckPins preserves an explicitly empty workspace', () => {
+  assert.deepEqual(parseDeckPins('[]', VALID), []);
 });
 
 test('parseDeckPins drops unknown ids and dedupes', () => {

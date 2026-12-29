@@ -42,7 +42,7 @@ export function parseDeckPins(raw: string | null | undefined, validIds: Readonly
       if (Array.isArray(parsed)) {
         const pins = parsed.filter((p): p is string => typeof p === 'string' && validIds.has(p));
         const deduped = [...new Set(pins)];
-        if (deduped.length > 0) return deduped;
+        if (parsed.length === 0 || deduped.length > 0) return deduped;
       }
     } catch {
       // corrupt storage → defaults

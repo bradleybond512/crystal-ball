@@ -1,3 +1,4 @@
+import { persistFullWorkspaceChoices, readFullWorkspaceSettings } from '@/app/curated-workspace';
 import type { AppContext, AppModule } from '@/app/app-context';
 import type { PanelConfig } from '@/types';
 import type { MapView } from '@/components';
@@ -376,7 +377,9 @@ export class EventHandlerManager implements AppModule {
  // here would corrupt panelSettings and crash applyPanelSettings().
  const parsed = JSON.parse(e.newValue) as unknown;
  if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
- this.ctx.panelSettings = parsed as Record<string, PanelConfig>;
+ this.ctx.panelSettings = SITE_VARIANT === 'full'
+ ? readFullWorkspaceSettings(localStorage, DEFAULT_PANELS, e.newValue)
+ : parsed as Record<string, PanelConfig>;
  this.applyPanelSettings();
  this.ctx.unifiedSettings?.refreshPanelToggles();
  }
@@ -957,23 +960,33 @@ export class EventHandlerManager implements AppModule {
  const config = this.ctx.panelSettings[key];
  if (config) {
  config.enabled = !config.enabled;
+ if (SITE_VARIANT === 'full' && !persistFullWorkspaceChoices(localStorage, this.ctx.panelSettings, [key])) {
+ config.enabled = !config.enabled;
+ this.showToast('Panel settings could not be saved. Existing preferences were kept.');
+ return;
+ }
  playUiClick(config.enabled ? 'open' : 'close');
  trackPanelToggled(key, config.enabled);
- saveToStorage(STORAGE_KEYS.panels, this.ctx.panelSettings);
+ if (SITE_VARIANT !== 'full') saveToStorage(STORAGE_KEYS.panels, this.ctx.panelSettings);
  this.applyPanelSettings();
  }
  },
  setPanelsEnabled: (keys, enabled) => {
- let changed = false;
+ const changedKeys: string[] = [];
  for (const key of keys) {
  const config = this.ctx.panelSettings[key];
  if (!config || config.enabled === enabled) continue;
  config.enabled = enabled;
- trackPanelToggled(key, config.enabled);
- changed = true;
+ changedKeys.push(key);
  }
- if (!changed) return;
- saveToStorage(STORAGE_KEYS.panels, this.ctx.panelSettings);
+ if (!changedKeys.length) return;
+ if (SITE_VARIANT === 'full' && !persistFullWorkspaceChoices(localStorage, this.ctx.panelSettings, changedKeys)) {
+ for (const key of changedKeys) this.ctx.panelSettings[key]!.enabled = !enabled;
+ this.showToast('Panel settings could not be saved. Existing preferences were kept.');
+ return;
+ }
+ for (const key of changedKeys) trackPanelToggled(key, enabled);
+ if (SITE_VARIANT !== 'full') saveToStorage(STORAGE_KEYS.panels, this.ctx.panelSettings);
  this.applyPanelSettings();
  },
  getDisabledSources: () => this.ctx.disabledSources,

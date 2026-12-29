@@ -526,3 +526,20 @@ test('location denial restores retry without stealing Skip focus, then success a
   assert.deepEqual(locations, [[0, 38]]);
   assert.equal(document.querySelector('h2')?.textContent, 'What interests you?');
 });
+
+
+test('only a curated new Full workspace shows the optional customization notice', async () => {
+  const happyWindow = installDom();
+  const { WelcomeFlow } = await import('../WelcomeFlow.ts');
+  for (const curatedWorkspace of ['persisted', 'ephemeral', undefined] as const) {
+    const flow = new WelcomeFlow({ curatedWorkspace });
+    const fixture = flow as unknown as { backdrop: HTMLElement; step: number; renderStep(): void };
+    happyWindow.document.body.append(fixture.backdrop);
+    fixture.step = 2;
+    fixture.renderStep();
+    assert.equal(fixture.backdrop.textContent.includes('Daily overview'), curatedWorkspace !== undefined);
+    assert.equal(fixture.backdrop.textContent.includes('not fully saved'), curatedWorkspace === 'ephemeral');
+    assert.ok([...fixture.backdrop.querySelectorAll('button')].some(button => button.textContent === 'Skip for now'));
+    fixture.backdrop.remove();
+  }
+});

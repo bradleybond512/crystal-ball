@@ -10,7 +10,7 @@ Local storage and outbound data paths vary by feature. Enabled providers, cloud 
 telemetry, exports and connected agents can carry data outside the device. See
 [Privacy](PRIVACY.md) for storage, consent and outbound data handling.
 
-Crystal Ball is in early access. Information may be incomplete or delayed. Not for emergency, financial, or safety-critical decisions.
+Crystal Ball is in early access. Information may be incomplete or delayed. Not for emergency, financial, or safety-critical decisions. The Telegram integration is temporarily unavailable in this source version due to dependency security; saved settings are preserved.
 
 macOS is the primary desktop platform. Windows and Linux builds are experimental. Local Ollama inference can run on your Mac; optional cloud AI sends submitted content to its provider.
 CI build targets do not establish feature parity or packaged runtime acceptance. See [platform support and evidence limits](docs/RELEASE_PACKAGING.md#platform-support-source-inventory).

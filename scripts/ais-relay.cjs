@@ -146,28 +146,8 @@ function sendPreGzipped(req, res, statusCode, headers, rawBody, gzippedBody) {
   }
 }
 
-// ─────────────────────────────────────────────────────────────
-// Telegram OSINT ingestion (public channels) → Early Signals
-// Web-first: runs on this Railway relay process, serves /telegram/feed
-// Requires env:
-// - TELEGRAM_API_ID
-// - TELEGRAM_API_HASH
-// - TELEGRAM_SESSION (StringSession)
-// ─────────────────────────────────────────────────────────────
-const TELEGRAM_ENABLED = Boolean(process.env.TELEGRAM_API_ID && process.env.TELEGRAM_API_HASH && process.env.TELEGRAM_SESSION);
-const TELEGRAM_POLL_INTERVAL_MS = Math.max(15_000, Number(process.env.TELEGRAM_POLL_INTERVAL_MS || 60_000));
-const TELEGRAM_MAX_FEED_ITEMS = Math.max(50, Number(process.env.TELEGRAM_MAX_FEED_ITEMS || 200));
-const TELEGRAM_MAX_TEXT_CHARS = Math.max(200, Number(process.env.TELEGRAM_MAX_TEXT_CHARS || 800));
-
-const telegramState = {
-  client: null,
-  channels: [],
-  cursorByHandle: Object.create(null),
-  items: [],
-  lastPollAt: 0,
-  lastError: null,
-  startedAt: Date.now(),
-};
+// Retired: the archived Telegram dependency is intentionally not loaded.
+const TELEGRAM_UNAVAILABLE_REASON = 'Telegram integration temporarily unavailable (dependency security).';
 
 const orefState = {
   lastAlerts: [],
@@ -177,241 +157,6 @@ const orefState = {
   historyCount24h: 0,
   history: [],
 };
-
-function loadTelegramChannels() {
-  // Product-managed curated list lives in repo root under data/ (shared by web + desktop).
-  // Relay is executed from scripts/, so resolve ../data.
-  const p = path.join(__dirname, '..', 'data', 'telegram-channels.json');
-  const set = String(process.env.TELEGRAM_CHANNEL_SET || 'full').toLowerCase();
-  try {
- const raw = JSON.parse(readFileSync(p, 'utf8'));
- const bucket = raw?.channels?.[set];
- const channels = Array.isArray(bucket) ? bucket : [];
-
- telegramState.channels = channels
- .filter(c => c && typeof c.handle === 'string' && c.handle.length > 1)
- .map(c => ({
- handle: String(c.handle).replace(/^@/, ''),
- label: c.label ? String(c.label) : undefined,
- topic: c.topic ? String(c.topic) : undefined,
- region: c.region ? String(c.region) : undefined,
- tier: c.tier != null ? Number(c.tier) : undefined,
- enabled: c.enabled !== false,
- maxMessages: c.maxMessages != null ? Number(c.maxMessages) : undefined,
- }))
- .filter(c => c.enabled);
-
- if (!telegramState.channels.length) {
- console.warn(`[Relay] Telegram channel set "${set}" is empty — no channels to poll`);
- }
-
- return telegramState.channels;
-  } catch (e) {
- telegramState.channels = [];
- telegramState.lastError = `failed to load telegram-channels.json: ${e?.message || String(e)}`;
- return [];
-  }
-}
-
-function normalizeTelegramMessage(msg, channel) {
-  const textRaw = String(msg?.message || '');
-  const text = textRaw.slice(0, TELEGRAM_MAX_TEXT_CHARS);
-  const ts = msg?.date ? new Date(msg.date * 1000).toISOString() : new Date().toISOString();
-  return {
- id: `${channel.handle}:${msg.id}`,
- source: 'telegram',
- channel: channel.handle,
- channelTitle: channel.label || channel.handle,
- url: `https://t.me/${channel.handle}/${msg.id}`,
- ts,
- text,
- topic: channel.topic || 'other',
- tags: [channel.region].filter(Boolean),
- earlySignal: true,
-  };
-}
-
-let telegramPermanentlyDisabled = false;
-
-async function initTelegramClientIfNeeded() {
-  if (!TELEGRAM_ENABLED) return false;
-  if (telegramState.client) return true;
-  if (telegramPermanentlyDisabled) return false;
-
-  const apiId = parseInt(String(process.env.TELEGRAM_API_ID || ''), 10);
-  const apiHash = String(process.env.TELEGRAM_API_HASH || '');
-  const sessionStr = String(process.env.TELEGRAM_SESSION || '');
-
-  if (!apiId || !apiHash || !sessionStr) return false;
-
-  try {
- const { TelegramClient } = await import('telegram');
- const { StringSession } = await import('telegram/sessions/index.js');
-
- const client = new TelegramClient(new StringSession(sessionStr), apiId, apiHash, {
- connectionRetries: 3,
- });
-
- await client.connect();
- telegramState.client = client;
- telegramState.lastError = null;
- console.log('[Relay] Telegram client connected');
- return true;
-  } catch (e) {
- const em = e?.message || String(e);
- if (e?.code === 'ERR_MODULE_NOT_FOUND' || /Cannot find package|Directory import/.test(em)) {
- telegramPermanentlyDisabled = true;
- telegramState.lastError = 'telegram package not installed';
- console.warn('[Relay] Telegram package not installed — disabling permanently for this session');
- return false;
- }
- if (/AUTH_KEY_DUPLICATED/.test(em)) {
- telegramPermanentlyDisabled = true;
- telegramState.lastError = 'session invalidated (AUTH_KEY_DUPLICATED) — generate a new TELEGRAM_SESSION';
- console.error('[Relay] Telegram session permanently invalidated (AUTH_KEY_DUPLICATED). Generate a new session with: node scripts/telegram/session-auth.mjs');
- return false;
- }
- telegramState.lastError = `telegram init failed: ${em}`;
- console.warn('[Relay] Telegram init failed:', telegramState.lastError);
- return false;
-  }
-}
-
-const TELEGRAM_CHANNEL_TIMEOUT_MS = 15_000; // 15s timeout per channel (getEntity + getMessages)
-const TELEGRAM_POLL_CYCLE_TIMEOUT_MS = 180_000; // 3min max for entire poll cycle
-
-function withTimeout(promise, ms, label) {
-  return new Promise((resolve, reject) => {
- const timer = setTimeout(() => reject(new Error(`TIMEOUT after ${ms}ms: ${label}`)), ms);
- promise.then(
- v => { clearTimeout(timer); resolve(v); },
- e => { clearTimeout(timer); reject(e); }
- );
-  });
-}
-
-async function pollTelegramOnce() {
-  const ok = await initTelegramClientIfNeeded();
-  if (!ok) return;
-
-  const channels = telegramState.channels.length ? telegramState.channels : loadTelegramChannels();
-  if (!channels.length) return;
-
-  const client = telegramState.client;
-  const newItems = [];
-  const pollStart = Date.now();
-  let channelsPolled = 0;
-  let channelsFailed = 0;
-  let mediaSkipped = 0;
-
-  for (const channel of channels) {
- if (Date.now() - pollStart > TELEGRAM_POLL_CYCLE_TIMEOUT_MS) {
- console.warn(`[Relay] Telegram poll cycle timeout (${Math.round(TELEGRAM_POLL_CYCLE_TIMEOUT_MS / 1000)}s), polled ${channelsPolled}/${channels.length} channels`);
- break;
- }
-
- const handle = channel.handle;
- const minId = telegramState.cursorByHandle[handle] || 0;
-
- try {
- const entity = await withTimeout(client.getEntity(handle), TELEGRAM_CHANNEL_TIMEOUT_MS, `getEntity(${handle})`);
- const msgs = await withTimeout(
- client.getMessages(entity, {
- limit: Math.max(1, Math.min(50, channel.maxMessages || 25)),
- minId,
- }),
- TELEGRAM_CHANNEL_TIMEOUT_MS,
- `getMessages(${handle})`
- );
-
- for (const msg of msgs) {
- if (!msg || !msg.id) continue;
- if (!msg.message) { mediaSkipped++; continue; }
- const item = normalizeTelegramMessage(msg, channel);
- newItems.push(item);
- if (!telegramState.cursorByHandle[handle] || msg.id > telegramState.cursorByHandle[handle]) {
- telegramState.cursorByHandle[handle] = msg.id;
- }
- }
-
- channelsPolled++;
- await new Promise(r => setTimeout(r, Math.max(300, Number(process.env.TELEGRAM_RATE_LIMIT_MS || 800))));
- } catch (e) {
- const em = e?.message || String(e);
- channelsFailed++;
- telegramState.lastError = `poll ${handle} failed: ${em}`;
- console.warn('[Relay] Telegram poll error:', telegramState.lastError);
- if (/AUTH_KEY_DUPLICATED/.test(em)) {
- telegramPermanentlyDisabled = true;
- telegramState.lastError = 'session invalidated (AUTH_KEY_DUPLICATED) — generate a new TELEGRAM_SESSION';
- console.error('[Relay] Telegram session permanently invalidated (AUTH_KEY_DUPLICATED). Generate a new session with: node scripts/telegram/session-auth.mjs');
- try { telegramState.client?.disconnect(); } catch {}
- telegramState.client = null;
- break;
- }
- if (/FLOOD_WAIT/.test(em)) {
- const wait = parseInt(em.match(/(\d+)/)?.[1] || '60', 10);
- console.warn(`[Relay] Telegram FLOOD_WAIT ${wait}s — stopping poll cycle early`);
- break;
- }
- }
-  }
-
-  if (newItems.length) {
- const seen = new Set();
- telegramState.items = [...newItems, ...telegramState.items]
- .filter(item => {
- if (seen.has(item.id)) return false;
- seen.add(item.id);
- return true;
- })
- .sort((a, b) => (b.ts || '').localeCompare(a.ts || ''))
- .slice(0, TELEGRAM_MAX_FEED_ITEMS);
-  }
-
-  telegramState.lastPollAt = Date.now();
-  const elapsed = ((Date.now() - pollStart) / 1000).toFixed(1);
-  console.log(`[Relay] Telegram poll: ${channelsPolled}/${channels.length} channels, ${newItems.length} new msgs, ${telegramState.items.length} total, ${channelsFailed} errors, ${mediaSkipped} media-only skipped (${elapsed}s)`);
-}
-
-let telegramPollInFlight = false;
-let telegramPollStartedAt = 0;
-
-function guardedTelegramPoll() {
-  if (telegramPollInFlight) {
- const stuck = Date.now() - telegramPollStartedAt;
- if (stuck > TELEGRAM_POLL_CYCLE_TIMEOUT_MS + 30_000) {
- console.warn(`[Relay] Telegram poll stuck for ${Math.round(stuck / 1000)}s — force-clearing in-flight flag`);
- telegramPollInFlight = false;
- } else {
- return;
- }
-  }
-  telegramPollInFlight = true;
-  telegramPollStartedAt = Date.now();
-  pollTelegramOnce()
- .catch(e => console.warn('[Relay] Telegram poll error:', e?.message || e))
- .finally(() => { telegramPollInFlight = false; });
-}
-
-const TELEGRAM_STARTUP_DELAY_MS = Math.max(0, Number(process.env.TELEGRAM_STARTUP_DELAY_MS || 60_000));
-
-function startTelegramPollLoop() {
-  if (!TELEGRAM_ENABLED) return;
-  loadTelegramChannels();
-  if (TELEGRAM_STARTUP_DELAY_MS > 0) {
- console.log(`[Relay] Telegram connect delayed ${TELEGRAM_STARTUP_DELAY_MS}ms (waiting for old container to disconnect)`);
- setTimeout(() => {
- guardedTelegramPoll();
- setInterval(guardedTelegramPoll, TELEGRAM_POLL_INTERVAL_MS).unref?.();
- console.log('[Relay] Telegram poll loop started');
- }, TELEGRAM_STARTUP_DELAY_MS);
-  } else {
- guardedTelegramPoll();
- setInterval(guardedTelegramPoll, TELEGRAM_POLL_INTERVAL_MS).unref?.();
- console.log('[Relay] Telegram poll loop started');
-  }
-}
 
 // ─────────────────────────────────────────────────────────────
 // OREF Siren Alerts (Israel Home Front Command)
@@ -2707,14 +2452,14 @@ const server = http.createServer(async (req, res) => {
  vessels: vessels.size,
  densityZones: Array.from(densityGrid.values()).filter(c => c.vessels.size >= 2).length,
  telegram: {
- enabled: TELEGRAM_ENABLED,
- channels: telegramState.channels?.length || 0,
- items: telegramState.items?.length || 0,
- lastPollAt: telegramState.lastPollAt ? new Date(telegramState.lastPollAt).toISOString() : null,
- hasError: !!telegramState.lastError,
- lastError: telegramState.lastError || null,
- pollInFlight: telegramPollInFlight,
- pollInFlightSince: telegramPollInFlight && telegramPollStartedAt ? new Date(telegramPollStartedAt).toISOString() : null,
+ enabled: false,
+ channels: 0,
+ items: 0,
+ lastPollAt: null,
+ hasError: true,
+ lastError: TELEGRAM_UNAVAILABLE_REASON,
+ pollInFlight: false,
+ pollInFlightSince: null,
  },
  oref: {
  enabled: OREF_ENABLED,
@@ -2861,36 +2606,20 @@ const server = http.createServer(async (req, res) => {
  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
  res.end(JSON.stringify(diag, null, 2));
   } else if (pathname === '/telegram' || pathname.startsWith('/telegram/')) {
- // Telegram Early Signals feed (public channels)
- try {
- const url = new URL(req.url, `http://localhost:${PORT}`);
- const limit = Math.max(1, Math.min(200, Number(url.searchParams.get('limit') || 50)));
- const topic = (url.searchParams.get('topic') || '').trim().toLowerCase();
- const channel = (url.searchParams.get('channel') || '').trim().toLowerCase();
-
- const items = Array.isArray(telegramState.items) ? telegramState.items : [];
- const filtered = items.filter((it) => {
- if (topic && String(it.topic || '').toLowerCase() !== topic) return false;
- if (channel && String(it.channel || '').toLowerCase() !== channel) return false;
- return true;
- }).slice(0, limit);
-
+ // Preserve the disabled response shape, but never claim that this source is live.
  sendCompressed(req, res, 200, {
  'Content-Type': 'application/json',
- 'Cache-Control': 'public, max-age=10',
- 'CDN-Cache-Control': 'public, max-age=10',
+ 'Cache-Control': 'no-store',
+ 'CDN-Cache-Control': 'no-store',
  }, JSON.stringify({
  source: 'telegram',
- earlySignal: true,
- enabled: TELEGRAM_ENABLED,
- count: filtered.length,
- updatedAt: telegramState.lastPollAt ? new Date(telegramState.lastPollAt).toISOString() : null,
- items: filtered,
+ earlySignal: false,
+ enabled: false,
+ count: 0,
+ updatedAt: null,
+ items: [],
+ unavailableReason: TELEGRAM_UNAVAILABLE_REASON,
  }));
- } catch (e) {
- res.writeHead(500, { 'Content-Type': 'application/json' });
- res.end(JSON.stringify({ error: 'Internal error' }));
- }
   } else if (pathname.startsWith('/rss')) {
  // Proxy RSS feeds that block Vercel IPs
  let feedUrl = '';
@@ -3255,7 +2984,6 @@ const wss = new WebSocketServer({ server });
 
 server.listen(PORT, () => {
   console.log(`[Relay] WebSocket relay on port ${PORT}`);
-  startTelegramPollLoop();
   startOrefPollLoop();
 });
 
@@ -3307,21 +3035,9 @@ setInterval(() => {
   }
 }, 60 * 1000);
 
-// Graceful shutdown — disconnect Telegram BEFORE container dies.
-// Railway sends SIGTERM during deploys; without this, the old container keeps
-// the Telegram session alive while the new container connects → AUTH_KEY_DUPLICATED.
+// Graceful shutdown.
 async function gracefulShutdown(signal) {
   console.log(`[Relay] ${signal} received — shutting down`);
-  if (telegramState.client) {
- console.log('[Relay] Disconnecting Telegram client...');
- try {
- await Promise.race([
- telegramState.client.disconnect(),
- new Promise(r => setTimeout(r, 3000)),
- ]);
- } catch {}
- telegramState.client = null;
-  }
   if (upstreamSocket) {
  try { upstreamSocket.close(); } catch {}
   }

@@ -195,3 +195,107 @@ test('notarization secrets reach only the actual build through env, never shell 
   assert.doesNotMatch(check.run, /GITHUB_ENV|\$\{\{/);
   assert.doesNotMatch(stepFrom('Check Apple signing secrets').run, /\$\{\{/);
 });
+
+const appleIdKeys = ['APPLE_ID', 'APPLE_PASSWORD', 'APPLE_TEAM_ID'];
+const appleApiKeys = ['APPLE_API_KEY', 'APPLE_API_ISSUER', 'APPLE_API_KEY_PATH'];
+const notarizationKeys = [...appleIdKeys, ...appleApiKeys];
+
+// Execute the parsed build step with a fresh synthetic environment and tool
+// stand-ins. Record only the presence and equality of fixture values, never
+// credentials or the ambient environment of the test process.
+function executeBuildStep(t, { runnerOS = 'macOS', publish = 'false', available = 'false', args = '--target x86_64-apple-darwin' } = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'build-notarization-env-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const bin = path.join(dir, 'bin');
+  mkdirSync(bin);
+  const fixtureCredentials = Object.fromEntries(notarizationKeys.map((key) => [key, `fixture-${key} "quoted" $(false) \`false\``]));
+  const forwardedCredentials = Object.fromEntries(notarizationKeys.map((key) => [key, appleIdKeys.includes(key) && available !== 'true' ? '' : fixtureCredentials[key]]));
+  const values = {
+    'needs.release-context.outputs.publish': publish,
+    'steps.apple-notarization.outputs.available': available,
+    'needs.release-context.outputs.variant': 'full',
+    'needs.release-context.outputs.tag': 'v2.25.148',
+    'needs.release-context.outputs.commit_sha': 'a'.repeat(40),
+    'needs.release-context.outputs.tauri_config': 'fixture config.json',
+    'needs.release-context.outputs.version': '2.25.148',
+    'secrets.CONVEX_URL': 'fixture-convex-url',
+    ...Object.fromEntries(appleIdKeys.map((key) => [
+      `steps.apple-notarization.outputs.available == 'true' && secrets.${key} || ''`,
+      forwardedCredentials[key],
+    ])),
+  };
+  const step = stepFrom('Build Tauri app');
+  const render = (text) => text.replace(/\$\{\{\s*([^}]+?)\s*\}\}/g, (_, key) => {
+    assert.ok(key in values, `fixture must resolve ${key}`);
+    return values[key];
+  });
+  const calls = path.join(dir, 'calls.jsonl');
+  writeFileSync(calls, '');
+  const record = `const fs=require('node:fs'); const expected=${JSON.stringify(forwardedCredentials)}; const credentials=Object.fromEntries(Object.keys(expected).map(key=>[key,{present:Object.hasOwn(process.env,key),matches:process.env[key]===expected[key]}])); fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify({tool:require('node:path').basename(process.argv[1]),args:process.argv.slice(2),credentials})+'\\n');\n`;
+  for (const name of ['node', 'npm']) {
+    writeFileSync(path.join(bin, name), `#!${process.execPath}\n${record}`, { mode: 0o755 });
+  }
+  const env = {
+    PATH: `${bin}:/usr/bin:/bin`, RUNNER_OS: runnerOS, TAURI_BUILD_ARGS: args,
+    // Synthetic alternate auth variables model ambient runner inputs; the
+    // workflow itself intentionally configures only the Apple ID credential set.
+    ...Object.fromEntries(appleApiKeys.map((key) => [key, fixtureCredentials[key]])),
+    ...Object.fromEntries(Object.entries(step.env ?? {}).map(([key, value]) => [key, render(String(value))])),
+  };
+  const result = spawnSync('/bin/bash', ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', render(step.run)], {
+    cwd: dir, env, encoding: 'utf8',
+  });
+  assert.equal(result.error, undefined);
+  return { result, events: readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) };
+}
+
+function assertBuildCalls(events, args, credentialsPresent) {
+  assert.deepEqual(events.map(({ tool, args: callArgs }) => [tool, callArgs]), [
+    ['node', ['scripts/check-desktop-identity.mjs', '--config-only', '--variant', 'full', '--version', '2.25.148']],
+    ['npm', ['exec', 'tauri', 'build', '--', ...args, '--config', 'fixture config.json']],
+  ]);
+  const expected = Object.fromEntries(notarizationKeys.map((key) => [key, { present: credentialsPresent, matches: credentialsPresent }]));
+  for (const event of events) {
+    assert.deepEqual(event.credentials, expected, `${event.tool} must receive the expected notarization environment`);
+  }
+}
+
+for (const args of ['', '--target x86_64-apple-darwin']) {
+  test(`macOS build-only without credentials removes the complete notarization environment (args: ${args || 'none'})`, (t) => {
+    const { result, events } = executeBuildStep(t, { args });
+    assert.equal(result.status, 0, result.stderr);
+    assertBuildCalls(events, args ? args.split(' ') : [], false);
+  });
+}
+
+for (const [publish, available] of [['true', 'false'], ['true', ''], ['false', ''], ['', 'false'], ['unknown', 'false'], ['false', 'unknown']]) {
+  test(`macOS does not invoke the bundler with unavailable credentials and ambiguous or publish context (${publish || 'unset'}/${available || 'unset'})`, (t) => {
+    const { result, events } = executeBuildStep(t, { publish, available });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stdout + result.stderr, /::error::/);
+    assert.deepEqual(events, [], 'refusal happens before the identity check and bundler');
+  });
+}
+
+for (const publish of ['false', 'true']) {
+  test(`macOS complete notarization credentials remain literal and unchanged (publish=${publish})`, (t) => {
+    const { result, events } = executeBuildStep(t, { publish, available: 'true' });
+    assert.equal(result.status, 0, result.stderr);
+    assertBuildCalls(events, ['--target', 'x86_64-apple-darwin'], true);
+  });
+}
+
+for (const runnerOS of ['Linux', 'Windows']) {
+  test(`${runnerOS} build step is unchanged when the macOS-only availability output is unset`, (t) => {
+    const { result, events } = executeBuildStep(t, { runnerOS, available: '', args: '' });
+    assert.equal(result.status, 0, result.stderr);
+    assertBuildCalls(events, [], true);
+  });
+}
+
+test('build step receives release context and availability only through output-bound env', () => {
+  const build = stepFrom('Build Tauri app');
+  assert.equal(build.env.PUBLISH, '${{ needs.release-context.outputs.publish }}');
+  assert.equal(build.env.APPLE_NOTARIZATION_AVAILABLE, '${{ steps.apple-notarization.outputs.available }}');
+  assert.doesNotMatch(build.run, /GITHUB_ENV|\$\{\{/);
+});

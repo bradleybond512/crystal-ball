@@ -88,8 +88,9 @@ jobs:
             if (!Array.isArray(referenced) || referenced.some((number) => !Number.isSafeInteger(number) || number < 1)) {
               throw new Error('roadmap reference export is invalid');
             }
-            if (referenced.length > 320 || (referenced.length > 256 && new Set(referenced).size !== referenced.length)) {
-              throw new Error('roadmap references are limited to 320 PRs and must be unique above 256');
+            const snapshotLimit = 512;
+            if (referenced.length > snapshotLimit || new Set(referenced).size !== referenced.length) {
+              throw new Error('roadmap references must be unique and are limited to 512 PRs');
             }
             const limit = 256;
             const open = [];
@@ -107,11 +108,24 @@ jobs:
               if (data.length < 100 || open.length > limit) break;
             }
             if (open.length > limit) throw new Error('open main PRs exceed the 256-PR snapshot bound');
+            if (open.some((pull) => !Number.isSafeInteger(pull?.number) || pull.number < 1)
+              || new Set(open.map((pull) => pull.number)).size !== open.length) {
+              throw new Error('open main PR numbers must be valid and unique');
+            }
             const byNumber = new Map(open.map((pull) => [pull.number, pull]));
+            // Reserve capacity before any metadata lookup, including references
+            // that might now target another base. Never truncate evidence.
+            const budget = new Set([...byNumber.keys(), ...referenced]);
             const eventType = context.eventName;
+            const eventNumber = eventType === 'pull_request' ? context.payload.pull_request.number : null;
+            if (eventType === 'pull_request') {
+              if (!Number.isSafeInteger(eventNumber) || eventNumber < 1) throw new Error('invalid PR metadata number');
+              budget.add(eventNumber);
+            }
+            if (budget.size > snapshotLimit) throw new Error('complete PR snapshot exceeds 512 entries');
             let eventPull = null;
             if (eventType === 'pull_request') {
-              eventPull = await readPullMetadata(context.payload.pull_request.number);
+              eventPull = await readPullMetadata(eventNumber);
               byNumber.delete(eventPull.number);
               if (eventPull.base.ref === base) byNumber.set(eventPull.number, eventPull);
             }
@@ -140,7 +154,7 @@ jobs:
                 }
               }
             }
-            if (byNumber.size > 512) throw new Error('complete PR snapshot exceeds 512 entries');
+            if (byNumber.size > snapshotLimit) throw new Error('complete PR snapshot exceeds 512 entries');
             const pullRequests = [...byNumber.values()]
               .sort((left, right) => left.number - right.number)
               .map((pull) => {
@@ -264,8 +278,9 @@ jobs:
             if (!Array.isArray(referenced) || referenced.some((number) => !Number.isSafeInteger(number) || number < 1)) {
               throw new Error('roadmap reference export is invalid');
             }
-            if (referenced.length > 320 || (referenced.length > 256 && new Set(referenced).size !== referenced.length)) {
-              throw new Error('roadmap references are limited to 320 PRs and must be unique above 256');
+            const snapshotLimit = 512;
+            if (referenced.length > snapshotLimit || new Set(referenced).size !== referenced.length) {
+              throw new Error('roadmap references must be unique and are limited to 512 PRs');
             }
             const limit = 256;
             const open = [];
@@ -283,13 +298,21 @@ jobs:
               if (data.length < 100 || open.length > limit) break;
             }
             if (open.length > limit) throw new Error('open main PRs exceed the 256-PR snapshot bound');
+            if (open.some((pull) => !Number.isSafeInteger(pull?.number) || pull.number < 1)
+              || new Set(open.map((pull) => pull.number)).size !== open.length) {
+              throw new Error('open main PR numbers must be valid and unique');
+            }
             const byNumber = new Map(open.map((pull) => [pull.number, pull]));
+            // Reserve capacity before any metadata lookup, including references
+            // that might now target another base. Never truncate evidence.
+            const budget = new Set([...byNumber.keys(), ...referenced]);
+            if (budget.size > snapshotLimit) throw new Error('complete PR snapshot exceeds 512 entries');
             for (const number of referenced) {
               if (byNumber.has(number)) continue;
               const data = await readPullMetadata(number);
               if (data.base.ref === base) byNumber.set(number, data);
             }
-            if (byNumber.size > 512) throw new Error('complete PR snapshot exceeds 512 entries');
+            if (byNumber.size > snapshotLimit) throw new Error('complete PR snapshot exceeds 512 entries');
             const pullRequests = [...byNumber.values()]
               .sort((left, right) => left.number - right.number)
               .map((pull) => {

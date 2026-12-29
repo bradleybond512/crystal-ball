@@ -678,7 +678,7 @@ for (const job of ['validate', 'watchdog']) {
     const closed = workflowPr(1534, { state: 'closed' });
     const open = workflowPr(1535);
     const result = await runSnapshotScript({
-      job, eventName: 'workflow_dispatch', referenced: [1535, 1534, 1533, 1533], open: [open],
+      job, eventName: 'workflow_dispatch', referenced: [1535, 1534, 1533], open: [open],
       currentByNumber: new Map([[1533, merged], [1534, closed]]),
     });
     assert.deepEqual(result.metadataCalls, [1534, 1533]);
@@ -764,14 +764,14 @@ for (const job of ['validate', 'watchdog']) {
   });
 
   test(`${job} rejects malformed and excessive reference exports without writing`, async () => {
-    for (const referenced of [null, {}, [0], ['90'], [1.5], Array(257).fill(90)]) {
+    for (const referenced of [null, {}, [0], [-1], ['90'], [1.5], [Number.MAX_SAFE_INTEGER + 1], Array(257).fill(90)]) {
       const writes = [];
       await assert.rejects(runSnapshotScript({ job, eventName: 'workflow_dispatch', referenced, writes }), /reference/);
       assert.deepEqual(writes, []);
     }
   });
 
-  for (const size of [257, 260, 320]) {
+  for (const size of [257, 260, 320, 321, 512]) {
     test(`${job} retains exact metadata for ${size} distinct evidence PRs`, async () => {
       const referenced = Array.from({ length: size }, (_, i) => i + 1000);
       const currentByNumber = new Map(referenced.map((number) => [number, workflowPr(number, {
@@ -786,19 +786,10 @@ for (const job of ['validate', 'watchdog']) {
     });
   }
 
-  test(`${job} accepts repeated references at 256 but fetches each PR only once`, async () => {
-    const result = await runSnapshotScript({
-      job, eventName: 'workflow_dispatch', referenced: Array(256).fill(90),
-      currentByNumber: new Map([[90, workflowPr(90, { state: 'closed' })]]),
-    });
-    assert.deepEqual(result.metadataCalls, [90]);
-    assert.deepEqual(result.snapshot.pullRequests, [pr(90, 'CLOSED', 'PR 90')]);
-  });
-
-  for (const size of [257, 320, 321]) {
-    test(`${job} rejects ${size} ${size === 321 ? 'distinct' : 'nonunique'} references before any PR requests`, async () => {
+  for (const size of [2, 256, 257, 320, 512]) {
+    test(`${job} rejects ${size} nonunique references before any PR requests`, async () => {
       const referenced = Array.from({ length: size }, (_, i) => i + 1);
-      if (size !== 321) referenced[size - 1] = 1;
+      referenced[size - 1] = 1;
       const listCalls = [];
       const metadataCalls = [];
       const writes = [];
@@ -809,18 +800,51 @@ for (const job of ['validate', 'watchdog']) {
     });
   }
 
-  test(`${job} writes nothing if the final metadata request of 320 fails`, async () => {
-    const referenced = Array.from({ length: 320 }, (_, i) => i + 1);
+  test(`${job} rejects 513 distinct references before any PR requests`, async () => {
+    const referenced = Array.from({ length: 513 }, (_, i) => i + 1);
+    const listCalls = [];
+    const metadataCalls = [];
+    const writes = [];
+    await assert.rejects(runSnapshotScript({
+      job, eventName: 'workflow_dispatch', referenced, listCalls, metadataCalls, writes,
+    }), /reference/);
+    assert.deepEqual({ listCalls, metadataCalls, writes }, { listCalls: [], metadataCalls: [], writes: [] });
+  });
+
+  test(`${job} writes nothing if the final metadata request of 512 fails`, async () => {
+    const referenced = Array.from({ length: 512 }, (_, i) => i + 1);
     const currentByNumber = new Map(referenced.map((number) => [number, workflowPr(number, { state: 'closed' })]));
     const metadataCalls = [];
     const writes = [];
     const failure = new Error('final metadata lookup failed');
     await assert.rejects(runSnapshotScript({
       job, eventName: 'workflow_dispatch', referenced, currentByNumber, metadataCalls, writes,
-      responses: new Map([[320, failure]]),
+      responses: new Map([[512, failure]]),
     }), (error) => error === failure);
     assert.deepEqual(metadataCalls, referenced);
     assert.deepEqual(writes, []);
+  });
+
+  test(`${job} admits 321 evidence references and 23 open PRs with one overlap without losing evidence`, async () => {
+    const referenced = Array.from({ length: 321 }, (_, i) => i + 1);
+    const open = Array.from({ length: 23 }, (_, i) => workflowPr(i + 321));
+    const currentByNumber = new Map(referenced.map((number) => [number, workflowPr(number, { state: 'closed', mergedAt: '2026-08-24T11:00:00.000Z' })]));
+    const result = await runSnapshotScript({ job, eventName: 'workflow_dispatch', referenced, open, currentByNumber });
+    assert.deepEqual(result.metadataCalls, referenced.slice(0, -1));
+    assert.deepEqual(result.snapshot.pullRequests.map(({ number }) => number), Array.from({ length: 343 }, (_, i) => i + 1));
+    assert.equal(result.snapshot.complete, true);
+    assert.equal(result.snapshot.truncated, false);
+    assert.deepEqual(validateSnapshot(result.snapshot), []);
+  });
+
+  test(`${job} rejects invalid or duplicated open PR numbers before metadata lookups`, async () => {
+    for (const open of [[workflowPr(0)], [workflowPr('1')], [workflowPr(1), workflowPr(1)]]) {
+      const metadataCalls = [];
+      const writes = [];
+      await assert.rejects(runSnapshotScript({ job, eventName: 'workflow_dispatch', open, referenced: [90], metadataCalls, writes }), /open main PR/);
+      assert.deepEqual(metadataCalls, []);
+      assert.deepEqual(writes, []);
+    }
   });
 
   test(`${job} keeps the combined limit at 512 with 320 disjoint references`, async () => {
@@ -835,7 +859,14 @@ for (const job of ['validate', 'watchdog']) {
     assert.deepEqual(validateSnapshot(result.snapshot), []);
     assert.equal(result.writes.length, 1);
     const writes = [];
-    await assert.rejects(runSnapshotScript({ ...options, open, writes }), /512/);
+    const metadataCalls = [];
+    await assert.rejects(runSnapshotScript({ ...options, open, metadataCalls, writes }), /512/);
+    assert.deepEqual(metadataCalls, []);
+    assert.deepEqual(writes, []);
+    // Even a reference that now targets another base spends lookup capacity.
+    currentByNumber.set(513, workflowPr(513, { base: 'release' }));
+    await assert.rejects(runSnapshotScript({ ...options, open, metadataCalls, writes }), /512/);
+    assert.deepEqual(metadataCalls, []);
     assert.deepEqual(writes, []);
   });
 
@@ -854,8 +885,18 @@ test('validate rejects a 513-entry snapshot created by the current event without
   const referenced = Array.from({ length: 256 }, (_, index) => index + 257);
   const currentByNumber = new Map([...referenced, 513].map((number) => [number, workflowPr(number)]));
   const writes = [];
-  await assert.rejects(runSnapshotScript({ referenced, open, currentByNumber, eventPull: workflowPr(513), writes }), /512/);
+  const metadataCalls = [];
+  await assert.rejects(runSnapshotScript({ referenced, open, currentByNumber, eventPull: workflowPr(513), metadataCalls, writes }), /512/);
+  assert.deepEqual(metadataCalls, []);
   assert.deepEqual(writes, []);
+  currentByNumber.set(513, workflowPr(513, { base: 'release' }));
+  await assert.rejects(runSnapshotScript({ referenced, open, currentByNumber, eventPull: workflowPr(513), metadataCalls, writes }), /512/);
+  assert.deepEqual(metadataCalls, []);
+  assert.deepEqual(writes, []);
+  const result = await runSnapshotScript({ referenced, open, currentByNumber, eventPull: workflowPr(512) });
+  assert.equal(result.snapshot.pullRequests.length, 512);
+  assert.equal(result.metadataCalls.filter(number => number === 512).length, 1);
+  assert.deepEqual(result.snapshot.candidatePrNumbers, [512]);
 });
 
 test('merge-group candidacy still uses head comparisons and metadata for closed references', async () => {

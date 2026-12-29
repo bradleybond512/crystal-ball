@@ -55,6 +55,7 @@ import { getRuntimeConfigSnapshot } from '@/services/runtime-config';
 import { startNotificationRouter } from '@/services/notification-router';
 import { bindGodsVisionControls } from '@/app/gods-vision-events';
 import { deploymentAssetUrl } from '@/utils/deployment-base';
+import { initializeFullWorkspace } from '@/app/curated-workspace';
 
 export let cyberReactorUnsubscribe: (() => void) | null = null;
 
@@ -131,11 +132,18 @@ export class App {
  let mapLayers: MapLayers;
  let panelSettings: Record<string, PanelConfig>;
 
- // Check if variant changed - reset all settings to variant defaults
- const storedVariant = localStorage.getItem('crystalball-variant');
+ // Full startup has a conservative first-profile seed; the legacy path
+ // remains for other variants. Uncertain Full provenance is never reset.
  const currentVariant = SITE_VARIANT;
+ const fullWorkspace = currentVariant === 'full'
+ ? initializeFullWorkspace(localStorage, DEFAULT_PANELS)
+ : null;
+ const storedVariant = fullWorkspace ? null : localStorage.getItem('crystalball-variant');
  console.log(`[App] Variant check: stored="${storedVariant}", current="${currentVariant}"`);
- if (storedVariant === currentVariant) {
+ if (fullWorkspace) {
+ mapLayers = loadFromStorage<MapLayers>(STORAGE_KEYS.mapLayers, defaultLayers);
+ panelSettings = fullWorkspace.settings;
+ } else if (storedVariant === currentVariant) {
  mapLayers = loadFromStorage<MapLayers>(STORAGE_KEYS.mapLayers, defaultLayers);
  // Happy variant: force non-happy layers off even if localStorage has stale true values
  if (currentVariant === 'happy') {
@@ -198,24 +206,6 @@ export class App {
  localStorage.setItem(CRITICAL_PRIORITY_MIGRATION_KEY, 'done');
  }
 
- const FULL_PANEL_VISIBILITY_MIGRATION_KEY = 'crystalball-full-panels-visible-v2.7.6';
- if (currentVariant === 'full' && !localStorage.getItem(FULL_PANEL_VISIBILITY_MIGRATION_KEY)) {
- for (const [key, config] of Object.entries(DEFAULT_PANELS)) {
- // Panels that default to disabled (e.g. 'maritime-intel', superseded by
- // 'maritime-superpower') must not be force-enabled; a user's saved
- // enabled state for them is preserved as-is.
- if (!config.enabled) continue;
- if (panelSettings[key]) {
- panelSettings[key].name = config.name;
- panelSettings[key].priority = config.priority;
- panelSettings[key].enabled = true;
- } else {
- panelSettings[key] = { ...config, enabled: true };
- }
- }
- saveToStorage(STORAGE_KEYS.panels, panelSettings);
- localStorage.setItem(FULL_PANEL_VISIBILITY_MIGRATION_KEY, 'done');
- }
  } else {
  // Variant changed - use defaults for new variant, clear old settings
  console.log('[App] Variant changed - resetting to defaults');
@@ -230,7 +220,7 @@ export class App {
 
  // One-time migration: clear stale panel ordering and sizing state
  const LAYOUT_RESET_MIGRATION_KEY = 'crystalball-layout-reset-v2.5';
- if (!localStorage.getItem(LAYOUT_RESET_MIGRATION_KEY)) {
+ if (!fullWorkspace && !localStorage.getItem(LAYOUT_RESET_MIGRATION_KEY)) {
  const hadSavedOrder = !!localStorage.getItem(PANEL_ORDER_KEY);
  const hadSavedSpans = !!localStorage.getItem(PANEL_SPANS_KEY);
  if (hadSavedOrder || hadSavedSpans) {
@@ -243,7 +233,7 @@ export class App {
 
  // One-time migration: remove runtime-config sidebar panel (moved to Settings → API Keys tab)
  const RUNTIME_CONFIG_MIGRATION_KEY = 'crystalball-runtime-config-removed-v2.5.25';
- if (!localStorage.getItem(RUNTIME_CONFIG_MIGRATION_KEY)) {
+ if (!fullWorkspace && !localStorage.getItem(RUNTIME_CONFIG_MIGRATION_KEY)) {
  if ('runtime-config' in panelSettings) {
  delete panelSettings['runtime-config'];
  saveToStorage(STORAGE_KEYS.panels, panelSettings);
@@ -331,6 +321,7 @@ export class App {
  initialUrlState,
  PANEL_ORDER_KEY,
  PANEL_SPANS_KEY,
+ fullWorkspaceSeed: fullWorkspace ?? undefined,
  updateState: null,
  };
 

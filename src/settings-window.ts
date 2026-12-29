@@ -3,7 +3,8 @@
  * Loaded when the app is opened with ?settings=1 (e.g. from the main window's Settings button).
  */
 import type { PanelConfig } from '@/types';
-import { DEFAULT_PANELS, STORAGE_KEYS } from '@/config';
+import { DEFAULT_PANELS, SITE_VARIANT, STORAGE_KEYS } from '@/config';
+import { persistFullWorkspaceChoices, readFullWorkspaceSettings } from '@/app/curated-workspace';
 import { loadFromStorage, saveToStorage } from '@/utils';
 import { t } from '@/services/i18n';
 import { escapeHtml } from '@/utils/sanitize';
@@ -26,7 +27,9 @@ export function initSettingsWindow(): void {
   // This window shows only "which panels to display" (panel display settings).
   document.title = `${t('header.settings')} - Crystal Ball`;
 
-  const panelSettings = loadFromStorage<Record<string, PanelConfig>>(
+  const panelSettings = SITE_VARIANT === 'full'
+ ? readFullWorkspaceSettings(localStorage, DEFAULT_PANELS)
+ : loadFromStorage<Record<string, PanelConfig>>(
  STORAGE_KEYS.panels,
  DEFAULT_PANELS
   );
@@ -57,7 +60,14 @@ export function initSettingsWindow(): void {
  const config = panelSettings[panelKey];
  if (config) {
  config.enabled = !config.enabled;
- saveToStorage(STORAGE_KEYS.panels, panelSettings);
+ const status = document.getElementById('panelSettingsSaveStatus');
+ if (SITE_VARIANT === 'full' && !persistFullWorkspaceChoices(localStorage, panelSettings, [panelKey])) {
+ config.enabled = !config.enabled;
+ if (status) status.textContent = 'Panel settings could not be saved. Existing preferences were kept.';
+ return;
+ }
+ if (SITE_VARIANT !== 'full') saveToStorage(STORAGE_KEYS.panels, panelSettings);
+ if (status) status.textContent = '';
  render();
  }
  });
@@ -74,6 +84,7 @@ export function initSettingsWindow(): void {
  </div>
  <button type="button" class="modal-close" id="settingsWindowClose">×</button>
  </div>
+ <div id="panelSettingsSaveStatus" role="status"></div>
  <div class="panel-toggle-grid" id="panelToggles"></div>
  </div>
   `;

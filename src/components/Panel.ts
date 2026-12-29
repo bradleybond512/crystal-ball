@@ -1,10 +1,11 @@
-/* eslint-disable unicorn/consistent-function-scoping, @typescript-eslint/no-empty-function, sonarjs/no-selector-parameter, sonarjs/cognitive-complexity, sonarjs/no-try-promise, @typescript-eslint/no-unsafe-return, @typescript-eslint/prefer-nullish-coalescing */
+/* eslint-disable unicorn/consistent-function-scoping, @typescript-eslint/no-empty-function, sonarjs/no-selector-parameter, sonarjs/cognitive-complexity, sonarjs/no-try-promise, @typescript-eslint/prefer-nullish-coalescing */
 import { isDesktopRuntime, getApiBaseUrl } from '../services/runtime';
 import { isFeatureAvailable, type RuntimeFeatureId } from '../services/runtime-config';
 import { invokeTauri } from '../services/tauri-bridge';
 import { t } from '../services/i18n';
 import { h, replaceChildren, safeHtml } from '../utils/dom-utils';
 import { safeSetItem } from '@/utils';
+import { parseStoredPanelSpans } from '@/app/curated-workspace';
 import { formatDurationMinutes } from '@/utils/format-duration';
 import { trackPanelResized } from '@/services/analytics';
 // `summarization` is statically imported by other panels (GoodThingsDigest,
@@ -30,7 +31,7 @@ const PANEL_SPANS_KEY = 'crystalball-panel-spans';
 function loadPanelSpans(): Record<string, number> {
   try {
  const stored = localStorage.getItem(PANEL_SPANS_KEY);
- return stored ? JSON.parse(stored) : {};
+ return parseStoredPanelSpans(stored);
   } catch {
  return {};
   }
@@ -50,7 +51,7 @@ const PANELS_GRID_MIN_TRACK_PX = 280;
 function loadPanelColSpans(): Record<string, number> {
   try {
  const stored = localStorage.getItem(PANEL_COL_SPANS_KEY);
- return stored ? JSON.parse(stored) : {};
+ return parseStoredPanelSpans(stored);
   } catch {
  return {};
   }

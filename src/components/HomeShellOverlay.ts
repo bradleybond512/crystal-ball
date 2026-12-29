@@ -118,6 +118,8 @@ export interface HomeShellOptions {
   getPanel: (panelId: string) => NarrativeSource | undefined;
   /** Mounts a lazy panel without touching the classic grid's scroll. */
   ensurePanel: (panelId: string) => Promise<unknown>;
+  /** Explicit pins for the new Full profile even if storage failed. */
+  initialPins?: readonly string[];
   /** Deterministic clock seam for first-run readiness tests. */
   now?: () => number;
   /** Snapshot lifecycle seam; defaults to the existing survival posture store. */
@@ -204,6 +206,7 @@ export class HomeShellOverlay {
   private contextualProjectionLoad: Promise<ContextualDeckBuilder> | null = null;
   private contextualProjectionFailed = false;
   private readonly getPanel: HomeShellOptions['getPanel'];
+  private readonly initialPins?: readonly string[];
   // used by the focus host
   private readonly ensurePanel: HomeShellOptions['ensurePanel'];
   private readonly now: () => number;
@@ -245,6 +248,7 @@ export class HomeShellOverlay {
 
   constructor(options: HomeShellOptions) {
     this.getPanel = options.getPanel;
+    this.initialPins = options.initialPins;
     this.ensurePanel = options.ensurePanel;
     this.now = options.now ?? Date.now;
     this.postureBandLoader = options.postureBandLoader
@@ -265,7 +269,7 @@ export class HomeShellOverlay {
     if (this.root) return;
     let savedPins: string | null = null;
     try { savedPins = localStorage.getItem(DECK_PINS_KEY); } catch { /* Use the default deck when storage is unavailable. */ }
-    this.pins = parseDeckPins(savedPins, new Set(Object.keys(DEFAULT_PANELS)));
+    this.pins = parseDeckPins(savedPins ?? (this.initialPins ? JSON.stringify(this.initialPins) : null), new Set(Object.keys(DEFAULT_PANELS)));
 
     const root = el('div', 'home-shell');
     root.hidden = true;

@@ -79,6 +79,12 @@ test('analytics consent dialog takes focus and traps Tab within its choices', as
   const dialog = happyWindow.document.getElementById('analytics-consent-banner');
   const buttons = [...dialog!.querySelectorAll('button')];
   assert.equal(dialog?.getAttribute('aria-modal'), 'true');
+  const message = dialog!.querySelector('#analytics-consent-banner-message')!;
+  assert.equal(dialog?.getAttribute('aria-labelledby'), message.id);
+  assert.equal(message.textContent, 'Share optional usage analytics? Configured analytics services may receive limited usage events. PostHog uses a random installation ID. Off unless you opt in.');
+  assert.doesNotMatch(message.textContent ?? '', /anonymous|aggregate counts only|no personal data|no key names/i);
+  assert.deepEqual(buttons.map(button => button.textContent), ['No thanks', 'Allow']);
+  assert.equal(happyWindow.localStorage.getItem('wm-analytics-consent'), null);
   assert.equal(happyWindow.document.activeElement, buttons[0]);
 
   buttons[1]!.focus();

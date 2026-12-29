@@ -94,6 +94,8 @@ variable is `VITE_VARIANT`. See the [release guide](RELEASE_PACKAGING.md) for th
 Draft #1811 integration dependency, native identity safeguards and packaged
 acceptance requirements before distributing tech/finance builds.
 
+The [civilian retrospective reliability scorecard](validation/CIVILIAN_RELIABILITY_SCORECARD.md) identifies what empirical evidence is unavailable and why regression tests do not establish actual accuracy, warning receipt or uptime.
+
 ### Your first 60 seconds
 
 1. **Launch.** The 2D map loads with the default panel set for your variant.

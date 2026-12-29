@@ -1127,7 +1127,7 @@ export class UnifiedSettings {
 
  // Privacy section
  html += `<div class="ai-flow-section-label">Privacy</div>`;
- html += this.toggleRowHtml('us-analytics-consent', 'Share anonymous usage analytics', 'Sends aggregate counts (no key names, no personal data) to PostHog to help improve Crystal Ball. Off by default.', hasAnalyticsConsent());
+ html += this.toggleRowHtml('us-analytics-consent', 'Share optional usage analytics', 'Configured analytics services may receive limited usage events. PostHog uses a random installation ID. Off by default.', hasAnalyticsConsent());
 
  html += `<div class="ai-flow-section-label">Build Identity</div>`;
  html += `

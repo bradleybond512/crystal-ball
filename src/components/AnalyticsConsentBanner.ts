@@ -96,7 +96,7 @@ export function mountAnalyticsConsentBanner(): void {
   text.id = `${BANNER_ID}-message`;
   text.style.flex = '1 1 240px';
   text.textContent =
-    'Share anonymous usage analytics? Aggregate counts only — no key names, no personal data. Off unless you opt in.';
+    'Share optional usage analytics? Configured analytics services may receive limited usage events. PostHog uses a random installation ID. Off unless you opt in.';
 
   const actions = document.createElement('div');
   Object.assign(actions.style, { display: 'flex', gap: '8px', flex: '0 0 auto' } as CSSStyleDeclaration);

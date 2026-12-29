@@ -2400,11 +2400,11 @@ Priority: S
 
 Owner: Codex
 
-Branch: `codex/p0-5-acc705-dec28`
+Branch: `codex/p0-5-acc705-linear-provenance-dec29`
 
 Dependencies: ACC-102, ACC-104, ACC-105, ACC-203, ACC-702
 
-Evidence: PR #2276 — [offline civilian scorecard](validation/CIVILIAN_RELIABILITY_SCORECARD.md). Empirical evidence remains unavailable.
+Evidence: PR #2300 — [offline civilian scorecard](validation/CIVILIAN_RELIABILITY_SCORECARD.md). Empirical evidence remains unavailable.
 
 Scope: [December 27 Codex Address List, P0 #5](plans/2026-12-27-public-trust-and-release.md#5-publish-a-calibration-and-reliability-scorecard). Owner-approved reporting design, December 28, 2026. Provide a reproducible, conservative public scorecard for retrospective civilian weather/environment and public, non-tactical infrastructure feed reliability. Keep this claim PR in draft until the completed implementation and its review are present. This claim is not implementation or empirical evidence; it does not replace the scheduled reporting work in ACC-702, satisfy ACC-703 or authorize actual data collection.
 

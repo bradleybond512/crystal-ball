@@ -18,16 +18,17 @@ If you have ten minutes, read these in order:
 
 ## Product Snapshot
 
-Crystal Ball currently ships:
+The source defines Full, Tech, Finance and Happy web variants. The desktop
+build configuration covers Full, Tech and Finance; this does not establish
+that current packaged releases exist for all variants.
 
-- `4` web variants
-- `3` desktop build targets (`full`, `tech`, `finance`)
-- `409` unique full panel catalog entries (`408` enabled by default, one disabled); `35` tech, `31` finance and `10` happy entries
-- `78` full map-layer flags (see [src/config/panels.ts](../src/config/panels.ts)); Cesium also has its own layer registry
-- `21` generated OpenAPI specs
-- `19` locale bundles
-- `77` supported desktop secret/configuration slots; `17` renderer-readable values
-- `64` MCP tools across `10` categories for local intelligence workflows
+The [generated source inventory](../README.md#by-the-numbers) lists panel
+catalogs and configured defaults, full map-layer flags, generated OpenAPI specs,
+registered interface languages, locale files, supported configuration slots and
+MCP tool definitions. Registered interface languages and locale-file counts
+are separate; a locale file alone does not establish runtime registration.
+Cesium also has its own layer registry. See [desktop secret storage](DESKTOP_CONFIGURATION.md#secret-storage)
+for the current renderer-readable allowlist.
 
 These source counts describe catalog entries, not successful feeds or simultaneously
 visible panels. `VITE_VARIANT` selects the build; `SITE_VARIANT` is an internal constant.
@@ -47,7 +48,7 @@ macOS is the primary desktop platform; Windows/Linux remain experimental.
 
 | Guide | Focus |
 | --- | --- |
-| [API_KEYS.md](API_KEYS.md) | All 77 supported secret/configuration slots — categories, signup URLs, free/paid status |
+| [API_KEYS.md](API_KEYS.md) | Supported secret/configuration slots — categories, signup URLs, free/paid status |
 | [DESKTOP_CONFIGURATION.md](DESKTOP_CONFIGURATION.md) | Desktop secret keys, feature availability, and degraded behavior |
 | [API_KEY_DEPLOYMENT.md](API_KEY_DEPLOYMENT.md) | Vercel API access rules, trusted origins, and key requirements |
 | [RELAY_PARAMETERS.md](RELAY_PARAMETERS.md) | Relay environment variables for AIS and OpenSky paths |

@@ -77,25 +77,39 @@ export function collectDataFreshnessSnapshots(
   return out;
 }
 
-export function mergeSidecarFeeds(
-  feeds: SidecarFeedStatus[],
-  catalog: FeedDefinition[],
-): Record<string, FeedSnapshot> {
+function indexSidecarFeeds(catalog: FeedDefinition[]): Map<string, FeedDefinition> {
   const byKey = new Map<string, FeedDefinition>();
   for (const def of catalog) {
     if (def.sidecarKey) byKey.set(def.sidecarKey, def);
   }
+  return byKey;
+}
+
+export function mergeSidecarFeeds(
+  feeds: SidecarFeedStatus[],
+  catalog: FeedDefinition[],
+  now = Date.now(),
+): Record<string, FeedSnapshot> {
+  const latestAllowed = now + MAX_EVENT_FUTURE_SKEW_MS;
+  const byKey = indexSidecarFeeds(catalog);
   const out: Record<string, FeedSnapshot> = {};
   for (const feed of feeds) {
     const key = feed.key;
     if (!key) continue;
     const def = byKey.get(key);
     if (!def) continue;
+    const lastAttemptAt = toMs(feed.lastAttemptAt);
+    if (lastAttemptAt !== null && lastAttemptAt > latestAllowed) continue;
+    let lastSuccessAt = toMs(feed.lastSuccessAt);
+    if (lastSuccessAt !== null && lastSuccessAt > latestAllowed) {
+      if (lastAttemptAt === null || !feed.lastError) continue;
+      lastSuccessAt = null;
+    }
     out[def.id] = {
       id: def.id,
-      lastSuccessAt: toMs(feed.lastSuccessAt),
+      lastSuccessAt,
       lastError: feed.lastError ?? null,
-      lastAttemptAt: toMs(feed.lastAttemptAt),
+      lastAttemptAt,
     };
   }
   return out;

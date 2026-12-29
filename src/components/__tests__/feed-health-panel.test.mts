@@ -14,7 +14,7 @@ import {
   parseLifelineProviderHealthEvent,
   shortenEndpoint,
 } from '../feed-health-helpers.ts';
-import { FEED_CATALOG, type FeedDefinition } from '@/services/diagnostics/feed-catalog';
+import { buildFeedRows, FEED_CATALOG, formatLastPoll, type FeedDefinition } from '@/services/diagnostics/feed-catalog';
 
 const NOW = Date.parse('2026-05-08T12:00:00Z');
 
@@ -47,6 +47,83 @@ test('mergeSidecarFeeds tolerates ISO-string timestamps', () => {
     { key: 'fred', lastSuccessAt: iso, lastAttemptAt: iso, lastError: null },
   ], TEST_CATALOG);
   assert.equal(out['fred']?.lastSuccessAt, Date.parse(iso));
+});
+
+test('sidecar polling accepts timestamps exactly five minutes ahead', () => {
+  const boundary = NOW + 300_000;
+  const out = mergeSidecarFeeds([
+    { key: 'usgs', lastAttemptAt: boundary, lastSuccessAt: new Date(boundary).toISOString() },
+  ], TEST_CATALOG, NOW);
+  assert.deepEqual(out['usgs-earthquakes'], {
+    id: 'usgs-earthquakes', lastSuccessAt: boundary, lastAttemptAt: boundary, lastError: null,
+  });
+});
+
+test('an attempt one millisecond beyond clock tolerance is omitted without dropping other feeds', () => {
+  const out = mergeSidecarFeeds([
+    { key: 'usgs', lastAttemptAt: NOW + 300_001, lastSuccessAt: NOW - 60_000, lastError: 'timeout' },
+    { key: 'opensky', lastAttemptAt: NOW, lastSuccessAt: NOW },
+  ], TEST_CATALOG, NOW);
+  assert.deepEqual(out, {
+    opensky: { id: 'opensky', lastSuccessAt: NOW, lastAttemptAt: NOW, lastError: null },
+  });
+});
+
+test('a future success cannot erase a previous error when there is no credible new failure', () => {
+  const prior = mergeSidecarFeeds([
+    { key: 'usgs', lastAttemptAt: NOW - 60_000, lastError: 'timeout' },
+  ], TEST_CATALOG, NOW);
+  const next = mergeSidecarFeeds([
+    { key: 'usgs', lastAttemptAt: NOW, lastSuccessAt: NOW + 300_001 },
+  ], TEST_CATALOG, NOW);
+  assert.deepEqual(mergeFeedSnapshotsByAttempt(prior, next), prior);
+});
+
+test('a future success with no valid attempt supplies no failure telemetry', () => {
+  const out = mergeSidecarFeeds([
+    { key: 'usgs', lastAttemptAt: 'invalid', lastSuccessAt: NOW + 300_001, lastError: 'timeout' },
+    { key: 'opensky', lastSuccessAt: NOW + 300_001, lastError: 'timeout' },
+  ], TEST_CATALOG, NOW);
+  assert.deepEqual(out, {});
+});
+
+test('sidecar clock validation uses the current time when callers omit the clock', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  const out = mergeSidecarFeeds([
+    { key: 'usgs', lastAttemptAt: NOW + 300_001, lastSuccessAt: NOW + 300_001 },
+  ], TEST_CATALOG);
+  assert.deepEqual(out, {});
+});
+
+test('a future success cannot mask a credible timeout or replace its last poll time', () => {
+  const attempt = NOW - 120_000;
+  const out = mergeSidecarFeeds([{
+    key: 'usgs', lastAttemptAt: attempt, lastSuccessAt: new Date(NOW + 300_001).toISOString(),
+    lastError: 'timeout',
+  }], TEST_CATALOG, NOW);
+  const row = buildFeedRows(TEST_CATALOG, out, NOW).find(({ id }) => id === 'usgs-earthquakes')!;
+  assert.equal(row.status, 'error');
+  assert.equal(row.lastError, 'timeout');
+  assert.equal(row.lastSuccessAt, null);
+  assert.equal(row.lastAttemptAt, attempt);
+  assert.equal(formatLastPoll(row, NOW), '2m ago');
+});
+
+test('a future sidecar attempt cannot displace an older failure or block a real recovery', () => {
+  const failed = mergeSidecarFeeds([
+    { key: 'usgs', lastAttemptAt: NOW - 60_000, lastError: 'timeout' },
+  ], TEST_CATALOG, NOW);
+  const ahead = new Date(NOW + 300_001).toISOString();
+  const invalid = mergeSidecarFeeds([
+    { key: 'usgs', lastAttemptAt: ahead, lastSuccessAt: ahead },
+  ], TEST_CATALOG, NOW);
+  const recovered = mergeSidecarFeeds([
+    { key: 'usgs', lastAttemptAt: NOW, lastSuccessAt: NOW },
+  ], TEST_CATALOG, NOW);
+  const afterInvalid = mergeFeedSnapshotsByAttempt(failed, invalid);
+  const afterRecovery = mergeFeedSnapshotsByAttempt(afterInvalid, recovered);
+  assert.deepEqual(afterInvalid, failed);
+  assert.deepEqual(afterRecovery, recovered);
 });
 
 test('mergeSidecarFeeds drops feeds without a sidecarKey match', () => {

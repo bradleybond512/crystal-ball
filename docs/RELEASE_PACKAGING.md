@@ -378,6 +378,75 @@ example with `gh attestation verify <artifact> --repo bradleybond512/crystal-bal
 A checksum establishes equality to the listed file; it is not Apple notarization
 or a substitute for validating the manifest's origin.
 
+### Independent read-only provenance observation
+
+After a frozen candidate and an exact verification scope are separately approved,
+an operator can run the additive verifier against a local, already-present
+candidate directory. This does not create a release, retrieve executable assets,
+sign, install, or promote anything. It does not replace actual downloaded
+artifact verification, native acceptance, tag protection or release approval.
+
+```bash
+node scripts/release-provenance.mjs --expected /approved/candidate.json --candidate-dir /approved/artifacts
+```
+
+The independently reviewed `candidate.json` must be frozen separately from the
+manifest and remote responses. Use UTF-8 JSON with two-space indentation and a
+trailing newline. Its required fields are:
+
+- `repo` (canonical repository name), `repositoryId` (numeric ID), `version`,
+  `variant`, `tag`, `tagObjectSha` (annotated tag object), and `commitSha` (full
+  peeled commit). Both SHA values are 40 lowercase hexadecimal characters.
+- `run`: the exact `id`, `attempt`, `event` and `sourceRef`. The current desktop
+  workflow must be complete and successful, from the expected commit and
+  repository. Only tag push or the existing workflow-dispatch context on the
+  exact tag or main is supported.
+- `release`: exact numeric `id` and explicit boolean `draft`, `prerelease`, and
+  `immutable` state. A subsequent observation of a public release requires an
+  independently reviewed expectation for that state.
+- `platforms`: distinct, deliberately offered labels from the current desktop
+  matrix: `macOS-ARM64`, `macOS-x64`, `Windows-x64`, `Linux-x64`, `Linux-ARM64`.
+  Unoffered platforms are listed as withheld; a signature alone does not
+  establish package coverage.
+- `manifest`: `id`, exact uploaded `name` (`release-manifest.json`), byte
+  `size`, and lowercase `sha256`.
+- `assets`: one object per expected uploaded artifact, with `id`, exact remote
+  `name`, byte `size`, lowercase `sha256` and expected `platform`. Names must
+  be unambiguous current Tauri package/architecture names; unsupported package
+  shapes fail closed.
+
+Keep the independently measured candidate bytes (manifest and each offered
+asset) in that flat local directory under the exact expected uploaded names.
+The verifier never follows the producer's manifest paths, asset URLs or
+executable download links. It requires bounded regular single-link local files
+on a supported POSIX system; the manifest is limited to 256 KiB. It reads
+only the identified remote manifest bytes and checks exact equality with the
+frozen local manifest, not just an internally consistent set of hashes.
+It compares all remote asset IDs, names, sizes, SHA-256 metadata and upload
+state, rejecting missing, extra or canonically ambiguous entries. It queries
+the exact annotated tag object, peeled commit, workflow and release metadata
+twice to detect changes during verification.
+
+The existing trusted, authenticated GitHub CLI is used read-only from a standard
+fixed installation path. Its child process inherits the normal local environment
+and GitHub CLI configuration; the verifier itself does not inspect token values
+or pass them as explicit arguments. Use a trusted CLI installation and environment.
+Its attestation command checks each already-present local candidate file, including
+the manifest, with the exact repository, workflow, source commit, ref and
+provenance predicate constraints. The verifier additionally requires the
+verified certificate source/repository ID, workflow and run-attempt identity,
+timestamp evidence and exact matching subject digest. Unknown or missing
+evidence is a refusal, not an inferred success.
+
+A successful result is a bounded observation: it explicitly reports
+`publicationAuthorized: false`, `uploadedExecutableBytesVerified: false`,
+`nativeAcceptanceVerified: false` and `tagProtectionVerified: false`. The
+remote executable bytes are not retrieved by this tool. The metadata and
+verified local candidate attestations must still be supplemented with actual
+downloaded artifact checks. Two observations are not an atomic release lock;
+separately verify tag/release protection and immutability at final acceptance.
+No workflow or release pause is changed by this script.
+
 `scripts/install-built-app.mjs` verifies the app code signature and expected bundle
 identifier and can compare its own directory-tree hash before installation. That
 directory hash includes relative paths and file contents. It is not the SHA-256

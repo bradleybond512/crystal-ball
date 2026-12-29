@@ -2,12 +2,43 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { parse } from 'yaml';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
 const workflow = readFileSync(
   path.join(repoRoot, '.github', 'workflows', 'build-desktop.yml'),
   'utf8',
 );
+
+test('desktop build retains the five target tuples on supported hosted runner labels', () => {
+  const build = parse(workflow).jobs['build-tauri'];
+  assert.equal(build['runs-on'], '${{ matrix.platform }}');
+  assert.equal(build.name, 'Build (${{ matrix.label }})');
+  assert.equal(build['timeout-minutes'], '${{ matrix.timeout }}');
+  assert.equal(build.strategy['fail-fast'], false);
+  assert.deepEqual(build.strategy.matrix.include, [
+    {
+      platform: 'macos-15', args: '--target aarch64-apple-darwin',
+      node_target: 'aarch64-apple-darwin', label: 'macOS-ARM64', timeout: 180,
+    },
+    {
+      platform: 'macos-latest', args: '--target x86_64-apple-darwin',
+      node_target: 'x86_64-apple-darwin', label: 'macOS-x64', timeout: 180,
+    },
+    {
+      platform: 'windows-latest', args: '',
+      node_target: 'x86_64-pc-windows-msvc', label: 'Windows-x64', timeout: 120,
+    },
+    {
+      platform: 'ubuntu-24.04', args: '',
+      node_target: 'x86_64-unknown-linux-gnu', label: 'Linux-x64', timeout: 120,
+    },
+    {
+      platform: 'ubuntu-24.04-arm', args: '--target aarch64-unknown-linux-gnu',
+      node_target: 'aarch64-unknown-linux-gnu', label: 'Linux-ARM64', timeout: 120,
+    },
+  ]);
+});
 
 test('desktop build jobs use one resolved commit for checkout and release metadata', () => {
   assert.match(workflow, /RELEASE_REF: \$\{\{ github\.ref_name \}\}/);

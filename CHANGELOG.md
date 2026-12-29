@@ -167,6 +167,48 @@ packaged build.
   acceptance and document the protected review workflow. (PRs #2265, #2268,
   #2271, #2272, #2273)
 
+### Further source changes (still unreleased, December 28–29, 2026 UTC)
+
+This follows the earlier source notes and adds selected generic application,
+privacy, dependency and release-readiness work merged on main. It is not a
+signed-build, installation, or published-release claim.
+
+- **A more focused first run:** Genuinely new Full profiles start with the
+  curated Daily overview of 14 existing content panels. Existing layouts and
+  other variants are preserved by design; the Library still offers the full
+  catalog, and onboarding can proceed without API keys. Native acceptance and
+  measured startup/polling effects remain open. (PR #2301)
+- **More identifiable API Keys controls:** Test, Save and Clear buttons carry
+  distinct accessible names for each setting. Synthetic checks verify the
+  labels and HTML button identity; signed macOS and VoiceOver acceptance
+  remains open. (PR #2304)
+- **Clearer optional analytics choices:** Consent controls describe optional
+  usage analytics more accurately, without changing analytics collection,
+  consent or Ghost Mode behavior. (PR #2303)
+- **Local model compatibility:** Ollama request handling addresses blank text
+  responses caused by reasoning output consuming the token budget, while
+  preserving version and backend compatibility checks. (PR #2129)
+- **More truthful Feed Health display:** A future timestamp no longer masks a
+  reported failure. This is a specific source-level correction, not complete
+  feed-state acceptance or measured uptime. (PR #2305)
+- **Dependency security:** The deprecated Telegram integration is temporarily
+  unavailable and saved settings are preserved; a vulnerable inactive Linux
+  credential dependency chain was also removed. On the December 29 source
+  checkpoint, [Security Audit 52581106242](https://github.com/bradleybond512/crystal-ball/actions/runs/52581106242)
+  passed; other dependency reviews remain open.
+  (PRs #2281, #2290)
+- **Evidence and release preparation:** The documentation map links to the
+  generated source inventory. The
+  [civilian retrospective reliability scorecard](docs/validation/CIVILIAN_RELIABILITY_SCORECARD.md)
+  identifies unavailable empirical evidence rather than claiming measured results.
+  An independent, read-only release-provenance verifier complements the
+  [release readiness checklist](docs/releases/2.25.148-readiness.md); it does not
+  authorize publication, verify remote executable bytes or establish native
+  acceptance. Roadmap evidence is reconciled in source; the automatic branch
+  updater leaves agent branches to their authors to preserve their reviewed
+  heads, and the roadmap controller checks the existing complete snapshot bound.
+  (PRs #2298, #2299, #2300, #2302, #2291, #2306, #2307)
+
 **Release limitations:** macOS is the primary desktop platform; Windows and
 Linux are experimental. A current signed/notarized macOS artifact, verified
 checksums and manifest, clean-machine upgrade/runtime checks, and platform

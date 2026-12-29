@@ -430,3 +430,75 @@ signing, upgrade/installation, publication, public site deployment, new data
 collection and High Assurance implementation still require the existing
 separate approvals and verified acceptance. Keep early-access and
 not-for-safety-critical-use limitations.
+
+## Evidence checkpoint: December 29, 2026 (17:03 UTC)
+
+This follow-up updates the dated evidence states in the previous matrix. All
+15 acceptance objectives remain open; the P0 freeze and release policy remain
+unchanged. The earlier main `7018b0c58c22ac4fb246e2a9ab363f931c777a43` passed
+[Security Audit 52558772389](https://github.com/bradleybond512/crystal-ball/actions/runs/52558772389),
+[Smoke 52558772173](https://github.com/bradleybond512/crystal-ball/actions/runs/52558772173),
+[Release Integrity 52558772488](https://github.com/bradleybond512/crystal-ball/actions/runs/52558772488),
+[Accessibility 52558772325](https://github.com/bradleybond512/crystal-ball/actions/runs/52558772325)
+and [Variant E2E 52558772327](https://github.com/bradleybond512/crystal-ball/actions/runs/52558772327).
+At this checkpoint, main was `3aa207f8a379f2dd03665496aa803a5b75fd8c41` after
+PR #2304 merged; its push workflows were still running. These are hosted source
+checks, not signed artifact or installed-app acceptance.
+
+- **P0 #1:** [#2299](https://github.com/bradleybond512/crystal-ball/pull/2299)
+  strengthened independent release-provenance verification. Public
+  [v2.25.147](https://github.com/bradleybond512/crystal-ball/releases/tag/v2.25.147)
+  remains the latest release (July 20, 2026); no current signed candidate or
+  publication is established. Retain release pauses, artifact acceptance and
+  owner authorization gates.
+- **P0 #2:** [#2302](https://github.com/bradleybond512/crystal-ball/pull/2302)
+  replaces #2282 and links the documentation map to the generated source
+  inventory. [Release Integrity](../../.github/workflows/release-integrity.yml)
+  checks that inventory. The 408 Full catalog enabled flags are not a curated
+  first-run count or active panels. GitHub's repository description is
+  count-free; actual deployed site copy, deterministic test counts, and
+  measured runtime availability remain unverified.
+- **P0 #3:** GitHub repository metadata reports `AGPL-3.0`. The prior
+  [NOTICE](../../NOTICE.md) attribution inventory remains in place. Detected
+  SPDX identity does not resolve the version-3-only versus version-3-or-later
+  wording discrepancy; no license grant change or legal conclusion here.
+- **P0 #4:** [#2301](https://github.com/bradleybond512/crystal-ball/pull/2301)
+  replaces #2274 and implements the source-level fresh-Full Daily overview
+  with 14 existing content panels and optional onboarding. The existing
+  tracker retains its native acceptance condition; signed Mac acceptance,
+  independent variant layout evidence, and actual polling and constructor
+  measurements remain outstanding.
+- **P0 #5:** [#2300](https://github.com/bradleybond512/crystal-ball/pull/2300)
+  replaces #2276; the
+  [civilian retrospective scorecard](../validation/CIVILIAN_RELIABILITY_SCORECARD.md)
+  documents methodology and three engineering failure examples. All 11
+  empirical rows remain unavailable, with no measured accuracy, warning
+  receipt or uptime claim.
+- **P1 #10:** [#2305](https://github.com/bradleybond512/crystal-ball/pull/2305)
+  addresses future timestamps masking Feed Health failures. It does not
+  establish exhaustive feed-state acceptance.
+- **P2 #14:** [#2304](https://github.com/bradleybond512/crystal-ball/pull/2304)
+  replaces #2283. It merged at `3aa207f8a379f2dd03665496aa803a5b75fd8c41`;
+  the resulting tree equals the reviewed receipt tree
+  `44011d1b217234236d6bcc23c4f58801d4ac0490`. Exact-head
+  [Accessibility 52564425634](https://github.com/bradleybond512/crystal-ball/actions/runs/52564425634),
+  [Targeted tests 52564426220](https://github.com/bradleybond512/crystal-ball/actions/runs/52564426220)
+  and ready-trigger
+  [Cross-agent review 52570081674](https://github.com/bradleybond512/crystal-ball/actions/runs/52570081674)
+  passed. Synthetic checks cover nine public action names, native HTML button
+  identity, and no verification or write calls from rendering and refresh.
+  Signed Mac and VoiceOver acceptance remain open.
+- **P2 #15:** [#2303](https://github.com/bradleybond512/crystal-ball/pull/2303)
+  replaces #2284; truthful optional analytics disclosures are on main with
+  unchanged consent and collection mechanics. Packaged layout, focus and
+  VoiceOver acceptance, the full opt-in funnel, and measured friction evidence
+  remain unverified. No new collection or backfill.
+
+The [roadmap controller repair #2306](https://github.com/bradleybond512/crystal-ball/pull/2306)
+landed before #2304 and retains the complete 512-entry snapshot bound without
+changing task status or weakening required checks. #2304's
+[Roadmap controller 52564426287](https://github.com/bradleybond512/crystal-ball/actions/runs/52564426287)
+passed. Use the existing task tracker and signed-candidate acceptance group;
+this is not a new claim or closure. Recheck actual artifact and source identity
+after main moves. No deployment, installation, release, new provider/panel,
+collection, or High Assurance design is authorized by this checkpoint.

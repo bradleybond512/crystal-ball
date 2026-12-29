@@ -3091,6 +3091,17 @@ Evidence: [#2301](https://github.com/bradleybond512/crystal-ball/pull/2301) impl
 Exit condition: Source and offline UI regressions prove a curated fresh Full workspace, preserved existing preferences, keyless onboarding and explicit catalog enablement; separately verify the signed macOS app using an approved disposable synthetic profile. Native acceptance remains open until actually demonstrated.
 Review after: 2027-01-04
 
+### UX-283 — Make API Keys actions identifiable to assistive technology
+
+In Settings → API Keys, the provider name is visible in each card but the native Test, Save and Clear buttons repeat the same accessible names. A screen-reader button list cannot distinguish the action's card from its name. Keep each visible verb and add the existing public key label (or static key identifier fallback) to that button's accessible name. Do not change inputs, handlers, credential data, verification, storage, permissions, settings layout or signup links.
+
+Priority: B
+Status: MONITOR
+Evidence: Source-only inspection of [KeyDashboard button construction](https://github.com/bradleybond512/crystal-ball/blob/cd9bcceb767c695092809e2d7e690b4bbfb5f99a/src/components/KeyDashboard.ts#L149-L203) and [Settings dashboard mounting](https://github.com/bradleybond512/crystal-ball/blob/cd9bcceb767c695092809e2d7e690b4bbfb5f99a/src/components/RuntimeConfigPanel.ts#L247-L255). No browser, native or VoiceOver behavior is claimed yet.
+Verification: [#2283](https://github.com/bradleybond512/crystal-ball/pull/2283) adds three accessible-name attributes and a mocked DOM fixture for two public display labels and one fallback. Nine exact action names, unchanged visible verbs, native buttons, stable nodes after refresh, no value in names and no verification or write calls are checked. Before implementation the fixture was 14/15; it is now 15/15, and removing each of the three attributes independently reproduces one failure (14/15) with exact restoration. test:ux055 passed 230/230 and test:secret-boundary passed 23/23 + 38/38. No browser accessibility tree or VoiceOver behavior was verified.
+Exit condition: Verify these three action names on multiple synthetic cards in a signed Mac build with VoiceOver; native acceptance remains open.
+Review after: 2026-12-31
+
 ### UX-284 — Describe optional analytics accurately in consent controls
 
 The analytics consent banner and Settings → General → Privacy formerly described anonymous aggregate counts, but the existing source sends limited individual usage events and uses a random persistent PostHog installation ID when configured and explicitly enabled. The existing [privacy policy](../PRIVACY.md) already describes this as pseudonymous, not anonymous. Both visible controls now explain optional usage events and the random installation ID, retaining the off-by-default choice. Bradley authorized this bounded source-copy parity correction, not a new privacy policy or activation-funnel instrumentation. It does not claim actual telemetry transmission or leakage or change consent mechanics, stored consent/version state, collection, event payloads, providers, transport, Ghost Mode, storage or network permissions. Existing opt-ins are not re-prompted under this scope.
@@ -3597,6 +3608,7 @@ do not establish native keyboard delivery, VoiceOver or packaged behavior.
 | UX-280 | Prevent held Enter from reopening Related | MONITOR | [#2237](https://github.com/bradleybond512/crystal-ball/pull/2237) covers Entity Heat activation. Signed Mac verification remains open. |
 | UX-281 | Keep keyboard actions inside correlation details | MONITOR | [#2238](https://github.com/bradleybond512/crystal-ball/pull/2238) covers correlation dialog keyboard access. Signed Mac verification remains open. |
 | UX-282 | Seed a curated workspace for fresh Full profiles | MONITOR — HIGH ASSURANCE | [#2301](https://github.com/bradleybond512/crystal-ball/pull/2301) source-only fresh Full seed and keyless onboarding; native acceptance, independent variant snapshots and actual polling/constructor measurement remain open. |
+| UX-283 | Make API Keys actions identifiable to assistive technology | MONITOR | [#2283](https://github.com/bradleybond512/crystal-ball/pull/2283) checks nine public action names, native button identity and no verification or write calls; signed Mac and VoiceOver acceptance remains open. |
 | UX-284 | Describe optional analytics accurately in consent controls | MONITOR | [#2303](https://github.com/bradleybond512/crystal-ball/pull/2303) covers truthful copy, existing consent mechanics and synthetic regression/mutation tests. Packaged layout, focus and VoiceOver remain open. |
 | UX-206 | Keep the selected command visible during arrow navigation | MONITOR | [#2153](https://github.com/bradleybond512/crystal-ball/pull/2153) checks selection visibility and activation. Signed Mac and VoiceOver checks remain open. |
 | UX-207 | Keep command labels clear of category badges | MONITOR | [#2154](https://github.com/bradleybond512/crystal-ball/pull/2154) checks command text geometry. Signed Mac verification remains open. |

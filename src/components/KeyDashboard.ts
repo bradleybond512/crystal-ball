@@ -186,12 +186,14 @@ export class KeyDashboard {
     testBtn.type = 'button';
     testBtn.className = 'key-card-btn key-card-test';
     testBtn.textContent = 'Test';
+    testBtn.setAttribute('aria-label', 'Test ' + (HUMAN_LABELS[key] ?? key));
     testBtn.addEventListener('click', () => { void this.handleTest(key); });
 
     const saveBtn = document.createElement('button');
     saveBtn.type = 'button';
     saveBtn.className = 'key-card-btn key-card-save';
     saveBtn.textContent = 'Save';
+    saveBtn.setAttribute('aria-label', 'Save ' + (HUMAN_LABELS[key] ?? key));
     saveBtn.addEventListener('click', () => { void this.handleSave(key); });
 
     inputRow.append(input, testBtn, saveBtn);
@@ -199,6 +201,7 @@ export class KeyDashboard {
     clearBtn.type = 'button';
     clearBtn.className = 'key-card-btn key-card-clear';
     clearBtn.textContent = 'Clear';
+    clearBtn.setAttribute('aria-label', 'Clear ' + (HUMAN_LABELS[key] ?? key));
     clearBtn.addEventListener('click', () => { void this.handleClear(key); });
     inputRow.append(clearBtn);
 

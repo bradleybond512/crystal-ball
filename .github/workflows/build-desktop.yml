@@ -300,6 +300,8 @@ jobs:
       - name: Build Tauri app
         shell: bash
         env:
+          PUBLISH: ${{ needs.release-context.outputs.publish }}
+          APPLE_NOTARIZATION_AVAILABLE: ${{ steps.apple-notarization.outputs.available }}
           APPLE_ID: ${{ steps.apple-notarization.outputs.available == 'true' && secrets.APPLE_ID || '' }}
           APPLE_PASSWORD: ${{ steps.apple-notarization.outputs.available == 'true' && secrets.APPLE_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ steps.apple-notarization.outputs.available == 'true' && secrets.APPLE_TEAM_ID || '' }}
@@ -312,6 +314,15 @@ jobs:
           TAURI_CONFIG_PATH: ${{ needs.release-context.outputs.tauri_config }}
           RELEASE_VERSION: ${{ needs.release-context.outputs.version }}
         run: |
+          if [ "$RUNNER_OS" = 'macOS' ] && [ "$APPLE_NOTARIZATION_AVAILABLE" != 'true' ]; then
+            if [ "$PUBLISH" != 'false' ] || [ "$APPLE_NOTARIZATION_AVAILABLE" != 'false' ]; then
+              echo "::error::Missing validated macOS notarization credentials outside explicit build-only mode."
+              exit 1
+            fi
+            # Tauri's notarization auth checks env presence, not nonempty values.
+            # Neither Apple ID nor alternate API auth may reach this build-only child.
+            unset APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_PATH
+          fi
           node scripts/check-desktop-identity.mjs --config-only --variant "$WM_BUILD_VARIANT" --version "$RELEASE_VERSION"
           if [ -n "${TAURI_BUILD_ARGS}" ]; then
             read -r -a tauri_args <<< "${TAURI_BUILD_ARGS}"

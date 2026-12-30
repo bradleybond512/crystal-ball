@@ -29,15 +29,21 @@ interface PanelProbe {
   render(): void;
 }
 
+function panelProbe(): PanelProbe {
+  return Object.assign(Object.create(FeedHealthPanel.prototype), {
+    nextPollId: 0, lastFooterPollId: 0, snapshots: {}, lastFetchAt: 100,
+    lastFetchError: null, diagnosticsPending: false, render() {},
+  });
+}
+
 test('the actual feed panel preserves snapshots while public diagnostics are pending, then consumes authenticated updates', async () => {
   const definition = FEED_CATALOG.find((feed) => feed.sidecarKey === 'usgs');
   assert.ok(definition);
   const snapshot: FeedSnapshot = { id: definition.id, lastSuccessAt: 100, lastAttemptAt: 100, lastError: null };
   // Exercise the real response method without starting the component's
   // polling timers or unrelated Panel UI services.
-  const panel = Object.create(FeedHealthPanel.prototype) as PanelProbe;
-  Object.assign(panel, { snapshots: { [definition.id]: snapshot }, lastFetchAt: 100,
-    lastFetchError: null, diagnosticsPending: false, render() {} });
+  const panel = panelProbe();
+  panel.snapshots[definition.id] = snapshot;
   const fetchBefore = globalThis.fetch;
   let payload: unknown = { ok: true, feeds: [{ key: 'usgs', lastError: 'must-not-merge' }] };
   globalThis.fetch = async () => Response.json(payload);
@@ -92,12 +98,12 @@ for (const priorFailure of [true, false]) {
     }]);
     let payload: unknown = { ok: true, authenticated: true, feeds: [{ key: 'usgs', ...sidecar }] };
     t.mock.method(globalThis, 'fetch', async () => Response.json(payload));
-    const panel = Object.create(FeedHealthPanel.prototype) as PanelProbe;
+    const panel = panelProbe();
     const renders: FeedSnapshot[] = [];
-    Object.assign(panel, { snapshots: {}, render() {
+    panel.render = () => {
       const row = panel.snapshots[definition.id];
       if (row) renders.push({ ...row });
-    } });
+    };
     await panel.fetchSidecarHealth();
     const requests = t.mock.method(panel, 'fetchSidecarHealth', panel.fetchSidecarHealth.bind(panel));
     payload = { ok: true };
@@ -119,3 +125,91 @@ for (const priorFailure of [true, false]) {
       : ['fresh', 'fresh', 'fresh', 'error', 'error']);
   });
 }
+
+function authenticated(at: number): Response {
+  return Response.json({ ok: true, authenticated: true, feeds: [
+    { key: 'usgs', lastSuccessAt: at, lastAttemptAt: at, lastError: null },
+  ] });
+}
+
+const outcomes = [
+  { name: 'HTTP failure', respond: () => new Response(null, { status: 503 }), pattern: /HTTP 503/ },
+  { name: 'public response', respond: () => Response.json({ ok: true }), pattern: /authenticated diagnostics pending/ },
+  { name: 'malformed diagnostics', respond: () => Response.json({ ok: true, authenticated: true }), pattern: /Unexpected health diagnostics response/ },
+  { name: 'invalid JSON', respond: () => new Response('{'), pattern: /feed-health-error-msg/ },
+  { name: 'network failure', respond: () => { throw new Error('fixture offline'); }, pattern: /fixture offline/ },
+];
+
+for (const { name, respond, pattern } of outcomes) {
+  test('late authenticated rows render without replacing a newer ' + name, async t => {
+    const panel = panelProbe();
+    const delayed = Promise.withResolvers<Response>();
+    t.mock.method(globalThis, 'fetch', async () => respond()).mock.mockImplementationOnce(() => delayed.promise);
+    const renders: number[] = [];
+    panel.render = () => { renders.push(panel.snapshots['usgs-earthquakes']?.lastAttemptAt ?? 0); };
+    const first = panel.fetchSidecarHealth();
+    await panel.fetchSidecarHealth();
+    assert.match(panel.renderFooter(), pattern);
+    const settled = panel.renderFooter();
+    delayed.resolve(authenticated(300));
+    await first;
+    assert.equal(panel.renderFooter(), settled);
+    assert.equal(panel.lastFetchAt, 100, 'late success cannot advance footer freshness');
+    assert.equal(renders.at(-1), 300, 'late authenticated telemetry still renders');
+  });
+
+  test('late ' + name + ' cannot displace the newer authenticated footer', async t => {
+    const panel = panelProbe();
+    const delayed = Promise.withResolvers<void>();
+    t.mock.method(globalThis, 'fetch', async () => authenticated(300)).mock.mockImplementationOnce(async () => {
+      await delayed.promise;
+      return respond();
+    });
+    const first = panel.fetchSidecarHealth();
+    await panel.fetchSidecarHealth();
+    const settled = panel.lastFetchAt;
+    assert.ok(settled && settled > 100);
+    delayed.resolve();
+    await first;
+    assert.match(panel.renderFooter(), /Sidecar reachable/);
+    assert.equal(panel.lastFetchAt, settled);
+    assert.equal(panel.lastFetchError, null);
+    assert.equal(panel.diagnosticsPending, false);
+  });
+}
+
+test('a still-pending newer poll does not suppress the last completed result', async t => {
+  const panel = panelProbe();
+  const delayed = Promise.withResolvers<Response>();
+  t.mock.method(globalThis, 'fetch', () => delayed.promise).mock.mockImplementationOnce(async () => authenticated(300));
+  const first = panel.fetchSidecarHealth();
+  const second = panel.fetchSidecarHealth();
+  await first;
+  assert.match(panel.renderFooter(), /Sidecar reachable/);
+  const lastSuccess = panel.lastFetchAt;
+  assert.ok(lastSuccess && lastSuccess > 100, 'the first completed poll advances freshness while a later poll waits');
+  delayed.resolve(new Response(null, { status: 502 }));
+  await second;
+  assert.match(panel.renderFooter(), /HTTP 502/);
+  assert.equal(panel.lastFetchAt, lastSuccess);
+});
+
+test('JSON completion cannot rewind newer rows or refresh a newer successful footer', async t => {
+  const panel = panelProbe();
+  const body = Promise.withResolvers<unknown>();
+  const reading = Promise.withResolvers<void>();
+  const response = authenticated(200);
+  t.mock.method(response, 'json', () => { reading.resolve(); return body.promise; });
+  t.mock.method(globalThis, 'fetch', async () => authenticated(300)).mock.mockImplementationOnce(async () => response);
+  const first = panel.fetchSidecarHealth();
+  await reading.promise;
+  await panel.fetchSidecarHealth();
+  const settled = panel.lastFetchAt;
+  assert.ok(settled);
+  t.mock.method(Date, 'now', () => settled + 90_000);
+  body.resolve(await authenticated(200).json());
+  await first;
+  assert.equal(panel.snapshots['usgs-earthquakes']?.lastAttemptAt, 300);
+  assert.equal(panel.lastFetchAt, settled);
+  assert.match(panel.renderFooter(), /last 1m ago/);
+});

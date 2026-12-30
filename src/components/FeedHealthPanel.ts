@@ -56,6 +56,8 @@ export class FeedHealthPanel extends Panel {
   private lastFetchAt: number | null = null;
   private lastFetchError: string | null = null;
   private diagnosticsPending = false;
+  private nextPollId = 0;
+  private lastFooterPollId = 0;
   private readonly lifelinesUpdated = (event: Event): void => {
     const providers = parseLifelineProviderHealthEvent((event as CustomEvent<unknown>).detail);
     if (providers.length === 0) return;
@@ -103,37 +105,36 @@ export class FeedHealthPanel extends Panel {
   }
 
   private async fetchSidecarHealth(): Promise<void> {
+    const pollId = ++this.nextPollId;
+    let pending = false;
+    let failure: string | null = null;
     try {
       const resp = await fetch(`${getApiBaseUrl()}/api/health`, {
         headers: { Accept: 'application/json' },
       });
-      if (!resp.ok) {
-        this.lastFetchError = `HTTP ${resp.status}`;
-        this.render();
-        return;
-      }
-      const body = (await resp.json()) as SidecarHealthResponse | null;
-      if (body?.ok === true && body.authenticated !== true) {
-        this.diagnosticsPending = true;
-        this.lastFetchError = null;
-        this.render();
-        return;
-      }
-      if (body?.ok === true && body.authenticated === true && Array.isArray(body.feeds)) {
-        this.snapshots = mergeFeedSnapshotsByAttempt(
-          this.snapshots,
-          mergeSidecarFeeds(body.feeds, FEED_CATALOG),
-        );
+      if (resp.ok) {
+        const body = (await resp.json()) as SidecarHealthResponse | null;
+        if (body?.ok === true && body.authenticated !== true) {
+          pending = true;
+        } else if (body?.ok === true && body.authenticated === true && Array.isArray(body.feeds)) {
+          this.snapshots = mergeFeedSnapshotsByAttempt(
+            this.snapshots,
+            mergeSidecarFeeds(body.feeds, FEED_CATALOG),
+          );
+        } else {
+          failure = 'Unexpected health diagnostics response';
+        }
       } else {
-        this.lastFetchError = 'Unexpected health diagnostics response';
-        this.render();
-        return;
+        failure = `HTTP ${resp.status}`;
       }
-      this.diagnosticsPending = false;
-      this.lastFetchAt = Date.now();
-      this.lastFetchError = null;
     } catch (error) {
-      this.lastFetchError = String((error as Error)?.message ?? error);
+      failure = String((error as Error)?.message ?? error);
+    }
+    if (pollId > this.lastFooterPollId) {
+      this.lastFooterPollId = pollId;
+      this.diagnosticsPending = pending;
+      this.lastFetchError = failure;
+      if (!pending && failure === null) this.lastFetchAt = Date.now();
     }
     this.render();
   }

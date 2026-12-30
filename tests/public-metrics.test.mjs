@@ -7,11 +7,15 @@ import {
   checkMetricsFiles,
 } from '../scripts/public-metrics.mjs';
 
+const registry = names => `const SITE_VARIANTS = new Set<SiteVariant>(${JSON.stringify(names)});`;
+
 const fixture = {
+  variantSource: registry(['full', 'tech', 'finance', 'happy']),
   panelsSource: `const FULL_PANELS = { a: { enabled: true }, 'b': { enabled: false } };
 const TECH_PANELS = { c: { enabled: true }, f: { enabled: false } };
 const FINANCE_PANELS = { d: { enabled: true } };
 const HAPPY_PANELS = { e: { enabled: true } };
+const DEFAULT_PANELS = FULL_PANELS;
 const FULL_MAP_LAYERS = { a: true, b: false /* comment: true */ };`,
   curatedSource: "export const CURATED_PANEL_IDS = ['a'] as const;",
   packageSource: JSON.stringify({ scripts: {
@@ -225,4 +229,73 @@ test('community copy uses the canonical inventory rather than stale source count
   assert.doesNotMatch(guide, /Full UI in \d+ languages/);
   assert.doesNotMatch(guide, /^### 4\. \d+ Languages Support/m);
   assert.match(guide, /registered interface languages and locale-file inventory/);
+});
+
+const extraPanel = 'const FIXTURE_PANELS = { g: { enabled: true }, h: { enabled: true }, i: { enabled: false } };';
+const derive = (variantSource, panelsSource = fixture.panelsSource) =>
+  derivePublicMetrics({ ...fixture, variantSource, panelsSource });
+
+test('a fifth registered panel catalog invalidates both generated inventories', () => {
+  const baseline = derivePublicMetrics(fixture);
+  const next = derive(registry(['full', 'tech', 'finance', 'happy', 'fixture']), fixture.panelsSource + '\n' + extraPanel);
+  assert.equal(next.variants, 5);
+  assert.deepEqual(next.panels.fixture, { catalog: 3, defaultEnabled: 2, defaultDisabled: 1 });
+  assert.match(renderMetricsBlock(next), /Panel catalog variants \| 5 \|/);
+  const block = renderMetricsBlock(next);
+  assert.ok(block.includes('| Panel catalog inventory | 2 full / 2 tech / 1 finance / 1 happy / 3 fixture |'));
+  assert.ok(block.includes('| Catalog enabled flags by variant | 1 full / 1 tech / 1 finance / 1 happy / 2 fixture |'));
+  assert.ok(block.includes('| Catalog disabled flags by variant | 1 full / 1 tech / 0 finance / 0 happy / 1 fixture |'));
+  const snapshot = renderMetricsJson(baseline);
+  const readme = wrap(renderMetricsBlock(baseline));
+  assert.equal(checkMetricsFiles({ metrics: next, snapshot, readme }).length, 2);
+});
+
+test('registry order determines the JSON and README order independently of catalog declaration order', () => {
+  const order = ['tech', 'happy', 'full', 'finance'];
+  const next = derive(registry(order));
+  assert.deepEqual(Object.keys(JSON.parse(renderMetricsJson(next)).panels), order);
+  const block = renderMetricsBlock(next);
+  assert.ok(block.includes('| Panel catalog inventory | 2 tech / 1 happy / 2 full / 1 finance |'));
+  assert.ok(block.includes('| Catalog enabled flags by variant | 1 tech / 1 happy / 1 full / 1 finance |'));
+  assert.ok(block.includes('| Catalog disabled flags by variant | 1 tech / 0 happy / 1 full / 0 finance |'));
+  const baseline = derivePublicMetrics(fixture);
+  const snapshot = renderMetricsJson(baseline);
+  const readme = wrap(renderMetricsBlock(baseline));
+  assert.equal(checkMetricsFiles({ metrics: next, snapshot, readme }).length, 2);
+});
+
+test('requires exactly one SITE_VARIANTS declaration', () => {
+  assert.throws(() => derive(''), /exactly one SITE_VARIANTS/);
+  assert.throws(() => derive(fixture.variantSource + '\n' + fixture.variantSource), /exactly one SITE_VARIANTS/);
+});
+
+test('rejects malformed variant registries', () => {
+  for (const source of [
+    'const SITE_VARIANTS = new Set(names);',
+    'const SITE_VARIANTS = new Map(["full", "tech", "finance", "happy"]);',
+    'const SITE_VARIANTS = new Set(["full", "tech", "finance", "happy"], extra);',
+  ]) assert.throws(() => derive(source), /SITE_VARIANTS must be a literal Set/);
+});
+
+test('rejects computed or malformed names in SITE_VARIANTS', () => {
+  assert.throws(() => derive('const SITE_VARIANTS = new Set(["full", ...others]);'), /SITE_VARIANTS names/);
+  assert.throws(() => derive(registry(['full', 'TECH', 'finance', 'happy'])), /SITE_VARIANTS names/);
+});
+
+test('rejects duplicate registrations before they collapse into a Set', () => {
+  assert.throws(() => derive(registry(['full', 'full', 'tech', 'finance', 'happy'])), /SITE_VARIANTS names must be unique/);
+});
+
+test('requires full even when the remaining catalogs and registry agree', () => {
+  const withoutFull = fixture.panelsSource.replace(/^const FULL_PANELS.*\n/, '').replace('= FULL_PANELS;', '= TECH_PANELS;');
+  assert.throws(() => derive(registry(['tech', 'finance', 'happy']), withoutFull), /SITE_VARIANTS must include full/);
+  assert.throws(() => derive(registry([])), /SITE_VARIANTS must include full/);
+});
+
+test('rejects an orphan panel catalog', () => {
+  assert.throws(() => derive(fixture.variantSource, fixture.panelsSource + '\n' + extraPanel), /FIXTURE_PANELS/);
+});
+
+test('requires a matching catalog for every registration', () => {
+  assert.throws(() => derive(registry(['full', 'tech', 'finance', 'happy', 'missing'])), /MISSING_PANELS/);
 });

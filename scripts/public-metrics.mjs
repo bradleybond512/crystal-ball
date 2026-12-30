@@ -6,7 +6,6 @@ import { TOOL_CATALOG } from '../tools/mcp-server/tool-catalog.mjs';
 
 export const START_MARKER = '<!-- BEGIN GENERATED PUBLIC METRICS -->';
 export const END_MARKER = '<!-- END GENERATED PUBLIC METRICS -->';
-const variants = ['full', 'tech', 'finance', 'happy'];
 
 function parseSource(name, input) {
   const parsed = ts.createSourceFile(name, input, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -14,10 +13,14 @@ function parseSource(name, input) {
   return parsed;
 }
 
-function uniqueDeclaration(source, name) {
-  const declarations = source.statements.filter(statement => ts.isVariableStatement(statement))
+function variableDeclarations(source) {
+  return source.statements.filter(statement => ts.isVariableStatement(statement))
     .flatMap(statement => [...statement.declarationList.declarations])
-    .filter(declaration => ts.isIdentifier(declaration.name) && declaration.name.text === name);
+    .filter(declaration => ts.isIdentifier(declaration.name));
+}
+
+function uniqueDeclaration(source, name) {
+  const declarations = variableDeclarations(source).filter(declaration => declaration.name.text === name);
   assert.equal(declarations.length, 1, `Expected exactly one ${name} declaration`);
   return declarations[0].initializer;
 }
@@ -41,8 +44,29 @@ function literalBoolean(node, label) {
   return node.kind === ts.SyntaxKind.TrueKeyword;
 }
 
-export function derivePanelInventories(panelsSource) {
+function readVariants(variantSource) {
+  const value = uniqueDeclaration(parseSource('variant.ts', variantSource), 'SITE_VARIANTS');
+  assert.ok(value && ts.isNewExpression(value) && ts.isIdentifier(value.expression)
+    && value.expression.text === 'Set' && value.arguments?.length === 1
+    && ts.isArrayLiteralExpression(value.arguments[0]), 'SITE_VARIANTS must be a literal Set');
+  const variants = value.arguments[0].elements.map(element => {
+    assert.ok(ts.isStringLiteral(element) && /^[a-z][a-z0-9_]*$/.test(element.text),
+      'SITE_VARIANTS names must be static lowercase identifiers');
+    return element.text;
+  });
+  assert.ok(variants.includes('full'), 'SITE_VARIANTS must include full');
+  assert.equal(new Set(variants).size, variants.length, 'SITE_VARIANTS names must be unique');
+  return variants;
+}
+
+export function derivePanelInventories(panelsSource, variantSource) {
   const source = parseSource('panels.ts', panelsSource);
+  const variants = readVariants(variantSource);
+  const catalogs = variableDeclarations(source)
+    .map(declaration => declaration.name.text)
+    .filter(name => name.endsWith('_PANELS') && name !== 'DEFAULT_PANELS');
+  const expected = new Set(variants.map(variant => `${variant.toUpperCase()}_PANELS`));
+  for (const name of catalogs) assert.ok(expected.has(name), `Unregistered panel catalog: ${name}`);
   let fullCatalogIds;
   const panels = Object.fromEntries(variants.map(variant => {
     const name = `${variant.toUpperCase()}_PANELS`;
@@ -142,7 +166,7 @@ function deriveDesktopFamilies(workflow) {
 }
 
 export function derivePublicMetrics(input) {
-  const { panels, fullMapLayers, fullCatalogIds } = derivePanelInventories(input.panelsSource);
+  const { panels, fullMapLayers, fullCatalogIds } = derivePanelInventories(input.panelsSource, input.variantSource);
   return {
     schemaVersion: 1, panels,
     freshFullContentPanels: deriveCuratedCount(input.curatedSource, fullCatalogIds),
@@ -166,6 +190,7 @@ const files = name => readdirSync(new URL(name, repoRoot), { withFileTypes: true
 export function readPublicMetricsInputs() {
   return {
     panelsSource: read('src/config/panels.ts'),
+    variantSource: read('src/config/variant.ts'),
     curatedSource: read('src/app/curated-workspace.ts'),
     packageSource: read('package.json'),
     i18nSource: read('src/services/i18n.ts'),
@@ -183,6 +208,7 @@ export function renderMetricsJson(metrics) {
 }
 
 export function renderMetricsBlock(metrics) {
+  const variants = Object.keys(metrics.panels);
   const catalogs = variants.map(name => `${metrics.panels[name].catalog} ${name}`).join(' / ');
   const enabled = variants.map(name => `${metrics.panels[name].defaultEnabled} ${name}`).join(' / ');
   const disabled = variants.map(name => `${metrics.panels[name].defaultDisabled} ${name}`).join(' / ');

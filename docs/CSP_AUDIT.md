@@ -9,24 +9,43 @@ permissions, provider behavior, or packaged app changed in this review.
 
 ## TL;DR
 
+These observations describe the primary desktop configuration and main
+HTML source policy. Auxiliary HTML entries differ, as documented below.
+
 - `unsafe-eval` on `script-src` — **PRESENT**. The historical audit was for Cesium 1.140.0; current lockfile is 1.143.0. Necessity and removability on the current version are not revalidated.
 - `wasm-unsafe-eval` on `script-src` — **PRESENT**. Historically attributed to Cesium WASM workers (KTX2 transcoder, etc.); current necessity is unverified.
 - `unsafe-inline` on `style-src` — **PRESENT**; existing inline styles are the historical justification. Current scope and migration remain open.
-- `unsafe-inline` on `script-src` — **ABSENT**. The source web policy in
-  `index.html` includes pinned script hashes instead of blanket inline-script permission.
+- `unsafe-inline` on `script-src` — **ABSENT in the primary source policies**.
+  The main HTML entry's meta policy includes a pinned SHA-256 script hash,
+  not blanket inline-script permission. This does not describe every HTML entry.
 
 ## Where the CSP is set
 
-There are two enforcement points:
+The following source inventory was rechecked on December 30, 2026 at
+`ce3240a0ed99d307cd58d23f07e3de876a9d3145`; the earlier runtime qualification
+gaps remain open.
 
-1. **Desktop (Tauri webview):** `src-tauri/tauri.conf.json` → `security.csp`.
-   Tauri injects this as the `Content-Security-Policy` HTTP header for the
-   built webview. This is the binding policy at runtime in the macOS app.
+1. **Desktop (Tauri webview):** [`src-tauri/tauri.conf.json`](../src-tauri/tauri.conf.json)
+   → `app.security.csp`. This is the desktop CSP configuration input;
+   the effective policy of a packaged webview was not inspected.
 
-2. **Web / dev preview:** `index.html` `<meta http-equiv="Content-Security-Policy">`.
-   Applies to the web/dev HTML source policy; builds may transform the origin list.
+2. **Main web / dev HTML entry:** [`index.html`](../index.html) declares a
+   `Content-Security-Policy` meta tag. Builds may transform its origin list.
    Its source policy differs from desktop on allowed origins and inline-script
-   hashes. Inline-script use is pinned by SHA-256 hash, not `'unsafe-inline'`.
+   hashes; the inline bootstrap is covered by a pinned SHA-256 script hash.
+
+3. **Auxiliary HTML entries:** [`live-channels.html`](../live-channels.html)
+   declares `script-src 'self' 'unsafe-inline'` in its own meta policy and
+   includes an inline theme bootstrap. [`settings.html`](../settings.html)
+   has an inline theme bootstrap but no CSP meta tag in its source.
+   The production HTML transform tests in
+   [`tests/csp-allowlist.test.mjs`](../tests/csp-allowlist.test.mjs)
+   check that both auxiliary entries retain their source meta policy
+   (including absence) in the tested web and desktop transform paths.
+
+These are source and transform observations, not evidence about the effective
+CSP headers or script execution of a deployed site, packaged app or auxiliary
+window. No policy change or removal qualification is established.
 
 ## Historical rationale for `unsafe-eval`
 

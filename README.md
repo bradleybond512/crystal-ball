@@ -177,7 +177,7 @@ Per [`docs/INSIGHTS_NOTIFICATIONS_PRESENTATION_PLAN.md`](docs/INSIGHTS_NOTIFICAT
 | `action-briefs.ts` + `reaction-playbooks.ts` | 10-category playbook library (severe weather, wildfire, oil/fuel shortage, food shortage, cyber campaign, banking outage, conflict escalation, travel disruption, grid outage, disease outbreak); 4-tier action briefs (monitor / prepare / act_now / shelter) with confidence-aware caps |
 | `presentation-export.ts` | Markdown / clipboard / share-sheet / Claude debug packet formatters for any `BriefingContent`; pure formatters, no DOM dependencies |
 
-Run `npm run test:insights`, `test:insights2`, `test:insights3` and `test:insights6` for the relevant suites.
+Run `npm run test:insights` and `test:insights6` for the relevant suites.
 
 ### Shortage & Commodity Forecasts (`src/services/shortage/`)
 
@@ -378,7 +378,10 @@ is not yet packaged Mac or live-feed acceptance.
 | Metric | Value | Source |
 |--------|-------|--------|
 | Panel catalog inventory | 409 full / 35 tech / 31 finance / 10 happy | Unique entries, including disabled, in `src/config/panels.ts` |
-| Full catalog enabled flags | 408 | Registry flags, not the curated first-run workspace or active panels |
+| Catalog enabled flags by variant | 408 full / 35 tech / 31 finance / 10 happy | Registry flags, not the curated first-run workspace or active panels |
+| Catalog disabled flags by variant | 1 full / 0 tech / 0 finance / 0 happy | Registry flags, not experimental status or measured runtime availability |
+| Fresh Full content selection | 14 | Static first-run content IDs in `CURATED_PANEL_IDS`; excludes the independent map, not runtime or existing-profile counts |
+| Root npm `test:*` script definitions | 278 | Named commands, including overlapping aliases, platform and update commands; not executed test cases |
 | God's Vision map layers | 78 | Full map-layer catalog flags, not every Cesium-specific layer |
 | Panel catalog variants | 4 | Configured panel catalogs |
 | MCP tools | 64 | `tools/mcp-server/tool-catalog.mjs` (10 categories) |
@@ -423,8 +426,6 @@ npm run test:intelligence      # algorithm intelligence stack
 npm run test:weather           # weather warning remediation
 npm run test:shortage          # shortage forecast models
 npm run test:insights          # Big Event Detector + Matrix
-npm run test:insights2         # What Changed Digest
-npm run test:insights3         # Action Briefs + Reaction Playbooks
 npm run test:insights6         # Presentation Export
 ```
 

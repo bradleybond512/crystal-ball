@@ -43,20 +43,47 @@ function literalBoolean(node, label) {
 
 export function derivePanelInventories(panelsSource) {
   const source = parseSource('panels.ts', panelsSource);
+  let fullCatalogIds;
   const panels = Object.fromEntries(variants.map(variant => {
     const name = `${variant.toUpperCase()}_PANELS`;
     const entries = staticProperties(uniqueDeclaration(source, name), name);
     assert.ok(entries.size, `${name} must not be empty`);
+    if (variant === 'full') fullCatalogIds = new Set(entries.keys());
     const enabled = [...entries.entries()].filter(([key, value]) => {
       const properties = staticProperties(value, `${name}.${key}`);
       return literalBoolean(properties.get('enabled'), `${name}.${key}.enabled`);
     }).length;
-    return [variant, { catalog: entries.size, defaultEnabled: enabled }];
+    return [variant, { catalog: entries.size, defaultEnabled: enabled, defaultDisabled: entries.size - enabled }];
   }));
   const layers = staticProperties(uniqueDeclaration(source, 'FULL_MAP_LAYERS'), 'FULL_MAP_LAYERS');
   assert.ok(layers.size, 'FULL_MAP_LAYERS must not be empty');
   for (const [key, value] of layers) literalBoolean(value, `FULL_MAP_LAYERS.${key}`);
-  return { panels, fullMapLayers: layers.size };
+  return { panels, fullMapLayers: layers.size, fullCatalogIds };
+}
+
+function deriveCuratedCount(curatedSource, fullCatalogIds) {
+  const source = parseSource('curated-workspace.ts', curatedSource);
+  const declaration = uniqueDeclaration(source, 'CURATED_PANEL_IDS');
+  const array = declaration && ts.isAsExpression(declaration) ? declaration.expression : declaration;
+  assert.ok(array && ts.isArrayLiteralExpression(array), 'CURATED_PANEL_IDS must be an array literal');
+  const ids = array.elements.map(element => {
+    assert.ok(ts.isStringLiteral(element), 'Curated content IDs must be literal');
+    return element.text;
+  });
+  assert.ok(ids.length, 'CURATED_PANEL_IDS must not be empty');
+  assert.equal(new Set(ids).size, ids.length, 'Curated content IDs must be unique');
+  assert.ok(!ids.includes('map'), 'Curated content IDs must exclude the independently configured map');
+  for (const id of ids) assert.ok(fullCatalogIds.has(id), `Curated content ID missing from Full catalog: ${id}`);
+  return ids.length;
+}
+
+function deriveRootTestScriptDefinitions(packageSource) {
+  const { scripts } = JSON.parse(packageSource);
+  assert.ok(scripts && typeof scripts === 'object' && !Array.isArray(scripts), 'Root package scripts must be an object');
+  const entries = Object.entries(scripts).filter(([name]) => name.startsWith('test:'));
+  assert.ok(entries.length && entries.every(([name, command]) => name.length > 'test:'.length
+    && typeof command === 'string' && command.trim().length > 0), 'Root test:* script definitions must be nonempty commands');
+  return entries.length;
 }
 
 export function deriveMcpCounts(catalog) {
@@ -115,9 +142,12 @@ function deriveDesktopFamilies(workflow) {
 }
 
 export function derivePublicMetrics(input) {
-  const { panels, fullMapLayers } = derivePanelInventories(input.panelsSource);
+  const { panels, fullMapLayers, fullCatalogIds } = derivePanelInventories(input.panelsSource);
   return {
-    schemaVersion: 1, panels, fullMapLayers,
+    schemaVersion: 1, panels,
+    freshFullContentPanels: deriveCuratedCount(input.curatedSource, fullCatalogIds),
+    rootTestScriptDefinitions: deriveRootTestScriptDefinitions(input.packageSource),
+    fullMapLayers,
     mcp: deriveMcpCounts(input.toolCatalog),
     locales: deriveLocaleCounts(input.i18nSource, input.localeFiles),
     keySlots: deriveKeySlots(input.rustSource),
@@ -136,6 +166,8 @@ const files = name => readdirSync(new URL(name, repoRoot), { withFileTypes: true
 export function readPublicMetricsInputs() {
   return {
     panelsSource: read('src/config/panels.ts'),
+    curatedSource: read('src/app/curated-workspace.ts'),
+    packageSource: read('package.json'),
     i18nSource: read('src/services/i18n.ts'),
     localeFiles: files('src/locales/'),
     rustSource: read('src-tauri/src/main.rs'),
@@ -152,11 +184,16 @@ export function renderMetricsJson(metrics) {
 
 export function renderMetricsBlock(metrics) {
   const catalogs = variants.map(name => `${metrics.panels[name].catalog} ${name}`).join(' / ');
+  const enabled = variants.map(name => `${metrics.panels[name].defaultEnabled} ${name}`).join(' / ');
+  const disabled = variants.map(name => `${metrics.panels[name].defaultDisabled} ${name}`).join(' / ');
   return [
     '| Metric | Value | Source |',
     '|--------|-------|--------|',
     `| Panel catalog inventory | ${catalogs} | Unique entries, including disabled, in \`src/config/panels.ts\` |`,
-    `| Full catalog enabled flags | ${metrics.panels.full.defaultEnabled} | Registry flags, not the curated first-run workspace or active panels |`,
+    `| Catalog enabled flags by variant | ${enabled} | Registry flags, not the curated first-run workspace or active panels |`,
+    `| Catalog disabled flags by variant | ${disabled} | Registry flags, not experimental status or measured runtime availability |`,
+    `| Fresh Full content selection | ${metrics.freshFullContentPanels} | Static first-run content IDs in \`CURATED_PANEL_IDS\`; excludes the independent map, not runtime or existing-profile counts |`,
+    `| Root npm \`test:*\` script definitions | ${metrics.rootTestScriptDefinitions} | Named commands, including overlapping aliases, platform and update commands; not executed test cases |`,
     `| God's Vision map layers | ${metrics.fullMapLayers} | Full map-layer catalog flags, not every Cesium-specific layer |`,
     `| Panel catalog variants | ${metrics.variants} | Configured panel catalogs |`,
     `| MCP tools | ${metrics.mcp.total} | \`tools/mcp-server/tool-catalog.mjs\` (${metrics.mcp.categories} categories) |`,

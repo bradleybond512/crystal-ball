@@ -87,10 +87,13 @@ Crystal Ball ships four product variants from one codebase. The variant is chose
 | `finance` | Markets, forex, bonds, commodities, crypto, central banks | `npm run desktop:build:finance` |
 | `happy` | Positive news, progress, science, conservation | `VITE_VARIANT=happy npm run dev` |
 
-The [generated source inventory](../README.md#by-the-numbers) lists the panel catalogs and default-enabled
-entries by variant. These are catalog sizes, not
-counts of working feeds. `SITE_VARIANT` is the internal constant; the environment
-variable is `VITE_VARIANT`. See the [release guide](RELEASE_PACKAGING.md) for the
+The [generated source inventory](../README.md#by-the-numbers) lists the panel catalogs and
+default-enabled and default-disabled registry flags by variant, separately from
+the fresh Full content selection. These are catalog sizes, not
+counts of working feeds. Fresh Full content excludes the independent map and
+does not measure active panels or existing profiles. Root npm test script
+definitions are named commands, not executed test cases. `SITE_VARIANT` is the
+internal constant; the environment variable is `VITE_VARIANT`. See the [release guide](RELEASE_PACKAGING.md) for the
 Draft #1811 integration dependency, native identity safeguards and packaged
 acceptance requirements before distributing tech/finance builds.
 

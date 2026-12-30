@@ -3,21 +3,27 @@
   "panels": {
     "full": {
       "catalog": 409,
-      "defaultEnabled": 408
+      "defaultEnabled": 408,
+      "defaultDisabled": 1
     },
     "tech": {
       "catalog": 35,
-      "defaultEnabled": 35
+      "defaultEnabled": 35,
+      "defaultDisabled": 0
     },
     "finance": {
       "catalog": 31,
-      "defaultEnabled": 31
+      "defaultEnabled": 31,
+      "defaultDisabled": 0
     },
     "happy": {
       "catalog": 10,
-      "defaultEnabled": 10
+      "defaultEnabled": 10,
+      "defaultDisabled": 0
     }
   },
+  "freshFullContentPanels": 14,
+  "rootTestScriptDefinitions": 278,
   "fullMapLayers": 78,
   "mcp": {
     "total": 64,

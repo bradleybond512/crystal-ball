@@ -502,3 +502,57 @@ passed. Use the existing task tracker and signed-candidate acceptance group;
 this is not a new claim or closure. Recheck actual artifact and source identity
 after main moves. No deployment, installation, release, new provider/panel,
 collection, or High Assurance design is authorized by this checkpoint.
+
+## Evidence checkpoint: December 30, 2026 (06:50 UTC) — selected test counts
+
+P0 #2 remains open. [PR #2313](https://github.com/bradleybond512/crystal-ball/pull/2313)
+distinguishes configured catalog flags, curated content selection and named
+`test:*` script definitions. The 278 definitions in the generated source
+inventory at this revision are not executed tests, unique test coverage,
+active panels or live availability.
+
+To establish narrow empirical repeatability, ran exactly three existing
+generic source-check commands twice each against clean, unchanged main
+`e98b4c835fca4333ac251f85b98de04ab368d14a` (tree
+`f66f40b839b9f7ed02ac8f100a788967334d90d8`), before adding this note.
+Environment: Node v22.23.1, npm 10.9.8, macOS 27.0
+(`darwin/arm64`), existing local dependencies; no
+installation or native application run. Root `package-lock.json` SHA-256
+`d52134449e11f4f955c414d8b39fa81dab3182a0567e59bc39f5397b5803ddf3` was
+unchanged before and after. This lock identity is not independent verification
+of installed dependency bytes. The exact three commands below use the fixed
+test files declared in `package.json`. Each execution was a fresh subprocess
+with its own isolated temporary home/config/cache and a bounded output and
+120-second timeout; npm lifecycle scripts and online dependency operations
+were disabled. No personal profile, live feeds, provider credentials or
+operational data were used.
+
+The existing [complete TAP parser](../../scripts/dependency-test-runner.mjs)
+(`parseTestCounts`) validated each successful exit's full positive TAP
+summary without bailouts, truncation, failures, cancellations, skips or
+todos. All six processes exited zero, with no stderr bytes, signal or output
+overflow. The seven counters below are **tests / suites / pass / fail /
+cancelled / skipped / todo**, in that order. Times are UTC on December 30.
+
+| Round | Exact command | Start–end (UTC) | Exit | TAP counters | Raw stdout SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `npm --ignore-scripts run test:public-metrics` | 06:50:05.956–06:50:06.583 | 0 | 14 / 0 / 14 / 0 / 0 / 0 / 0 | `2c06739503e0beb69fbcee520f59153fdf7e0f18a84d5d64c03e3945453c6459` |
+| 1 | `npm --ignore-scripts run test:notice-attribution` | 06:50:06.585–06:50:06.924 | 0 | 2 / 0 / 2 / 0 / 0 / 0 / 0 | `1c36ae47cc4e3601ade68b80309ba23fe739c66c884e4511f400a753a6d14b5e` |
+| 1 | `npm --ignore-scripts run test:release-doc-sync` | 06:50:06.926–06:50:07.325 | 0 | 33 / 0 / 33 / 0 / 0 / 0 / 0 | `1b9ab3d48ce317f1bdf5f33589244b876bc149c4eb059ff33cc0a282a00071f6` |
+| 2 | `npm --ignore-scripts run test:public-metrics` | 06:50:07.326–06:50:07.920 | 0 | 14 / 0 / 14 / 0 / 0 / 0 / 0 | `b546f9ffbb43eb0b72e2485ff634110f9de24283cf63287fda3df27c75efeb30` |
+| 2 | `npm --ignore-scripts run test:notice-attribution` | 06:50:07.921–06:50:08.247 | 0 | 2 / 0 / 2 / 0 / 0 / 0 / 0 | `62bffb7a8cf86f0096a16ec49fbd6dd0671abe9c7f4d7ff1a5722d0f9b375ac7` |
+| 2 | `npm --ignore-scripts run test:release-doc-sync` | 06:50:08.248–06:50:08.614 | 0 | 33 / 0 / 33 / 0 / 0 / 0 / 0 | `24562d501f1b9f29f6bbd1fce290c44ec369fefbf42e09b19e00ff2ecd7b3f98` |
+
+Each pair had exactly equal parsed counter objects: 14 passing public-metrics
+tests, two passing notice-attribution tests, and 33 passing release-doc-sync
+tests. The stdout hashes identify the six captured byte streams; their differing
+timing output is not expected to be byte-identical between executions. Raw
+outputs were captured in a temporary local directory, not committed or retained
+as a public artifact; the hashes are trace identifiers and cannot independently
+verify the original bytes without those outputs. This checkpoint records the
+observations, not an ongoing CI measurement. The commands and identities make
+the check reproducible, but only the executed commands and recorded revision
+are evidenced. No broad or deduplicated total is asserted. The full generated
+per-suite test-count inventory, actual deployed website claims, active-panel
+and live/experimental availability remain unverified. No release, install,
+signing, deployment or acceptance status change follows from this evidence.

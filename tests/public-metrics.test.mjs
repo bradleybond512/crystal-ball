@@ -47,6 +47,8 @@ test('derives explicitly qualified inventory without counting comments or disabl
   });
   assert.doesNotMatch(renderMetricsJson(result), /A_KEY|B_KEY/);
   assert.match(renderMetricsBlock(result), /catalog/i);
+  assert.match(renderMetricsBlock(result), /Full variant map-layer flags \| 2 \| Non-mobile defaults, including disabled flags/);
+  assert.doesNotMatch(renderMetricsBlock(result), /God's Vision map layers/);
   assert.match(renderMetricsBlock(result), /supported interface languages/i);
   assert.match(renderMetricsBlock(result), /Catalog enabled flags by variant.*1 full \/ 1 tech \/ 1 finance \/ 1 happy/);
   assert.match(renderMetricsBlock(result), /Catalog disabled flags by variant.*1 full \/ 1 tech \/ 0 finance \/ 0 happy/);
@@ -185,6 +187,8 @@ function publicDoc(name) {
 test('operator manual links catalog and MCP counts to canonical source inventory', () => {
   const manual = publicDoc('USER_MANUAL.md');
   assert.equal(manual.split(inventoryLink).length - 1, 2);
+  assert.ok(manual.includes('[Full variant map-layer flags](../README.md#by-the-numbers)'));
+  assert.doesNotMatch(manual, /full map catalog has \d+ flags|larger layer set/);
   assert.doesNotMatch(manual, /The source catalogs contain \d+ unique full entries/);
   assert.doesNotMatch(manual, /canonical registry has \d+ tools across \d+/);
   assert.doesNotMatch(manual, /direct access to every\s+feed/);

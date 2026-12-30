@@ -212,7 +212,7 @@ back to a valid style rather than getting stuck.
 
 The map carries 50+ toggleable overlays — conflicts, infrastructure, flights, vessels,
 earthquakes, fires, weather radar, grid status, submarine cables, satellites, and more.
-Toggle them from the layer controls. (The 3D globe has its own, larger layer set — see
+Toggle them from the layer controls. (The 3D globe has its own layer set — see
 [§5](#5-gods-vision--the-3d-globe).)
 
 ---
@@ -223,11 +223,10 @@ Press **`G`** (or use the sidebar) to enter the full-viewport Cesium 3D globe. `
 
 ### Layers
 
-**Configurable geospatial layers** — the full map catalog has 78 flags; Cesium also
-has its own layer registry. These include military bases, nuclear facilities, earthquakes, active
-conflicts, airstrikes, cyclones, fires, vessels, flights, cyber threats, submarine
-cables, ports, satellites, ISS, weather radar, lightning, GPS jamming, trade routes, the
-day/night terminator, and more. 32 are on by default; toggle the rest from the layer bar.
+Use the globe’s layer bar to choose overlays. Cesium has its own layer registry.
+The [Full variant map-layer flags](../README.md#by-the-numbers) count includes
+both enabled and disabled settings in the non-mobile defaults. It does not
+describe which overlays are available or enabled on the globe.
 
 ### Read the HUD
 

@@ -410,7 +410,7 @@ is not yet packaged Mac or live-feed acceptance.
 | Catalog disabled flags by variant | 1 full / 0 tech / 0 finance / 0 happy | Registry flags, not experimental status or measured runtime availability |
 | Fresh Full content selection | 14 | Static first-run content IDs in `CURATED_PANEL_IDS`; excludes the independent map, not runtime or existing-profile counts |
 | Root npm `test:*` script definitions | 278 | Named commands, including overlapping aliases, platform and update commands; not executed test cases |
-| God's Vision map layers | 78 | Full map-layer catalog flags, not every Cesium-specific layer |
+| Full variant map-layer flags | 78 | Non-mobile defaults, including disabled flags |
 | Panel catalog variants | 4 | Configured panel catalogs |
 | MCP tools | 64 | `tools/mcp-server/tool-catalog.mjs` (10 categories) |
 | MCP read-only tools | 54 | Canonical read-only tool annotations |

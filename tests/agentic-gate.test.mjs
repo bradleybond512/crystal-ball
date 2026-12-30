@@ -306,3 +306,27 @@ test('docs:check prefers explicit API and secret key counts over the All fallbac
     ], text);
   }
 });
+
+for (const label of ['Full variant map-layer flags', "God's Vision map layers"]) {
+  test(`docs:check keeps ${label} drift fatal under changelog advisory`, () => {
+    const fixtureRoot = buildDocsFixture();
+    mkdirSync(join(fixtureRoot, 'src', 'config'), { recursive: true });
+    writeFileSync(join(fixtureRoot, 'src', 'config', 'panels.ts'), `
+const FULL_MAP_LAYERS = {
+  bases: true,
+  fires: false,
+};
+const FULL_MOBILE_MAP_LAYERS = {
+  bases: true,
+};
+`);
+    for (const count of [2, 1]) {
+      writeFileSync(join(fixtureRoot, 'README.md'), `| ${label} | ${count} |\n`);
+      const { code, json } = docsCheck({ fixtureRoot, flags: ['--changelog-advisory'] });
+      assert.equal(code, count === 2 ? 0 : 1);
+      assert.deepEqual(json.issues, count === 2 ? [] : ['README says 1 map layers, code has 2']);
+      assert.equal(json.advisoryIssues.length, 1);
+      assert.match(json.advisoryIssues[0], /PR #123 not in CHANGELOG/);
+    }
+  });
+}

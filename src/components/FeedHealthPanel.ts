@@ -97,7 +97,7 @@ export class FeedHealthPanel extends Panel {
 
   private refreshNow(): void {
     const dfSnapshots = collectDataFreshnessSnapshots(FEED_CATALOG);
-    this.snapshots = { ...this.snapshots, ...dfSnapshots };
+    this.snapshots = mergeFeedSnapshotsByAttempt(this.snapshots, dfSnapshots);
     this.render();
     void this.fetchSidecarHealth();
   }

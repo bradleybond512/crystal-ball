@@ -77,25 +77,45 @@ bundle-ID check alone is not notarization evidence. See [release packaging](RELE
 
 ### Variants
 
-Crystal Ball ships four product variants from one codebase. The variant is chosen at
-**build time** (not switchable at runtime):
+The current source defines four web variants and three configured desktop build
+identities. `VITE_VARIANT` selects the frontend at build time; `SITE_VARIANT` is
+its internal constant. The Full frontend also initializes its presentation's
+variant marker from a saved preference or hostname where applicable; this does
+not change the native app identity. The [web variant configuration](../src/config/variant.ts)
+and [desktop release allowlist](../scripts/release-metadata.mjs) are separate.
 
-| Variant | Focus | Build |
-|---|---|---|
-| `full` | Geopolitics, conflict, cyber, infrastructure, disasters, markets | `npm run desktop:build:full` |
-| `tech` | AI, startups, cloud, service health, dev ecosystems | `npm run desktop:build:tech` |
-| `finance` | Markets, forex, bonds, commodities, crypto, central banks | `npm run desktop:build:finance` |
-| `happy` | Positive news, progress, science, conservation | `VITE_VARIANT=happy npm run dev` |
+| Variant | Focus | Configured desktop identity | Existing local command |
+|---|---|---|---|
+| `full` | Geopolitics, conflict, cyber, infrastructure, disasters, markets | Crystal Ball (flagship) | `npm run desktop:build:full` |
+| `tech` | AI, startups, cloud, service health, dev ecosystems | Tech Monitor | `npm run desktop:build:tech` |
+| `finance` | Markets, forex, bonds, commodities, crypto, central banks | Finance Monitor | `npm run desktop:build:finance` |
+| `happy` | Positive news, progress, science, conservation | Web only; no configured desktop identity | `VITE_VARIANT=happy npm run dev` |
+
+These are source definitions and existing commands, not a list of verified
+packaged releases. The [desktop build workflow](../.github/workflows/build-desktop.yml)
+accepts Full, Tech and Finance. The Full local build command can install and
+relaunch the app outside CI as noted above; follow the packaging guide for
+separate build and installation steps.
 
 The [generated source inventory](../README.md#by-the-numbers) lists the panel catalogs and
 default-enabled and default-disabled registry flags by variant, separately from
 the fresh Full content selection. These are catalog sizes, not
 counts of working feeds. Fresh Full content excludes the independent map and
 does not measure active panels or existing profiles. Root npm test script
-definitions are named commands, not executed test cases. `SITE_VARIANT` is the
-internal constant; the environment variable is `VITE_VARIANT`. See the [release guide](RELEASE_PACKAGING.md) for the
-Draft #1811 integration dependency, native identity safeguards and packaged
-acceptance requirements before distributing tech/finance builds.
+definitions are named commands, not executed test cases.
+
+[PR #1811](https://github.com/bradleybond512/crystal-ball/pull/1811) integrated
+separate Tech and Finance native identities. See [variant-aware outputs](RELEASE_PACKAGING.md#variant-aware-outputs)
+for native identity safeguards and [packaged acceptance requirements](RELEASE_PACKAGING.md#profiles-shared-storage-and-packaged-acceptance).
+The [Variant E2E workflow](../.github/workflows/variant-e2e.yml) runs browser
+identity tests for all four variants; [run 52683370681](https://github.com/bradleybond512/crystal-ball/actions/runs/52683370681)
+passed all four identity jobs on main `7659a3c3e64df8880697c90dc74556bec5b4dce2`.
+That is not full workflow parity or native acceptance. The dated
+[2.25.148 build-only diagnostic](releases/2.25.148-readiness.md#full-build-only-diagnostic-checkpoint-december-30-2026-0031-utc)
+covers Full only; it neither establishes Tech or Finance packaged acceptance
+nor promotes a public release. The latest public release at that checkpoint
+was v2.25.147. Variant support tiers, retain/pause decisions and shared-runtime
+acceptance remain open in the [public trust roadmap](plans/2026-12-27-public-trust-and-release.md#11-decide-the-variant-strategy).
 
 The [civilian retrospective reliability scorecard](validation/CIVILIAN_RELIABILITY_SCORECARD.md) identifies what empirical evidence is unavailable and why regression tests do not establish actual accuracy, warning receipt or uptime.
 

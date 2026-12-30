@@ -22,7 +22,7 @@ These supported arguments do not change their experimental product status.
 ## Platform support (source inventory)
 
 This source inventory was checked against commit
-`425a1e48faac0f651e7e11a0f345ee73b774f971`; recheck the linked source paths as
+`0ce26281fdb3bbba12c6fa02bf723c9b3c841dd8`; recheck the linked source paths as
 the code changes. No packaged runtime behavior, including macOS, was verified
 by this inventory. macOS is the primary platform; Windows and Linux remain
 experimental. **Not verified** means packaged runtime evidence is missing, not
@@ -32,11 +32,11 @@ explicitly returns an unsupported outcome.
 | Capability | macOS (primary) | Windows (experimental) | Linux (experimental) | Source and evidence boundary |
 | --- | --- | --- | --- | --- |
 | Install packages | Apple Silicon and Intel; app/DMG targets | x64 NSIS/MSI targets | x64 and ARM64 AppImage targets | [Build matrix](../.github/workflows/build-desktop.yml#L113-L139); the [clean-machine checklist](#release-checklist-clean-machine) still applies to each offered artifact. |
-| Automatic updates | Full app only; native staging/apply paths | Full-app version check can direct to browser; automatic apply unsupported | Same as Windows | [Native staging](../src-tauri/src/main.rs#L2308-L2330) and [apply](../src-tauri/src/main.rs#L2630-L2642); Tech/Finance automatic channels are unavailable. Actual upgrades, signer continuity and rollback require separate verification. |
-| Credential storage | Native Apple keyring backend configured; encrypted shadow copy uses a machine-derived key | Native Windows keyring backend configured; no macOS shadow recovery | Native Linux persistent keyring backend configured; no macOS shadow recovery | [Keyring configuration](../src-tauri/Cargo.toml#L18), [shadow implementation](../src-tauri/src/main.rs#L790-L858); no hardware-backed protection claim. Backend availability, permission prompts and persistence require packaged verification. |
-| Native notifications and iMessage | Native notification handoff to macOS can be rate-limited; iMessage integration exists | Native notification command unsupported; iMessage unavailable | Same as Windows | [Native command and platform branches](../src-tauri/src/main.rs#L1843-L1891); handoff does not prove a notification was displayed. This row does not describe in-app or browser notices. |
+| Automatic updates | Full app only; native staging/apply paths | Full-app version check can direct to browser; automatic apply unsupported | Same as Windows | [Native staging](../src-tauri/src/main.rs#L2317-L2336) and [apply](../src-tauri/src/main.rs#L2639-L2650); Tech/Finance automatic channels are unavailable. Actual upgrades, signer continuity and rollback require separate verification. |
+| Credential storage | Native Apple keyring backend configured; encrypted shadow copy uses a machine-derived key | Native Windows keyring backend configured; no macOS shadow recovery | Direct Linux Secret Service adapter configured for encrypted sessions; no macOS shadow recovery | [Platform dependencies](../src-tauri/Cargo.toml#L27-L36), [Linux adapter](../src-tauri/src/credential_store.rs#L1-L6) and its [encrypted connection](../src-tauri/src/credential_store.rs#L72-L75), [shadow implementation](../src-tauri/src/main.rs#L790-L865); no hardware-backed protection claim. Backend availability, permission prompts and persistence require packaged verification. |
+| Native notifications and iMessage | Native notification handoff to macOS can be rate-limited; iMessage integration exists | Native notification command unsupported; iMessage unavailable | Same as Windows | [Native command and platform branches](../src-tauri/src/main.rs#L1857-L1900); handoff does not prove a notification was displayed. This row does not describe in-app or browser notices. |
 | Current location | Native request path; permission and availability dependent | Native request unsupported | Native request unsupported | [Native location command](../src-tauri/src/current_location_native.rs#L12-L33) and [native request](../src/services/location.ts#L139-L147) and [desktop/browser selection](../src/services/location.ts#L180-L182); the desktop service selects native and returns its response or error, without retrying through the browser. |
-| Node.js sidecar | Bundled Node runtime expected in non-debug builds | Bundled Node runtime expected in non-debug builds, with Windows resource-layout handling | Bundled Node runtime expected in non-debug builds | [Native runtime resolution](../src-tauri/src/main.rs#L4041-L4102); non-debug builds do not fall back to system Node. Startup, health and recovery are not established for a particular artifact by these paths. |
+| Node.js sidecar | Bundled Node runtime expected in non-debug builds | Bundled Node runtime expected in non-debug builds, with Windows resource-layout handling | Bundled Node runtime expected in non-debug builds | [Native runtime resolution](../src-tauri/src/main.rs#L4049-L4111); non-debug builds do not fall back to system Node. Startup, health and recovery are not established for a particular artifact by these paths. |
 | MCP companion | Separately installed; [documented macOS workflow](AGENT_ACCESS.md#requirements) requires the desktop app | Companion integration not verified | Companion integration not verified | [Runtime file discovery](../tools/mcp-server/sidecar-client.mjs#L5-L15) defaults to the Mac app's published runtime files; no equivalent non-Mac support claim. |
 | Globe | Shared Cesium/WebGL source path | Shared source path; packaged performance and compatibility not verified | Shared source path; packaged performance and compatibility not verified | [Globe initialization](../src/components/GodsVisionView.ts#L145-L165) logs initialization failures and tears down the view. Build success does not prove rendering, interaction or GPU/WebView support on any particular machine. |
 
@@ -49,10 +49,10 @@ Record the source commit, version, variant, OS and architecture, artifact filena
 checksum, and observed result for each offered package. CI is not a substitute
 for that record:
 
-- The Windows build's [installer existence check](../.github/workflows/build-desktop.yml#L362-L366)
+- The Windows build's [installer existence check](../.github/workflows/build-desktop.yml#L368-L377)
   requires at least one NSIS or MSI artifact. It is not installation or
   startup evidence.
-- The Linux [AppImage smoke step](../.github/workflows/build-desktop.yml#L368-L396)
+- The Linux [AppImage smoke step](../.github/workflows/build-desktop.yml#L379-L407)
   launches under Xvfb, attempts a screenshot, and checks process survival after
   a short wait. That is not a complete rendering or feature test, nor does it
   establish behavior on another Linux distribution or desktop session. Retain
@@ -61,7 +61,10 @@ for that record:
   launch, update/rollback, credential prompts and native interaction checks.
 
 See the [2.25.148 release readiness ledger](releases/2.25.148-readiness.md) for
-that candidate's hold and unresolved acceptance. The per-artifact record must distinguish
+that candidate's hold and unresolved acceptance. Its [December 30 Full build-only
+diagnostic checkpoint](releases/2.25.148-readiness.md#full-build-only-diagnostic-checkpoint-december-30-2026-0031-utc)
+records five successful platform build jobs at its identified source commit, not
+acceptance of published or installed packages. The per-artifact record must distinguish
 not run, failed and passed for installation/startup, sidecar readiness/recovery,
 credential storage, the applicable update and native notification/location paths,
 MCP companion setup, and globe rendering/interaction. Do not describe an artifact

@@ -9,10 +9,18 @@ import {
 
 const fixture = {
   panelsSource: `const FULL_PANELS = { a: { enabled: true }, 'b': { enabled: false } };
-const TECH_PANELS = { c: { enabled: true } };
+const TECH_PANELS = { c: { enabled: true }, f: { enabled: false } };
 const FINANCE_PANELS = { d: { enabled: true } };
 const HAPPY_PANELS = { e: { enabled: true } };
 const FULL_MAP_LAYERS = { a: true, b: false /* comment: true */ };`,
+  curatedSource: "export const CURATED_PANEL_IDS = ['a'] as const;",
+  packageSource: JSON.stringify({ scripts: {
+    'test:one': 'node --test one.test.mjs',
+    'test:alias': 'npm run test:one',
+    'test:visual:update': 'playwright test --update-snapshots',
+    test: 'npm run test:one',
+    'lint:test': 'node lint-tests.mjs',
+  } }),
   i18nSource: "const SUPPORTED_LANGUAGES = ['en', 'de'] as const;",
   localeFiles: ['cs.json', 'de.json', 'en.json'],
   rustSource: 'const SUPPORTED_SECRET_KEYS: [&str; 2] = ["A_KEY", "B_KEY"];',
@@ -29,7 +37,9 @@ test('derives explicitly qualified inventory without counting comments or disabl
   const result = derivePublicMetrics(fixture);
   assert.deepEqual(result, {
     schemaVersion: 1,
-    panels: { full: { catalog: 2, defaultEnabled: 1 }, tech: { catalog: 1, defaultEnabled: 1 }, finance: { catalog: 1, defaultEnabled: 1 }, happy: { catalog: 1, defaultEnabled: 1 } },
+    panels: { full: { catalog: 2, defaultEnabled: 1, defaultDisabled: 1 }, tech: { catalog: 2, defaultEnabled: 1, defaultDisabled: 1 }, finance: { catalog: 1, defaultEnabled: 1, defaultDisabled: 0 }, happy: { catalog: 1, defaultEnabled: 1, defaultDisabled: 0 } },
+    freshFullContentPanels: 1,
+    rootTestScriptDefinitions: 3,
     fullMapLayers: 2,
     mcp: { total: 2, read: 1, analystAdditional: 1, categories: 2 },
     locales: { supportedCount: 2, fileCount: 3 },
@@ -38,6 +48,10 @@ test('derives explicitly qualified inventory without counting comments or disabl
   assert.doesNotMatch(renderMetricsJson(result), /A_KEY|B_KEY/);
   assert.match(renderMetricsBlock(result), /catalog/i);
   assert.match(renderMetricsBlock(result), /supported interface languages/i);
+  assert.match(renderMetricsBlock(result), /Catalog enabled flags by variant.*1 full \/ 1 tech \/ 1 finance \/ 1 happy/);
+  assert.match(renderMetricsBlock(result), /Catalog disabled flags by variant.*1 full \/ 1 tech \/ 0 finance \/ 0 happy/);
+  assert.match(renderMetricsBlock(result), /Fresh Full content selection.*\| 1 \|.*map.*not.*runtime/i);
+  assert.match(renderMetricsBlock(result), /Root npm .*test:\*.*script definitions.*\| 3 \|.*not executed test cases/i);
 });
 
 test('rejects duplicate, spread, computed, missing or ambiguous catalogs and invalid enabled flags', () => {
@@ -54,6 +68,38 @@ test('rejects duplicate, spread, computed, missing or ambiguous catalogs and inv
   }
   assert.throws(() => derivePublicMetrics({ ...fixture, panelsSource: fixture.panelsSource.replace('FULL_PANELS', 'UNKNOWN') }));
   assert.throws(() => derivePublicMetrics({ ...fixture, panelsSource: fixture.panelsSource + '\nconst FULL_PANELS = {};' }));
+});
+
+test('curated Full selection is distinct from registry flags and only accepts static unique Full members', () => {
+  const curatedSource = "export const CURATED_PANEL_IDS = ['a', /* not an ID: 'ghost' */ 'b'] as const;";
+  const metrics = derivePublicMetrics({ ...fixture, curatedSource });
+  assert.equal(metrics.freshFullContentPanels, 2, 'a registry-disabled entry may be selected by the fresh seed');
+  assert.equal(metrics.panels.full.defaultEnabled, 1, 'registry flags are not rewritten by the seed');
+  for (const invalid of [
+    "const CURATED_PANEL_IDS = ['a', 'a'] as const;",
+    "const CURATED_PANEL_IDS = ['c'] as const;", // exists only in Tech
+    "const CURATED_PANEL_IDS = [a] as const;", // dynamic identifier matching a real ID
+    "const CURATED_PANEL_IDS = ['a', dynamic] as const;",
+    "const CURATED_PANEL_IDS = ['a', ...other] as const;",
+    "const CURATED_PANEL_IDS = [] as const;",
+    "const CURATED_PANEL_IDS = new Set(['a']);",
+    "const OTHER_IDS = ['a'] as const;",
+    "const CURATED_PANEL_IDS = ['a']; const CURATED_PANEL_IDS = ['b'];",
+  ]) assert.throws(() => derivePublicMetrics({ ...fixture, curatedSource: invalid }));
+  const panelsSource = fixture.panelsSource.replace("'b': { enabled: false }", "'b': { enabled: false }, map: { enabled: true }");
+  assert.throws(() => derivePublicMetrics({
+    ...fixture, panelsSource, curatedSource: "const CURATED_PANEL_IDS = ['a', 'map'] as const;",
+  }), /map/i, 'map is excluded even when it exists in the Full catalog');
+});
+
+test('test script definitions count names, including aliases and updates, not executed cases', () => {
+  const metrics = derivePublicMetrics(fixture);
+  assert.equal(metrics.rootTestScriptDefinitions, 3);
+  const packageSource = JSON.stringify({ scripts: { ...JSON.parse(fixture.packageSource).scripts, 'test:another': 'npm run test:alias' } });
+  assert.equal(derivePublicMetrics({ ...fixture, packageSource }).rootTestScriptDefinitions, 4);
+  for (const invalid of ['{}', '{"scripts":[]}', '{"scripts":{"build":"vite build"}}', '{"scripts":{"test:one":" "}}', 'not JSON']) {
+    assert.throws(() => derivePublicMetrics({ ...fixture, packageSource: invalid }));
+  }
 });
 
 test('commented-out desktop targets do not inflate build families', () => {
@@ -103,6 +149,8 @@ test('real source changes invalidate both generated surfaces, including profile 
     { localeFiles: [...fixture.localeFiles, 'it.json'] },
     { i18nSource: fixture.i18nSource.replace("'de'", "'de', 'cs'") },
     { workflowFiles: [...fixture.workflowFiles, 'another.yml'] },
+    { curatedSource: "const CURATED_PANEL_IDS = ['a', 'b'] as const;" },
+    { packageSource: JSON.stringify({ scripts: { ...JSON.parse(fixture.packageSource).scripts, 'test:another': 'npm run test:one' } }) },
   ];
   for (const input of changes) {
     const metrics = derivePublicMetrics({ ...fixture, ...input });
@@ -120,6 +168,14 @@ test('real checkout snapshot and README match canonical source inventory', () =>
   assert.ok(readme.includes('| `Cmd+' + String.fromCodePoint(92) + '` | Toggle sidebar |'));
 });
 
+test('all documented literal root test script names in README exist in package.json', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const documented = [...new Set(readme.match(/\btest:[A-Za-z0-9][A-Za-z0-9:_-]*/g) ?? [])];
+  assert.ok(documented.length > 0, 'retain the documented suite entry points');
+  assert.deepEqual(documented.filter(name => !Object.hasOwn(scripts, name)), []);
+});
+
 const inventoryLink = '[generated source inventory](../README.md#by-the-numbers)';
 
 function publicDoc(name) {
@@ -133,7 +189,17 @@ test('operator manual links catalog and MCP counts to canonical source inventory
   assert.doesNotMatch(manual, /canonical registry has \d+ tools across \d+/);
   assert.doesNotMatch(manual, /direct access to every\s+feed/);
   assert.match(manual, /catalog sizes, not\s+counts of working feeds/);
+  assert.match(manual, /default-enabled and default-disabled registry flags/);
+  assert.match(manual, /Fresh Full content excludes the independent map/);
+  assert.match(manual, /named commands, not executed test cases/);
   assert.match(manual, /read-only profile by default/);
+});
+
+test('marketing claims link canonical inventory with separate source-only scopes', () => {
+  const claims = readFileSync(new URL('../marketing-site/CLAIMS.md', import.meta.url), 'utf8');
+  assert.ok(claims.includes('[`config/public-metrics.json`](../config/public-metrics.json)'));
+  assert.match(claims, /fresh Full content selection is separately generated and excludes the independent map/);
+  assert.match(claims, /not an executed test count or a runtime acceptance claim/);
 });
 
 test('agent and pipeline docs link inventory without repeating mutable tool counts', () => {

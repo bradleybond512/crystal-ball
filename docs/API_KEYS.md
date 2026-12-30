@@ -12,13 +12,18 @@ in both the desktop and web builds.
 
 ## Where keys are stored
 
-- **Desktop (Tauri)** — keys live in the macOS Keychain under service name
-  `crystal-ball`. The renderer never sees them; they're injected into the Node.js
-  sidecar at startup and proxied through a bearer-authenticated localhost port.
-- **Web (browser)** — keys live in a passphrase-encrypted vault in IndexedDB.
-  AES-GCM-256 over PBKDF2-SHA-256 (600,000 iterations); ciphertext only, derived
-  key + plaintext map held in module closure for the duration of the session.
-  Auto-locks after 15 min of the tab being hidden.
+- **Desktop (Tauri)** — Crystal Ball stores its vault in the OS credential store
+  under the service name `crystal-ball`. On macOS, it tries to save an encrypted,
+  machine-bound recovery copy for Keychain timeouts. When loading saved settings,
+  the renderer can see which keys are set. It receives non-empty values only for
+  [allowlisted settings and client credentials](DESKTOP_CONFIGURATION.md#renderer-readable-inventory).
+  The native app supplies the Node.js sidecar with credentials at launch and
+  sends later updates directly to the running sidecar.
+- **Web (browser)** — the browser stores keys in a passphrase-encrypted IndexedDB
+  vault (AES-256-GCM, PBKDF2-SHA-256 with 600,000 iterations). While the vault
+  is unlocked, the derived key and decrypted values are available in memory.
+  If the tab stays hidden for at least 15 minutes, the vault locks when the tab
+  becomes visible again. No timer clears those values while the tab stays hidden.
 
 ## Quick Start — Essential Free Keys
 
@@ -226,6 +231,6 @@ These data sources are free and require no registration:
 2. Click the **gear icon** (Settings)
 3. Navigate to **API Keys**
 4. Paste your key into the corresponding field
-5. Keys are stored in your macOS keychain (`crystal-ball` service)
+5. See [where keys are stored](#where-keys-are-stored) for desktop and browser details.
 
 Keys take effect immediately — no restart required for most features.

@@ -2,9 +2,9 @@
 
 **The world, in focus.**
 
-A private intelligence desk for your Mac. Live signals from around the globe, explained in plain language.
-
-Live global signals, explained. Private by design. Free on Mac.
+A free, Mac-first information desk for people who want to review changing conditions,
+check available evidence, and understand what the app has recorded. Local storage
+and optional on-device processing help keep work on your Mac where supported.
 
 Local storage and outbound data paths vary by feature. Enabled providers, cloud AI,
 telemetry, exports and connected agents can carry data outside the device. See
@@ -24,7 +24,35 @@ CI build targets do not establish feature parity or packaged runtime acceptance.
 
 <a href="https://crystal-ball-observatory.bradleybond512.chatgpt.site/"><strong>🌐 Website</strong></a> | <a href="https://github.com/bradleybond512/crystal-ball/releases/latest"><strong>Download Latest Release</strong></a> | <a href="https://bradleybond512.github.io/crystal-ball/"><strong>Try Web Version</strong></a> | <a href="docs/USER_MANUAL.md"><strong>📖 Operator Manual</strong></a> | <a href="https://github.com/sponsors/bradleybond512"><strong>Support Development</strong></a>
 
-> **New here?** The [Operator Manual](docs/USER_MANUAL.md) is the step-by-step, task-oriented guide to running every feature. This README is the feature catalog; the manual is the how-to.
+The latest public release as of December 30, 2026, is v2.25.147. The
+current source tree includes unreleased 2.25.148 changes; the source workflows
+below describe that tree, not verified behavior of the public download. See the
+[release readiness notes](docs/releases/2.25.148-readiness.md) for evidence and gaps.
+
+## Start with three information workflows
+
+1. **Review your daily overview.** New Full profiles in the current source start
+   with a curated Daily overview of existing content panels and separate map
+   defaults. Optional credentials are not required to finish onboarding, but
+   available information depends on configuration and connectivity. Other and
+   previously configured profiles may differ.
+   [First steps](docs/USER_MANUAL.md#your-first-60-seconds).
+2. **Check recorded alert evidence.** Alert Trace and Feed Health help explain
+   recorded processing and available feed status. Missing or stale information
+   is not evidence that nothing happened, and the trace does not guarantee
+   notification delivery or correctness. [Alert Trace](docs/USER_MANUAL.md#why-didnt-i-get-warned-alert-trace)
+   and [feed health](docs/USER_MANUAL.md#reading-feed-health).
+3. **Review available evidence with an optional companion.** Separately configured
+   MCP access connects compatible agents to the running desktop app within its
+   configured profile (read-only by default). The web app has no MCP server;
+   data and tool availability depend on configuration.
+   [MCP setup](docs/USER_MANUAL.md#11-claude-code--the-mcp-server)
+   and [agent access](docs/AGENT_ACCESS.md).
+
+The [Operator Manual](docs/USER_MANUAL.md) is the step-by-step guide. The
+[civilian retrospective reliability scorecard](docs/validation/CIVILIAN_RELIABILITY_SCORECARD.md)
+explains what measured evidence is still unavailable; regression tests do not
+establish real-world accuracy or warning receipt.
 
 ---
 

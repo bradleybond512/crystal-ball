@@ -194,7 +194,7 @@ export function renderMetricsBlock(metrics) {
     `| Catalog disabled flags by variant | ${disabled} | Registry flags, not experimental status or measured runtime availability |`,
     `| Fresh Full content selection | ${metrics.freshFullContentPanels} | Static first-run content IDs in \`CURATED_PANEL_IDS\`; excludes the independent map, not runtime or existing-profile counts |`,
     `| Root npm \`test:*\` script definitions | ${metrics.rootTestScriptDefinitions} | Named commands, including overlapping aliases, platform and update commands; not executed test cases |`,
-    `| God's Vision map layers | ${metrics.fullMapLayers} | Full map-layer catalog flags, not every Cesium-specific layer |`,
+    `| Full variant map-layer flags | ${metrics.fullMapLayers} | Non-mobile defaults, including disabled flags |`,
     `| Panel catalog variants | ${metrics.variants} | Configured panel catalogs |`,
     `| MCP tools | ${metrics.mcp.total} | \`tools/mcp-server/tool-catalog.mjs\` (${metrics.mcp.categories} categories) |`,
     `| MCP read-only tools | ${metrics.mcp.read} | Canonical read-only tool annotations |`,

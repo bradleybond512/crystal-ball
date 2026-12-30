@@ -120,7 +120,7 @@ function checkReadme() {
     }
   }
 
-  const layerMatch = readme.match(/God's Vision map layers\s*\|\s*(\d+)/);
+  const layerMatch = readme.match(/(?:Full variant map-layer flags|God's Vision map layers)\s*\|\s*(\d+)/);
   if (layerMatch) {
     const stated = +layerMatch[1];
     const actual = countMapLayers();

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-/* eslint-disable sonarjs/cognitive-complexity, sonarjs/no-os-command-from-path, unicorn/prefer-number-properties, unicorn/import-style -- dev-tooling script: git on PATH is intentional, complexity is fine for a one-shot CLI. */
+/* eslint-disable sonarjs/cognitive-complexity, sonarjs/no-os-command-from-path, unicorn/import-style -- dev-tooling script: git on PATH is intentional, complexity is fine for a one-shot CLI. */
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import ts from 'typescript';
+import { rustKeySlots } from './rust-key-slots.mjs';
 
 // CB_DOCS_ROOT is a test seam: tests/agentic-gate.test.mjs points it at a
 // fixture tree to prove structural issues stay fatal under --changelog-advisory
@@ -72,16 +73,6 @@ function countVariantPanels(variant) {
   return panelInventory(variant)?.total ?? null;
 }
 
-function countSecretKeys() {
-  const src = read('src-tauri/src/main.rs');
-  if (!src) return null;
-  const match = src.match(/SUPPORTED_SECRET_KEYS:\s*\[&str;\s*(\d+)\]/);
-  if (match) return parseInt(match[1], 10);
-  const block = src.match(/SUPPORTED_SECRET_KEYS[^[]*\[([\s\S]*?)\]/);
-  if (!block) return null;
-  return (block[1].match(/"/g) || []).length / 2;
-}
-
 function countLocales() {
   try {
     const files = execFileSync('find', [resolve(root, 'src/locales'), '-name', '*.json', '-maxdepth', '1'], {
@@ -91,7 +82,7 @@ function countLocales() {
   } catch { return null; }
 }
 
-function checkReadme() {
+function checkReadme(keySlots) {
   const readme = read('README.md');
   if (!readme) return [];
   const issues = [];
@@ -132,7 +123,7 @@ function checkReadme() {
   const keyMatch = readme.match(/Supported secret keys\s*\|\s*(\d+)/);
   if (keyMatch) {
     const stated = +keyMatch[1];
-    const actual = countSecretKeys();
+    const actual = keySlots?.length;
     if (actual != null && stated !== actual) {
       issues.push(`README says ${stated} secret keys, main.rs has ${actual}`);
     }
@@ -150,20 +141,12 @@ function checkReadme() {
   return issues;
 }
 
-function secretKeyNames() {
-  const src = read('src-tauri/src/main.rs');
-  if (!src) return [];
-  const block = src.match(/SUPPORTED_SECRET_KEYS[^=]*=\s*\[([\s\S]*?)\];/);
-  if (!block) return [];
-  return [...block[1].matchAll(/"([A-Z0-9_]+)"/g)].map((m) => m[1]);
-}
-
-function checkApiKeysDocs() {
+function checkApiKeysDocs(keySlots) {
   const issues = [];
   const apiKeysDoc = read('docs/API_KEYS.md');
   if (!apiKeysDoc) return issues;
 
-  const actual = countSecretKeys();
+  const actual = keySlots?.length;
   const docKeyMatch = apiKeysDoc.match(/(?:^|\D)(\d+)\s*(API|secret)\s*key/i)
     || apiKeysDoc.match(/All\s+(\d+)/i);
   if (docKeyMatch && actual != null) {
@@ -174,7 +157,7 @@ function checkApiKeysDocs() {
   }
 
   // Coverage: every SUPPORTED_SECRET_KEYS entry must appear somewhere in the doc.
-  const undocumented = secretKeyNames().filter((k) => !new RegExp(String.raw`\b${k}\b`).test(apiKeysDoc));
+  const undocumented = (keySlots ?? []).filter((k) => !new RegExp(String.raw`\b${k}\b`).test(apiKeysDoc));
   if (undocumented.length) {
     issues.push(`docs/API_KEYS.md is missing ${undocumented.length} key(s): ${undocumented.join(', ')}`);
   }
@@ -241,8 +224,15 @@ function detectChangedCategories() {
 }
 
 // --- Run ---
-const readmeIssues = checkReadme();
-const apiKeysIssues = checkApiKeysDocs();
+const rust = read('src-tauri/src/main.rs');
+let keySlots;
+const slotIssues = [];
+if (rust !== null) {
+  try { keySlots = rustKeySlots(rust); }
+  catch (error) { slotIssues.push(`Cannot read supported secret slots in main.rs: ${error.message}`); }
+}
+const readmeIssues = checkReadme(keySlots);
+const apiKeysIssues = checkApiKeysDocs(keySlots);
 const changelogIssues = checkChangelog();
 const { categories = [], hints = [] } = detectChangedCategories();
 
@@ -254,7 +244,7 @@ const { categories = [], hints = [] } = detectChangedCategories();
 // code, so the structural checks below stay blocking on their own merits.
 const changelogAdvisory = process.argv.includes('--changelog-advisory');
 const advisoryIssues = changelogAdvisory ? changelogIssues : [];
-const allIssues = [...readmeIssues, ...apiKeysIssues, ...(changelogAdvisory ? [] : changelogIssues)];
+const allIssues = [...slotIssues, ...readmeIssues, ...apiKeysIssues, ...(changelogAdvisory ? [] : changelogIssues)];
 const needsUpdate = allIssues.length > 0;
 
 const result = {

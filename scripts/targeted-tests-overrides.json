@@ -12,6 +12,7 @@
   "src/app/curated-workspace.ts": ["test:ux282"],
   "NOTICE.md": ["test:notice-attribution"],
   "tests/notice-attribution.test.mjs": ["test:notice-attribution"],
+  "src/config/variant.ts": ["test:public-metrics"],
   "scripts/public-metrics.mjs": ["test:public-metrics"],
   "scripts/generate-public-metrics.mjs": ["test:public-metrics"],
   "tests/public-metrics.test.mjs": ["test:public-metrics"],

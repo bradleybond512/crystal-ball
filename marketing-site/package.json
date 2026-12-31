@@ -41,7 +41,7 @@
     "braces": "file:vendor/braces"
   },
   "overrides": {
-    "ws": "8.23.0",
+    "ws": "8.23.4",
     "satori@0.33.5": {
       "fflate": "0.7.5"
     },

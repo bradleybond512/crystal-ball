@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import './public-metrics-rust.mjs';
 import {
   derivePublicMetrics, readPublicMetricsInputs, renderMetricsJson,
   renderMetricsBlock, replaceMetricsBlock, START_MARKER, END_MARKER,

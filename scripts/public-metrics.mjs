@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { rustKeySlots } from './rust-key-slots.mjs';
 import { TOOL_CATALOG } from '../tools/mcp-server/tool-catalog.mjs';
 
 export const START_MARKER = '<!-- BEGIN GENERATED PUBLIC METRICS -->';
@@ -135,16 +136,6 @@ function deriveLocaleCounts(i18nSource, localeFiles) {
   return { supportedCount: supported.length, fileCount: files.size };
 }
 
-function deriveKeySlots(rustSource) {
-  const match = /\bconst SUPPORTED_SECRET_KEYS:\s*\[&str;\s*(\d+)\]\s*=\s*\[([\s\S]*?)\];/.exec(rustSource);
-  assert.ok(match, 'Missing supported secret slots declaration');
-  const entries = match[2].split(',').map(value => value.trim()).filter(Boolean);
-  assert.ok(entries.every(value => /^"[A-Z0-9_]+"$/.test(value)), 'Secret slot declarations must be static identifiers');
-  assert.equal(new Set(entries).size, entries.length, 'Secret slot names must be unique');
-  assert.equal(entries.length, Number(match[1]), 'Declared secret slot count does not match entries');
-  return entries.length;
-}
-
 function deriveOpenApiPairs(files) {
   const json = new Set(files.filter(name => name.endsWith('.openapi.json')).map(name => name.slice(0, -5)));
   const yaml = new Set(files.filter(name => name.endsWith('.openapi.yaml')).map(name => name.slice(0, -5)));
@@ -174,7 +165,7 @@ export function derivePublicMetrics(input) {
     fullMapLayers,
     mcp: deriveMcpCounts(input.toolCatalog),
     locales: deriveLocaleCounts(input.i18nSource, input.localeFiles),
-    keySlots: deriveKeySlots(input.rustSource),
+    keySlots: rustKeySlots(input.rustSource).length,
     openApiPairs: deriveOpenApiPairs(input.openApiFiles),
     ciWorkflowFiles: new Set(input.workflowFiles.filter(name => /\.ya?ml$/.test(name))).size,
     desktopBuildFamilies: deriveDesktopFamilies(input.buildWorkflowSource),

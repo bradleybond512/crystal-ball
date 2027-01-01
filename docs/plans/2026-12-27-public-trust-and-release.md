@@ -587,8 +587,9 @@ and the run concluded success. The publisher was skipped. All seven Actions
 artifact ZIPs were independently downloaded at the previous verification;
 measured byte sizes and SHA-256 matched the reported metadata for every archive.
 Rechecked the archive metadata on January 1; these are archive digests, not
-installer-payload or installed-app digests. No public tag or publish result
-follows from them.
+installer-payload or installed-app digests. The two 283-byte screenshot
+archives are not evidence of a usable screenshot; no image content or visual
+acceptance is established. No public tag or publish result follows from them.
 
 | Artifact | ID | Archive bytes | SHA-256 |
 | --- | --- | ---: | --- |
@@ -617,7 +618,8 @@ changes. Keep public release held under the existing readiness gates.
 ### P0 #2: re-run selected source inventory checks on the newer main
 
 Ran the three fixed, generic source suites from the previous checkpoint twice
-on unchanged `7004eb97`, with fresh temporary homes/config/cache, npm offline,
+on unchanged `7004eb97` using Node v22.23.1 and npm 10.9.8, with fresh
+temporary homes/config/cache, npm offline,
 no lifecycle scripts, no package installation and a 120-second per-command
 limit. The root lockfile SHA-256 was unchanged:
 `14472b79f76ddeb930aa8e929a148b593caab85dbc4fc515c6e66f454545c9e4`.

@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "suites": [
+    {
+      "name": "test:intelligence",
+      "files": 45,
+      "tests": 597,
+      "suites": 2,
+      "pass": 597,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "name": "test:weather",
+      "files": 24,
+      "tests": 411,
+      "suites": 0,
+      "pass": 411,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "name": "test:insights",
+      "files": 10,
+      "tests": 133,
+      "suites": 0,
+      "pass": 133,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "name": "test:insights6",
+      "files": 1,
+      "tests": 23,
+      "suites": 0,
+      "pass": 23,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "name": "test:shortage",
+      "files": 13,
+      "tests": 206,
+      "suites": 0,
+      "pass": 206,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    }
+  ]
+}

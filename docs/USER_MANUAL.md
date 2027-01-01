@@ -134,7 +134,8 @@ The [civilian retrospective reliability scorecard](validation/CIVILIAN_RELIABILI
    (jump to a panel, toggle a layer, run an action) without hunting through the UI.
 3. **Press `G`** to drop into God's Vision, the 3D globe. Press `Esc` to come back.
 4. **Press `Cmd+,`** to open Settings. Add an API key or two (see [§10](#10-settings--api-keys))
-   to light up feeds that need credentials. Everything else works without keys.
+   for feeds that require credentials. You can finish onboarding without keys.
+   Feed availability depends on your settings, connection and the provider.
 5. **Press `Cmd+Shift+A`** to open the Analyst HUD — the cross-domain reasoning layer
    that ranks what matters right now.
 
@@ -195,25 +196,29 @@ faster than scrolling the sidebar, especially in the full variant.
 
 ### Switch the basemap
 
-The map supports four basemaps, selected with the basemap switcher (persisted to the
-`wm-basemap` localStorage key):
+In the DeckGL map’s layer controls, choose **Base Map**. The first four
+choices are saved in `wm-basemap`. If the saved choice is invalid, the map
+starts with the current light or dark theme.
 
 | Basemap | Source |
 |---|---|
-| **Dark** | Self-hosted CARTO raster tiles |
-| **Light** | Self-hosted CARTO raster tiles |
+| **Dark** | Basic country outlines (CARTO Dark Matter in Happy) |
+| **Light** | Basic country outlines (CARTO Voyager in Happy) |
 | **Satellite** | NASA GIBS Blue Marble |
 | **Terrain** | OpenTopoMap |
+| **Emergency (offline)** | CARTO tiles from the local emergency pack when available |
 
-If a persisted basemap value ever goes stale, the map validates it on load and falls
-back to a valid style rather than getting stuck.
+Select **Emergency (offline)** or choose **Use Emergency map** on the map
+error screen. This leaves your saved basemap unchanged. Missing tiles trigger
+an online request, so offline coverage depends on the area and zoom levels
+you prepared in advance.
 
 ### Overlay layers
 
-The map carries 50+ toggleable overlays — conflicts, infrastructure, flights, vessels,
-earthquakes, fires, weather radar, grid status, submarine cables, satellites, and more.
-Toggle them from the layer controls. (The 3D globe has its own layer set — see
-[§5](#5-gods-vision--the-3d-globe).)
+Use the layer controls to toggle overlays such as fires, submarine cables
+and conflicts. Choices vary by edition, and an enabled layer can be empty
+when its feed has no data. The globe has separate controls
+(see [§5](#5-gods-vision--the-3d-globe)).
 
 ---
 
@@ -308,9 +313,10 @@ Crystal Ball funnels every alert source — NWS, GDACS, OREF (Israel sirens), AC
 ThreatFox, CISA KEV, power grid, cyber, breaking news, and internal correlation
 signals — into one unified inbox.
 
-> **Opening any of these views.** The Alert Inbox, Alert Trace, and Alert Rules are all
-> panels. Open one by pressing `Cmd+K` and typing its name, or enable it in
-> Settings → **Panels** so it stays in the grid. The Alert Inbox is enabled by default.
+> **Opening alert panels.** New Full profiles start with Alert Inbox, Alert Trace
+> and Alert Rules turned off. Enable Inbox or Trace in **Settings → Panels**,
+> then press `Cmd+K` and search for its name. For Alert Rules, see
+> [Custom rules](#custom-rules) below.
 
 ### Triage the inbox
 
@@ -339,10 +345,14 @@ place are promoted automatically.
 
 ### Custom rules
 
-Define your own triggers as condition/action pairs, or start from a built-in preset
-(earthquake watcher, storm chaser, conflict monitor). Manage them in the **Alert Rules**
-panel (open it with `Cmd+K`), or from Claude Code with `/watchlist` and the
-`alert_rules_manage` MCP tool.
+In **Settings → Panels**, enable **Alert Rules**. If two entries share that
+name, enable both. Press `Cmd+K` and choose **Open Alert Rules** with the
+subtitle `alert-rules`. Select **+ Add Rule** to pair conditions with
+an action, or choose **Load Preset…**. The `alert-rules-tuning` panel adjusts
+severity thresholds and suppression windows by domain.
+
+In Claude Code, the `analyst` MCP profile supports `/watchlist rule` commands
+through `alert_rules_manage`. These manage separate watchlist threshold rules.
 
 ### "Why didn't I get warned?" (Alert Trace)
 
@@ -649,7 +659,7 @@ Built on top of the MCP tools:
 | **God's Vision is a blank canvas** | Cesium may have failed to initialize. Confirm WebGL is available and check the console for a Cesium/GLSL error. See the [CSP audit](CSP_AUDIT.md); do not relax the policy to troubleshoot. |
 | **The web vault keeps locking** | On return after at least 15 minutes hidden, the visibility handler locks it. This is not a guaranteed wipe while hidden. Re-enter your passphrase; a lost passphrase requires destroying and recreating the vault. |
 | **MCP tools aren't available in Claude Code** | The desktop app must be running (the MCP server reads the sidecar port/token from disk). The web build has no MCP server. Verify with `check_feed_health`. |
-| **A basemap won't load** | A stale `wm-basemap` value, or blocked tile fetches. The map validates and falls back automatically; check the console for the MapLibre `error` log (it includes the failing `sourceId`). |
+| **A basemap won't load** | Check your connection. If the map error screen appears, choose **Use Emergency map**. Offline coverage depends on previously saved tiles (see [§4](#4-the-2d-map--basemaps)). |
 | **Map tiles fail only in the desktop app** | Local resources must use `http://127.0.0.1:{port}`, never `localhost` — the CSP only allows `127.0.0.1`. |
 | **Notifications are silent** | Check whether Ghost Mode (`Cmd+Shift+G`) is on — it silences notifications by design. Otherwise use Alert Trace ([§7](#7-alerts--notifications)) to see where delivery stopped. |
 | **Reasoning errors** (red HUD footer counter) | Open the Diagnostics overlay (`Cmd+Shift+D`) → Events tab, or query `get_reasoning_debug_log` from Claude Code. |

@@ -681,15 +681,20 @@ The newer canonical main inspected for this follow-up is
 completed successfully, including [Security Audit 53204376103](https://github.com/bradleybond512/crystal-ball/actions/runs/53204376103)
 (all four jobs), [Release Integrity 53204376161](https://github.com/bradleybond512/crystal-ball/actions/runs/53204376161)
 and [Smoke 53204376030](https://github.com/bradleybond512/crystal-ball/actions/runs/53204376030).
-The eight merged PRs since the earlier checkpoint are #2337 (active key
-inventory), #2339 (release-test selection), #2340 (null diagnostic row
-handling), #2341 (foundation count receipt drift checks), #2342 (platform
-inventory from the build matrix), #2343 (Markdown test selection), #2344
-(operator manual clarification), and #2345 (workflow audit tooling). The
-earlier #2333 draft is closed; #2335 is the merged replacement.
+The nine merged PRs since the earlier checkpoint are #2337 (active Rust key
+slots), #2339 (release-test selection), #2340 (null diagnostic row
+handling), #2341 (measured foundation count drift checks), #2342 (platform
+claims derived from the build matrix), #2343 (Markdown lint selection),
+#2344 (operator manual clarification), #2294 (Vite 8.4.4 to 8.4.6), and
+#2345 (workflow scanner and its hash source). The root lockfile changed
+in #2342 and #2294. The earlier #2333 draft was closed at 01:11 UTC
+after the initial checkpoint; its three source blobs match merged #2335.
+The owner-approved [pointer comment](https://github.com/bradleybond512/crystal-ball/pull/2333#issuecomment-8269854786)
+records that disposition.
 
-On the refreshed documentation branch (using that main's source, with no
-product changes relative to main), ran the following selected commands twice
+On the refreshed documentation branch at
+`05142a9cd27f2256496b94e6af394ef6a418466a` (using that main's source, with
+no product changes relative to main), ran the following selected commands twice
 with Node 22.23.1, npm 10.9.8, a temporary home/config/cache, npm offline and
 lifecycle scripts disabled. The root lockfile SHA-256 was
 `413f77b0edc1141f2443efe26798ee8a082ae5086d8a85cda94c87148dec9218`,
@@ -703,7 +708,10 @@ unchanged by the tests; the existing local dependencies were not reinstalled.
 
 All six TAP processes exited zero with no stderr, failures, cancellations,
 skips or todos. Both `npm --ignore-scripts run metrics:check` invocations
-and `npm --ignore-scripts run docs:check` exited zero. The public-metrics
+and `npm --ignore-scripts run docs:check` exited zero. Both checks were
+repeated after the documentation edit and passed. These counts cover a
+different command scope from the earlier checkpoint and are not comparable
+as changes in total test count. The public-metrics
 test command here exercises the direct inventory and receipt-parser fixtures;
 it is not the full npm wrapper or an independent rerun of the five foundation
 suites. The committed [foundation count manifest](../../config/foundation-test-counts.json)
@@ -713,8 +721,8 @@ native acceptance, or evidence of the current deployed site.
 
 The current public release remains v2.25.147. The earlier installed native
 v2.25.148 candidate is still evidence only for the earlier source; none of
-the eight subsequent merges is claimed to be installed, accepted or released.
+the nine subsequent merges is claimed to be installed, accepted or released.
 The controller #1680 still reports 119 DONE, 185 MONITOR, 4 TODO, 7 WAITING,
 no eligible item and no blocking entries. No acceptance objectives are closed
-by these discoveries; the isolated native test session, actual public artifact
+by these source checks; the isolated native test session, actual public artifact
 acceptance/publication, and owner decisions remain separate gates.

@@ -585,6 +585,19 @@ for (const [suite, callers, nodeFiles, retry] of [
   });
 }
 
+for (const file of ['tests/check-package-lock.test.mjs', 'tests/sync-desktop-version.test.mjs']) {
+  test(`production release checks run when only ${file} changes`, () => {
+    const scripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts;
+    const index = deriveScriptIndex(scripts);
+    const suite = 'test:release-doc-sync';
+    const result = selectScripts([file], index, mergeOverrides(OVERRIDES, prDeclaredOverrides()));
+    assert.ok(result.scripts.includes(suite), file);
+    assert.deepEqual(result.unmapped, []);
+    assert.ok(commandToStages(scripts[suite], '/repo/node_modules/.bin', scripts)
+      .some(stage => stage.args.includes(file)), file);
+  });
+}
+
 test('index derivation: only plain test runners are eligible', () => {
   const index = deriveScriptIndex(SCRIPTS);
   assert.deepEqual([...index.keys()].sort(), ['test:agentic-gate', 'test:providers', 'test:sidecar', 'test:weather']);

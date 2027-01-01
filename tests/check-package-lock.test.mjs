@@ -37,3 +37,52 @@ test('findMissingPackageLockVersions ignores optional package entries but still 
  'dependencies.@esbuild/win32-ia32'
   ]);
 });
+
+test('findMissingPackageLockVersions reports missing, whitespace, non-string, and null required versions', () => {
+  const fixture = {
+ packages: {
+ '': { version: null },
+ 'node_modules/missing-pkg': {},
+ 'node_modules/whitespace-pkg': { version: '   \t\n ' },
+ 'node_modules/number-pkg': { version: 123 },
+ 'node_modules/bool-pkg': { version: true },
+ 'node_modules/null-pkg': { version: null },
+ 'node_modules/link-pkg': { link: true, version: null },
+ 'node_modules/optional-pkg': { optional: true, version: '   ' },
+ 'node_modules/valid-pkg': { version: '1.0.0' }
+ },
+ dependencies: {
+ 'missing-dep': {},
+ 'whitespace-dep': { version: '  ' },
+ 'number-dep': { version: 456 },
+ 'object-dep': { version: {} },
+ 'null-dep': { version: null },
+ 'link-dep': { link: true, version: null },
+ 'valid-dep': { version: '2.0.0' }
+ }
+  };
+  const snapshot = structuredClone(fixture);
+
+  const failures = findMissingPackageLockVersions(fixture);
+
+  assert.deepEqual(failures, [
+ 'packages.node_modules/missing-pkg',
+ 'packages.node_modules/whitespace-pkg',
+ 'packages.node_modules/number-pkg',
+ 'packages.node_modules/bool-pkg',
+ 'packages.node_modules/null-pkg',
+ 'dependencies.missing-dep',
+ 'dependencies.whitespace-dep',
+ 'dependencies.number-dep',
+ 'dependencies.object-dep',
+ 'dependencies.null-dep'
+  ]);
+  assert.deepEqual(fixture, snapshot);
+});
+
+test('findMissingPackageLockVersions handles empty lockfile objects without mutating input', () => {
+  const fixture = {};
+  const failures = findMissingPackageLockVersions(fixture);
+  assert.deepEqual(failures, []);
+  assert.deepEqual(fixture, {});
+});

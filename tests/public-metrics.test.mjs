@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { validateManifest } from '../scripts/foundation-test-counts.mjs';
+import './foundation-test-counts.test.mjs';
+import './measure-foundation-tests.test.mjs';
+import './public-metrics-rust.mjs';
 import {
   derivePublicMetrics, readPublicMetricsInputs, renderMetricsJson,
   renderMetricsBlock, replaceMetricsBlock, START_MARKER, END_MARKER,
@@ -34,7 +39,17 @@ const FULL_MAP_LAYERS = { a: true, b: false /* comment: true */ };`,
   },
   workflowFiles: ['lint.yml', 'build.yaml', 'notes.txt'],
   openApiFiles: ['One.openapi.json', 'One.openapi.yaml'],
-  buildWorkflowSource: "node_target: 'aarch64-apple-darwin'\nnode_target: 'x86_64-apple-darwin'\nnode_target: 'x86_64-unknown-linux-gnu'",
+  buildWorkflowSource: `jobs:
+  build-tauri:
+    strategy:
+      matrix:
+        include:
+          - platform: macos-15
+            node_target: 'aarch64-apple-darwin'
+          - platform: macos-latest
+            node_target: 'x86_64-apple-darwin'
+          - platform: ubuntu-latest
+            node_target: 'x86_64-unknown-linux-gnu'`,
 };
 
 test('derives explicitly qualified inventory without counting comments or disabled entries as enabled', () => {
@@ -123,11 +138,77 @@ test('validates declared key count, supported locale registration, MCP annotatio
     { i18nSource: fixture.i18nSource.replace("'de'", "'en'") },
     { toolCatalog: { one: { category: 'Read', annotations: { readOnlyHint: 'true' } } } },
     { openApiFiles: ['One.openapi.json', 'Two.openapi.yaml'] },
-    { buildWorkflowSource: "node_target: 'unknown'" },
+    { buildWorkflowSource: fixture.buildWorkflowSource.replace('x86_64-unknown-linux-gnu', 'unknown') },
   ]) assert.throws(() => derivePublicMetrics({ ...fixture, ...input }));
 });
 
 const wrap = block => `before\n${START_MARKER}\n${block}\n${END_MARKER}\nafter\n`;
+
+const desktopMetrics = buildWorkflowSource => derivePublicMetrics({ ...fixture, buildWorkflowSource });
+const windowsEntry = `
+          - platform: windows-latest
+            node_target: 'x86_64-pc-windows-msvc'`;
+
+for (const [style, entry] of [
+  ['unquoted', windowsEntry.replace("'x86_64-pc-windows-msvc'", 'x86_64-pc-windows-msvc # active')],
+  ['first key', `
+          - node_target: 'x86_64-pc-windows-msvc'
+            platform: windows-latest`],
+]) {
+  test(`desktop matrix counts a target with ${style} syntax`, () => {
+    assert.equal(desktopMetrics(fixture.buildWorkflowSource + entry).desktopBuildFamilies, 3);
+  });
+}
+
+for (const [context, extra] of [
+  ['another job', `
+  diagnostic:
+    strategy:
+      matrix:
+        include:` + windowsEntry],
+  ['a script', `
+    steps:
+      - run: |
+          node_target: 'x86_64-pc-windows-msvc'`],
+]) {
+  test(`desktop matrix removal invalidates both inventories despite a matching target in ${context}`, () => {
+    const before = desktopMetrics(fixture.buildWorkflowSource + windowsEntry);
+    const metrics = desktopMetrics(fixture.buildWorkflowSource + extra);
+    const snapshot = renderMetricsJson(before);
+    const readme = wrap(renderMetricsBlock(before));
+    assert.deepEqual(checkMetricsFiles({ metrics, snapshot, readme }), [
+      'config/public-metrics.json is stale', 'README metrics block is stale',
+    ]);
+    assert.equal(metrics.desktopBuildFamilies, 2);
+  });
+}
+
+for (const [kind, field] of [
+  ['missing', ''], ['null', 'node_target: null'], ['array', 'node_target: [bad]'], ['unknown', 'node_target: unknown'],
+]) {
+  test(`desktop matrix rejects ${kind} targets even alongside valid targets`, () => {
+    const source = fixture.buildWorkflowSource + '\n          - platform: windows-latest\n            ' + field;
+    assert.throws(() => desktopMetrics(source));
+  });
+}
+
+for (const [kind, source] of [
+  ['duplicate targets', fixture.buildWorkflowSource + windowsEntry + windowsEntry],
+  ['duplicate keys', fixture.buildWorkflowSource + "\n            node_target: 'aarch64-unknown-linux-gnu'"],
+  ['unknown YAML tag', fixture.buildWorkflowSource + windowsEntry.replace('node_target:', 'node_target: !custom')],
+  ['unsupported architecture', fixture.buildWorkflowSource + windowsEntry.replace('x86_64', 'mips')],
+  ['unsupported pairing', fixture.buildWorkflowSource + windowsEntry.replace('x86_64', 'aarch64')],
+  ['extra axis', fixture.buildWorkflowSource + '\n        profile: [full, tech]'],
+  ['exclusions', fixture.buildWorkflowSource + '\n        exclude: [{ platform: ubuntu-latest }]'],
+  ['wrong job', fixture.buildWorkflowSource.replace('build-tauri:', 'diagnostic:')],
+  ['empty list', 'jobs: { build-tauri: { strategy: { matrix: { include: [] } } } }'],
+  ['invalid entry', fixture.buildWorkflowSource + '\n          - null'],
+  ['non-list include', fixture.buildWorkflowSource.replace(/include:[\s\S]+/, "include:\n          node_target: 'x86_64-apple-darwin'")],
+]) {
+  test(`desktop matrix refuses ${kind}`, () => {
+    assert.throws(() => desktopMetrics(source));
+  });
+}
 
 test('strict drift detects stale JSON, stale README and missing or duplicate markers', () => {
   const metrics = derivePublicMetrics(fixture);
@@ -180,6 +261,20 @@ test('all documented literal root test script names in README exist in package.j
   const documented = [...new Set(readme.match(/\btest:[A-Za-z0-9][A-Za-z0-9:_-]*/g) ?? [])];
   assert.ok(documented.length > 0, 'retain the documented suite entry points');
   assert.deepEqual(documented.filter(name => !Object.hasOwn(scripts, name)), []);
+});
+
+test('saved foundation counts match the current suite manifest and record only complete runs', () => {
+  const root = new URL('../', import.meta.url);
+  const { scripts } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
+  const manifest = validateManifest(scripts, fileURLToPath(root));
+  const receipt = JSON.parse(readFileSync(new URL('config/foundation-test-counts.json', root), 'utf8'));
+  const suites = manifest.map(({ name, files }, index) => {
+    const { tests, suites: groups } = receipt.suites[index];
+    assert.ok(Number.isSafeInteger(tests) && tests > 0);
+    assert.ok(Number.isSafeInteger(groups) && groups >= 0);
+    return { name, files: files.length, tests, suites: groups, pass: tests, fail: 0, cancelled: 0, skipped: 0, todo: 0 };
+  });
+  assert.deepEqual(receipt, { schemaVersion: 1, suites });
 });
 
 const inventoryLink = '[generated source inventory](../README.md#by-the-numbers)';

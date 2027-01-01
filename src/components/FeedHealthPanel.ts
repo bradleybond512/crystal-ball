@@ -47,7 +47,13 @@ const STATUS_BADGE: Record<FeedHealth, { icon: string; color: string; label: str
 interface SidecarHealthResponse {
   ok?: boolean;
   authenticated?: boolean;
-  feeds?: SidecarFeedStatus[];
+  feeds?: (SidecarFeedStatus | null)[];
+}
+
+function readFeedRows(rows: (SidecarFeedStatus | null)[]) {
+  const feeds = rows.filter(feed => feed !== null);
+  const failure = feeds.length === rows.length ? null : 'Incomplete feed diagnostics';
+  return { feeds, failure };
 }
 
 export class FeedHealthPanel extends Panel {
@@ -117,9 +123,11 @@ export class FeedHealthPanel extends Panel {
         if (body?.ok === true && body.authenticated !== true) {
           pending = true;
         } else if (body?.ok === true && body.authenticated === true && Array.isArray(body.feeds)) {
+          const rows = readFeedRows(body.feeds);
+          failure = rows.failure;
           this.snapshots = mergeFeedSnapshotsByAttempt(
             this.snapshots,
-            mergeSidecarFeeds(body.feeds, FEED_CATALOG),
+            mergeSidecarFeeds(rows.feeds, FEED_CATALOG),
           );
         } else {
           failure = 'Unexpected health diagnostics response';

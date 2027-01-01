@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { isMap, isSeq, parseDocument } from 'yaml';
+import { rustKeySlots } from './rust-key-slots.mjs';
 import { TOOL_CATALOG } from '../tools/mcp-server/tool-catalog.mjs';
 
 export const START_MARKER = '<!-- BEGIN GENERATED PUBLIC METRICS -->';
@@ -135,16 +137,6 @@ function deriveLocaleCounts(i18nSource, localeFiles) {
   return { supportedCount: supported.length, fileCount: files.size };
 }
 
-function deriveKeySlots(rustSource) {
-  const match = /\bconst SUPPORTED_SECRET_KEYS:\s*\[&str;\s*(\d+)\]\s*=\s*\[([\s\S]*?)\];/.exec(rustSource);
-  assert.ok(match, 'Missing supported secret slots declaration');
-  const entries = match[2].split(',').map(value => value.trim()).filter(Boolean);
-  assert.ok(entries.every(value => /^"[A-Z0-9_]+"$/.test(value)), 'Secret slot declarations must be static identifiers');
-  assert.equal(new Set(entries).size, entries.length, 'Secret slot names must be unique');
-  assert.equal(entries.length, Number(match[1]), 'Declared secret slot count does not match entries');
-  return entries.length;
-}
-
 function deriveOpenApiPairs(files) {
   const json = new Set(files.filter(name => name.endsWith('.openapi.json')).map(name => name.slice(0, -5)));
   const yaml = new Set(files.filter(name => name.endsWith('.openapi.yaml')).map(name => name.slice(0, -5)));
@@ -153,16 +145,30 @@ function deriveOpenApiPairs(files) {
   return json.size;
 }
 
-function deriveDesktopFamilies(workflow) {
-  const targets = [...workflow.matchAll(/^[ \t]*node_target:[ \t]*['"]([^'"]+)['"][ \t]*(?:#.*)?$/gm)].map(match => match[1]);
-  assert.ok(targets.length, 'Desktop targets must not be empty');
-  const suffixes = ['-apple-darwin', '-pc-windows-msvc', '-unknown-linux-gnu'];
-  const families = targets.map(target => {
-    const family = suffixes.find(suffix => target.endsWith(suffix));
-    assert.ok(family, `Unknown desktop target: ${target}`);
-    return family;
+const desktopTargets = new Set([
+  'aarch64-apple-darwin', 'x86_64-apple-darwin', 'x86_64-pc-windows-msvc',
+  'x86_64-unknown-linux-gnu', 'aarch64-unknown-linux-gnu',
+]);
+
+export function deriveDesktopTargets(workflow) {
+  const document = parseDocument(workflow);
+  assert.ok(!document.errors.length && !document.warnings.length, 'Invalid desktop workflow YAML');
+  const matrix = document.getIn(['jobs', 'build-tauri', 'strategy', 'matrix']);
+  assert.ok(isMap(matrix) && matrix.items.length === 1, 'Expected an include-only desktop matrix');
+  const include = matrix.get('include');
+  assert.ok(isSeq(include) && include.items.length, 'Expected a nonempty desktop target list');
+  const targets = include.items.map(entry => {
+    assert.ok(isMap(entry), 'Expected a desktop matrix entry');
+    const target = entry.get('node_target');
+    assert.ok(desktopTargets.has(target), 'Missing or unsupported desktop target');
+    return target;
   });
-  return new Set(families).size;
+  assert.equal(new Set(targets).size, targets.length, 'Duplicate desktop target');
+  return targets;
+}
+
+function deriveDesktopFamilies(workflow) {
+  return new Set(deriveDesktopTargets(workflow).map(target => target.slice(target.indexOf('-')))).size;
 }
 
 export function derivePublicMetrics(input) {
@@ -174,7 +180,7 @@ export function derivePublicMetrics(input) {
     fullMapLayers,
     mcp: deriveMcpCounts(input.toolCatalog),
     locales: deriveLocaleCounts(input.i18nSource, input.localeFiles),
-    keySlots: deriveKeySlots(input.rustSource),
+    keySlots: rustKeySlots(input.rustSource).length,
     openApiPairs: deriveOpenApiPairs(input.openApiFiles),
     ciWorkflowFiles: new Set(input.workflowFiles.filter(name => /\.ya?ml$/.test(name))).size,
     desktopBuildFamilies: deriveDesktopFamilies(input.buildWorkflowSource),

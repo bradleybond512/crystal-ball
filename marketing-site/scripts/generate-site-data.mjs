@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { derivePublicMetrics, readPublicMetricsInputs, checkMetricsFiles } from '../../scripts/public-metrics.mjs';
+import { deriveDesktopTargets, derivePublicMetrics, readPublicMetricsInputs, checkMetricsFiles } from '../../scripts/public-metrics.mjs';
 import featureCatalog from '../../config/release-features.json' with { type: 'json' };
 import { resolveAvailability } from '../lib/release-availability.mjs';
 
@@ -24,8 +24,7 @@ export function projectMetrics(metrics) {
 }
 
 export function deriveSpecs(config, workflow) {
-  const targets = [...new Set([...workflow.matchAll(/node_target:\s*['"]([^'"]+)['"]/g)].map((m) => m[1]))];
-  assert.ok(targets.length, 'No desktop build targets found');
+  const targets = deriveDesktopTargets(workflow);
   const definitions = [
     { id: 'macOS', suffix: '-apple-darwin', primary: true },
     { id: 'Windows', suffix: '-pc-windows-msvc', primary: false },

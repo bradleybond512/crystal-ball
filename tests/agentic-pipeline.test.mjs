@@ -585,6 +585,19 @@ for (const [suite, callers, nodeFiles, retry] of [
   });
 }
 
+for (const file of ['tests/check-package-lock.test.mjs', 'tests/sync-desktop-version.test.mjs']) {
+  test(`production release checks run when only ${file} changes`, () => {
+    const scripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts;
+    const index = deriveScriptIndex(scripts);
+    const suite = 'test:release-doc-sync';
+    const result = selectScripts([file], index, mergeOverrides(OVERRIDES, prDeclaredOverrides()));
+    assert.ok(result.scripts.includes(suite), file);
+    assert.deepEqual(result.unmapped, []);
+    assert.ok(commandToStages(scripts[suite], '/repo/node_modules/.bin', scripts)
+      .some(stage => stage.args.includes(file)), file);
+  });
+}
+
 test('index derivation: only plain test runners are eligible', () => {
   const index = deriveScriptIndex(SCRIPTS);
   assert.deepEqual([...index.keys()].sort(), ['test:agentic-gate', 'test:providers', 'test:sidecar', 'test:weather']);
@@ -928,6 +941,20 @@ test('the ESLint runner override selects its focused behavioral suite', () => {
   ], index, OVERRIDES);
   assert.deepEqual(result, { scripts: ['test:eslint-runner'], unmapped: [] });
 });
+
+for (const file of ['scripts/lint-markdown.mjs', 'tests/lint-md-script-scope.test.mjs']) {
+  test(`trusted markdown lint coverage runs when only ${file} changes`, () => {
+    const scripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts;
+    const suite = 'test:eslint-runner';
+    const result = selectScripts([file], deriveScriptIndex(scripts), OVERRIDES);
+    assert.deepEqual(result, { scripts: [suite], unmapped: [] });
+    assert.deepEqual(commandToStages(scripts[suite], '/repo/node_modules/.bin', scripts), [{
+      bin: process.execPath,
+      args: ['--test', 'tests/eslint-runner.test.mjs', 'tests/eslint-baseline.test.mjs',
+        'tests/lint-workflow.test.mjs', 'tests/lint-md-script-scope.test.mjs'],
+    }]);
+  });
+}
 
 test('main sync agent changes select the data suite that covers them', () => {
   const index = deriveScriptIndex({
@@ -1275,6 +1302,29 @@ test('selector fixture uses its own trusted revision despite outer CI policy', (
   const fixtureSha = execFileSync('git', ['rev-parse', 'origin/main'], { cwd: f.dir, encoding: 'utf8' }).trim();
   assert.ok(result.stdout.includes(`[targeted-tests] policy SHA: ${fixtureSha}`));
   assert.equal(readFileSync(join(f.dir, 'trusted-ran.txt'), 'utf8'), 'executed');
+});
+
+test('public metrics CLI propagates the trusted foundation verifier failure after the inventory test', (t) => {
+  const { scripts } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const suite = 'test:public-metrics';
+  const inventory = 'tests/public-metrics.test.mjs';
+  const f = targetedCliFixture(t, {
+    extraScripts: { [suite]: scripts[suite] },
+    trustedFiles: {
+      [inventory]: '',
+      'scripts/measure-foundation-tests.mjs': "import { readFileSync, writeFileSync } from 'node:fs';\n"
+        + "const first = readFileSync('inventory-ran.txt', 'utf8');\n"
+        + "writeFileSync('verify.json', JSON.stringify([first, ...process.argv.slice(2)]));\n"
+        + 'process.exit(17);\n',
+    },
+  });
+  f.write(inventory, f.markerTest('inventory-ran.txt'));
+  f.write('package.json', f.packageJson({ ...f.scripts, [suite]: 'node --test tests/public-metrics.test.mjs' }));
+  const result = f.run(['package.json', inventory]);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /\[trusted:main\] test:public-metrics:/);
+  assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'verify.json'), 'utf8')), ['executed', '--verify']);
+  assert.match(result.stdout, /FAILED: test:public-metrics \(exit 17\)/);
 });
 
 function desktopUpdaterCliFixture(t, { failUpdater = false } = {}) {

@@ -7,7 +7,17 @@ import { deriveSpecs, projectMetrics, generateSiteData, generateFromFiles, resol
 
 const github = 'https://github.com/bradleybond512/crystal-ball';
 const metrics = { schemaVersion: 1, panels: { full: { catalog: 2, defaultEnabled: 1 }, tech: { catalog: 1, defaultEnabled: 1 }, finance: { catalog: 1, defaultEnabled: 0 }, happy: { catalog: 1, defaultEnabled: 1 } }, mcp: { total: 3, read: 2, analystAdditional: 1, categories: 2 }, variants: 4, desktopBuildFamilies: 2 };
-const workflowSource = `node_target: 'aarch64-apple-darwin'\nnode_target: 'x86_64-apple-darwin'\nnode_target: 'x86_64-pc-windows-msvc'`;
+const workflowSource = `jobs:
+  build-tauri:
+    strategy:
+      matrix:
+        include:
+          - platform: macos-15
+            node_target: 'aarch64-apple-darwin'
+          - platform: macos-latest
+            node_target: 'x86_64-apple-darwin'
+          - platform: windows-latest
+            node_target: 'x86_64-pc-windows-msvc'`;
 const base = { urls: { github }, release: { version: 'old', appleSilicon: 'stale.dmg' }, counts: { panels: { full: -1 } } };
 const input = { base, metrics, tauriConfig: { bundle: { macOS: {} } }, workflowSource };
 const asset = { name: 'Crystal.Ball_3.0_arm64.dmg', size: 12345, browser_download_url: `${github}/releases/download/v3.0/Crystal.Ball_3.0_arm64.dmg` };
@@ -70,6 +80,46 @@ test('specs use explicit minimums and build targets, not runner OS versions', ()
   assert.equal(specs.platforms[1].minimumOS, null);
   assert.equal(specs.platforms.some((platform) => platform.id === 'Linux'), false);
 });
+
+test('desktop matrix preserves both architectures when one scalar becomes unquoted', async () => {
+  const source = workflowSource.replace("'x86_64-apple-darwin'", 'x86_64-apple-darwin # active');
+  const data = await generateSiteData({ ...input, workflowSource: source, fetchImpl: async () => json({}, 503) });
+  assert.deepEqual(data.specs.platforms[0].architectures, ['aarch64', 'x86_64']);
+});
+
+for (const [context, extra] of [
+  ['a comment', "\n          # node_target: 'aarch64-pc-windows-msvc'"],
+  ['a similar key', "\n            previous_node_target: 'aarch64-pc-windows-msvc'"],
+  ['another job', `
+  diagnostic:
+    strategy:
+      matrix:
+        include:
+          - platform: windows-latest
+            node_target: 'aarch64-pc-windows-msvc'`],
+  ['a script', `
+    steps:
+      - run: |
+          node_target: 'aarch64-pc-windows-msvc'`],
+]) {
+  test(`desktop matrix excludes architecture text in ${context}`, () => {
+    const specs = deriveSpecs(input.tauriConfig, workflowSource + extra);
+    assert.deepEqual(specs.platforms.find(platform => platform.id === 'Windows').architectures, ['x86_64']);
+  });
+}
+
+for (const [kind, field] of [
+  ['missing', ''], ['null', 'node_target: null'], ['array', 'node_target: [bad]'], ['unknown', 'node_target: unknown'],
+]) {
+  test(`desktop matrix rejects ${kind} targets before release discovery`, async () => {
+    const source = workflowSource + '\n          - platform: ubuntu-latest\n            ' + field;
+    let calls = 0;
+    await assert.rejects(generateSiteData({
+      ...input, workflowSource: source, fetchImpl: async () => { calls++; return json({}, 503); },
+    }));
+    assert.equal(calls, 0);
+  });
+}
 
 test('latest release assets and checksums come from API and matching manifest', async () => {
   const calls = [];

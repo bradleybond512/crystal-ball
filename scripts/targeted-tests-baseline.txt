@@ -174,7 +174,6 @@ scripts/lint-changed.mjs
 scripts/lint-colors.mjs
 scripts/lint-conflicts.mjs
 scripts/lint-json.mjs
-scripts/lint-markdown.mjs
 scripts/run-eslint.mjs
 scripts/lint-shell.mjs
 scripts/lint-yaml.mjs
@@ -480,7 +479,6 @@ tests/intelligence/trust-budget.test.mts
 tests/intelligence/watch-area-alerting.test.mts
 tests/intelligence/what-changed-v2.test.mts
 tests/intelligence/world-narrative.test.mts
-tests/lint-md-script-scope.test.mjs
 tests/lint-workflow.test.mjs
 tests/live-news-hls.test.mjs
 tests/local-logistics-panel.test.mjs

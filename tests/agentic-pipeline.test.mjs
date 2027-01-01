@@ -942,6 +942,20 @@ test('the ESLint runner override selects its focused behavioral suite', () => {
   assert.deepEqual(result, { scripts: ['test:eslint-runner'], unmapped: [] });
 });
 
+for (const file of ['scripts/lint-markdown.mjs', 'tests/lint-md-script-scope.test.mjs']) {
+  test(`trusted markdown lint coverage runs when only ${file} changes`, () => {
+    const scripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts;
+    const suite = 'test:eslint-runner';
+    const result = selectScripts([file], deriveScriptIndex(scripts), OVERRIDES);
+    assert.deepEqual(result, { scripts: [suite], unmapped: [] });
+    assert.deepEqual(commandToStages(scripts[suite], '/repo/node_modules/.bin', scripts), [{
+      bin: process.execPath,
+      args: ['--test', 'tests/eslint-runner.test.mjs', 'tests/eslint-baseline.test.mjs',
+        'tests/lint-workflow.test.mjs', 'tests/lint-md-script-scope.test.mjs'],
+    }]);
+  });
+}
+
 test('main sync agent changes select the data suite that covers them', () => {
   const index = deriveScriptIndex({
     ...SCRIPTS,

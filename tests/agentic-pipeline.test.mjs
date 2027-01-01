@@ -1290,6 +1290,29 @@ test('selector fixture uses its own trusted revision despite outer CI policy', (
   assert.equal(readFileSync(join(f.dir, 'trusted-ran.txt'), 'utf8'), 'executed');
 });
 
+test('public metrics CLI propagates the trusted foundation verifier failure after the inventory test', (t) => {
+  const { scripts } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const suite = 'test:public-metrics';
+  const inventory = 'tests/public-metrics.test.mjs';
+  const f = targetedCliFixture(t, {
+    extraScripts: { [suite]: scripts[suite] },
+    trustedFiles: {
+      [inventory]: '',
+      'scripts/measure-foundation-tests.mjs': "import { readFileSync, writeFileSync } from 'node:fs';\n"
+        + "const first = readFileSync('inventory-ran.txt', 'utf8');\n"
+        + "writeFileSync('verify.json', JSON.stringify([first, ...process.argv.slice(2)]));\n"
+        + 'process.exit(17);\n',
+    },
+  });
+  f.write(inventory, f.markerTest('inventory-ran.txt'));
+  f.write('package.json', f.packageJson({ ...f.scripts, [suite]: 'node --test tests/public-metrics.test.mjs' }));
+  const result = f.run(['package.json', inventory]);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /\[trusted:main\] test:public-metrics:/);
+  assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'verify.json'), 'utf8')), ['executed', '--verify']);
+  assert.match(result.stdout, /FAILED: test:public-metrics \(exit 17\)/);
+});
+
 function desktopUpdaterCliFixture(t, { failUpdater = false } = {}) {
   const scripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts;
   const extraScripts = Object.fromEntries(['test:desktop-identity', 'test:desktop-updater']

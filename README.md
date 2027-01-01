@@ -423,8 +423,18 @@ is not yet packaged Mac or live-feed acceptance.
 | CI/CD workflows | 25 | YAML workflow files in `.github/workflows/` |
 <!-- END GENERATED PUBLIC METRICS -->
 
-See the named deterministic foundation suites below. Test totals depend on the
-selected suites and exact revision; overlapping suites must not be summed.
+The [last measured foundation test counts](config/foundation-test-counts.json)
+cover the five suites `test:intelligence`, `test:weather`, `test:insights`,
+`test:insights6` and `test:shortage`. Each suite reports test executions.
+Suites can exercise the same behavior, so the counts cannot establish
+unique coverage.
+
+Run `node scripts/measure-foundation-tests.mjs --verify` to rerun all five
+suites and compare the counts with the saved results. After an intentional
+change to the tests, run `node scripts/measure-foundation-tests.mjs --write`
+to refresh the file. The file updates only after all five suites pass
+without skips. Review the changes before committing.
+
 Other inventories are defined in their respective sources:
 panel category map (`src/config/panels.ts`), foundation modules
 (`src/services/{intelligence,weather,insights,shortage}/`), commodity shortage

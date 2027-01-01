@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { validateManifest } from '../scripts/foundation-test-counts.mjs';
+import './foundation-test-counts.test.mjs';
+import './measure-foundation-tests.test.mjs';
 import './public-metrics-rust.mjs';
 import {
   derivePublicMetrics, readPublicMetricsInputs, renderMetricsJson,
@@ -181,6 +185,20 @@ test('all documented literal root test script names in README exist in package.j
   const documented = [...new Set(readme.match(/\btest:[A-Za-z0-9][A-Za-z0-9:_-]*/g) ?? [])];
   assert.ok(documented.length > 0, 'retain the documented suite entry points');
   assert.deepEqual(documented.filter(name => !Object.hasOwn(scripts, name)), []);
+});
+
+test('saved foundation counts match the current suite manifest and record only complete runs', () => {
+  const root = new URL('../', import.meta.url);
+  const { scripts } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
+  const manifest = validateManifest(scripts, fileURLToPath(root));
+  const receipt = JSON.parse(readFileSync(new URL('config/foundation-test-counts.json', root), 'utf8'));
+  const suites = manifest.map(({ name, files }, index) => {
+    const { tests, suites: groups } = receipt.suites[index];
+    assert.ok(Number.isSafeInteger(tests) && tests > 0);
+    assert.ok(Number.isSafeInteger(groups) && groups >= 0);
+    return { name, files: files.length, tests, suites: groups, pass: tests, fail: 0, cancelled: 0, skipped: 0, todo: 0 };
+  });
+  assert.deepEqual(receipt, { schemaVersion: 1, suites });
 });
 
 const inventoryLink = '[generated source inventory](../README.md#by-the-numbers)';

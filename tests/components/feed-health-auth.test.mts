@@ -75,6 +75,50 @@ test('the actual feed panel preserves snapshots while public diagnostics are pen
   }
 });
 
+test('authenticated feed diagnostics retain valid rows on both sides of a null entry', async t => {
+  const panel = panelProbe();
+  const now = Date.now();
+  const previous = now - 10_000;
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    ok: true, authenticated: true, feeds: [
+      { key: 'usgs', lastAttemptAt: now, lastSuccessAt: previous, lastError: 'fixture timeout' },
+      null,
+      { key: 'opensky', lastAttemptAt: now, lastSuccessAt: now, lastError: null },
+    ],
+  })).mock.mockImplementationOnce(async () => authenticated(previous));
+
+  await panel.fetchSidecarHealth();
+  assert.equal(panel.snapshots['usgs-earthquakes']?.lastSuccessAt, previous);
+  await panel.fetchSidecarHealth();
+  assert.deepEqual(panel.snapshots, {
+    'usgs-earthquakes': {
+      id: 'usgs-earthquakes', lastAttemptAt: now, lastSuccessAt: previous, lastError: 'fixture timeout',
+    },
+    opensky: { id: 'opensky', lastAttemptAt: now, lastSuccessAt: now, lastError: null },
+  }, panel.renderFooter());
+  assert.match(panel.renderFooter(), /feed-health-error-msg/);
+  assert.doesNotMatch(panel.renderFooter(), /Cannot read properties|fixture timeout|Sidecar reachable/);
+  assert.equal(panel.lastFetchError, 'Incomplete feed diagnostics');
+  assert.equal(panel.diagnosticsPending, false);
+});
+
+test('a null-only ledger cannot refresh diagnostics, but an empty ledger can', async t => {
+  const panel = panelProbe();
+  const previous = { id: 'opensky', lastAttemptAt: 99, lastSuccessAt: 99, lastError: null };
+  panel.snapshots.opensky = previous;
+  let feeds: null[] = [null];
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ ok: true, authenticated: true, feeds }));
+  await panel.fetchSidecarHealth();
+  assert.equal(panel.lastFetchError, 'Incomplete feed diagnostics');
+  assert.equal(panel.lastFetchAt, 100);
+  assert.deepEqual(panel.snapshots, { opensky: previous });
+  feeds = [];
+  await panel.fetchSidecarHealth();
+  assert.equal(panel.lastFetchError, null);
+  assert.ok(panel.lastFetchAt && panel.lastFetchAt > 100);
+  assert.match(panel.renderFooter(), /Sidecar reachable/);
+});
+
 for (const priorFailure of [true, false]) {
   const prior = priorFailure ? 'timeout' : 'success';
   test('refresh keeps the newer sidecar ' + prior + ' until a later renderer result', async t => {
@@ -133,6 +177,9 @@ function authenticated(at: number): Response {
 }
 
 const outcomes = [
+  { name: 'partial diagnostics', respond: () => Response.json({ ok: true, authenticated: true,
+    feeds: [null, { key: 'opensky', lastSuccessAt: 200, lastAttemptAt: 200, lastError: null }],
+  }), pattern: /Incomplete feed diagnostics/ },
   { name: 'HTTP failure', respond: () => new Response(null, { status: 503 }), pattern: /HTTP 503/ },
   { name: 'public response', respond: () => Response.json({ ok: true }), pattern: /authenticated diagnostics pending/ },
   { name: 'malformed diagnostics', respond: () => Response.json({ ok: true, authenticated: true }), pattern: /Unexpected health diagnostics response/ },

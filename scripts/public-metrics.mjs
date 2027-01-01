@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { isMap, isSeq, parseDocument } from 'yaml';
 import { rustKeySlots } from './rust-key-slots.mjs';
 import { TOOL_CATALOG } from '../tools/mcp-server/tool-catalog.mjs';
 
@@ -144,16 +145,30 @@ function deriveOpenApiPairs(files) {
   return json.size;
 }
 
-function deriveDesktopFamilies(workflow) {
-  const targets = [...workflow.matchAll(/^[ \t]*node_target:[ \t]*['"]([^'"]+)['"][ \t]*(?:#.*)?$/gm)].map(match => match[1]);
-  assert.ok(targets.length, 'Desktop targets must not be empty');
-  const suffixes = ['-apple-darwin', '-pc-windows-msvc', '-unknown-linux-gnu'];
-  const families = targets.map(target => {
-    const family = suffixes.find(suffix => target.endsWith(suffix));
-    assert.ok(family, `Unknown desktop target: ${target}`);
-    return family;
+const desktopTargets = new Set([
+  'aarch64-apple-darwin', 'x86_64-apple-darwin', 'x86_64-pc-windows-msvc',
+  'x86_64-unknown-linux-gnu', 'aarch64-unknown-linux-gnu',
+]);
+
+export function deriveDesktopTargets(workflow) {
+  const document = parseDocument(workflow);
+  assert.ok(!document.errors.length && !document.warnings.length, 'Invalid desktop workflow YAML');
+  const matrix = document.getIn(['jobs', 'build-tauri', 'strategy', 'matrix']);
+  assert.ok(isMap(matrix) && matrix.items.length === 1, 'Expected an include-only desktop matrix');
+  const include = matrix.get('include');
+  assert.ok(isSeq(include) && include.items.length, 'Expected a nonempty desktop target list');
+  const targets = include.items.map(entry => {
+    assert.ok(isMap(entry), 'Expected a desktop matrix entry');
+    const target = entry.get('node_target');
+    assert.ok(desktopTargets.has(target), 'Missing or unsupported desktop target');
+    return target;
   });
-  return new Set(families).size;
+  assert.equal(new Set(targets).size, targets.length, 'Duplicate desktop target');
+  return targets;
+}
+
+function deriveDesktopFamilies(workflow) {
+  return new Set(deriveDesktopTargets(workflow).map(target => target.slice(target.indexOf('-')))).size;
 }
 
 export function derivePublicMetrics(input) {

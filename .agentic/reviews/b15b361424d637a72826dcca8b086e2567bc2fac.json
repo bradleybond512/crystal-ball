@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "b15b361424d637a72826dcca8b086e2567bc2fac",
+  "reviewer": "codex",
+  "model": "gpt-6.2-sol",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2026-12-21T14:32:15.422Z",
+  "evidence": "Codex Sol independent static review: exact candidate b15b361424d637a72826dcca8b086e2567bc2fac.\nVerdict: APPROVE\nBlockers: 0.\nVerified git merge-tree --write-tree 03e7cbe6960738368143aa9ae1580cd58a121afa b15b361424d637a72826dcca8b086e2567bc2fac gives tree 9a2427809020521b28598f9bd05a61d61a8c095a and the only change from main is package-lock.json. Deep-compared the parsed locks: only protobufjs version, registry tarball URL and integrity differ. Independently recomputed SHA-512 of both downloaded artifacts; both match their exact lock entries. Re-extracted scripts from both archives and confirmed byte-identical postinstall; packaged lifecycle/dependency/engine/bin/license declarations and version scheme also match. Static postinstall only reads metadata and can write a warning to stderr; no downloads or filesystem changes. No lifecycle or package code executed. This is code-review approval only: the owner must personally apply install-scripts-reviewed and all hosted gates must pass. If the content SHA changes, repeat the exact review."
+}

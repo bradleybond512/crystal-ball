@@ -556,3 +556,117 @@ are evidenced. No broad or deduplicated total is asserted. The full generated
 per-suite test-count inventory, actual deployed website claims, active-panel
 and live/experimental availability remain unverified. No release, install,
 signing, deployment or acceptance status change follows from this evidence.
+
+## Evidence checkpoint: January 1, 2027 (01:03 UTC) — delivery and remaining gates
+
+This is a dated reconciliation, not a completion declaration. The inspected
+canonical main is `7004eb97e86403ecd8348d96f47b8f9c40c5139e` (tree
+`b806bae3008b1e21db63296b974b6174d9f5adfb`). All nine ordinary push
+workflows for this source completed successfully, including
+[Security Audit 52931760296](https://github.com/bradleybond512/crystal-ball/actions/runs/52931760296)
+(all four jobs), [Release Integrity 52931760221](https://github.com/bradleybond512/crystal-ball/actions/runs/52931760221),
+[Smoke 52931760328](https://github.com/bradleybond512/crystal-ball/actions/runs/52931760328),
+[Accessibility 52931760243](https://github.com/bradleybond512/crystal-ball/actions/runs/52931760243),
+and [Variant E2E 52931760298](https://github.com/bradleybond512/crystal-ball/actions/runs/52931760298).
+[#2334](https://github.com/bradleybond512/crystal-ball/pull/2334) cleared
+additional high-severity npm findings on the current dependency baseline;
+[#2335](https://github.com/bradleybond512/crystal-ball/pull/2335) strengthened
+registry/catalog consistency checks and supersedes the source changes in #2333.
+No threshold, review gate, release pause or tracker status changes here.
+
+### P0 #1: distinguish build, local installation and public release
+
+The separately authorized Full build-only
+[run 52734155256](https://github.com/bradleybond512/crystal-ball/actions/runs/52734155256)
+used `workflow_dispatch`, `publish_mode=build`, and source
+`dfdb6419629a2dbc803d2f3c0312c68a844f0434`, confirmed by its
+[release-context job](https://github.com/bradleybond512/crystal-ball/actions/runs/52734155256/job/163210900436).
+Attempt 1 succeeded on four targets; Apple Silicon was cancelled before
+runner allocation, with no executed steps. Attempt 2 succeeded on that target
+and the run concluded success. The publisher was skipped. All seven Actions
+artifact ZIPs were independently downloaded at the previous verification;
+measured byte sizes and SHA-256 matched the reported metadata for every archive.
+Rechecked the archive metadata on January 1; these are archive digests, not
+installer-payload or installed-app digests. No public tag or publish result
+follows from them.
+
+| Artifact | ID | Archive bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| macOS ARM64 bundle | `18237153068` | 58464643 | `258935b83595cb6f45160d26bd16fc95d1c92b3d3e8b6a7a57907c2697f8fa09` |
+| macOS x64 bundle | `18233069791` | 60299013 | `0e049b87e57e1238db0c7d8a880cf9bfd9521895dc2b102f609fe29c15906b63` |
+| Windows x64 bundle | `18232889673` | 95706616 | `f31e0a927caf381c6e7cac7dbd5e4bc386482f4770e8a0b515e7fcec6257386b` |
+| Linux x64 bundle | `18234895480` | 221815528 | `61f0af974048ee9607369b64357ef182f32e68b67403b023c761fd626d636dcd` |
+| Linux ARM64 bundle | `18233524506` | 212621497 | `b4e35f84a5b8492117673ba06dfae1bfe93d888c5768e8e012692f2e6f5222d8` |
+| Linux x64 smoke screenshot archive | `18234695807` | 283 | `a9384d41801d71e83442772209e1af1db720a9b564b88bc79027074b2da9a4af` |
+| Linux ARM64 smoke screenshot archive | `18235335203` | 283 | `bae4f6ffefd48a2f5fbb57d55cdb29981f703edefc406bac3ddb088fc5f66f00` |
+
+A separate local ARM64 build of v2.25.148 on the newer `7004eb97` source
+passed lockfile verification, `npm ci`, typecheck, frontend build, native
+packaging and strict/deep signature verification. The owner separately
+approved replacing the local native app; the existing local signing identity,
+hardened runtime, entitlements and rollback copy were verified. The installed
+binary and Dock path were verified without launching the app. This is a private
+local installation, not Developer ID signing, notarization, distribution,
+clean-profile startup, native functional acceptance, or an upgrade test. No
+private machine paths, certificate identifiers or profile data are included.
+The newest public release still observed via GitHub is
+[v2.25.147](https://github.com/bradleybond512/crystal-ball/releases/tag/v2.25.147).
+The earlier five-target build does not cover subsequent security and metrics
+changes. Keep public release held under the existing readiness gates.
+
+### P0 #2: re-run selected source inventory checks on the newer main
+
+Ran the three fixed, generic source suites from the previous checkpoint twice
+on unchanged `7004eb97`, with fresh temporary homes/config/cache, npm offline,
+no lifecycle scripts, no package installation and a 120-second per-command
+limit. The root lockfile SHA-256 was unchanged:
+`14472b79f76ddeb930aa8e929a148b593caab85dbc4fc515c6e66f454545c9e4`.
+Both runs of `npm --ignore-scripts run metrics:check` also exited zero. All six
+TAP test processes exited zero with complete seven-counter summaries, no
+stderr, failures, skips, cancellations or todos. The two rounds agreed:
+
+| Command (`npm --ignore-scripts run`) | Round 1 pass / tests | Round 2 pass / tests |
+| --- | ---: | ---: |
+| `test:public-metrics` | 23 / 23 | 23 / 23 |
+| `test:notice-attribution` | 2 / 2 | 2 / 2 |
+| `test:release-doc-sync` | 33 / 33 | 33 / 33 |
+
+These are selected command results, not the full per-suite inventory or a
+unique project test total. The test run did not measure live availability,
+website deployment, native runtime behavior or calibration.
+
+### Remaining acceptance, by objective
+
+All 15 objectives remain open against their original done-when criteria. This
+makes the next evidence work visible without spawning additional small UX
+claims or conflating source progress with acceptance.
+
+| Objective | Current evidence | Remaining decision or acceptance |
+| --- | --- | --- |
+| 1. Release/beta | Build-only archive and private Mac evidence above | Current artifact provenance and native platform, update/rollback, public signing and publication gates; no public release yet. |
+| 2. Public metrics | #2313, #2320, #2328, #2329, #2335; regenerated inventory and selected repeatable tests | Full executed-case inventory, live availability and deployed copy verification. |
+| 3. License | GitHub detects AGPL-3.0 and attribution inventory exists | [#675](https://github.com/bradleybond512/crystal-ball/issues/675): reconcile actual grant/provenance and version-only versus version-or-later wording with owner/legal determination. |
+| 4. Curated workspace | #2301 source-level 14-content-panel fresh Full preset | Isolated keyless first run, migration, variants, verified screenshots and polling measurements. |
+| 5. Reliability scorecard | #2300 documented methodology and unavailable rows | Separately approved benign civilian outcome evidence; no claim of measured accuracy or reliability. |
+| 6. Read-only MCP | Existing source policy and tests | Scoped opt-in, audit/minimization and permission escalation acceptance under separately approved security design. |
+| 7. Renderer and CSP | #2317 and #2328 source inventory/documentation | Separately approved security boundary review, runtime CSP and minimal necessary exceptions. |
+| 8. Performance | Build timing only, not product performance | Named-Mac isolated startup, CPU, memory, network, low-power evidence and budgets. |
+| 9. README outcomes | #2315 outcome-first source copy | Current verified native screenshots and deployed copy. |
+| 10. Feed states | #2314 and #2332 targeted synthetic UI regression fixes | Exhaustive generic status, timestamps and degradation acceptance. |
+| 11. Variant strategy | #2318 source edition distinctions | Owner rationale/tier decision and verified shared-runtime acceptance. |
+| 12. Platform clarity | #2316 platform matrix and older five-target build | Actual offered-artifact installation/smoke evidence and deployed labels. |
+| 13. Contributor queue | #2319 contributor docs and starter issues #2321–#2325 | Queue classification and separately authorized stale/duplicate disposition; external contributor CI and review. |
+| 14. Accessibility | #2304 targeted synthetic and hosted checks | Packaged keyboard, focus and VoiceOver acceptance; no inferred native pass. |
+| 15. Activation privacy | #2303 disclosure correction | Separately approved minimal opt-in/revocation evidence and aggregate review; no new collection authorized. |
+
+The controller [#1680](https://github.com/bradleybond512/crystal-ball/issues/1680)
+reported 119 DONE, 185 MONITOR, 4 TODO and 7 WAITING, no next eligible item.
+Outside-contributor PRs #2326, #2327, #2331 and #2336 each had 15 exact-head
+hosted workflow runs requiring authorization; no executed hosted pass was
+established. #2333's three source files match merged #2335; no duplicate
+closure is performed here. Dependency age, install-script and other owner
+controls remain unchanged. The most valuable next acceptance lane is a
+separately approved, isolated native candidate with benign synthetic fixtures
+and per-row evidence; it must not use or disrupt a live personal profile.
+No new release, data collection, native execution, deployment or status closure
+is authorized by this checkpoint.

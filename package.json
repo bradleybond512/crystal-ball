@@ -401,7 +401,8 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.60.1",
     "vite": "^8.4.4",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "yaml": "2.9.1"
   },
   "dependencies": {
     "@deck.gl/aggregation-layers": "^9.4.0",

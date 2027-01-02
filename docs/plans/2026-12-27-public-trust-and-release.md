@@ -685,8 +685,8 @@ The nine merged PRs since the earlier checkpoint are #2337 (active Rust key
 slots), #2339 (release-test selection), #2340 (null diagnostic row
 handling), #2341 (measured foundation count drift checks), #2342 (platform
 claims derived from the build matrix), #2343 (Markdown lint selection),
-#2344 (operator manual clarification), #2294 (Vite 8.4.4 to 8.4.6), and
-#2345 (workflow scanner and its hash source). The root lockfile changed
+PR #2344 (operator manual clarification), #2294 (Vite 8.4.4 to 8.4.6), and
+PR #2345 (workflow scanner and its hash source). The root lockfile changed
 in #2342 and #2294. The earlier #2333 draft was closed at 01:11 UTC
 after the initial checkpoint; its three source blobs match merged #2335.
 The owner-approved [pointer comment](https://github.com/bradleybond512/crystal-ball/pull/2333#issuecomment-8269854786)

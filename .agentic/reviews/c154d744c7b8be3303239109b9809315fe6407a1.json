@@ -1,0 +1,9 @@
+{
+  "reviewedSha": "c154d744c7b8be3303239109b9809315fe6407a1",
+  "reviewer": "claude",
+  "model": "sonnet",
+  "verdict": "approve",
+  "blockingFindings": 0,
+  "reviewedAt": "2027-01-02T01:39:37.956Z",
+  "evidence": "**Review of PR #2338 delta (c154d744 from f441ed00): documentation only**\n\nThe diff changes two lines in `docs/plans/2026-12-27-public-trust-and-release.md`.\n\n**Correctness**\n- The lines at 688 and 689 began with `#2344` and `#2345`. Markdown lint reads a line-leading `#` with no following space as a malformed ATX heading, which is MD018. Putting `PR ` in front of each number means neither line starts with `#`. That matches both reported findings.\n- Re-wrapped line 688 ends \"..., and\" and line 689 ends \"The root lockfile changed\". Line 690 (\"in #2342 and #2294...\") still continues the sentence, so the prose reads the same.\n- No other line in the hunk starts with `#`. Line 687 starts with \"claims\" and line 690 starts with \"in\". The fix therefore leaves no neighbouring MD018 hit.\n\n**Unintended changes**\n- None. The hunk header is 8 lines before and 8 after, and only lines 688 and 689 differ, each by a 3-character insertion. The PR number list is untouched and still gives nine merged PRs (#2337, #2339, #2340, #2341, #2342, #2343, #2344, #2294, #2345). The closed #2333 claim and the pointer-comment link are untouched, so no product or claim content changed.\n\n**Findings**\n- Nit (lines 688 and 689): \"PR #2344\" and \"PR #2345\" now sit among bare `#NNNN` references, so the style is slightly inconsistent. Moving the reference off the line start would avoid that, but the current edit is the smallest change that passes the linter. Not blocking.\n\nI did not run anything. The linter, `docs:check`, `metrics:check` and `git diff --check` results are as you reported them.\n\nVERDICT: APPROVE, blocking count: 0"
+}

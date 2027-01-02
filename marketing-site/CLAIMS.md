@@ -44,6 +44,17 @@ These boxes are review gates, not claims that visual or runtime verification has
 
 All presentation boxes were checked against the final build on 2026-10-18. See `review/QA.md`, link results and browser evidence. Signing/notarization remains explicitly unverified.
 
+**Evidence boundary:** The [site generator](scripts/generate-site-data.mjs#L64-L94)
+checks release metadata and, where a manifest entry matches, compares asset names,
+sizes and SHA-256 format. The [link audit](scripts/check-links.mjs#L59-L68) checks
+URL responses. Neither check recomputes SHA-256 over downloaded installer bytes
+or verifies signing, notarization or actual deployed page content. Before
+publishing new download claims, independently verify artifact hashes and
+provenance under all applicable [release evidence checklist](../docs/releases/2.25.148-readiness.md#pre-merge-and-pre-publication-checklist)
+gates. Before claiming deployed-copy acceptance, compare the rendered public
+landing and download pages with the reviewed source snapshot. A source merge
+alone establishes neither.
+
 ## Added product detail
 
 | Detail | Implementation evidence | Limit |

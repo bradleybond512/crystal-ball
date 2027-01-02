@@ -129,6 +129,11 @@ or ambiguous work with a maintainer first. High-assurance changes require
 human design approval before implementation; scope those changes with the
 maintainer.
 
+GitHub-hosted checks on external fork PRs may [await maintainer approval](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks).
+Until those checks execute on the PR's exact head, report them as pending and
+list local test commands and results separately. A maintainer reviews the
+proposed changes before authorizing workflow execution. Do not bypass the gate.
+
 Before opening a PR:
 
 1. Run the checks that cover your change.
